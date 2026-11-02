@@ -54,6 +54,12 @@ For each pen and size, store a separate correction with
 the mode, rack assignments and calibration status. These settings persist
 across Klipper restarts.
 
+The Telegram bot exposes `/penstatus` through the read-only `PENSTATUS`
+macro. It sends one concise message with the selected mode, the dock's
+reported holder state and every enabled rack's pen, holder size and readiness.
+This is Klipper's logical state, not a physical sensor reading. The bot's
+macro command list is refreshed when the bot service restarts.
+
 `PEN_CHANGE SLOT=n` is the command for a job file that knows the target rack.
 In Manual mode, the carriage parks at **X0 Y450 Z75**, waits for a hand swap
 and the operator's **Resume**, then applies the target pen's offset and
