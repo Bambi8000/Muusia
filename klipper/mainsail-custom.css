@@ -1,0 +1,130 @@
+/* Viivain · Mainsail theme B (Unified Viivain).
+   Source: plotter-patcher/klipper/mainsail-custom.css
+   Live path: ~/printer_data/config/.theme/custom.css
+   Visual styling only. Machine commands and warning semantics stay in Mainsail. */
+
+#app.theme--dark {
+  --color-logo: #f4c85b !important;
+  --color-primary: #f4c85b !important;
+  --viivain-bg: #101417;
+  --viivain-side: #182126;
+  --viivain-top: #1b252a;
+  --viivain-card: #1e292e;
+  --viivain-inner: #26343b;
+  --viivain-line: #3a4b51;
+  --viivain-gold: #f4c85b;
+  --viivain-text: #f4f5f2;
+  --viivain-muted: #b1c0c4;
+  background: var(--viivain-bg) !important;
+  color: var(--viivain-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+#app.theme--dark #content,
+#app.theme--dark #page-container { background: var(--viivain-bg) !important; }
+#app.theme--dark #page-container { max-width: 1760px; }
+
+#app.theme--dark .topbar {
+  background: var(--viivain-top) !important;
+  border-bottom: 1px solid var(--viivain-line);
+  box-shadow: none !important;
+}
+#app.theme--dark .topbar .v-toolbar__title,
+#app.theme--dark .topbar .toolbar-title {
+  color: var(--viivain-text);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+#app.theme--dark .topbar .nav-logo path { fill: var(--viivain-gold) !important; }
+#app.theme--dark .topbar .upload-and-start-button {
+  background: var(--viivain-gold) !important;
+  color: #182024 !important;
+  border-radius: 10px !important;
+  height: 36px;
+  margin-right: 8px;
+  font-weight: 800;
+}
+#app.theme--dark .topbar .upload-and-start-button .v-btn__content,
+#app.theme--dark .topbar .upload-and-start-button .v-icon { color: #182024 !important; }
+#app.theme--dark .topbar .emergency-button {
+  border: 1px solid #865055;
+  background: #3b292d !important;
+  color: #ffc3c4 !important;
+  border-radius: 10px !important;
+  height: 36px;
+  font-weight: 800;
+}
+#app.theme--dark .topbar .emergency-button .v-btn__content,
+#app.theme--dark .topbar .emergency-button .v-icon { color: #ffc3c4 !important; }
+
+#app.theme--dark .v-navigation-drawer {
+  background: var(--viivain-side) !important;
+  border-right: 1px solid var(--viivain-line) !important;
+}
+#app.theme--dark .v-navigation-drawer__image { display: none !important; }
+#app.theme--dark .v-navigation-drawer .v-list { background: transparent !important; }
+#app.theme--dark .v-navigation-drawer .v-list-item {
+  color: #c3d0d3 !important;
+  border-radius: 10px !important;
+  margin: 3px 9px !important;
+  min-height: 43px;
+  width: calc(100% - 18px);
+  transition: background .15s ease;
+}
+#app.theme--dark .v-navigation-drawer .v-list-item:hover { background: #26343b !important; }
+#app.theme--dark .v-navigation-drawer .v-list-item.active-nav-item {
+  background: #413c29 !important;
+  box-shadow: inset 0 0 0 1px #806d3d;
+  color: var(--viivain-gold) !important;
+}
+#app.theme--dark .v-navigation-drawer .active-nav-item .v-list-item__title,
+#app.theme--dark .v-navigation-drawer .active-nav-item .v-icon { color: var(--viivain-gold) !important; }
+
+#app.theme--dark .v-card.panel {
+  background: var(--viivain-card) !important;
+  border: 1px solid var(--viivain-line) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 14px 28px #0003 !important;
+  overflow: hidden;
+}
+#app.theme--dark .v-card.panel .panel-toolbar {
+  background: var(--viivain-card) !important;
+  border-bottom: 1px solid var(--viivain-line);
+}
+#app.theme--dark .v-card.panel .panel-toolbar .v-toolbar__title {
+  color: var(--viivain-text);
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+#app.theme--dark .v-card.panel .v-card,
+#app.theme--dark .v-card.panel .v-data-table,
+#app.theme--dark .v-card.panel .v-data-table__wrapper { background: transparent !important; }
+#app.theme--dark .v-card.panel .v-data-table tr { border-color: var(--viivain-line); }
+#app.theme--dark .v-card.panel .v-data-table tr:hover { background: #2a3940 !important; }
+#app.theme--dark .v-card.panel .v-input__slot,
+#app.theme--dark .v-card.panel input,
+#app.theme--dark .v-card.panel textarea {
+  border-radius: 10px;
+}
+#app.theme--dark .v-card.panel .v-btn:not(.v-btn--icon):not(.error):not(.red):not(.warning) {
+  border-radius: 9px;
+  font-weight: 750;
+}
+#app.theme--dark .v-card.panel .v-btn.primary,
+#app.theme--dark .v-card.panel .v-btn.info {
+  background: var(--viivain-gold) !important;
+  color: #182024 !important;
+}
+#app.theme--dark .v-card.panel .v-btn.primary .v-btn__content,
+#app.theme--dark .v-card.panel .v-btn.info .v-btn__content { color: #182024 !important; }
+#app.theme--dark .v-card.panel .primary--text { color: var(--viivain-gold) !important; }
+#app.theme--dark .v-card.panel .v-tabs-slider,
+#app.theme--dark .v-card.panel .v-slider__track-fill,
+#app.theme--dark .v-card.panel .v-slider__thumb { background: var(--viivain-gold) !important; }
+
+/* Keep the pen page and Mainsail comfortable on narrow screens. */
+@media (max-width: 700px) {
+  #app.theme--dark .v-navigation-drawer .v-list-item { margin-left: 5px !important; margin-right: 5px !important; width: calc(100% - 10px); }
+  #app.theme--dark .topbar .upload-and-start-button,
+  #app.theme--dark .topbar .emergency-button { height: 34px; }
+}

@@ -1,0 +1,150 @@
+/* Unified Viivain for KlipperScreen's GTK interface.
+   Install in ~/KlipperScreen/styles/viivain/style.css with the Z-bolt icons. */
+@define-color color1 #f4c85b;
+@define-color color2 #f4c85b;
+@define-color color3 #f4c85b;
+@define-color color4 #f4c85b;
+@define-color bg #101417;
+@define-color chrome #1b252a;
+@define-color card #1e292e;
+@define-color inner #26343b;
+@define-color active #413c29;
+@define-color gold #f4c85b;
+@define-color echo #355749;
+@define-color error #92373d;
+@define-color warning #f4c85b;
+@define-color warning-text #182024;
+@define-color text #f4f5f2;
+@define-color text-inv #182024;
+@define-color muted #b1c0c4;
+@define-color lines #3a4b51;
+@define-color switch-scale-bg #f4c85b;
+
+* { color: @text; }
+
+window, junction, list row, treeview.view { background-color: @bg; }
+treeview.view { border-color: @lines; }
+label { color: @text; }
+
+button {
+    background-color: @card;
+    border-radius: .55em;
+}
+button:focus, button:active, button.active, .button_active {
+    background-color: @active;
+}
+button:disabled { opacity: .5; }
+
+/* The large menu actions become the same card shape used in Mainsail. */
+button.color1, button.color2, button.color3, button.color4 {
+    background-color: @card;
+    border: .05em solid @lines;
+    border-bottom: .18em solid @gold;
+    border-radius: .65em;
+    padding: .3em;
+}
+button.color1:focus, button.color2:focus,
+button.color3:focus, button.color4:focus,
+button.color1:active, button.color2:active,
+button.color3:active, button.color4:active {
+    background-color: @active;
+    border-color: @gold;
+}
+
+/* Keep the narrow navigation rail quiet, like Mainsail's sidebar. */
+.action_bar, .title_bar { background-color: @chrome; }
+.action_bar button, .title_bar button {
+    background-color: @chrome;
+    border-radius: .55em;
+}
+.action_bar button:focus, .title_bar button:focus,
+.action_bar button:active, .title_bar button:active {
+    background-color: @active;
+}
+
+button.status, button.file-list { background-color: @card; }
+.active image { background-color: @active; }
+button.update {
+    background-color: @gold;
+    border-color: @gold;
+    color: @text-inv;
+    border-radius: .55em;
+}
+button.update label { color: @text-inv; }
+button.invalid {
+    background-color: @error;
+    border-color: @error;
+    color: @text;
+    border-radius: .55em;
+}
+
+combobox box button, menu, menuitem, popover {
+    background-color: @card;
+    border-color: @lines;
+}
+entry {
+    background-color: @inner;
+    border-color: @lines;
+    border-radius: .45em;
+}
+treeview.view check, switch { background-color: @inner; }
+treeview.view check:checked, switch:checked { background-color: @gold; }
+treeview.view check:checked {
+    -gtk-icon-source: url("./styles/viivain/images/complete.svg");
+}
+trough {
+    background-color: @inner;
+    border-color: @lines;
+    color: @text;
+}
+trough highlight, trough progress {
+    background-color: @gold;
+    border-color: @gold;
+    color: @text-inv;
+}
+.option_slider_max trough highlight { background-color: @error; }
+scrollbar, scrollbar button, scrollbar trough { background-color: @bg; }
+scrollbar slider { background-color: @inner; }
+textview .time, .printing-status-label { color: @muted; }
+
+/* The separate Status page keeps sensor readings readable at a glance. */
+.viivain-sensor-card {
+    background-color: @card;
+    border: .05em solid @lines;
+    border-left: .22em solid @gold;
+    border-radius: .65em;
+    padding: 1em;
+}
+.viivain-sensor-name { color: @muted; font-size: 1.1em; }
+.viivain-sensor-value { color: @text; font-size: 2.2em; font-weight: bold; }
+
+.horizontal_togglebuttons { border-color: @lines; background-color: @card; }
+.horizontal_togglebuttons_active {
+    background-color: @active;
+    border-color: @gold;
+}
+.numpad_key { background-color: @card; border-color: @lines; }
+.keyboard_pad { background-color: @bg; }
+
+.dialog {
+    background-color: @card;
+    border: .05em solid @lines;
+    border-radius: .65em;
+}
+.dialog button { background-color: @inner; border-radius: .5em; }
+.dialog-error { border-bottom-color: @error; }
+.dialog-warning { border-bottom-color: @warning; }
+.dialog-info, .dialog-default, .dialog-secondary, .dialog-primary {
+    border-bottom-color: @gold;
+}
+
+.message_popup { border-color: @lines; background-color: @card; }
+.message_popup_echo, .message_popup_echo button { background-color: @echo; }
+.message_popup_warning, .message_popup_warning button {
+    background-color: @warning;
+    color: @warning-text;
+}
+.message_popup_warning label { color: @warning-text; }
+.message_popup_error, .message_popup_error button { background-color: @error; }
+.message { background-color: @error; border-color: @error; }
+.message button { background-color: @text; color: @text-inv; }

@@ -14,10 +14,12 @@ type: mjpeg
 #height: 5
 #time: 600
 
-[timelapse]
-cleanup: true
-#height: 0.2
-time: 2
-target_fps: 30
-min_lapse_duration: 5
-max_lapse_duration: 60
+# Timelapse is disabled on Viivain. Uncomment this block only if automatic
+# capture is deliberately restored and the job files are reviewed first.
+#[timelapse]
+#manual_mode: true
+#cleanup: true
+#time: 2
+#target_fps: 30
+#min_lapse_duration: 5
+#max_lapse_duration: 60
