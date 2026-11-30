@@ -56,7 +56,42 @@
     "learnHomepageSha256": "421accdce5a55e84a99d2c109ec52a701711a0c2224e2a9c46c0700f37bba72a"
   },
   "deployment": {
-    "status": "pending_exact_commit_deployment"
+    "status": "verified_public",
+    "implementationCommit": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
+    "app": {
+      "url": "https://bambi8000.github.io/Muusia/",
+      "bytes": 6710140,
+      "sha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
+      "testedSha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
+      "matchesTestedBuild": true,
+      "etag": "\"6b0d41be-66637c\"",
+      "lastModified": "Mon, 30 Nov 2026 09:28:30 GMT"
+    },
+    "learn": {
+      "url": "https://bambi8000.github.io/Muusia/learn/",
+      "bytes": 15538,
+      "sha256": "421accdce5a55e84a99d2c109ec52a701711a0c2224e2a9c46c0700f37bba72a",
+      "testedSha256": "421accdce5a55e84a99d2c109ec52a701711a0c2224e2a9c46c0700f37bba72a",
+      "matchesTestedBuild": true,
+      "etag": "\"6b0d41be-3cb2\"",
+      "lastModified": "Mon, 30 Nov 2026 09:28:30 GMT"
+    },
+    "workflow": {
+      "conclusion": "success",
+      "databaseId": 46390683097,
+      "headSha": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
+      "status": "completed",
+      "url": "https://github.com/Bambi8000/Muusia/actions/runs/46390683097"
+    },
+    "verifiedAtUTC": "2026-11-30T10:04:19.875668+00:00",
+    "publicBrowser": {
+      "version": "2.215",
+      "starter": "Stamp / Ink Decay · Ink Residue",
+      "spiralResidueStamps": 65,
+      "phyllotaxisResidueStamps": 65,
+      "svgDownloadEnabled": true,
+      "browserErrorLogs": []
+    }
   },
   "physicalPrintSent": false,
   "hardwareConfigurationChanged": false,

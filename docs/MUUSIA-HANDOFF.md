@@ -8480,3 +8480,14 @@ a complete 120-operation Stamp G-code file and saved-project reload.
 No machine file was executed and no physical print was sent. Evidence:
 `docs/ink-residue-release-checks.json`. Publication verification follows the
 exact implementation commit and public app checksum after the authorized push.
+
+
+Publication verified: implementation `58fb44f50fc5a743235e742360aaf83e2e11fdcd`
+was pushed to main. Pages run [46390683097](https://github.com/Bambi8000/Muusia/actions/runs/46390683097)
+completed successfully for that exact commit. Public Muusia 2.215 is 6,710,140
+bytes; SHA-256 `68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86`
+matches the tested local build. The public Learn homepage also matches byte for
+byte. Live Chrome verified the new Help starter and both Spiral/Phyllotaxis
+65-impression residue previews with SVG download enabled and no browser errors.
+Local source snapshot: `/private/tmp/muusia-ink-residue-snapshot-20261130`,
+refreshed after the final metadata commit; no external assistant upload.
