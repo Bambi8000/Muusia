@@ -730,6 +730,11 @@ export const NODE_RECENCY = {
     "order": 43,
     "sha256": "a5983128e494e83c877dd80a28aa3e66ae084e4cb1e8a9f6f6b7e4bb1019b74d"
   },
+  "inkdecay": {
+    "date": "2026-11-30",
+    "order": 168,
+    "sha256": "3f4dc218442f202698adcdab9d4fa656590c0307f7e3135635616457e886b52f"
+  },
   "interference": {
     "date": "2026-07-22",
     "order": 1,

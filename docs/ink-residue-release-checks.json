@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "version": "2.215",
+  "date": "2026-11-30",
+  "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+  "branch": "codex/ink-residue-release-20261130",
+  "worktree": "/private/tmp/muusia-ink-residue-release-20261130",
+  "scope": "Stamp phases1–3 plus phase4a Ink Residue and generative purge layouts. Isolated integration onto current public main.",
+  "authorizedPublication": true,
+  "validation": {
+    "focusedStampSuites": 9,
+    "machineChecks": 62,
+    "helpGraphs": 261,
+    "catalogEntries": 374,
+    "sourceNodeModules": 372,
+    "lint": "passed without errors; existing project warnings",
+    "orderedGate": [
+      "node tools/validate-catalog.mjs",
+      "npm run build",
+      "npm run check:learn"
+    ],
+    "learnChecks": 37914,
+    "browserRecapture": {
+      "report": "docs/ink-residue-release/capture-results-verified.json",
+      "sha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "actualGroups": 89,
+      "staticSVGs": 58,
+      "animationBatches": 30,
+      "animationFrames": 518,
+      "perPenStackZIPs": 1,
+      "gcodeExports": 7,
+      "errors": [],
+      "note": "Actual Chrome native downloads; full files/ZIP members compared. Historical PNG and reference G-code untouched. Three A3 exports recaptured with documented330×450software workarea."
+    },
+    "nativeFeature": {
+      "report": "docs/ink-residue-release/native-feature-proof.json",
+      "sha256": "90fa2aeaad0631a9e2ddc3b6153dbfbef70992cb1d768e777b64c3d33ac2703a",
+      "layouts": 5,
+      "residueStampsEach": 65,
+      "sourceOperationsEach": 120,
+      "seedChangeAndRepeat": true,
+      "revealTenCircles": true,
+      "overlayExcludedFromDownloads": true,
+      "savedProjectReload": {
+        "purgeLayout": "Random",
+        "purgeSeed": 17,
+        "stamps": 65
+      },
+      "browserErrorLogs": []
+    },
+    "independentReview": "No blocking regression; current public Needle, Surface and thermal integrations preserved."
+  },
+  "testedBuild": {
+    "appBytes": 6710140,
+    "appSha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
+    "learnHomepageSha256": "421accdce5a55e84a99d2c109ec52a701711a0c2224e2a9c46c0700f37bba72a"
+  },
+  "deployment": {
+    "status": "pending_exact_commit_deployment"
+  },
+  "physicalPrintSent": false,
+  "hardwareConfigurationChanged": false,
+  "historicalDirtyCheckoutPublished": false,
+  "snapshot": "/private/tmp/muusia-ink-residue-snapshot-20261130 (refresh after final commit; local only)"
+}

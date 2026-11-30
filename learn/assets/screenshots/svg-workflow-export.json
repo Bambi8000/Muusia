@@ -1,7 +1,7 @@
 {
   "source": "Actual Muusia browser export",
-  "appVersion": "2.196",
-  "date": "2026-11-16",
+  "appVersion": "2.215",
+  "date": "2026-11-30",
   "patch": "examples/tutorial-svg-workflow.muusia.json",
   "patchSha256": "6707d0f11b0c68f4b7d8ea611f8585238cf44076b5528c6315af8d711ef97ed5",
   "bundle": "examples/svg-workflow-per-pen.zip",
@@ -54,7 +54,7 @@
     {
       "path": "src/machine.js",
       "selector": "file",
-      "sha256": "6cf32b9c63870e042a8ff2194291b725e6676d9a374aa0e4492152a3b2c0cc64"
+      "sha256": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6"
     },
     {
       "path": "src/frame-export.js",
@@ -64,17 +64,17 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "cf33c1113365d6c5170513e26c2130c647ee88df2dadd764190bf641b7753d7f"
+      "sha256": "d6a3e1885f80b4e5affef6fd78ea0b4aee05e25bb240a3c15944dca811a6f8a0"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "72156dc8fc65f69f9deed7b38e0dff0b0d896df0bee7f79a73562595a86021da"
+      "sha256": "8b2816a58692b3aa409cf13027a1841fe456e7a3454e2deb3a862d2cf9b2d20d"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-stack-export-props",
-      "sha256": "9bd615b01159119d79387d9d225bea7e46f6324941e81a6b352a39151ab8cbef"
+      "sha256": "45b75db5be3f818840cbfc24f21c15cc71a021f29f6663235e5b8d864b8dd1c4"
     },
     {
       "path": "src/stack-view.jsx",
@@ -107,10 +107,33 @@
       "sha256": "f205fbadb058509dbb4fcf68d475fda08c697e1173ae9d134d79d8e0b9e2cb6a"
     }
   ],
-  "sourceCommit": "6e46d6e",
+  "sourceCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
   "sourceProvenanceVersion": 2,
-  "captureMethod": "Actual Muusia 2.177 local browser Load, select Merge, Optimize route off, Preserve direction on, Mega Canvas off. Physical SVG download and Stack Pens ZIP download, Red hidden, margin 0, Mirror/Numbers/Drill off. SVG bytes unchanged. Existing PNGs and historical G-code evidence unchanged; no hardware.",
-  "sourceWorkingTree": "codex/needle-profile-3mm; sourceFiles identify captured source",
+  "captureMethod": "Actual local Muusia UI export; complete SVG contents match prior reference; existing settings reproduced. No physical plotting.",
+  "sourceWorkingTree": "dirty",
   "recaptureNote": "Actual local Muusia UI export after Merge adds receipt metadata. Original vector artifact bytes and geometry are identical. Existing PNG captures remain historical.",
-  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json."
+  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        88
+      ]
+    }
+  ]
 }

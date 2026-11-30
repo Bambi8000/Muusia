@@ -1,4 +1,4 @@
-# MUUSIA v2.214
+# MUUSIA v2.215
 
 Version 2.214 removes the standalone Bust generator, its four Help examples,
 and the associated preview tools and feature documentation.
@@ -19,6 +19,16 @@ available with the extended L-System and shape/field tools. Learn includes
 [Open Learn](https://bambi8000.github.io/Muusia/learn/).
 
 **A node-graph editor for generative pen-plotter art.**
+
+**Stamp / Ink Decay.** Constant-size physical stamps use simulated or measured ink
+depletion for tone. Four deterministic toolpath modes plan ink loads, artwork and
+safe purge impressions. Calibration profiles, nominal time/travel statistics and
+an operation simulator support the workflow. Ink Residue turns the actual purge
+impressions into a second artwork, with a separate SVG and JSON log; grid, spiral,
+seeded random and phyllotaxis layouts stay inside the configured purge area.
+Start with **Help → Stamp / Ink Decay · Ink Residue**. Use measured Stamp Z
+settings before any physical run. See [the stamping guide](docs/MUUSIA-INK-DECAY.md).
+
 
 Needle profiles can now be explicitly updated in Machine Setup to a 3 mm
 maximum plunge and 5 mm travel lift, preserving the existing XY placement

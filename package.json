@@ -16,6 +16,7 @@
     "test:liike": "node --test liike/test/*.test.mjs",
     "check:liike": "tsc -p liike/tsconfig.json && oxlint liike/src liike/test liike/vite.config.js",
     "test:latu": "node --test latu/tests/*.test.mjs",
+    "test:ink-decay": "node tools/validate-ink-decay.mjs && node tools/validate-ink-decay-profile.mjs && node tools/validate-ink-decay-export.mjs && node tools/validate-ink-decay-integration.mjs && node tools/validate-ink-decay-planner.mjs && node tools/validate-ink-decay-stats.mjs && node tools/validate-ink-decay-optimization.mjs && node tools/validate-ink-decay-layout.mjs && node tools/validate-ink-residue.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

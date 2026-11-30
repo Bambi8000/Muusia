@@ -11,6 +11,9 @@ const CATALOG_TAGS = Object.entries(
 ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 import { PENS_DEFAULT, PENS, savePens, resetPens, mulberry32, hash2, noise2, EMPTY, pathLength, resample, applyStyle, Pin, parseSVG, signedArea, SFONT, fontStrokes, isStyle } from "./defs/helpers.js";
 import DroPanel from "./dro.jsx";
+import InkDecayControls from "./ink-decay-controls.jsx";
+import InkDecayPreview from "./ink-decay-preview.jsx";
+import { inkDecayGcode } from "./ink-decay-export.js";
 import LiveInput from "./live-input.jsx";
 import { makeAnalyzeButton, intakeImage } from "./analyze.js";
 import CatalogBrowser from "./catalog-browser.jsx";
@@ -28,7 +31,7 @@ import MuusiaGuide from "./muusia-guide.jsx";
 import { joinReceiptFrames } from "./receipt-animation.js";
 import { asciiReceipt, asciiLayers, encodeAsciiReceipt, RECEIPT_FONTS } from "./receipt-ascii.js";
 import { renderReceipt, sendReceipt, nativeFontTests, nativeFontTest, nativeFontBinary, sendNativeFontTest, nativePageCatalog, nativePageGlyphs, previewNativeComposition, nativeCompositionBinary, sendNativeComposition, RECEIPT_MAX_HEIGHT_DOTS, RECEIPT_DOTS_PER_MM } from "./thermal-print.js";
-import { DEFAULT_NEEDLE_MACHINE, needleExportError, upgradeNeedleProfile, DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
+import { DEFAULT_STAMP_MACHINE, DEFAULT_NEEDLE_MACHINE, needleExportError, upgradeNeedleProfile, DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
 const AnalyzeButton = makeAnalyzeButton(React);
 
 /* ============================================================
@@ -111,6 +114,7 @@ const CATS = {
 
 /* reitin optimointi: nearest-neighbor, valinnainen suunnan sailytys */
 function routeOptimize(ps, preserve) {
+  if (ps.inkDecay || ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return ps;
   const rem = ps.paths.map((pa) => pa);
   const out = [];
   let cx = 0, cy = 0;
@@ -350,6 +354,7 @@ function evalLevel(level, ctx, boundIns) {
       return undefined;
     });
     visiting.delete(id);
+    const stampSources = [...ins];
     let outs;
     try {
       if (node.type === "group") {
@@ -376,6 +381,7 @@ function evalLevel(level, ctx, boundIns) {
             if (!eF) { frames.push(EMPTY); continue; }
             const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns);
             const v = (sub.out[eF.from] || [])[eF.fromPort || 0];
+            stampSources.push(v);
             frames.push(v && v.paths ? v : EMPTY);
           }
           if (typeof ff === "function") {
@@ -392,6 +398,10 @@ function evalLevel(level, ctx, boundIns) {
     } catch (err) {
       outs = outSpec.map((o) => defaultFor(o.type));
     }
+    // A physical sequence cannot survive arbitrary geometry edits or merging.
+    const stampInputs = stampSources.filter(v => v?.inkDecay || v?.inkDecayInvalid);
+    if (stampInputs.length && node.type !== "inkdecay") outs = outs.map(v =>
+      v?.paths && !stampInputs.includes(v) ? { ...v, inkDecay: undefined, inkDecayInvalid: true } : v);
     // Generators bound their own work. Combining existing path sets must retain
     // every input: a prefix point cap here erased later pens and Merge branches.
     cache[id] = outs;
@@ -873,6 +883,7 @@ function magnetPlacement(ps, sw, sh, opts) {
 
 /* ---- Jig g-code: pen up, laser on, visit each position, M0 stops ---- */
 function jigGcode(positions, prof, sheetW, sheetH, label) {
+  if (prof.toolMode === "stamp") return { text: "; MUUSIA: Laser jig export is disabled in stamp mode.\n", warnings: ["Laser jig export is disabled in stamp mode"] };
   if (prof.toolMode === "needle") return { text: "; MUUSIA: Laser jig export is disabled in needle mode.\n", warnings: ["Laser jig export is disabled in needle mode"] };
   const f2 = (v) => Math.round(v * 100) / 100;
   const oX = prof.originX || 0, oY = prof.originY || 0;
@@ -904,9 +915,11 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.214"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.215"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
+  if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
+    return "; MUUSIA: Stamp G-code export blocked.\n; Use the original Stamp / Ink Decay operation plan; ordinary path exports cannot preserve physical ink order.\n";
   const needleError = needleExportError(ps, prof);
   if (needleError) return `; MUUSIA: Needle G-code export blocked.\n; ${needleError}\n`;
   const f2 = (v) => Math.round(v * 100) / 100;
@@ -1135,10 +1148,10 @@ function toSVG(ps, ctx) {
         if (p.pts.length < 2) return "";
         const d = "M" + p.pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join("L") + (p.closed ? "Z" : "");
         const width = Number.isFinite(p.strokeWidth) && p.strokeWidth > 0 ? Math.min(10, p.strokeWidth) : null;
-        return { d, width };
+        return { d, width, stamp: p.__stamp };
       })
       .filter(Boolean)
-      .map(({ d, width }) => `    <path d="${d}"${width === null ? "" : ` stroke-width="${width}"`}/>` )
+      .map(({ d, width, stamp }) => stamp ? `    <path d="${d}" fill="${pen.c}" stroke="none" opacity="${stamp.density}"/>` : `    <path d="${d}"${width === null ? "" : ` stroke-width="${width}"`}/>` )
       .join("\n");
     return `  <g id="pen-${L}-${pen.name.toLowerCase()}" fill="none" stroke="${pen.c}" stroke-width="0.3" stroke-linecap="round" stroke-linejoin="round">\n${d}\n  </g>`;
   });
@@ -1146,6 +1159,7 @@ function toSVG(ps, ctx) {
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<svg xmlns="http://www.w3.org/2000/svg" width="${ctx.W}mm" height="${ctx.H}mm" viewBox="0 0 ${ctx.W} ${ctx.H}">`,
     `  <!-- Muusia — ${ps.paths.length} paths, ${ctx.W}x${ctx.H} mm -->`,
+    ...(ps.inkDecay?.calibration?.labels || []).map(l => `  <text x="${f2(l.x)}" y="${f2(l.y)}" font-size="${l.size || 2}" fill="black">${String(l.text).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</text>`),
     ...groups,
     `</svg>`,
   ].join("\n");
@@ -1213,7 +1227,14 @@ function toDXF(ps, ctx) {
 /* ============================================================
    REITTISIMULAATTORI — piirtojarjestyksen animaatio
    ============================================================ */
-function SimView({ ps, W, H, width, height }) {
+function SimView({ ps, W, H, width, height, machine }) {
+  if (ps.inkDecay) return <div style={{ width, maxHeight: height, overflowY: "auto", padding: 8, boxSizing: "border-box" }}>
+    <InkDecayPreview job={ps.inkDecay} machine={machine} ctx={{ W: ps.inkDecay.settings.artworkWidth, H: ps.inkDecay.settings.artworkHeight }} T={T} mono={mono} maxHeight={Math.max(100, height - 190)} />
+  </div>;
+  if (ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return <div style={{ color: T.text, padding: 20 }}>Select the original Stamp / Ink Decay node to simulate its physical operation sequence.</div>;
+  return <PathSimView ps={ps} W={W} H={H} width={width} height={height} />;
+}
+function PathSimView({ ps, W, H, width, height }) {
   const [pos, setPos] = useState(0);          /* mm ajettua matkaa */
   const [play, setPlay] = useState(false);
   const [speed, setSpeed] = useState(60);     /* mm/s */
@@ -1407,6 +1428,11 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
   });
   (ps.paths || []).forEach((p, i) => {
     if (p.pts.length < 2) return;
+    if (p.__stamp) {
+      const stamp = p.__stamp;
+      els.push(<circle key={i} cx={ox + stamp.x * s} cy={oy + stamp.y * s} r={stamp.diameter * s / 2} fill={PENS[p.layer % PENS.length].c} opacity={stamp.density} />);
+      return;
+    }
     const d = "M" + p.pts.map(([x, y]) => `${(ox + x * s).toFixed(1)},${(oy + y * s).toFixed(1)}`).join("L") + (p.closed ? "Z" : "");
     els.push(
       <path key={i} d={d} fill="none" stroke={PENS[p.layer % PENS.length].c}
@@ -1424,6 +1450,9 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
       );
     }
   });
+  for (const [i, label] of (ps.inkDecay?.calibration?.labels || []).entries()) {
+    els.push(<text key={"stamp-label-" + i} x={ox + label.x * s} y={oy + label.y * s} fill="#444" fontSize={(label.size || 2) * s}>{label.text}</text>);
+  }
   /* apuviivat: nodejen overlay-oppaat (vyohyke, pakopiste, suunta) */
   const G = "#E2574A";
   const gEls = [];
@@ -1921,7 +1950,7 @@ export default function App() {
   const megaH = megaOn ? (megaRoll ? rollLen : (megaMode === "Gap" ? megaR * canvasH + (megaR - 1) * megaSeam : megaR * canvasH - (megaR - 1) * megaSeam)) : canvasH;
   const testRect = testCropRect(testCrop, megaW, megaH);
   /* machine templates live in src/machine.js (DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE) */
-  const [machines, setMachines] = useState(() => assignIds([DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_NEEDLE_MACHINE]));
+  const [machines, setMachines] = useState(() => assignIds([DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_NEEDLE_MACHINE, DEFAULT_STAMP_MACHINE]));
   const [helpFor, setHelpFor] = useState(null); /* node id whose help tooltip is open */
   const [setupFor, setSetupFor] = useState(null); /* node id in slider-setup mode */
   const [nodeNicks, setNodeNicks] = useState(() => {
@@ -1955,7 +1984,15 @@ export default function App() {
     i === Math.min(machineIdx, ms.length - 1) ? (typeof fn === "function" ? fn(m) : fn) : m));
   /* export-workflow gate: every G-code route goes through these two; an svg-external profile gets the refusal text */
   const gcodeProf = isGcodeWorkflow(prof);
-  const toGcodeGated = (ps, c) => (gcodeProf ? toGcode(ps, c, prof) : gcodeRefusal(prof));
+  const toGcodeGated = (ps, c) => {
+    if (!gcodeProf) return gcodeRefusal(prof);
+    if (ps.inkDecayInvalid || ((primaryPS.inkDecay || primaryPS.inkDecayInvalid) && !ps.inkDecay)
+      || (ps.paths.some(p => p.__stamp) && !ps.inkDecay))
+      return "; MUUSIA: Stamp G-code export blocked.\n; Select Stamp / Ink Decay last. Cropping, tiling, merging and downstream edits require a new stamp plan.\n";
+    if (ps.inkDecay) return inkDecayGcode(ps, c, prof);
+    if (prof.toolMode === "stamp") return "; MUUSIA: Stamp G-code export blocked.\n; Select the Stamp / Ink Decay node for this machine profile.\n";
+    return toGcode(ps, c, prof);
+  };
   const jigGcodeGated = (positions, pr, w, h, label) => (gcodeProf ? jigGcode(positions, pr, w, h, label) : { text: gcodeRefusal(prof), warnings: ["G-code export is disabled for an External SVG profile"] });
   const setWorkflow = (wf) => setProf((pr) => convertWorkflow(pr, wf));
   const exportMachine = () => {
@@ -2575,6 +2612,12 @@ export default function App() {
   const primaryNode = lvl.nodes.find((n) => n.id === primary);
   const primaryOut = primary != null ? results[primary] : null;
   const primaryPS = primaryOut && primaryOut[0] && primaryOut[0].paths ? primaryOut[0] : EMPTY;
+  const stampExportWasActive = useRef(false);
+  useEffect(() => {
+    const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid);
+    if (active || stampExportWasActive.current) setGcode(null);
+    stampExportWasActive.current = active;
+  }, [primaryPS, prof]);
   const nativeReceipt = primaryPS.receiptText;
   const hasReceiptContent = !!nativeReceipt || primaryPS.paths.length > 0 || (Array.isArray(primaryPS.thermalText) && primaryPS.thermalText.length > 0);
   const importEdit = primaryNode && (primaryNode.type === "svgimport" || primaryNode.type === "pdfimport") && primaryPS.paths.length
@@ -2716,6 +2759,8 @@ export default function App() {
     const { result } = evaluateSurfaceGraph(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, evalLevel);
     const output = result.out[nodeId]?.[0];
     if (!output?.paths) throw new Error("Choose a node whose first output contains drawing paths.");
+    if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
+      throw new Error("Stamp jobs keep their original operation plan. Set placement before Stamp / Ink Decay and export that node directly.");
     return output;
   }, [root, frameIdx, frameCount, prof]);
   const surfaceCurrent = primaryNode && defOuts(primaryNode)[0]?.type === "paths" ? { id: primaryNode.id, path: stack } : null;
@@ -2762,6 +2807,9 @@ export default function App() {
   const testSourcePS = testOut?.[0]?.paths ? testOut[0] : EMPTY;
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
+    if (kind === "gcode" && (testSourcePS.inkDecay || testSourcePS.inkDecayInvalid)) {
+      setTestCropError("Stamp jobs require their complete operation plan. Set the artwork canvas size before generating stamp points."); return;
+    }
     try {
       const cropped = cropTestPiece(testSourcePS, testRect);
       if (!cropped.paths.length) { setTestCropError("No lines in this crop. Move the frame."); return; }
@@ -2784,6 +2832,9 @@ export default function App() {
   const directionOutputs = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
   const downloadDirectionPasses = (pass, sample) => {
     if (!directionOutputs || !gcodeProf || (sample && !testRect.fits)) return;
+    if (prof.toolMode === "stamp" || directionOutputs.some(out => out?.inkDecay || out?.inkDecayInvalid)) {
+      setDirectionPassError("Stamp jobs require the original Stamp / Ink Decay sequence. Direction passes cannot preserve ink order."); return;
+    }
     try {
       const passCtx = sample ? { ...ctx, W: testRect.w, H: testRect.h } : ctx;
       const files = directionPassFiles(directionOutputs, passCtx,
@@ -2851,7 +2902,7 @@ export default function App() {
       ? toSVG(t0, sheetCtx).replace("?>\n", `?>\n<!-- ${note} -->\n`)
       : `; ${note}\n` + toGcodeGated(t0, sheetCtx);
   };
-  const doExport = () => { setGcode(megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
+  const doExport = () => { setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
   const doExportSVG = () => { setGcode(megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
   const doExportDXF = () => { setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
   const doReceiptPrint = async () => {
@@ -3098,7 +3149,7 @@ export default function App() {
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
   const exportAllFrames = (kind) => {
     if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf)) return;
-    const byPen = frameExportOrder === "pens";
+    const byPen = frameExportOrder === "pens" && !primaryPS.inkDecay;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
@@ -3780,7 +3831,7 @@ export default function App() {
                     ...(lvl.bindings || []).filter((b) => b.nodeId === node.id && typeof b.port === "string" && b.port.startsWith("p:")).map((b) => b.port.slice(2))]
                 );
                 return (
-                  <div key={node.id} ref={regCard(node.id)}
+                  <div key={node.id} data-node-id={node.id} ref={regCard(node.id)}
                     onMouseDownCapture={() => raiseNode(node.id)}
                     style={{
                       position: "absolute", left: node.x, top: node.y, width: NODE_W,
@@ -4164,7 +4215,7 @@ export default function App() {
                 {wOut && !wPS.paths.length && (isStyle(wOut[0]) || typeof wOut[0] === "number") ? (
                   <OutPreview out={wOut} W={megaW} H={megaH} width={Math.min(420, fw)} />
                 ) : simOn ? (
-                  <SimView ps={testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(wPS, testRect), preserveDir) : cropTestPiece(wPS, testRect)) : (routeOpt ? routeOptimize(wPS, preserveDir) : wPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH} width={fw} height={fh} />
+                  <SimView machine={prof} ps={wPS.inkDecay ? wPS : testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(wPS, testRect), preserveDir) : cropTestPiece(wPS, testRect)) : (routeOpt ? routeOptimize(wPS, preserveDir) : wPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH} width={fw} height={fh} />
                 ) : (
                   <ZoomBox width={fw} height={fh}>
                     <PathsSVG ps={wPS} W={megaW} H={megaH} width={fw} height={fh} arrows={showArrows} pad={12} bg={previewBg} guides={guides} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} importEdit={watchId === primary ? importEdit : null} />
@@ -4240,6 +4291,9 @@ export default function App() {
             {testCropControls}
             {directionPassControls}
           </div>
+          {primaryNode?.type === "inkdecay" && primaryPS.inkDecay && <InkDecayControls key={primaryNode.id} node={primaryNode} job={primaryPS.inkDecay} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
+            onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
+            onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}
 
           <div style={{ padding: 12, borderBottom: `1px solid ${T.line}` }}>
               <div style={{ padding: "10px 14px 4px", borderTop: `1px solid ${T.line}` }}>
@@ -4337,6 +4391,13 @@ export default function App() {
                   setMachines(ms => [...ms, { ...DEFAULT_NEEDLE_MACHINE, workW: prof.workW || DEFAULT_NEEDLE_MACHINE.workW, workH: prof.workH || DEFAULT_NEEDLE_MACHINE.workH, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, id: nextId(ms) }]);
                   setMachineIdx(machines.length);
                 }}>Add Needle Z profile · max 2 mm</button>
+                <button style={{ ...toolBtn(true), marginTop: 5 }} onClick={() => {
+                  setMachines(ms => [...ms, { ...DEFAULT_STAMP_MACHINE, workW: prof.workW || DEFAULT_STAMP_MACHINE.workW, workH: prof.workH || DEFAULT_STAMP_MACHINE.workH, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, id: nextId(ms) }]);
+                  setMachineIdx(machines.length);
+                }}>Add Stamp Z profile</button>
+                {prof.toolMode === "stamp" && <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
+                  Stamp: home and establish paper/pad Z before running. Stamp / Ink Decay controls contact depths, dwell, travel heights and speeds. Ink station and purge use absolute machine coordinates. G-code contains its own lift/move/contact sequence and leaves the tool lifted; ordinary profile start/end commands are not used.
+                </div>}
                 {prof.toolMode === "needle" && <>
                   <button style={toolBtn(true)} onClick={() => setProf(upgradeNeedleProfile)}>
                     Update this needle profile · max 3 mm / lift 5 mm
@@ -4934,7 +4995,7 @@ export default function App() {
           sheetsCount={(() => { let m = 0; const walk = (g) => { for (const nd of g.nodes) { if (nd.type === "sheets") { const c = new Set(g.edges.filter((ed) => ed.to === nd.id && typeof ed.toPort === "number").map((ed) => ed.toPort)).size; if (c > m) m = c; } if (nd.type === "morphlayers" && nd.params && nd.params.output === "Sheets") { const c2 = Math.round(nd.params.layers) || 0; if (c2 > m) m = c2; } if (nd.type === "group" && nd.data) walk(nd.data); } }; walk(root); return m; })()}
           evalFrame={(f, n) => {
             if (!primaryNode) return EMPTY;
-            const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n };
+            const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
             let level = root, res = evalLevel(root, ctxF, null);
             for (const gid of stack) {
               const g = level.nodes.find((nd) => nd.id === gid);
@@ -5092,7 +5153,7 @@ export default function App() {
           }}>
           <div onClick={(e) => e.stopPropagation()} style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.6)", borderRadius: 6 }}>
             {simOn ? (
-              <SimView ps={testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(primaryPS, testRect), preserveDir) : cropTestPiece(primaryPS, testRect)) : (routeOpt ? routeOptimize(primaryPS, preserveDir) : primaryPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH}
+              <SimView machine={prof} ps={primaryPS.inkDecay ? primaryPS : testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(primaryPS, testRect), preserveDir) : cropTestPiece(primaryPS, testRect)) : (routeOpt ? routeOptimize(primaryPS, preserveDir) : primaryPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH}
                 width={Math.min(previewViewport.w - 100, Math.max(120, previewViewport.h - (testCrop.active ? 380 : 190) - (directionOutputs ? 190 : 0)) * (canvasW / canvasH))}
                 height={Math.min(Math.max(120, previewViewport.h - (testCrop.active ? 380 : 190) - (directionOutputs ? 190 : 0)), (previewViewport.w - 100) * (canvasH / canvasW))} />
             ) : (

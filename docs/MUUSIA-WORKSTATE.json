@@ -1535,5 +1535,19 @@
     "version": "2.214",
     "commit": "acea09641103aa30a0afde7607a3abd3295a2d99",
     "pagesRunId": 45853635877
+  },
+  "lastInkResidue": {
+    "date": "2026-11-30",
+    "version": "2.215",
+    "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+    "branch": "codex/ink-residue-release-20261130",
+    "worktree": "/private/tmp/muusia-ink-residue-release-20261130",
+    "status": "Validated; authorized publication pending exact commit deployment",
+    "published": false,
+    "moduleCount": 372,
+    "registryCount": 374,
+    "outcome": "Stamp phases1–3 plus phase4a Ink Residue and generative purge layouts. Isolated integration onto current public main.",
+    "checks": "docs/ink-residue-release-checks.json",
+    "physicalPrintSent": false
   }
 }

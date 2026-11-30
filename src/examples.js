@@ -910,6 +910,31 @@ const MULTICOLOUR_GRID_EXAMPLES = [
 
 export const EXAMPLES = [
   {
+    name: "Stamp / Ink Decay · Ink Residue",
+    desc: "A stamp drawing and a second artwork made from its exact purge impressions. Select the node, open INK RESIDUE and compare Spiral, Random and Phyllotaxis purge layouts. Purge seed repeats Random and Phyllotaxis. Download the separate residue SVG or operation log; the complete G-code prints both works together. No extra impressions are added for the proof.",
+    canvas: { W: 148, H: 105 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), source: "Tone ramp", spacing: 14, inkX: 190, purgeX: 190, purgeWidth: 96, optimization: "Ink Priority", purgeLayout: "Spiral", purgeSeed: 17 } }], edges: [] }),
+  },
+  {
+    name: "Stamp / Ink Decay · Ink-efficient ramp",
+    desc: "Ink Priority reuses the available ink steps on matching unprinted artwork points. Compare the statistics with Sequential, then try Distance Priority or Balanced and its time weights. Point positions and assigned tones stay fixed; overlap order is preserved. The simulator shows the actual planned ink loads, artwork and purge stamps. Times are nominal estimates; measure machine and contact settings before physical printing.",
+    canvas: { W: 148, H: 105 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), source: "Tone ramp", spacing: 14, inkX: 190, purgeX: 190, purgeWidth: 96, optimization: "Ink Priority" } }], edges: [] }),
+  },
+  {
+    name: "Stamp / Ink Decay · Tone ramp",
+    desc: "A simulated single-colour stamp study. Tone Steps changes shades while every stamp stays 6 mm. Select the node for the curve, physical operation preview and calibration editor. Machine Setup → Stamp Z is required for G-code; measure all station, purge and Z settings on the real machine first.",
+    canvas: { W: 148, H: 105 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), source: "Tone ramp", spacing: 14, inkX: 190, purgeX: 190, purgeWidth: 96 } }], edges: [] }),
+  },
+  {
+    name: "Stamp / Ink Decay · Calibration",
+    desc: "Three numbered series of 20 stamps, with one ink load per series. No ink is reloaded inside a series. Print using measured Stamp Z settings, measure the dots, then paste one repeat per line into Calibration LUT & profiles. SVG includes reference labels; G-code stamps the dots only.",
+    canvas: { W: 210, H: 148 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), mode: "Calibration", calibrationColumns: 10 } }], edges: [] }),
+  },
+
+  {
     name: "Avatar 3D · Run cycle",
     desc: "A running figure with bent elbows, knee recovery and a flight phase. Open ANIMATE to play or scrub the 24-frame loop. Posing Stand / walk / run keeps the cycle phase continuous while Movement blend changes from Standing through Walking to Running. Stride, arm swing, body adjustments, joint offsets, drawing styles, seeds, camera and cuts remain available.",
     canvas: { W: 210, H: 297 },

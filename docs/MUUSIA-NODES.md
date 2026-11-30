@@ -30,6 +30,22 @@ returns no punches when its specified calibration grid cannot fit.
 
 ## Generators (237)
 
+**Stamp / Ink Decay** — physical single-colour stamping from an image or wired
+points, with fixed stamp size and simulated or measured ink depletion. Tone Steps
+selects usable shades; Sequential, Distance Priority, Ink Priority and Balanced
+plan the exact ink loading, artwork and purge operations while preserving tone
+assignments and overlapping-stamp order. The panel shows physical playback,
+nominal print time, travel, tone error and a Sequential comparison. Calibration
+prints numbered repeated series; manual LUTs and measured repeats supply named
+importable/exportable profiles. Ink Residue previews the exact purge impressions
+as a separate work and exports a millimetre SVG and ordered JSON operation log.
+Purge layouts include Sequential grid, Serpentine grid, Spiral, seeded Random and
+Phyllotaxis, with safe footprint spacing and actual fitted capacity. Use Stamp Z,
+set measured ink/purge machine coordinates and Z limits, and export this node
+last. Artwork uses machine origin / Flip Y; ink and purge remain absolute machine
+coordinates. Ink Residue adds no presses and prints as part of the complete job.
+See docs/MUUSIA-INK-DECAY.md and the four Stamp / Ink Decay Help starters.
+
 **Avatar 3D** — adult male and female human figures from the CC0 MakeHuman mesh, with repeatable anatomy seeds and 25 body adjustments. Independent head, torso, arm and leg controls supply natural pose presets, smooth pose transitions, walk cycles and running with a flight phase. **Stand / walk / run** blends between Standing, Walking and Running while preserving the shared step phase; speed, stride and arm swing remain adjustable. **Brush** creates minimal broad-ink centerlines; **Contours**, **Hatching** and **Contours + hatching** make fine-pen drawings, with 0.35 mm width and a separate drawing seed. Front, side, back and manual rotation work with anatomical Bust, Feet and Band slicing. Outputs are **Drawing**, **Silhouette** and the complete posed **Full body mesh**, which connects to Mesh Slice. Help includes Run cycle, Stand, walk, run, Walk cycle, Pose transition and Seated pen study starters.
 
 **GIF to G-code** — animated GIFs become genuine pen-plotter XY paths. Open a GIF

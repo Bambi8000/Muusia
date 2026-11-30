@@ -8435,3 +8435,48 @@ bytes; SHA-256 `256390ad589b23f755ec775c2aa16635f14800125c5b8e59b1c2f5d53ceeb3a2
 matches the tested local build. The public Learn homepage also matches byte
 for byte. Verified absence of the standalone node and all four starters, and
 presence of the unchanged Avatar 3D. Evidence: `docs/remove-bust-checks.json`.
+
+
+### 2.215 — Stamp / Ink Decay and Ink Residue, 2026-11-30
+
+Daniel authorized the Stamp phases 1–3 implementation and the first phase 4
+addition, followed by publication. Integrated only this feature onto current
+public main `c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e`, preserving the historical
+dirty checkout and the current Surface Composer, thermal and Needle changes.
+Release checkout: `/private/tmp/muusia-ink-residue-release-20261130`, branch
+`codex/ink-residue-release-20261130`.
+
+The new Stamp / Ink Decay generator plans fixed-diameter, single-colour artwork
+from an image, point paths or a tone ramp. It includes simulated/measured ink
+curves, calibration sheets and profiles, four deterministic toolpath modes,
+physical operation preview and print statistics. Stamp Z exports validated,
+ordered bed-Z operations; ink and purge coordinates remain absolute machine
+positions while artwork follows origin/Flip Y. Downstream graph transforms,
+Surface/Stack combinations and incompatible export modes refuse physical jobs
+whose operation order could otherwise be lost. Existing pen and Needle profiles
+retain their current behavior.
+
+Phase 4a adds Ink Residue: the exact planned purge impressions form a second
+artwork, with independent mm SVG and JSON operation log, sequence reveal and
+optional order overlay. Purge layouts are Sequential grid, Serpentine grid,
+Spiral, seeded Random and Phyllotaxis; capacity follows the actual safe packing.
+The residue adds no impressions to the physical job. Help contains four new
+starters; start with **Stamp / Ink Decay · Ink Residue**. Further stamp materials
+and other conceptual phase 4 work remain future work. See `MUUSIA-INK-DECAY.md`.
+
+Validation: all nine focused Stamp suites, 62 machine-profile checks, all 261
+registered Help graphs, lint (no errors; existing project warnings), catalog and
+recency, production app + Learn build and 37,914 Learn checks pass. Genuine
+Chrome UI recaptures cover 58 static SVG exports, 30 animation batches (518
+frames), one two-pen Stack ZIP and seven software-only G-code exports. Complete
+files/members match their references, with only previously recorded Region
+floating-point tolerance; three A3 captures use their documented 330×450 work
+area. Source provenance was refreshed only after these captures passed.
+Historical screenshots and reference G-code files/dates were preserved.
+
+Native UI checks cover all five residue layouts, real SVG/JSON downloads,
+seed 17 → 18 → 17 repeatability, ten-impression reveal with order overlay,
+a complete 120-operation Stamp G-code file and saved-project reload.
+No machine file was executed and no physical print was sent. Evidence:
+`docs/ink-residue-release-checks.json`. Publication verification follows the
+exact implementation commit and public app checksum after the authorized push.

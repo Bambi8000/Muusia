@@ -1,4 +1,5 @@
 {
+ "inkdecay": ["dots", "image", "machine", "grid", "texture"],
  "avatar3d": [
   "3d",
   "animation",

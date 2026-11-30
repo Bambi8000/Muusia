@@ -54,6 +54,14 @@ export const DEFAULT_MACHINE_C = {
   endG: "GENTLE_OFF ; restore printer.cfg motion limits\nG0 X0 Y0 F3000",
 };
 
+// Stamping uses the node's explicit, validated bed-Z sequence.
+export const DEFAULT_STAMP_MACHINE = {
+  ...DEFAULT_MACHINE, name: "E — Stamp Z", toolMode: "stamp", zMode: "bed",
+  rotOn: false, dipOn: false, maintOn: false, tgPen: false, canvasCheckOn: false,
+  penDown: 0, penUp: 3, zHopOn: false, zFeed: 120, feedTravel: 1800,
+  startG: "G21\nG90", endG: "M400",
+};
+
 export const NEEDLE_MAX_DEPTH = 3;
 export const DEFAULT_NEEDLE_MACHINE = {
   ...DEFAULT_MACHINE,
@@ -225,6 +233,7 @@ export function writeMachineFile(prof) {
   const out = { app: "muusia-machine", v: MACHINE_FILE_VERSION, prof: rest };
   if (workflowOf(prof) === "svg-external") out.minApp = MACHINE_MIN_APP;
   if (prof?.toolMode === "needle") out.minApp = prof.needleMaxDepth != null || prof.penUp === 5 ? "2.177" : "2.133";
+  if (prof?.toolMode === "stamp") out.minApp = "2.215";
   return JSON.stringify(out, null, 1);
 }
 
