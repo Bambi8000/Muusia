@@ -8601,3 +8601,12 @@ full app + Learn build and 37924 Learn checks pass. Counts: 373 modules / 375 no
 Implementation UI/export and compatibility evidence remains in
 `docs/drawingbot-algorithms-checks.json`; release/deployment evidence is
 `docs/drawingbot-algorithms-release-checks.json`. No hardware operation.
+
+Publication verified: `93bf309166212d7f7efa045858de0c215ca5c225`, exact Pages run
+[46634585499](https://github.com/Bambi8000/Muusia/actions/runs/46634585499).
+Public Muusia 2.217, Learn homepage, Image guide and downloadable Image patch
+match the tested build byte for byte. All six new public Help starters match
+implementation path/point counts; live Guilloche SVG and versioned G-code are
+complete with 24 strokes, no bounds warnings or browser errors.
+App SHA-256 `1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb`
+(6740582 bytes). Evidence: `docs/drawingbot-algorithms-release-checks.json`.

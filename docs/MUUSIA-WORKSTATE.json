@@ -2,25 +2,28 @@
   "schemaVersion": 1,
   "active": [],
   "lastPublished": {
-    "version": "2.216",
-    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
-    "pagesRunId": 46625055478,
+    "version": "2.217",
+    "commit": "93bf309166212d7f7efa045858de0c215ca5c225",
+    "pagesRunId": 46634585499,
     "date": "2026-12-01",
     "url": "https://bambi8000.github.io/Muusia/",
     "matchesTestedBuild": true,
-    "publicAppSha256": "d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483",
-    "checks": "docs/guilloche-banknote-release-checks.json"
+    "publicAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+    "checks": "docs/drawingbot-algorithms-release-checks.json"
   },
   "lastIntegration": {
-    "version": "2.216",
+    "version": "2.217",
+    "commit": "93bf309166212d7f7efa045858de0c215ca5c225",
+    "pagesRunId": 46634585499,
     "date": "2026-12-01",
-    "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
-    "branch": "codex/guilloche-banknote",
-    "worktree": "/private/tmp/muusia-guilloche-banknote",
-    "published": true,
-    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
-    "pagesRunId": 46625055478,
-    "checks": "docs/guilloche-banknote-release-checks.json"
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+    "checks": "docs/drawingbot-algorithms-release-checks.json",
+    "baseCommit": "1f50c3243ed693d0b3b48e54524e36f94789d255",
+    "branch": "codex/drawingbot-algorithms",
+    "worktree": "/private/tmp/muusia-drawingbot-algorithms",
+    "published": true
   },
   "lastArtifact": {
     "id": "multicolour-cell-warp-patches",
@@ -1568,12 +1571,14 @@
     "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
     "branch": "codex/drawingbot-algorithms",
     "worktree": "/private/tmp/muusia-drawingbot-algorithms",
-    "published": false,
-    "status": "complete_local",
+    "published": true,
+    "status": "published_2.217",
     "outcome": "Image Centerline, Stipple Density dots, Continuous Fill Fermat spiral, adaptive Guilloche / Import SVG, plus Kaik-inspired Emblem Composer and six Help starters.",
     "checks": "docs/drawingbot-algorithms-checks.json",
     "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot (after final commit)",
-    "nextStep": "User may review the local result and authorize a separate release."
+    "nextStep": "None; public release verified.",
+    "version": "2.217",
+    "releaseCommit": "93bf309166212d7f7efa045858de0c215ca5c225"
   },
   "lastKaikToolsReview": {
     "date": "2026-12-01",
@@ -1582,7 +1587,9 @@
     "priorReferenceFound": false,
     "implementation": "Emblem Composer",
     "review": "docs/kaik-tools-review.json",
-    "published": false
+    "published": true,
+    "version": "2.217",
+    "releaseCommit": "93bf309166212d7f7efa045858de0c215ca5c225"
   },
   "lastDrawingbotAlgorithmsRelease": {
     "date": "2026-12-01",
@@ -1590,8 +1597,14 @@
     "implementationCommit": "1f50c3243ed693d0b3b48e54524e36f94789d255",
     "branch": "codex/drawingbot-algorithms",
     "worktree": "/private/tmp/muusia-drawingbot-algorithms",
-    "status": "validated_awaiting_deployment",
-    "published": false,
-    "checks": "docs/drawingbot-algorithms-release-checks.json"
+    "status": "verified_public",
+    "published": true,
+    "checks": "docs/drawingbot-algorithms-release-checks.json",
+    "commit": "93bf309166212d7f7efa045858de0c215ca5c225",
+    "pagesRunId": 46634585499,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+    "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot (after final metadata commit)"
   }
 }

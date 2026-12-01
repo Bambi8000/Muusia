@@ -86,7 +86,88 @@
   "testedAppBytes": 6740582,
   "testedLearnSha256": "92b013a67e5b565dc8ed89a93dcac60c6800517cb0c4039d12dd27d0d7dde0f6",
   "deployment": {
-    "status": "awaiting_push"
+    "status": "verified_public",
+    "releaseCommit": "93bf309166212d7f7efa045858de0c215ca5c225",
+    "pagesRunId": 46634585499,
+    "verifiedAtUTC": "2026-12-01T11:16:51.363434+00:00",
+    "files": [
+      {
+        "url": "https://bambi8000.github.io/Muusia/",
+        "bytes": 6740582,
+        "sha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+        "status": 200,
+        "matchesTestedBuild": true
+      },
+      {
+        "url": "https://bambi8000.github.io/Muusia/learn/index.html",
+        "bytes": 15538,
+        "sha256": "92b013a67e5b565dc8ed89a93dcac60c6800517cb0c4039d12dd27d0d7dde0f6",
+        "status": 200,
+        "matchesTestedBuild": true
+      },
+      {
+        "url": "https://bambi8000.github.io/Muusia/learn/nodes/image/index.html",
+        "bytes": 27783,
+        "sha256": "45ea4ae1a8bee286959e5c5d0bf4c9642eaa1e3f2ce99b2a54e2ab8dda40ee5f",
+        "status": 200,
+        "matchesTestedBuild": true
+      },
+      {
+        "url": "https://bambi8000.github.io/Muusia/learn/examples/image.muusia.json",
+        "bytes": 937722,
+        "sha256": "e99f381fb998b64e7cd45f551c9c9c6207c45063c28486e02a9ec5cb36328f17",
+        "status": 200,
+        "matchesTestedBuild": true
+      }
+    ]
   },
-  "physicalPlotSent": false
+  "physicalPlotSent": false,
+  "publicBrowser": {
+    "version": "2.217",
+    "examples": [
+      {
+        "name": "Emblem Composer \u00b7 Three stars",
+        "paths": 6,
+        "points": 166
+      },
+      {
+        "name": "Emblem Composer \u00b7 Letter monogram",
+        "paths": 14,
+        "points": 5225
+      },
+      {
+        "name": "Image \u00b7 Centerline sketch",
+        "paths": 21,
+        "points": 2424
+      },
+      {
+        "name": "Stipple \u00b7 Density study",
+        "paths": 1600,
+        "points": 25600
+      },
+      {
+        "name": "Continuous Fill \u00b7 Fermat letter",
+        "paths": 2,
+        "points": 10822
+      },
+      {
+        "name": "Guilloch\u00e9 \u00b7 Adaptive curves",
+        "paths": 24,
+        "points": 19098
+      }
+    ],
+    "matchesImplementation": true,
+    "guillocheSvg": {
+      "complete": true,
+      "paths": 24,
+      "characters": 238109
+    },
+    "guillocheGcode": {
+      "version": "2.217",
+      "penLowers": 24,
+      "characters": 451269,
+      "warnings": false
+    },
+    "consoleErrors": 0
+  }
 }
