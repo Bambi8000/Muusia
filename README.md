@@ -1,4 +1,8 @@
-# MUUSIA v2.216
+# MUUSIA v2.217
+
+Version 2.217 adds **Emblem Composer**, Image **Centerline**, Stipple **Density dots**,
+Continuous Fill **Fermat spiral**, and adaptive curve sampling for Guilloché and
+new SVG imports. Six ready-wired starters are available in Help.
 
 Version 2.214 removes the standalone Bust generator, its four Help examples,
 and the associated preview tools and feature documentation.

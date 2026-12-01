@@ -1583,5 +1583,15 @@
     "implementation": "Emblem Composer",
     "review": "docs/kaik-tools-review.json",
     "published": false
+  },
+  "lastDrawingbotAlgorithmsRelease": {
+    "date": "2026-12-01",
+    "version": "2.217",
+    "implementationCommit": "1f50c3243ed693d0b3b48e54524e36f94789d255",
+    "branch": "codex/drawingbot-algorithms",
+    "worktree": "/private/tmp/muusia-drawingbot-algorithms",
+    "status": "validated_awaiting_deployment",
+    "published": false,
+    "checks": "docs/drawingbot-algorithms-release-checks.json"
   }
 }

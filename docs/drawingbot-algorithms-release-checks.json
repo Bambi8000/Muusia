@@ -1,0 +1,92 @@
+{
+  "version": "2.217",
+  "date": "2026-12-01",
+  "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
+  "implementationCommit": "1f50c3243ed693d0b3b48e54524e36f94789d255",
+  "implementationEvidence": "docs/drawingbot-algorithms-checks.json",
+  "kaikReview": "docs/kaik-tools-review.json",
+  "releaseScope": "Version constant and release documentation only; implementation geometry and six Help starters unchanged.",
+  "validation": {
+    "focusedChecks": [
+      {
+        "check": "validate-drawingbot-algorithms",
+        "exitCode": 0,
+        "result": "OK SVG path parser supports curves, relative commands, reflection and arcs after transforms\nDrawingbot algorithms: 18 groups passed\n(node:43989) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-kaik-emblem",
+        "exitCode": 0,
+        "result": "Emblem Composer: 43 checks passed\n(node:44003) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-guilloche-banknote",
+        "exitCode": 0,
+        "result": "Guilloche banknote geometry: 150 checks passed\n(node:44013) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-guilloche",
+        "exitCode": 0,
+        "result": "OK   overlay survives broken binding\nOK   garbage params fall back to safe defaults\nOK   30-config fuzz: finite, on-sheet, within budget\nALL OK"
+      },
+      {
+        "check": "validate-stipple",
+        "exitCode": 0,
+        "result": "\nALL 24 CHECKS PASSED\n(node:44020) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-svgimport",
+        "exitCode": 0,
+        "result": "OK   Style pin (Dashed) applied: 205 dashes\nOK   compute never mutates node.data.svg\n\nALL OK"
+      },
+      {
+        "check": "validate-image-art",
+        "exitCode": 0,
+        "result": "Image art: 2339 checks passed, original five render modes byte-identical.\n(node:44022) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-image-input",
+        "exitCode": 0,
+        "result": "Image Drawing input: 114 checks passed; Tracks \u2192 blocks 74 ms including dense stress raster.\n(node:44024) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "check": "validate-image-merge",
+        "exitCode": 0,
+        "result": "PASS B4: image param minlen present\nPASS B5: no image -> empty from both\n\nALL ORACLES PASS"
+      },
+      {
+        "check": "validate-examples",
+        "exitCode": 0,
+        "result": "OK    BG Fill \u00b7 Rosette field\nOK    BG Fill \u00b7 Fan underprint\n\nAll 267 examples OK"
+      }
+    ],
+    "orderedGate": [
+      {
+        "check": "catalog",
+        "exitCode": 0,
+        "result": "ok   catalog matches a fresh regeneration (not stale)\nok   every catalog key maps to a real node (375)\nok   tags well-formed\nok   every node has search text\nok   node recency matches all current definitions"
+      },
+      {
+        "check": "build",
+        "exitCode": 0,
+        "result": "\n(node:44146) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)\nGenerated 139 reproducible assets; 20 nodes and 7 tutorials. Travel Sort: 3772.5 \u2192 195.9 mm.\n(node:44160) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)\nBuilt Muusia Learn: 90 pages, 3 animation studies, 7 foundation tutorials + 12 Craft + 10 Shapes + 2 Region Hatch + 5 Pattern + 14 Weave / Structure + 4 Design Minis + 1 Multicolour Grid tutorials, 20 node guides \u2192 dist/learn"
+      },
+      {
+        "check": "learn",
+        "exitCode": 0,
+        "result": "Expansion exports passed: 14 actual SVGs, 38 actual frames, 6 complete G-codes, ZIP and image intake.\nPlotterFiles expansion tutorials passed: fourteen complete patches, fourteen actual SVGs and built-in UI / intake evidence.\nPlotterFiles tutorials passed: 5 English lessons, 7 patches, 6 actual SVG exports, 5 complete G-code exports, 6 actual UI captures, saved point edits and 12 coordinate-checked growth frames.\nRegion tutorials passed: 2 English lessons, 3 replayable patches, 4 actual UI captures, 6 coordinate-checked SVGs, both complete G-code exports and actual image intake/save.\nShapes tutorials passed: 10 English lessons, 18 valid graphs, 20 actual PNG captures, 10 actual SVGs, 96 actual animation frames and all ten complete G-code exports with pen-up travel.\nCraft tutorials passed: 12 bilingual lessons, 22 valid graphs, 24 genuine PNG captures, 12 actual SVGs and all 120 actual animation frames.\nMuusia Learn validated: 37924 checks; 90 reachable English pages, 7 tutorials with real graph screenshots, 20 illustrated node guides, 30 valid PNG captures, 28 working patch downloads, and 2 verified reference SVG export(s). Links resolve both at / and /plotter-patcher/."
+      }
+    ],
+    "learnChecks": 37924,
+    "helpGraphs": 267,
+    "moduleCount": 373,
+    "registryCount": 375,
+    "nativeBrowser": "Six native SVG/G-code exports and SVG intake/save/reload verified in implementation; only APP_VERSION changes in application code for release."
+  },
+  "testedAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+  "testedAppBytes": 6740582,
+  "testedLearnSha256": "92b013a67e5b565dc8ed89a93dcac60c6800517cb0c4039d12dd27d0d7dde0f6",
+  "deployment": {
+    "status": "awaiting_push"
+  },
+  "physicalPlotSent": false
+}

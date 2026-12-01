@@ -8588,3 +8588,16 @@ Evidence: `docs/drawingbot-algorithms-checks.json` and
 `docs/kaik-tools-review.json`. Native artifacts are under
 `output/drawingbot-algorithms/` (not committed). The older dirty primary checkout
 is preserved; continue from this isolated checkout for any requested release.
+
+
+### 2.217 — Drawing algorithms and Emblem Composer release, 2026-12-01
+
+Daniel authorized publication of implementation `1f50c32`. The release changes
+APP_VERSION/README to 2.217 and retains all tested geometry and six Help starters.
+Image Centerline, Stipple Density dots, Continuous Fill Fermat spiral, adaptive
+Guilloche / Import SVG curves and Kaik-inspired Emblem Composer ship together.
+All ten focused validator commands pass; all 267 Help graphs and ordered catalog,
+full app + Learn build and 37924 Learn checks pass. Counts: 373 modules / 375 nodes.
+Implementation UI/export and compatibility evidence remains in
+`docs/drawingbot-algorithms-checks.json`; release/deployment evidence is
+`docs/drawingbot-algorithms-release-checks.json`. No hardware operation.
