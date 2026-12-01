@@ -8533,3 +8533,10 @@ existing 150 banknote geometry checks, Guilloché and BG Fill validators,
 28 shared regression checks and full catalog/build/Learn gate are repeated
 for this release. Exact deployment and byte verification are recorded in
 `docs/guilloche-banknote-release-checks.json` after the authorized push.
+
+
+Publication verified: `2066fde10fa91e7cb366ebf1bebf6275a6e11686`, exact Pages run
+[46625055478](https://github.com/Bambi8000/Muusia/actions/runs/46625055478).
+Public Muusia 2.216 and Learn homepage match the tested build byte for byte.
+App SHA-256 `d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483`
+(6710758 bytes). Evidence: `docs/guilloche-banknote-release-checks.json`.

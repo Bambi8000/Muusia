@@ -2,32 +2,25 @@
   "schemaVersion": 1,
   "active": [],
   "lastPublished": {
-    "version": "2.215",
-    "commit": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
-    "pagesRunId": 46390683097,
-    "publicAppSha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
-    "matchesTestedBuild": true,
-    "date": "2026-11-30",
+    "version": "2.216",
+    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
+    "pagesRunId": 46625055478,
+    "date": "2026-12-01",
     "url": "https://bambi8000.github.io/Muusia/",
-    "status": "Verified public Muusia 2.215: Stamp phases 1–3 and phase 4a Ink Residue/generative purge layouts; public app and Learn homepage match the tested build exactly.",
-    "checks": "docs/ink-residue-release-checks.json"
+    "matchesTestedBuild": true,
+    "publicAppSha256": "d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483",
+    "checks": "docs/guilloche-banknote-release-checks.json"
   },
   "lastIntegration": {
-    "version": "2.215",
-    "date": "2026-11-30",
-    "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
-    "branch": "codex/ink-residue-release-20261130",
-    "worktree": "/private/tmp/muusia-ink-residue-release-20261130",
+    "version": "2.216",
+    "date": "2026-12-01",
+    "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
+    "branch": "codex/guilloche-banknote",
+    "worktree": "/private/tmp/muusia-guilloche-banknote",
     "published": true,
-    "status": "Muusia 2.215 published and verified",
-    "moduleCount": 372,
-    "registryCount": 374,
-    "validation": "Nine focused Stamp suites, 62 machine checks, 261 Help graphs, catalog, build, 37914 Learn checks; 89 actual SVG export groups / 518 animation frames and 7 G-codes verified; 5 native residue layouts and saved reload.",
-    "implementationCommit": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
-    "commit": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
-    "pagesRunId": 46390683097,
-    "checks": "docs/ink-residue-release-checks.json",
-    "note": "Historical dirty main checkout preserved; use this release checkout/current remote main for continued app integration."
+    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
+    "pagesRunId": 46625055478,
+    "checks": "docs/guilloche-banknote-release-checks.json"
   },
   "lastArtifact": {
     "id": "multicolour-cell-warp-patches",
@@ -1559,12 +1552,15 @@
     "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
     "branch": "codex/guilloche-banknote",
     "worktree": "/private/tmp/muusia-guilloche-banknote",
-    "published": false,
-    "status": "Release gate passed; authorized deployment pending",
+    "published": true,
+    "status": "Verified public Muusia 2.216; exact tested app and Learn bytes",
     "checks": "150 geometric regression checks; existing Guilloche and BG Fill validators; 28 shared regressions; 261 Help examples; focused lint with one existing catch warning; ordered catalog/build/37914 Learn gate; browser visual comparison, three starters and SVG/Gcode generation",
     "comparison": "output/guilloche-banknote/comparison.svg",
     "snapshot": "/private/tmp/muusia-guilloche-banknote-snapshot (after implementation commit)",
     "version": "2.216",
-    "checksFile": "docs/guilloche-banknote-release-checks.json"
+    "checksFile": "docs/guilloche-banknote-release-checks.json",
+    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
+    "pagesRunId": 46625055478,
+    "publicAppSha256": "d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483"
   }
 }
