@@ -125,11 +125,12 @@ for (const m of MODES) {
   // Jitter stays inside the analytic band.
   const p = { ...defaults(), jitter: 1, mode: "Rings", amplitude: 0.3, growth: 0, radius: 80 };
   const out = run(p);
+  const fittedR = def._layout(p, baseCtx).R;
   const cx = 148.5, cy = 105;
   let within = true;
   for (const pa of out.paths) for (const [x, y] of pa.pts) {
     const r = Math.hypot(x - cx, y - cy);
-    if (r < 80 * (1 - 0.3) - 80 * 0.3 * 0.5 - 0.01 || r > 80 * (1 + 0.3) + 80 * 0.3 * 0.5 + 0.01) within = false;
+    if (r < fittedR * (1 - 0.3) - fittedR * 0.3 * 0.5 - 0.01 || r > fittedR * (1 + 0.3) + fittedR * 0.3 * 0.5 + 0.01) within = false;
   }
   ok(within, "Jitter 1 stays within analytic radial band");
 }

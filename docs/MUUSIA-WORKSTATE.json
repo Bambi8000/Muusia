@@ -1553,5 +1553,16 @@
     "pagesRunId": 46390683097,
     "publicAppSha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
     "snapshot": "/private/tmp/muusia-ink-residue-snapshot-20261130 (refreshed after final metadata commit; local only)"
+  },
+  "lastGuillocheBanknote": {
+    "date": "2026-12-01",
+    "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
+    "branch": "codex/guilloche-banknote",
+    "worktree": "/private/tmp/muusia-guilloche-banknote",
+    "published": false,
+    "status": "Implemented and validated locally; no version bump or deployment",
+    "checks": "150 geometric regression checks; existing Guilloche and BG Fill validators; 28 shared regressions; 261 Help examples; focused lint with one existing catch warning; ordered catalog/build/37914 Learn gate; browser visual comparison, three starters and SVG/Gcode generation",
+    "comparison": "output/guilloche-banknote/comparison.svg",
+    "snapshot": "/private/tmp/muusia-guilloche-banknote-snapshot (after implementation commit)"
   }
 }

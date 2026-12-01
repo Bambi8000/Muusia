@@ -621,9 +621,9 @@ export const NODE_RECENCY = {
     "sha256": "45b7325cb5ce909841c35f72d64f1517f0b2d5299b9a582dc023db867c4dc3c6"
   },
   "guilloche": {
-    "date": "2026-11-23",
-    "order": 165,
-    "sha256": "164b7b9e19a286878be5f095b879e32ea35a3d80215684154fa8adbe796cfeb5"
+    "date": "2026-12-01",
+    "order": 169,
+    "sha256": "b9467255b1ea08108caf3da52c2a1ebe5e6e1b4f41da15f956a4c4b61c6dbb08"
   },
   "gull_tracks": {
     "date": "2026-08-13",

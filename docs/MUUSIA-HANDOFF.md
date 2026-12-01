@@ -8491,3 +8491,34 @@ byte. Live Chrome verified the new Help starter and both Spiral/Phyllotaxis
 65-impression residue previews with SVG download enabled and no browser errors.
 Local source snapshot: `/private/tmp/muusia-ink-residue-snapshot-20261130`,
 refreshed after the final metadata commit; no external assistant upload.
+
+
+### Unreleased — Guilloché banknote curves, 2026-12-01
+
+Daniel requested review and correction of Guilloché to produce banknote-style
+curves. Based on public main `cef7e35` (2.215), in separate checkout
+`/private/tmp/muusia-guilloche-banknote`, branch `codex/guilloche-banknote`.
+No publication requested for this change; APP_VERSION remains 2.215.
+
+Fixed the shared family: former two-sample waves aliased into spikes; waves
+now use 24 samples before the consumer's budget. Rosette/Weave combine radial
+and transverse harmonics into looping linework, phases progress coherently
+across copies, jitter samples a periodic circle so closed curves have no seam
+jump, and Fan displacement is normal to its supporting chord (previously
+parallel, making straight lines). BG Fill consumes the same improved family.
+Standalone generation caps sampling before allocation to bound large inputs.
+Defaults now favour precise engraving: 24 waves, 32 copies, amplitude .22,
+Growth .002 and Jitter 0. Three existing Guilloché starters were retuned.
+Extreme wave/copy settings still trade smoothness against the point budget.
+
+Validation: 150 new banknote geometry checks (transverse Fan deviation, polar
+travel reversal in loops, closed seams with jitter, determinism and accent
+geometry invariance), existing Guilloché/BG Fill validators, 28 shared clipping
+regressions, all 261 Help graphs, catalog/recency, production app + Learn build
+and 37,914 Learn checks pass. The old radial jitter assertion now uses the
+actual fitted radius rather than the requested radius. Focused lint retains
+one existing unused catch warning. Browser inspected before/after geometry,
+all three updated Help starters, SVG preview generation (UI text is truncated
+at 200k characters), and Seal rings G-code generation without bounds refusal.
+No physical plot. Comparison: `output/guilloche-banknote/comparison.svg`.
+Historical dirty checkout preserved; continue from this isolated checkout.

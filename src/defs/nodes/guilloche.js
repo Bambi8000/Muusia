@@ -1,33 +1,24 @@
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
-import { guillocheFamily } from "../guilloche-family.js";
+import { guillocheFamily, guillocheSamples } from "../guilloche-family.js";
 import { clipPolylineToRect } from "../clip-rectangle.js";
 
 export default {
-  /* Guilloché — banknote fine-line patterns, one node, five styles. Rosette
-   * stacks rotated copies of a wavy ring; Rings serra concentric circles; Fan
-   * lays seeded chords in a rotated fan; Weave interleaves two out-of-phase
-   * rosette families into a moiré lattice; Spiral winds one shrinking coil.
-   * Every copy gets its own seeded phase, rotation nudge and radial wobble, so
-   * the sheets look hand-cut rather than machined. The pattern centres on the
-   * sheet inside Margin, clips to the paper edge like real security printing,
-   * honours the point budget by thinning samples instead of cutting the sheet,
-   * and can draw part of the family in a second Accent pen. */
   key: "guilloche",
   name: "Guilloché",
   cat: "gen",
   group: "geometric",
-  desc: "Banknote fine-line patterns in five selectable styles: Rosette (rotated wavy-ring stack), Rings (concentric serrations), Fan (seeded chord fan), Weave (two out-of-phase moiré families) and Spiral (one long coil). Waves set the lobe count, Copies the family size, Amplitude the wave depth, Growth the radial step between copies, Jitter the seeded hand-cut wobble, Angle the whole-pattern rotation, and an optional Accent share draws part of the family in a second pen. The family centres on the sheet, clips to the paper edge, and thins its sampling under the point budget so every run stays complete. Chain into Brush or Warp downstream; compare with the single-curve Spirograph node.",
+  desc: "Engine-turned banknote linework: Rosette makes overlapping loops, Rings makes nested waved contours, Fan makes transverse wavy ribbons, Weave interlaces two mirrored loop families, and Spiral draws one rippled coil. Waves sets the frequency, Copies the line family, Amplitude its depth and Growth the radial spacing. Start with Jitter 0 for precise engraving; add a little for seeded organic variation. Angle rotates the whole plate. Accent assigns complete curves to another pen. Oversized curves clip to the paper; extreme settings reduce sampling to keep the full family within the point budget.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "mode", label: "Mode", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette" },
-    { key: "radius", label: "Radius mm", type: "slider", min: 20, max: 800, step: 5, def: 240 },
-    { key: "waves", label: "Waves", type: "slider", min: 8, max: 360, step: 1, def: 96 },
-    { key: "copies", label: "Copies", type: "slider", min: 2, max: 96, step: 1, def: 24 },
-    { key: "amplitude", label: "Amplitude", type: "slider", min: 0.02, max: 0.6, step: 0.01, def: 0.18 },
-    { key: "growth", label: "Growth", type: "slider", min: 0, max: 0.06, step: 0.002, def: 0.012, showIf: (p) => p.mode !== "Fan" && p.mode !== "Spiral" },
-    { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.15 },
+    { key: "radius", label: "Radius mm", type: "slider", min: 20, max: 800, step: 5, def: 80 },
+    { key: "waves", label: "Waves", type: "slider", min: 8, max: 360, step: 1, def: 24 },
+    { key: "copies", label: "Copies", type: "slider", min: 2, max: 96, step: 1, def: 32 },
+    { key: "amplitude", label: "Amplitude", type: "slider", min: 0.02, max: 0.6, step: 0.01, def: 0.22 },
+    { key: "growth", label: "Growth", type: "slider", min: 0, max: 0.06, step: 0.002, def: 0.002, showIf: (p) => p.mode !== "Fan" && p.mode !== "Spiral" },
+    { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
     { key: "angle", label: "Angle °", type: "slider", min: -180, max: 180, step: 5, def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "accent", label: "Accent %", type: "slider", min: 0, max: 100, step: 1, def: 0 },
@@ -44,7 +35,7 @@ export default {
     // wobble) so the base family sits on-sheet; Growth can still carry outer
     // copies past the edge, which then clips like real security printing.
     const e = num(p.amplitude, 0.18, 0, 2);
-    const j = num(p.jitter, 0.15, 0, 5);
+    const j = num(p.jitter, 0, 0, 5);
     const fit = (Math.min(W, H) / 2 - m - 1) / (1 + e * (1 + 0.5 * j));
     const R = Math.min(num(p.radius, 240, 1, 1e6), fit);
     if (!(R > 1)) return null;
@@ -78,7 +69,7 @@ export default {
     const N = Math.round(num(p.copies, 24, 1, 4000));
     const e = num(p.amplitude, 0.18, 0, 2);
     const g = num(p.growth, 0.012, 0, 1);
-    const jit = num(p.jitter, 0.15, 0, 5);
+    const jit = num(p.jitter, 0, 0, 5);
     const rot = num(p.angle, 0, -3600, 3600) * Math.PI / 180;
     const accentF = num(p.accent, 0, 0, 100) / 100;
     const layer = Math.max(0, Math.min(11, Math.round(num(p.layer, 0, 0, 11))));
@@ -87,7 +78,7 @@ export default {
     const paths = [];
     // Complete unclipped family from the shared banknote mathematics, then the
     // node's own sheet clipping, pen mapping and budget policy on top.
-    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF });
+    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
     for (const f of fam) {
       for (const part of clipPolylineToRect(f.pts, f.closed, 0, 0, W, H)) {
         paths.push({ ...part, layer: f.slot === 1 ? layer2 : layer });

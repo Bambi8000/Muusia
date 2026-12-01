@@ -11,18 +11,17 @@ import { mulberry32, noise2 } from "./helpers.js";
 
 const TAU = Math.PI * 2;
 
-/* Samples per curve, by style. The wavy styles scale with the lobe count so a
-   full ripple is always resolved; the fan is a straight-ish chord so far fewer
-   samples suffice; the spiral multiplies by its turn count. */
+/* Resolve each wave with 24 samples instead of the former two-point zigzag.
+   Consumers can request a lower sample count when sharing a whole-sheet budget. */
 export function guillocheSamples(mode, waves, copies) {
   const k = Math.max(1, Math.round(waves));
   const N = Math.max(1, Math.round(copies));
-  if (mode === "Fan") return Math.min(161, Math.max(16, Math.round(2 * Math.sqrt(2 * k) + 1)));
+  if (mode === "Fan") return Math.min(12000, Math.max(96, 24 * k));
   if (mode === "Spiral") {
     const turns = Math.max(2, Math.min(60, Math.round(N * 0.5)));
-    return Math.min(60000, Math.max(128, Math.round(k * turns * 2)));
+    return Math.min(100000, Math.max(256, k * turns * 24));
   }
-  return Math.min(720, Math.max(64, Math.round(2 * k)));
+  return Math.min(12000, Math.max(128, 24 * k));
 }
 
 /* Curves per motif, before any budget thinning. Every style except the single
@@ -65,8 +64,10 @@ export function guillocheFamily(o) {
     const rng = mulberry32((seed ^ Math.imul(i + 1, 0x9e3779b9) | 0) >>> 0);
     copyMeta.push({ phi: rng() * TAU, delta: (rng() * 2 - 1) * jit * (Math.PI / N) * 0.5, pick: rng() });
   }
+  const phase = mulberry32((seed ^ 0x7f4a7c15) >>> 0)() * TAU;
+  const phaseOf = i => phase + TAU * i / N + jit * .15 * Math.sin(copyMeta[i].phi);
   const slotOf = (i) => (accentF > 0 && copyMeta[i].pick < accentF ? 1 : 0);
-  const wob = (theta, i) => jit * e * R * 0.5 * (noise2(theta * 1.7 + i * 6.17, i * 2.31, seed) * 2 - 1);
+  const wob = (theta, i) => jit * e * R * 0.5 * (noise2(Math.cos(theta) * 1.7 + i * 6.17, Math.sin(theta) * 1.7 + i * 2.31, seed) * 2 - 1);
 
   if (mode === "Fan") {
     for (let i = 0; i < N; i++) {
@@ -79,19 +80,19 @@ export function guillocheFamily(o) {
       const pts = [];
       for (let s = 0; s <= S; s++) {
         const t = s / S * 2 - 1;
-        const w = e * R * 0.35 * Math.sin(k * Math.PI * t + copyMeta[i].phi) + wob(t * Math.PI, i) * 0.5;
-        pts.push([bx + ux * t * half + ux * w, by + uy * t * half + uy * w]);
+        const w = e * R * 0.35 * Math.sin(k * Math.PI * t + phaseOf(i)) + wob(t * Math.PI, i) * 0.5;
+        pts.push([bx + ux * t * half + Math.cos(beta) * w, by + uy * t * half + Math.sin(beta) * w]);
       }
       pushCurve(pts, false, slotOf(i));
     }
   } else if (mode === "Spiral") {
     const turns = Math.max(2, Math.min(60, Math.round(N * 0.5)));
-    const m0 = copyMeta[0];
+    const phi = phaseOf(0);
     const pts = [];
     for (let s = 0; s <= S; s++) {
       const th = (s / S) * turns * TAU;
       const shrink = 1 - (th / (turns * TAU)) * 0.88;
-      const r = R * shrink * (1 - e * Math.cos(k * th + m0.phi)) + wob(th, 0);
+      const r = R * shrink * (1 - e * Math.cos(k * th + phi)) + wob(th, 0);
       const a = th + rot;
       pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
     }
@@ -106,10 +107,13 @@ export function guillocheFamily(o) {
       const pts = new Array(S);
       for (let s = 0; s < S; s++) {
         const th = (s / S) * TAU;
-        const base = rings ? (1 + 0.6 * e * Math.cos(k * th + copyMeta[i].phi)) : (1 - e * fam * Math.cos(k * th + copyMeta[i].phi));
+        const base = rings ? (1 + 0.6 * e * Math.cos(k * th + phaseOf(i))) : (1 - e * fam * Math.cos(k * th + phaseOf(i)));
         const r = R * scale * base + wob(th, i);
         const a = th + a0;
-        pts[s] = [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+        // A transverse harmonic makes actual engine-turned loops rather than
+        // a stack of serrated polar polygons. Mirrored families interlace.
+        const tangent = rings ? 0 : R * scale * e * .55 * fam * Math.sin(k * th + phaseOf(i));
+        pts[s] = [cx + r * Math.cos(a) - tangent * Math.sin(a), cy + r * Math.sin(a) + tangent * Math.cos(a)];
       }
       pushCurve(pts, true, slotOf(i));
     }

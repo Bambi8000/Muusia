@@ -4074,3 +4074,12 @@ canvas: leave margins or add Fit/Crop. Photos first need Portrait/Image Contours
 this first version distorts paths. Zero amplitudes preserve exact input geometry.
 Invalid or excessive input/detail returns empty as a whole (120,000 point cap).
 Three Help starters demonstrate continuous scans, broken bands and drawn motion.
+
+
+Guilloché banknote correction (unreleased, 2026-12-01): Rosette and Weave use
+radial plus transverse harmonics for looping engine-turned linework. Fan waves
+move across their supporting chord. Smooth 24-sample waves, coherent family
+phase and periodic jitter remove polygonal spikes and closed-curve seams.
+Default: 24 waves, 32 copies, amplitude .22, Growth .002, Jitter 0. Shared
+Guilloché geometry also improves the BG Fill plates. Extreme point-budget
+settings reduce sampling; use fewer waves/copies for fine engraving.
