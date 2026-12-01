@@ -8522,3 +8522,14 @@ all three updated Help starters, SVG preview generation (UI text is truncated
 at 200k characters), and Seal rings G-code generation without bounds refusal.
 No physical plot. Comparison: `output/guilloche-banknote/comparison.svg`.
 Historical dirty checkout preserved; continue from this isolated checkout.
+
+
+### 2.216 — Guilloché banknote correction release, 2026-12-01
+
+Daniel authorized publication of the validated correction `7a95323` after
+reviewing the local result. Release changes APP_VERSION/README to 2.216;
+geometry and starter settings are unchanged from that implementation. The
+existing 150 banknote geometry checks, Guilloché and BG Fill validators,
+28 shared regression checks and full catalog/build/Learn gate are repeated
+for this release. Exact deployment and byte verification are recorded in
+`docs/guilloche-banknote-release-checks.json` after the authorized push.

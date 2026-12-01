@@ -1,0 +1,24 @@
+{
+  "version": "2.216",
+  "date": "2026-12-01",
+  "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
+  "geometryCommit": "7a95323c5bf6617d0ba8bef5b49be0de747bc4f8",
+  "validation": {
+    "banknoteGeometry": 150,
+    "existingGuilloche": "passed",
+    "existingBGFill": "passed",
+    "sharedRegressions": 28,
+    "helpGraphs": 261,
+    "catalog": "passed",
+    "build": "passed",
+    "learnChecks": 37914,
+    "nativeBrowser": "Implementation geometry/starter UI checked before release; version-only change leaves those curves unchanged."
+  },
+  "testedAppSha256": "d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483",
+  "testedAppBytes": 6710758,
+  "testedLearnSha256": "f1525efc282fbccebaeb96edb51de29184ef4be5cf5c0a156cc119cfc8316cd4",
+  "deployment": {
+    "status": "pending"
+  },
+  "physicalPlotSent": false
+}
