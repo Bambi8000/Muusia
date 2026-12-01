@@ -11,6 +11,8 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "sampling", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform"], def: "Adaptive" },
+    { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .04, showIf: p => p.sampling === "Adaptive" },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "mode", label: "Mode", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette" },
     { key: "radius", label: "Radius mm", type: "slider", min: 20, max: 800, step: 5, def: 80 },
@@ -78,7 +80,7 @@ export default {
     const paths = [];
     // Complete unclipped family from the shared banknote mathematics, then the
     // node's own sheet clipping, pen mapping and budget policy on top.
-    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
+    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, tolerance:p.sampling === "Adaptive" ? num(p.curveTolerance,.04,.005,.5) : 0, maxCurvePoints:Math.max(16,Math.floor(100000/(mode === "Spiral"?1:N))), samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
     for (const f of fam) {
       for (const part of clipPolylineToRect(f.pts, f.closed, 0, 0, W, H)) {
         paths.push({ ...part, layer: f.slot === 1 ? layer2 : layer });

@@ -1,0 +1,421 @@
+{
+  "date": "2026-12-01",
+  "status": "complete_local",
+  "published": false,
+  "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
+  "branch": "codex/drawingbot-algorithms",
+  "worktree": "/private/tmp/muusia-drawingbot-algorithms",
+  "moduleCount": 373,
+  "registryCount": 375,
+  "helpExamples": 267,
+  "sourceSnapshot": {
+    "src/App.jsx": "65b52badc834b819f8272e69df8178725ee7f1e6572787b14c995ab631a16325",
+    "src/defs/centerline.js": "d670c4fcdbdced400f253aaa4cb5c5a1945f0a1f7fe0f281980698882ca473a1",
+    "src/defs/density-stipple.js": "51a4823c8d0af34cf9d3b0da2de2782c049cd57c4f9d8da5b83387a96a66f80e",
+    "src/defs/fermat-fill.js": "3c7e98f10f4ad6352c8dd79c3dab1f98856c840abcc7444b2dae31d872b84916",
+    "src/defs/adaptive-curves.js": "bb1bcf925591494bfb0956007ef06108bcc98dce839eba44158862990ea05b40",
+    "src/defs/adaptive-svg.js": "8c6b67153c629f1a7302e768455c678d28cb0675eef92dbb51d7f49da80c75f3",
+    "src/defs/emblem.js": "530d543d71ca0fe184a7db476cc695de83ab637cbf5f6d2f7146c42aff6f017e",
+    "src/defs/guilloche-family.js": "273fb9420be008a17403d9cd57ba9230c6ee8f633a4221d161e730ad4331cddc",
+    "src/examples.js": "ca164fc617735521ffc2beb1731d9f0dc2eb1a34e7f304e1137d52ab637f84c6",
+    "src/defs/nodes/emblem.js": "549114036a7be1a23756dd761f98c0a719a63a9737cc205645672e834d0d1b9c",
+    "src/defs/nodes/image.js": "28aee90113b439cd3877dc871954ef0aaed7256829d22d537c5803b4abe68a09",
+    "src/defs/nodes/stipple.js": "da1f1e04f9601f485ffa6175c2bfe70ef2c9fa8fddc2dee53aeeb1c1cbefb784",
+    "src/defs/nodes/continuous_fill.js": "ececae437fc3ee7ca2a88ceb2b15535b77dbe20988c1d6bb13e698b22ec4b8f8",
+    "src/defs/nodes/svgimport.js": "31c22bfaa51a86f3d6684d8a9037b8f0cfeafd8ed28791b41918cbc266f6c2db",
+    "src/defs/nodes/guilloche.js": "8d21c834c517d1c945b3554cc6b8a63f59dc5c1bc0f26d5ca0115c2ab4bc585c"
+  },
+  "features": {
+    "method": "Real built-in Help examples loaded in Muusia UI; full SVG/G-code copied using native Copy action and saved through localhost capture form. SVG byte-identical to current App evaluator/exporter. G-code coordinates, servo order, stroke count and lifted ending checked; no hardware execution.",
+    "cases": [
+      {
+        "name": "Emblem Composer \u00b7 Three stars",
+        "paths": 6,
+        "points": 166,
+        "svgSha256": "f4d2ae8a9af01395d59b634045b5629f639908c87fb5be592d11fadea68a2466",
+        "gcodeSha256": "d8080968673e282d9dc06be7891298c977db31d95cad8526e2bd8c2fd232c200",
+        "gcodeMoves": 172,
+        "penLowers": 6,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      },
+      {
+        "name": "Emblem Composer \u00b7 Letter monogram",
+        "paths": 14,
+        "points": 5225,
+        "svgSha256": "c8a28c8afa925ade3d1f38aa9b277420d0dbc9cff0241755a98c1272db05d2e9",
+        "gcodeSha256": "0e8c6065b54c54972a49c16e6b249d0d729e3f6f6bf72860949a104dad2d3fb4",
+        "gcodeMoves": 5240,
+        "penLowers": 14,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      },
+      {
+        "name": "Image \u00b7 Centerline sketch",
+        "paths": 21,
+        "points": 2424,
+        "svgSha256": "fca35c18907731cc4fed11f6219eac6b39932b48fa5431fc921940140bad1287",
+        "gcodeSha256": "f5de60ac780d1221920cb0b312453e8747584710d5973bbfa09a98035785e677",
+        "gcodeMoves": 2425,
+        "penLowers": 21,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      },
+      {
+        "name": "Stipple \u00b7 Density study",
+        "paths": 1600,
+        "points": 25600,
+        "svgSha256": "b08a519c03602537d4149d668bef2d72cfa112d72853b8e562fb6bdec86c093b",
+        "gcodeSha256": "1a8aaaa701d18790ce48de8ad5f4116163b99835ab8c9f7a183e1ec807d193c4",
+        "gcodeMoves": 27201,
+        "penLowers": 1600,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      },
+      {
+        "name": "Continuous Fill \u00b7 Fermat letter",
+        "paths": 2,
+        "points": 10822,
+        "svgSha256": "17e293463f3606c028624b9f674cd9a50ab88296c1a39f34b864fc40dc5849d2",
+        "gcodeSha256": "544fe1c1317d20ac953cd7ed28d07221fc16cf65dd7c150f6ef73d45bac68433",
+        "gcodeMoves": 10823,
+        "penLowers": 2,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      },
+      {
+        "name": "Guilloch\u00e9 \u00b7 Adaptive curves",
+        "paths": 24,
+        "points": 19098,
+        "svgSha256": "47266b8c79a462de925400783c61601ed03f69524d81346697518d09e76a339b",
+        "gcodeSha256": "5e472985498be6482fe4d51d09188febfa0d0eb35a006ba6afd0accc63c6815f",
+        "gcodeMoves": 19123,
+        "penLowers": 24,
+        "sourceByteIdentical": true,
+        "jsonRoundtripIdentical": true
+      }
+    ]
+  },
+  "focusedChecks": [
+    {
+      "check": "validate-drawingbot-algorithms",
+      "exitCode": 0,
+      "result": "OK SVG path parser supports curves, relative commands, reflection and arcs after transforms\nDrawingbot algorithms: 18 groups passed\n(node:41735) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-kaik-emblem",
+      "exitCode": 0,
+      "result": "Emblem Composer: 43 checks passed\n(node:41734) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-guilloche-banknote",
+      "exitCode": 0,
+      "result": "Guilloche banknote geometry: 150 checks passed\n(node:41736) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-guilloche",
+      "exitCode": 0,
+      "result": "OK   overlay survives broken binding\nOK   garbage params fall back to safe defaults\nOK   30-config fuzz: finite, on-sheet, within budget\nALL OK"
+    },
+    {
+      "check": "validate-stipple",
+      "exitCode": 0,
+      "result": "\nALL 24 CHECKS PASSED\n(node:41738) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-svgimport",
+      "exitCode": 0,
+      "result": "OK   Style pin (Dashed) applied: 205 dashes\nOK   compute never mutates node.data.svg\n\nALL OK"
+    },
+    {
+      "check": "validate-image-art",
+      "exitCode": 0,
+      "result": "Image art: 2339 checks passed, original five render modes byte-identical.\n(node:41740) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-image-input",
+      "exitCode": 0,
+      "result": "Image Drawing input: 114 checks passed; Tracks \u2192 blocks 80 ms including dense stress raster.\n(node:41741) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)"
+    },
+    {
+      "check": "validate-image-merge",
+      "exitCode": 0,
+      "result": "PASS B4: image param minlen present\nPASS B5: no image -> empty from both\n\nALL ORACLES PASS"
+    },
+    {
+      "check": "validate-examples",
+      "exitCode": 0,
+      "result": "OK    BG Fill \u00b7 Rosette field\nOK    BG Fill \u00b7 Fan underprint\n\nAll 267 examples OK"
+    }
+  ],
+  "orderedGate": [
+    {
+      "check": "catalog",
+      "exitCode": 0,
+      "result": "ok   catalog matches a fresh regeneration (not stale)\nok   every catalog key maps to a real node (375)\nok   tags well-formed\nok   every node has search text\nok   node recency matches all current definitions"
+    },
+    {
+      "check": "build",
+      "exitCode": 0,
+      "result": "> node learn/generate-assets.mjs && node learn/build.mjs\n\n(node:42070) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)\nGenerated 139 reproducible assets; 20 nodes and 7 tutorials. Travel Sort: 3772.5 \u2192 195.9 mm.\n(node:42084) Warning: `--localstorage-file` was provided without a valid path\n(Use `node --trace-warnings ...` to show where the warning was created)\nBuilt Muusia Learn: 90 pages, 3 animation studies, 7 foundation tutorials + 12 Craft + 10 Shapes + 2 Region Hatch + 5 Pattern + 14 Weave / Structure + 4 Design Minis + 1 Multicolour Grid tutorials, 20 node guides \u2192 dist/learn"
+    },
+    {
+      "check": "learn",
+      "exitCode": 0,
+      "result": "Design Minis Learn: four English tutorials, eight valid patches, four actual SVGs, four Focus PNGs, four complete G-codes and image intake/save verified.\nExpansion exports passed: 14 actual SVGs, 38 actual frames, 6 complete G-codes, ZIP and image intake.\nPlotterFiles expansion tutorials passed: fourteen complete patches, fourteen actual SVGs and built-in UI / intake evidence.\nPlotterFiles tutorials passed: 5 English lessons, 7 patches, 6 actual SVG exports, 5 complete G-code exports, 6 actual UI captures, saved point edits and 12 coordinate-checked growth frames.\nRegion tutorials passed: 2 English lessons, 3 replayable patches, 4 actual UI captures, 6 coordinate-checked SVGs, both complete G-code exports and actual image intake/save.\nShapes tutorials passed: 10 English lessons, 18 valid graphs, 20 actual PNG captures, 10 actual SVGs, 96 actual animation frames and all ten complete G-code exports with pen-up travel.\nCraft tutorials passed: 12 bilingual lessons, 22 valid graphs, 24 genuine PNG captures, 12 actual SVGs and all 120 actual animation frames.\nMuusia Learn validated: 37924 checks; 90 reachable English pages, 7 tutorials with real graph screenshots, 20 illustrated node guides, 30 valid PNG captures, 28 working patch downloads, and 2 verified reference SVG export(s). Links resolve both at / and /plotter-patcher/."
+    }
+  ],
+  "learnChecks": 37924,
+  "lint": "0 errors; existing unused catch warning in guilloche.js",
+  "actualSvgImport": {
+    "filePicked": true,
+    "curveToleranceMm": [
+      0.2,
+      0.01
+    ],
+    "finePoints": 385,
+    "actualSaveAndReload": true,
+    "savedRawSourceIdentical": true,
+    "reloadedSvgByteIdentical": true,
+    "coarseSvgSha256": "4aa6e9f62e6e18bdcb7dff5c40011f9fca8a7ee776f6393bc31b8a937270dc41",
+    "fineSvgSha256": "a550d3ddc99737bcecf4558ffe9b6c781bcdcb23bd3badbc7dd98da529260797",
+    "browserConsoleErrors": 0
+  },
+  "legacyRecapture": {
+    "schemaVersion": 1,
+    "appVersion": "2.216",
+    "date": "2026-12-01",
+    "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
+    "releaseRoot": "/private/tmp/muusia-drawingbot-algorithms",
+    "method": "Actual Muusia UI Copy export to browser clipboard, saved in full through a local capture form; complete files compared before source metadata refresh. No hardware execution.",
+    "planSha256": "2db2ac11bcfd484aeffae6853ca8ae4a81affbe9c1474df8c8ed8300b3281007",
+    "actualCaptures": 18,
+    "expectedCaptures": 18,
+    "staticExports": 18,
+    "animationBatches": 0,
+    "animationFrames": 0,
+    "stackExports": 0,
+    "gcodeExports": 4,
+    "sourceSnapshot": {
+      "src/App.jsx": "65b52badc834b819f8272e69df8178725ee7f1e6572787b14c995ab631a16325",
+      "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+      "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+    },
+    "scopes": {
+      "engine": "ba626ae9d06937071609da2e6ee4587342a6bbbb10a1b561d9599a35ee97ae10",
+      "svg": "65fdec51ce7b2da09895abfa00453fd8108cf4c96130ef89292807278d91554d",
+      "gcode": "33909163a9f0c0cfdf5be1568ca9f843f5ccdc7f0d2f58da59389d1d6905b3d0"
+    },
+    "cases": [
+      {
+        "id": 47,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-47.svg",
+        "sha256": "6722d98ff8a7b624712df74cd1fffc2c9a9f90bc2f233608993c32b93bcfe6e4",
+        "patchSha256": "e811107cc7e5ab3df4bf5b1c70c6c3efff124b2c5807183166592565181f4d9d",
+        "reference": "learn/plotterfiles-more/assets/automata-3d.svg"
+      },
+      {
+        "id": 48,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-48.svg",
+        "sha256": "73ab4884d241da514cbbad94cb100b0196110a3b0f7d4250c60d6069dd009ec9",
+        "patchSha256": "13538d7cf82091e112c34480a97e47141981b7f4e8e15843753b164dbfe7e8c0",
+        "reference": "learn/plotterfiles-more/assets/continuous-fill.svg"
+      },
+      {
+        "id": 49,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-49.svg",
+        "sha256": "48d267ad9493d545c4c38f0373a78832a13eeae409c7c3c5e90f1ae0ea313ce2",
+        "patchSha256": "6f3d4b489970ff443bb5c90621fd95dfc62f15e4c201dfdff5f05bd9fce6812d",
+        "reference": "learn/plotterfiles-more/assets/curve-interference.svg"
+      },
+      {
+        "id": 50,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-50.svg",
+        "sha256": "dbea3336d783caa3c2f4b3f761badeed98d7fc2ef9da9d6d2f4c9d7723e0c71c",
+        "patchSha256": "a33d504be2fc650c8de920ea12c2827c1d028bd26b8391e089929db790cbe377",
+        "reference": "learn/plotterfiles-more/assets/disarray-field.svg"
+      },
+      {
+        "id": 51,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-51.svg",
+        "sha256": "50100702d2eb107919fbef729c985b77db7a87642590c7ff5245eac82505e862",
+        "patchSha256": "186423b0df0fa58ad4b899ac2f93b7c7a7b510b53942540df5730623cd289442",
+        "reference": "learn/plotterfiles-more/assets/fragment-layout.svg"
+      },
+      {
+        "id": 52,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-52.svg",
+        "sha256": "fa2a75daeb7681dfdcbb0b4d9f490795ac4687e1f29aece4ea1856a556b3d3d8",
+        "patchSha256": "2cbe62e98622cd4923b45940e531e910a9db1b216338504769ebf836c847409e",
+        "reference": "learn/plotterfiles-more/assets/hex-weave.svg"
+      },
+      {
+        "id": 53,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-53.svg",
+        "sha256": "c1677b40e048413969f51451521d6814e2317b1cc791ab551ba3784d160b0eaf",
+        "patchSha256": "74c241aa6d2e8007e8c2d330d8c503271bdfcf69534f15a54da0dc8b6758ee46",
+        "reference": "learn/plotterfiles-more/assets/maurer-rose.svg"
+      },
+      {
+        "id": 54,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-54.svg",
+        "sha256": "7721259863c7f5cb7795bfca2aa85631c16fef77addf4137e3594aec34bb5012",
+        "patchSha256": "cded1e1492a2d4e9ed5c97e6363daaa305bdbc6405353fe3a6a7117af2353d15",
+        "reference": "learn/plotterfiles-more/assets/one-line-grid.svg"
+      },
+      {
+        "id": 55,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-55.svg",
+        "sha256": "1d79ce050757f71ab1b679c2714948679dbb0c242d1f60b90a3c7792b0446d1d",
+        "patchSha256": "b18d566b145e7ad51398a6af3bfef50a885f656dc2001059c0fc5eef5ea2d11d",
+        "reference": "learn/plotterfiles-more/assets/pattern-mask.svg"
+      },
+      {
+        "id": 56,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-56.svg",
+        "sha256": "97dc3d8c8f5911c1e4fad697c9254343d92a6b42f88635ff5ebc21c7088d370d",
+        "patchSha256": "93720fe764ab8ee719a207d4bdc1ee60315c2f941a29c77fe18037ac532e7c8b",
+        "reference": "learn/plotterfiles-more/assets/pattern-silhouette.svg"
+      },
+      {
+        "id": 57,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-57.svg",
+        "sha256": "f745bde24ae08f1d4121345c8e2ff469ba09d4fee96f1236b2f4e4edea1495c0",
+        "patchSha256": "e0a811c9cb5dd3305d8ef6b7cec65167a57e1c9e5b4acb8e06df80ce9a676de3",
+        "reference": "learn/plotterfiles-more/assets/plot-preparation.svg"
+      },
+      {
+        "id": 58,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-58.svg",
+        "sha256": "5567cd9e0a5ea547df416f21cd06e9ab698dfced46341041da760d340d2d33c1",
+        "patchSha256": "30f99abc55d7920dd575fb101ab0ab005c1feaaab0b5c7d9c41574e8fd720865",
+        "reference": "learn/plotterfiles-more/assets/recursive-structure.svg"
+      },
+      {
+        "id": 59,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-59.svg",
+        "sha256": "5a06249222ac77830cb36306ee68065b68bd9cdbb3c22e665ef19db019deafe7",
+        "patchSha256": "363124fdf46b42901a5caff703b403faefad860ce371769e65f48eef2f54afcc",
+        "reference": "learn/plotterfiles-more/assets/svg-batch.svg"
+      },
+      {
+        "id": 60,
+        "suite": "plotterfiles-more",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-60.svg",
+        "sha256": "e68e3298027449b8445f1f70fdcfe1303269514ea31b6580a9d28b8d7271abad",
+        "patchSha256": "27385b360862c2791fe7133dace2a73c2c73d5a912da160367f0e87f399cc8c9",
+        "reference": "learn/plotterfiles-more/assets/tonal-turing.svg"
+      },
+      {
+        "id": 61,
+        "suite": "designminis",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-61.svg",
+        "sha256": "025463dec9c36f21996714cdb681b300aac71793b2d58676eea47016318fca8d",
+        "patchSha256": "203eeb119b7d3aa21baa21c8ad1213945ba516639b059345773917cc5d638300",
+        "reference": "learn/designminis/assets/custom-motif.svg"
+      },
+      {
+        "id": 62,
+        "suite": "designminis",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-62.svg",
+        "sha256": "6f913fa18e683cda107c177e1935853ace9cff3d54f8965726fc9b7cb9530dce",
+        "patchSha256": "9423c1831082ab950c699aff425ba060d3b87a60edc233bec63592c132310418",
+        "reference": "learn/designminis/assets/fluid-union.svg"
+      },
+      {
+        "id": 63,
+        "suite": "designminis",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-63.svg",
+        "sha256": "6f174f53a822d7dd18df7cea22eacc47793980ee3f3f872daa88ee9e1dbf1740",
+        "patchSha256": "397fa01e7a8e8cae61d3d52b8ac452d36c18c3fa2663601d399f7e34f62c2bfb",
+        "reference": "learn/designminis/assets/vector-dither.svg"
+      },
+      {
+        "id": 64,
+        "suite": "designminis",
+        "kind": "svg",
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-64.svg",
+        "sha256": "07b8a85cf743455728beecf4e577c6b109332a3cd298d17f9d9562c9a4f59c01",
+        "patchSha256": "96aec891ccabe1ba945a874a595648241d9617f659a0abbd7c94e5f0a0a50ca8",
+        "reference": "learn/designminis/assets/weave-draft.svg"
+      }
+    ],
+    "gcodeCases": [
+      {
+        "id": 61,
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-61.gcode",
+        "sha256": "9c89e80719e95713d36acc08dd3d93c71a7a242849bc8dc4d37cdaa9f130d58c",
+        "reference": "learn/designminis/verification/custom-motif.gcode",
+        "moves": 7930
+      },
+      {
+        "id": 62,
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-62.gcode",
+        "sha256": "ecaa5828ae48cc43666bbfc0a5e48ca2135242688ade53b6e494d888144202c6",
+        "reference": "learn/designminis/verification/fluid-union.gcode",
+        "moves": 2258
+      },
+      {
+        "id": 63,
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-63.gcode",
+        "sha256": "c5fefe625578c69d74369d5a4d3760c9678097d5fb5751ae7048667676547d1e",
+        "reference": "learn/designminis/verification/vector-dither.gcode",
+        "moves": 33515
+      },
+      {
+        "id": 64,
+        "path": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms/native-captures/db216-case-64.gcode",
+        "sha256": "ebc8f5d41d0d3a9f0d5ca91adfd13a8f59b157605fa482fd67dd66540d2a4605",
+        "reference": "learn/designminis/verification/weave-draft.gcode",
+        "moves": 9697
+      }
+    ],
+    "errors": []
+  },
+  "legacyRecaptureReportSha256": "e57f68c788a2aa8f3c80b9cb5a42cae3e75278360eae82f2e3efc6b74365f9a9",
+  "kaikReview": "docs/kaik-tools-review.json",
+  "sources": [
+    "https://drawingbots.com/algorithms/",
+    "https://www.cs.ubc.ca/labs/imager/tr/2002/secord2002b/secord.2002b.pdf",
+    "https://haisenzhao.github.io/CFS/index.html",
+    "https://kaik.pictures/tools",
+    "https://kaik.pictures/coam"
+  ],
+  "limitations": [
+    "Fermat fill is a bounded contour-based variant; holes and topology changes may require multiple strokes. It is not the complete CFS decomposition algorithm.",
+    "Earlier frozen SVG projects retain their stored paths until reimported. Very fine adaptive SVG requests are refused above the point budget. Dense Guilloche families use bounded uniform fallback.",
+    "Target dot count may reduce under minimum-gap constraints. Centerline branches can require multiple strokes.",
+    "No third-party source or artwork copied. No hardware run. No publication in this task."
+  ],
+  "artifacts": "/private/tmp/muusia-drawingbot-algorithms/output/drawingbot-algorithms"
+}

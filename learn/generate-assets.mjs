@@ -172,6 +172,14 @@ const comparisons = {
 const CATEGORY = { gen: 'Generators', mod: 'Modifiers', dec: 'Decorators', duo: 'Combiners', math: 'Math', route: 'Routing' };
 const GROUP = { geometric: 'Geometric', deform: 'Deform', textimg: 'Text & Image', space: 'Space', penout: 'Pen & Output', transform: 'Transform', fillstyle: 'Fill & Style' };
 const visibilityNotes = {
+  "image.traceThreshold": "Shown only when Render is Centerline; selects the darkness treated as ink.",
+  "image.traceResolution": "Shown only when Render is Centerline; controls the bounded tracing raster.",
+  "image.traceMinLength": "Shown only when Render is Centerline; removes short traced strokes.",
+  "image.cell": "Hidden for Centerline, which uses Trace resolution instead.",
+  "image.strength": "Hidden for Centerline, which traces thresholded strokes.",
+  "image.gamma": "Hidden for Centerline, which uses Trace threshold instead.",
+  "image.cutoff": "Hidden for Centerline, which uses Trace threshold instead.",
+
   "image.ditherScreen": "Shown only when Render is Vector dither.",
   "image.ditherMark": "Shown only when Render is Vector dither.",
   "image.ditherSize": "Shown only when Render is Vector dither.",

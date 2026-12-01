@@ -1,6 +1,6 @@
 # MUUSIA — Node Reference
 
-All 370 built-in nodes in the current Muusia source. Conventions used below:
+All 375 built-in nodes in the current Muusia source. Conventions used below:
 most generators accept a **Style** input (wire a Stroke node to get dashes etc.)
 and have **Margin**, **Seed** and
 **Pen** parameters; those are not repeated in every entry. All numeric parameters
@@ -28,7 +28,7 @@ returns no punches when its specified calibration grid cannot fit.
 
 ---
 
-## Generators (237)
+## Generators (239)
 
 **Stamp / Ink Decay** — physical single-colour stamping from an image or wired
 points, with fixed stamp size and simulated or measured ink depletion. Tone Steps
@@ -2928,7 +2928,7 @@ the drawing, so exports stay complete. Tip: Waves 60–160 with low Amplitude an
 steady Growth reads as security printing; raise Jitter above 0.5 for a looser,
 hand-drawn rosette. Export SVG or G-code, or chain into Brush or Warp downstream.
 
-## Modifiers (92)
+## Modifiers (93)
 
 **Thermal Text** — adds text in the Epson TM-T88V's own Font A or Font B to a
 receipt. Wire an image into *Image*, select Thermal Text's output, then use
@@ -3628,7 +3628,16 @@ Satellite companion rings shape the look. The point budget is shared between
 input paths by arc length and an oversubscribed path thins evenly along its
 whole length — large radii never leave loops or tails blank.
 
-## Combiners (23)
+## Combiners (24)
+
+**Emblem Composer** — compose one to four fitted motifs within a shield, oval,
+diamond or banner. Optional double border and Plain, Per pale, Per fess,
+Quartered or Saltire field divisions are real pen paths. Wire any drawing or
+Import SVG into Motif; an unconnected input uses an original star. Empty wired
+motifs retain the frame only. Size and rotation operate before clipping every
+segment to the actual shape. Keep motif pens preserves input pen assignments;
+Border, Motif and Division pens are otherwise independent. Boundary is a
+separate closed path for Hatch or Continuous Fill. No online artwork is loaded.
 
 **Shape Packing** — Motif + Region: place seeded copies entirely inside a
 closed region with Clearance between envelopes and boundary. Unwired Region is the
@@ -3853,7 +3862,7 @@ mm on that axis. Trim marks, fold ticks or dashed fold lines and panel frames go
 on the Mark pen. Compare **Zine** (booklet imposition, page order by folds) and
 **Mini Canvas** (contact sheets and one-sided production runs).
 
-## Math (11)
+## Math (12)
 
 **Focal Point** — one X %, Y % and Radius mm controller with five numeric
 outputs: X %, Y %, X mm, Y mm and Radius mm. The percentage outputs can feed
@@ -4083,3 +4092,16 @@ phase and periodic jitter remove polygonal spikes and closed-curve seams.
 Default: 24 waves, 32 copies, amplitude .22, Growth .002, Jitter 0. Shared
 Guilloché geometry also improves the BG Fill plates. Extreme point-budget
 settings reduce sampling; use fewer waves/copies for fine engraving.
+
+
+Drawingbots additions (unreleased, 2026-12-01): Image → Centerline traces raster
+stroke middles with threshold, resolution and minimum stroke length. Stipple →
+Density dots uses image-weighted centroidal Voronoi relaxation for fixed-size
+circles and variable density; target count can reduce at the spacing limit.
+Continuous Fill → Fermat spiral follows interleaved offset arms, respecting
+even-odd holes and splitting at topology changes. This is a bounded
+contour-based variant, not the complete published CFS decomposition algorithm.
+Guilloché and newly loaded Import SVG support adaptive curve sampling in paper
+mm. Old frozen SVGs retain their stored paths until reimported. Very dense
+Guilloché families retain bounded uniform fallback; SVG requests over 100k
+points are refused instead of truncating the drawing.

@@ -276,9 +276,9 @@ export const NODE_RECENCY = {
     "sha256": "fb9b11583906d0c0678f8df117224aa41899aef9a13123b1f1bdf1b058a7d801"
   },
   "continuous_fill": {
-    "date": "2026-10-20",
-    "order": 93,
-    "sha256": "6ee1d860bfa0c50ad681edf9ac45daa0265fdc9d5f567988ee03ffa42c810bf4"
+    "date": "2026-12-01",
+    "order": 170,
+    "sha256": "ececae437fc3ee7ca2a88ceb2b15535b77dbe20988c1d6bb13e698b22ec4b8f8"
   },
   "contour_field": {
     "date": "2026-08-09",
@@ -409,6 +409,11 @@ export const NODE_RECENCY = {
     "date": "2026-07-22",
     "order": 1,
     "sha256": "dbdcaaa105e9689a9a935c9377070cc667564f80b2b8f9b8ca2dd4b6815d9cbf"
+  },
+  "emblem": {
+    "date": "2026-12-01",
+    "order": 170,
+    "sha256": "549114036a7be1a23756dd761f98c0a719a63a9737cc205645672e834d0d1b9c"
   },
   "empty_fill": {
     "date": "2026-07-31",
@@ -622,8 +627,8 @@ export const NODE_RECENCY = {
   },
   "guilloche": {
     "date": "2026-12-01",
-    "order": 169,
-    "sha256": "b9467255b1ea08108caf3da52c2a1ebe5e6e1b4f41da15f956a4c4b61c6dbb08"
+    "order": 170,
+    "sha256": "8d21c834c517d1c945b3554cc6b8a63f59dc5c1bc0f26d5ca0115c2ab4bc585c"
   },
   "gull_tracks": {
     "date": "2026-08-13",
@@ -696,9 +701,9 @@ export const NODE_RECENCY = {
     "sha256": "a6a19ae16ae71e31a2e48c6615fed01ea26fc1eae5dfc9aa0159c3dc9f578dae"
   },
   "image": {
-    "date": "2026-10-20",
-    "order": 94,
-    "sha256": "05a3c42a6887d7674a4a226bea339a1200bd20dc7ecfa10d9749620e02ed3781"
+    "date": "2026-12-01",
+    "order": 170,
+    "sha256": "28aee90113b439cd3877dc871954ef0aaed7256829d22d537c5803b4abe68a09"
   },
   "image_compare": {
     "date": "2026-11-06",
@@ -1551,9 +1556,9 @@ export const NODE_RECENCY = {
     "sha256": "f0c4cd4e7047cc804105718f9357ecb0f4fedddc33460cc0c2bb59ac625c1f8f"
   },
   "stipple": {
-    "date": "2026-08-02",
-    "order": 17,
-    "sha256": "f8c7b48472f20652f2ad3255f340c4b23cfd255682c812729f36cb28f8190755"
+    "date": "2026-12-01",
+    "order": 170,
+    "sha256": "da1f1e04f9601f485ffa6175c2bfe70ef2c9fa8fddc2dee53aeeb1c1cbefb784"
   },
   "stitchtype": {
     "date": "2026-10-11",
@@ -1601,9 +1606,9 @@ export const NODE_RECENCY = {
     "sha256": "1967b9c2a1b7a454d495c3fc20151785cc7ae5afb34619599380356033fe3c75"
   },
   "svgimport": {
-    "date": "2026-11-07",
-    "order": 126,
-    "sha256": "59f3fa38db4c26c1c5370490f818994cf1d3778be7874ab32975c97fde03f91f"
+    "date": "2026-12-01",
+    "order": 170,
+    "sha256": "31c22bfaa51a86f3d6684d8a9037b8f0cfeafd8ed28791b41918cbc266f6c2db"
   },
   "sweep3d": {
     "date": "2026-11-12",

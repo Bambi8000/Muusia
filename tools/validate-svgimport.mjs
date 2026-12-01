@@ -16,7 +16,7 @@ if (typeof globalThis.DOMParser !== "function") {
   for (const lib of ["jsdom", "linkedom"]) {
     try {
       const m = await import(lib);
-      if (lib === "jsdom") { const w = new m.JSDOM("").window; globalThis.DOMParser = w.DOMParser; }
+      if (lib === "jsdom") { const w = new m.JSDOM("").window; globalThis.DOMParser = w.DOMParser; globalThis.XMLSerializer = w.XMLSerializer; }
       else globalThis.DOMParser = m.DOMParser;
       domName = lib; break;
     } catch (e) { /* not installed */ }
@@ -25,6 +25,11 @@ if (typeof globalThis.DOMParser !== "function") {
 if (typeof globalThis.DOMParser !== "function") {
   class El {
     constructor(tag) { this.tagName = tag; this.attrs = new Map(); this.children = []; }
+    get attributes() { return [...this.attrs].map(([name,value])=>({name,value})); }
+    setAttribute(k,v) { this.attrs.set(k,String(v)); }
+    removeAttribute(k) { this.attrs.delete(k); }
+    replaceChild(a,b) { const i=this.children.indexOf(b); if(i<0)throw Error("No child");this.children[i]=a; }
+    createElementNS(_ns,tag) { return new El(tag); }
     getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
     querySelector(sel) {
       const s = sel.toLowerCase();
@@ -53,6 +58,14 @@ if (typeof globalThis.DOMParser !== "function") {
     }
   };
 }
+
+if(typeof globalThis.XMLSerializer !== "function")globalThis.XMLSerializer=class {
+  serializeToString(el){
+    const esc=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+    const write=e=>e.tagName==="#document"?e.children.map(write).join(""):"<"+e.tagName+[...e.attributes].map(({name:k,value:v})=>" "+k+"=\""+esc(v)+"\"").join("")+">"+e.children.map(write).join("")+"</"+e.tagName+">";
+    return write(el);
+  }
+};
 
 /* ---------- real helpers + shipped node ---------- */
 const H = await import(pathToFileURL(resolve("src/defs/helpers.js")).href);

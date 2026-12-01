@@ -910,6 +910,47 @@ const MULTICOLOUR_GRID_EXAMPLES = [
 
 export const EXAMPLES = [
   {
+    name:"Emblem Composer · Three stars",canvas:{W:180,H:160},
+    desc:"A plotter-native emblem with three stars and a divided shield. Change Shape, Field division and Motif copies. Connect your own drawing or Import SVG to Motif to replace the stars. Boundary is a separate closed outline for Hatch Fill or Continuous Fill. No online artwork is loaded.",
+    make:defaults=>({nodes:[{id:9001,type:"emblem",x:30,y:20,params:{...defaults("emblem"),copies:3,division:"Per pale",width:106,height:130,motifSize:100}}],edges:[]})
+  },
+  {
+    name:"Emblem Composer · Letter monogram",canvas:{W:180,H:160},
+    desc:"Lettering feeds a bold M into Emblem Composer. Select Emblem Composer and try Oval or Diamond, then enlarge or rotate the motif. The drawing is clipped to the actual frame. Keep motif pens retains incoming pen assignments; Border pen and Division pen remain independent.",
+    make:defaults=>({nodes:[{id:9001,type:"lettering",x:30,y:20,params:{...defaults("lettering"),text:"M",font:"Roman",size:70,weight:22,depth:0,fill:"Inline"}},{id:9002,type:"emblem",x:350,y:20,params:{...defaults("emblem"),shape:"Oval",width:110,height:130,motifSize:100}}],edges:[{id:"e9101",from:9001,fromPort:0,to:9002,toPort:0}]})
+  },
+
+  {
+    name: "Image · Centerline sketch", canvas: { W: 180, H: 140 },
+    desc: "Select Image to trace the middle of the wired line drawing. Change Drawing stroke mm to compare thick source ink with a single centre stroke. You can also load a scan and set Source to Image (file). Trace threshold selects ink; resolution preserves detail; Min stroke mm removes small fragments. Junctions can require several strokes.",
+    make: defaults => ({nodes:[
+      {id:9001,type:"lissajous",x:30,y:20,params:{...defaults("lissajous"),fx:3,fy:2,turns:1,margin:20}},
+      {id:9002,type:"image",x:350,y:20,params:{...defaults("image"),mode:"Centerline",source:"Drawing (wired)",drawingWidth:3,traceResolution:384,margin:12}}
+    ],edges:[{id:"e9101",from:9001,fromPort:0,to:9002,toPort:1}]})
+  },
+  {
+    name: "Stipple · Density study", canvas: { W: 180, H: 140 },
+    desc: "Fixed-size dots build the tone by their density. This generated shading study needs no photo; choose your own image on the node to replace it. Compare Relaxation rounds 0 and 12, then change Seed. Dot diameter and Minimum dot gap are physical millimetres. Crowding can reduce the target dot count.",
+    make: defaults => {
+      const w=128,h=96,g=Array.from({length:w*h},(_,i)=>{const x=((i%w)+.5-w/2)/(w*.4),y=(Math.floor(i/w)+.5-h/2)/(h*.4);return x*x+y*y>1?0:Math.max(.05,Math.min(1,.55+.35*x+.12*y));});
+      return {nodes:[{id:9001,type:"stipple",x:30,y:20,params:{...defaults("stipple"),mode:"Density dots",count:1600,diameter:.5,iterations:12,densityGap:.1},data:{img:{w,h,g}}}],edges:[]};
+    }
+  },
+  {
+    name: "Continuous Fill · Fermat letter", canvas: { W: 180, H: 140 },
+    desc: "Select Continuous Fill. Two interleaved spiral arms fill the letter while respecting its hole. Fill pitch controls the spacing; topology changes may split the result into several strokes. Compare Fermat spiral with Tree walk and inspect Route count and Lifts. The source outline is not added to the fill.",
+    make: defaults => ({nodes:[
+      {id:9001,type:"lettering",x:30,y:20,params:{...defaults("lettering"),text:"O",font:"Bold",size:130,weight:38,depth:0,fill:"Outline",margin:15}},
+      {id:9002,type:"continuous_fill",x:350,y:20,params:{...defaults("continuous_fill"),route:"Fermat spiral",pitch:2,margin:10}}
+    ],edges:[{id:"e9101",from:9001,fromPort:0,to:9002,toPort:0}]})
+  },
+  {
+    name: "Guilloché · Adaptive curves", canvas: { W: 180, H: 140 },
+    desc: "Adaptive sampling places more points around tight bends and fewer on smooth spans. Compare Curve tolerance .02 and .15 mm with Uniform sampling. Waves still determines the pattern; the tolerance changes its polyline approximation. Extremely dense settings fall back to bounded uniform sampling. Import SVG also offers Adaptive curves with tolerance in paper millimetres for newly imported files.",
+    make: defaults => ({nodes:[{id:9001,type:"guilloche",x:30,y:20,params:{...defaults("guilloche"),sampling:"Adaptive",curveTolerance:.04,waves:18,copies:24,radius:45,amplitude:.28,growth:.002,jitter:0}}],edges:[]})
+  },
+
+  {
     name: "Stamp / Ink Decay · Ink Residue",
     desc: "A stamp drawing and a second artwork made from its exact purge impressions. Select the node, open INK RESIDUE and compare Spiral, Random and Phyllotaxis purge layouts. Purge seed repeats Random and Phyllotaxis. Download the separate residue SVG or operation log; the complete G-code prints both works together. No extra impressions are added for the proof.",
     canvas: { W: 148, H: 105 },

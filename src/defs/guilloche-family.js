@@ -1,3 +1,4 @@
+import { sampleCurveAdaptive } from "./adaptive-curves.js";
 import { mulberry32, noise2 } from "./helpers.js";
 
 /* Guilloché curve family - the banknote fine-line mathematics shared by the
@@ -54,6 +55,11 @@ export function guillocheFamily(o) {
 
   const S = Math.max(2, Math.round(o.samples ?? guillocheSamples(mode, k, N)));
 
+  const adaptive=(fn,a,b,minSegments,closed,uniform)=>{
+    if(!(o.tolerance>0))return uniform();
+    try{const pts=sampleCurveAdaptive(fn,a,b,{tolerance:o.tolerance,minSegments,maxPoints:o.maxCurvePoints||100000});if(closed)pts.pop();return pts;}
+    catch(error){if(!/point budget/.test(error.message))throw error;return uniform();}
+  };
   const paths = [];
   const pushCurve = (pts, closed, penSlot) => {
     if (pts.length >= 2) paths.push({ pts, closed, slot: penSlot });
@@ -77,25 +83,21 @@ export function guillocheFamily(o) {
       const half = Math.sqrt(Math.max(0, R * R - dd * dd)) * 0.9;
       const ux = -Math.sin(beta), uy = Math.cos(beta);
       const bx = cx + Math.cos(beta) * dd, by = cy + Math.sin(beta) * dd;
-      const pts = [];
-      for (let s = 0; s <= S; s++) {
-        const t = s / S * 2 - 1;
-        const w = e * R * 0.35 * Math.sin(k * Math.PI * t + phaseOf(i)) + wob(t * Math.PI, i) * 0.5;
-        pts.push([bx + ux * t * half + Math.cos(beta) * w, by + uy * t * half + Math.sin(beta) * w]);
-      }
+      const evaluate=t=>{
+        const w=e*R*.35*Math.sin(k*Math.PI*t+phaseOf(i))+wob(t*Math.PI,i)*.5;
+        return [bx+ux*t*half+Math.cos(beta)*w,by+uy*t*half+Math.sin(beta)*w];
+      };
+      const pts=adaptive(evaluate,-1,1,k*8,false,()=>Array.from({length:S+1},(_,s)=>evaluate(s/S*2-1)));
       pushCurve(pts, false, slotOf(i));
     }
   } else if (mode === "Spiral") {
     const turns = Math.max(2, Math.min(60, Math.round(N * 0.5)));
     const phi = phaseOf(0);
-    const pts = [];
-    for (let s = 0; s <= S; s++) {
-      const th = (s / S) * turns * TAU;
-      const shrink = 1 - (th / (turns * TAU)) * 0.88;
-      const r = R * shrink * (1 - e * Math.cos(k * th + phi)) + wob(th, 0);
-      const a = th + rot;
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-    }
+    const evaluate=th=>{
+      const shrink=1-th/(turns*TAU)*.88,r=R*shrink*(1-e*Math.cos(k*th+phi))+wob(th,0),a=th+rot;
+      return [cx+r*Math.cos(a),cy+r*Math.sin(a)];
+    };
+    const pts=adaptive(evaluate,0,turns*TAU,k*turns*8,false,()=>Array.from({length:S+1},(_,s)=>evaluate(s/S*turns*TAU)));
     pushCurve(pts, false, slotOf(0));
   } else {
     const weave = mode === "Weave";
@@ -104,17 +106,12 @@ export function guillocheFamily(o) {
       const fam = weave ? (i % 2 === 1 ? 1 : -1) : 1;
       const scale = (1 + i * g) * (weave && fam === 1 ? 1.04 : 1);
       const a0 = rot + (TAU * i) / N + copyMeta[i].delta + (weave && fam === 1 ? Math.PI / k : 0);
-      const pts = new Array(S);
-      for (let s = 0; s < S; s++) {
-        const th = (s / S) * TAU;
-        const base = rings ? (1 + 0.6 * e * Math.cos(k * th + phaseOf(i))) : (1 - e * fam * Math.cos(k * th + phaseOf(i)));
-        const r = R * scale * base + wob(th, i);
-        const a = th + a0;
-        // A transverse harmonic makes actual engine-turned loops rather than
-        // a stack of serrated polar polygons. Mirrored families interlace.
-        const tangent = rings ? 0 : R * scale * e * .55 * fam * Math.sin(k * th + phaseOf(i));
-        pts[s] = [cx + r * Math.cos(a) - tangent * Math.sin(a), cy + r * Math.sin(a) + tangent * Math.cos(a)];
-      }
+      const evaluate=th=>{
+        const base=rings?1+.6*e*Math.cos(k*th+phaseOf(i)):1-e*fam*Math.cos(k*th+phaseOf(i));
+        const r=R*scale*base+wob(th,i),a=th+a0,tangent=rings?0:R*scale*e*.55*fam*Math.sin(k*th+phaseOf(i));
+        return [cx+r*Math.cos(a)-tangent*Math.sin(a),cy+r*Math.sin(a)+tangent*Math.cos(a)];
+      };
+      const pts=adaptive(evaluate,0,TAU,k*8,true,()=>Array.from({length:S},(_,s)=>evaluate(s/S*TAU)));
       pushCurve(pts, true, slotOf(i));
     }
   }

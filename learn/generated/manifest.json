@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "2.216",
-  "sourceCommit": "7a95323c5bf6617d0ba8bef5b49be0de747bc4f8",
+  "sourceCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
   "canvas": {
     "W": 297,
     "H": 210
@@ -66,7 +66,7 @@
     "inputs": [
       {
         "path": "learn/generate-assets.mjs",
-        "sha256": "863566c2b5fe0d7c9ce97effb84695d70a272594d671217243f6781dd392120e"
+        "sha256": "4936e1b1446924acc43e0deb1a6328bfb033f404886592486325d5a5ba5da436"
       },
       {
         "path": "learn/lib/fixtures.mjs",
@@ -122,7 +122,7 @@
       },
       {
         "path": "src/defs/nodes/image.js",
-        "sha256": "05a3c42a6887d7674a4a226bea339a1200bd20dc7ecfa10d9749620e02ed3781"
+        "sha256": "28aee90113b439cd3877dc871954ef0aaed7256829d22d537c5803b4abe68a09"
       },
       {
         "path": "src/defs/nodes/polystudio.js",
@@ -500,7 +500,7 @@
       },
       {
         "path": "examples/image.muusia.json",
-        "sha256": "8889bb81cd69a546704d1fddc2ccde741bd6a981c6ffbc162a6899bb17ecfa37"
+        "sha256": "e99f381fb998b64e7cd45f551c9c9c6207c45063c28486e02a9ec5cb36328f17"
       },
       {
         "path": "examples/polystudio.muusia.json",
@@ -2508,12 +2508,52 @@
             "Cross stitches",
             "Square weave",
             "Rams contour",
-            "Vector dither"
+            "Vector dither",
+            "Centerline"
           ],
           "def": "Scanline wave",
           "default": "Scanline wave",
           "conditional": false,
           "visibleByDefault": true
+        },
+        {
+          "key": "traceThreshold",
+          "label": "Trace threshold",
+          "type": "slider",
+          "min": 0.05,
+          "max": 0.95,
+          "step": 0.01,
+          "def": 0.5,
+          "default": 0.5,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; selects the darkness treated as ink.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "traceResolution",
+          "label": "Trace resolution",
+          "type": "slider",
+          "min": 64,
+          "max": 512,
+          "step": 32,
+          "def": 384,
+          "default": 384,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; controls the bounded tracing raster.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "traceMinLength",
+          "label": "Min stroke mm",
+          "type": "slider",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "def": 0,
+          "default": 0,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; removes short traced strokes.",
+          "visibleByDefault": false
         },
         {
           "key": "cell",
@@ -2524,7 +2564,8 @@
           "step": 0.1,
           "def": 2.4,
           "default": 2.4,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace resolution instead.",
           "visibleByDefault": true
         },
         {
@@ -2536,7 +2577,8 @@
           "step": 0.05,
           "def": 0.8,
           "default": 0.8,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which traces thresholded strokes.",
           "visibleByDefault": true
         },
         {
@@ -2548,7 +2590,8 @@
           "step": 0.05,
           "def": 1,
           "default": 1,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace threshold instead.",
           "visibleByDefault": true
         },
         {
@@ -2560,7 +2603,8 @@
           "step": 0.01,
           "def": 0.06,
           "default": 0.06,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace threshold instead.",
           "visibleByDefault": true
         },
         {
@@ -3052,6 +3096,9 @@
               "drawingWidth": 1.8,
               "drawingFill": false,
               "mode": "Scanline wave",
+              "traceThreshold": 0.5,
+              "traceResolution": 384,
+              "traceMinLength": 0,
               "cell": 2.4,
               "strength": 0.8,
               "gamma": 1,
@@ -3102,6 +3149,9 @@
         "drawingWidth": 1.8,
         "drawingFill": false,
         "mode": "Scanline wave",
+        "traceThreshold": 0.5,
+        "traceResolution": 384,
+        "traceMinLength": 0,
         "cell": 2.4,
         "strength": 0.8,
         "gamma": 1,

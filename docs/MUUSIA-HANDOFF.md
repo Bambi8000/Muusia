@@ -8540,3 +8540,51 @@ Publication verified: `2066fde10fa91e7cb366ebf1bebf6275a6e11686`, exact Pages ru
 Public Muusia 2.216 and Learn homepage match the tested build byte for byte.
 App SHA-256 `d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483`
 (6710758 bytes). Evidence: `docs/guilloche-banknote-release-checks.json`.
+
+
+### W — Drawing algorithms and Kaik tools, local implementation, 2026-12-01
+
+Daniel approved all four Drawingbots proposals and then requested a review of
+https://kaik.pictures/tools with useful missing capabilities implemented. Work
+is isolated on `codex/drawingbot-algorithms` in
+`/private/tmp/muusia-drawingbot-algorithms`, based on public 2.216 metadata
+`859dd325b43b96b4b4aec24357ab81136f7b6344`. No release/version bump or push.
+
+- Image **Centerline** independently thins dark raster strokes and traces their
+  graph once, preserving loops and branches; supports the existing wired image
+  source and physical minimum stroke filtering.
+- Stipple **Density dots** uses seeded image-weighted centroidal Voronoi
+  relaxation for constant-diameter circles. Minimum gap can reduce target count.
+- Continuous Fill **Fermat spiral** follows two interleaved inward offset arms
+  and an inner U-turn. All complete segments clip to the even-odd source region;
+  holes, islands and topology changes may require multiple routes. This is a
+  bounded contour-based variant, not the full published CFS decomposition.
+- Shared adaptive sampling serves Guilloche and newly imported SVG curves.
+  Import SVG retains raw commands, layers/colours and transformed-space accuracy
+  in paper mm; old frozen paths remain unchanged until reimported. Fine SVGs
+  refuse requests over 100k points; very dense Guilloche uses uniform fallback.
+- All nine Kaik applications were inspected in the actual browser. Most overlap
+  existing nodes. **Emblem Composer** supplies the missing shield/oval/diamond/
+  banner composition with field divisions, one to four fitted motifs, local
+  drawing/SVG input, independent pens and a Boundary output. Original fallback
+  stars only; no external artwork/library copied. Two emblem and four algorithm
+  Help starters bring the total to 267. Counts: 373 modules / 375 registry nodes.
+
+Validation: 18 algorithm groups, 43 emblem checks, 150 banknote checks, existing
+Guilloche, 24 Stipple checks, Import SVG, 2339 Image art checks (old modes byte
+identical), 114 Image input checks, Image/Merge and all 267 examples passed.
+Focused lint has zero errors and the existing unused-catch warning. Ordered
+catalog → full build → 37924 Learn checks passed. Real UI exports of all six new
+starters are source-byte-identical SVGs, with complete G-code pen states/counts
+and bounds verified. Actual SVG file picking, tolerance .2/.01, Save and Load
+retain the raw source and exact fine SVG. No browser errors or hardware run.
+
+Changed tracked Learn nodes were actually recaptured: 18 static SVGs and four
+G-codes match prior references. Only the two affected capture records refreshed;
+historical PNGs, animation and G-code dates/files preserved. Existing historical
+fixture default exclusions now also omit inactive new Image/SVG parameters, so
+those saved projects remain byte-identical; geometry assertions are unchanged.
+Evidence: `docs/drawingbot-algorithms-checks.json` and
+`docs/kaik-tools-review.json`. Native artifacts are under
+`output/drawingbot-algorithms/` (not committed). The older dirty primary checkout
+is preserved; continue from this isolated checkout for any requested release.

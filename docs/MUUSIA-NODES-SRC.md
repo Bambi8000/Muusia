@@ -1,4 +1,4 @@
-# MUUSIA v2.29 — Node Sources (372 files, generated)
+# MUUSIA v2.29 — Node Sources (373 files, generated)
 
 All built-in node definitions from `src/defs/nodes/`. Engine, UI and the
 `group`/`reititys` entries live in `src/App.jsx`; shared helpers in `src/defs/helpers.js`.
@@ -10717,20 +10717,21 @@ export default {
 ## continuous_fill.js
 
 ```js
+import { fermatFill } from "../fermat-fill.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
  key:'continuous_fill',name:'Continuous Fill',cat:'mod',group:'fillstyle',
- desc:'Fill closed even-odd regions with continuous routes on a sampled lattice. Tree walk draws one closed, retraced depth-first walk per connected lattice component; every tree edge is drawn twice, so ink can build up. Pitch is the lattice spacing, not uniform hatch spacing. Scan rows makes boustrophedon runs and only joins neighbouring runs when the complete connector lies inside the region. Holes and detached islands may need extra routes. Output Route count and Lifts describe the actual result; there is no universal one-line guarantee. Angle rotates the lattice, not the source. Region borders are tested exactly along connectors; very thin areas between lattice centres can be missed. The lattice coarsens uniformly above 18k samples. No outside shortcut and no cross-pen join is introduced. Source is not included.',
+ desc:'Fermat spiral fills regions with two interleaved offset-following spiral arms and an inner U-turn. Pitch is the nominal contour spacing; holes, islands and offset splits may require multiple strokes. This bounded contour-based variant clips every segment to the region and does not promise a single path or exact spacing at topology changes. Angle affects the lattice modes only. Tree walk and Scan rows fill on a sampled lattice. Tree walk draws one closed, retraced depth-first walk per connected lattice component; every tree edge is drawn twice, so ink can build up. Pitch is the lattice spacing, not uniform hatch spacing. Scan rows makes boustrophedon runs and only joins neighbouring runs when the complete connector lies inside the region. Holes and detached islands may need extra routes. Output Route count and Lifts describe the actual result; there is no universal one-line guarantee. Angle rotates the lattice, not the source. Region borders are tested exactly along connectors; very thin areas between lattice centres can be missed. The lattice coarsens uniformly above 18k samples. No outside shortcut and no cross-pen join is introduced. Source is not included.',
  ins:[Pin('paths','Region'),Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('value','Route count'),Pin('value','Lifts')],params:[
- {key:'route',label:'Routing',type:'select',options:['Tree walk','Scan rows'],def:'Tree walk'},
- {key:'pitch',label:'Lattice pitch mm',type:'slider',min:.5,max:12,step:.1,def:3},
+ {key:'route',label:'Routing',type:'select',options:['Tree walk','Scan rows','Fermat spiral'],def:'Tree walk'},
+ {key:'pitch',label:'Fill pitch mm',type:'slider',min:.5,max:12,step:.1,def:3},
  {key:'angle',label:'Angle °',type:'slider',min:-180,max:180,step:1,def:0},
  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
  {key:'layer',label:'Pen',type:'pen',def:0}
  ],
  overlay(p,c,ins){return (ins?.[0]?.paths||[]).filter(q=>q.closed).slice(0,100).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]}));},
- compute(ins,p,c){const ps=(ins[0]?.paths||[]).filter(q=>q.closed&&q.pts.length>2);if(!ps.length)return [{paths:[]},0,0];if(ps.reduce((s,q)=>s+q.pts.length,0)>5000)return [{paths:[]},0,0];const m=Math.max(0,+p.margin||0),a=(+p.angle||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),to=q=>[q[0]*co+q[1]*si,-q[0]*si+q[1]*co],from=q=>[q[0]*co-q[1]*si,q[0]*si+q[1]*co],polys=ps.map(q=>q.pts.map(to));let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of polys)for(const [x,y]of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const pitch=Math.max(.5,+p.pitch||3,Math.sqrt((x1-x0)*(y1-y0)/18000)),nx=Math.max(1,Math.floor((x1-x0)/pitch)),ny=Math.max(1,Math.floor((y1-y0)/pitch));if(nx*ny>20000)return [{paths:[]},0,0];
+ compute(ins,p,c){if(p.route==='Fermat spiral'){const out=applyStyle(fermatFill(ins[0],p,c),ins[1]);return [out,out.paths.length,Math.max(0,out.paths.length-1)];}const ps=(ins[0]?.paths||[]).filter(q=>q.closed&&q.pts.length>2);if(!ps.length)return [{paths:[]},0,0];if(ps.reduce((s,q)=>s+q.pts.length,0)>5000)return [{paths:[]},0,0];const m=Math.max(0,+p.margin||0),a=(+p.angle||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),to=q=>[q[0]*co+q[1]*si,-q[0]*si+q[1]*co],from=q=>[q[0]*co-q[1]*si,q[0]*si+q[1]*co],polys=ps.map(q=>q.pts.map(to));let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of polys)for(const [x,y]of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const pitch=Math.max(.5,+p.pitch||3,Math.sqrt((x1-x0)*(y1-y0)/18000)),nx=Math.max(1,Math.floor((x1-x0)/pitch)),ny=Math.max(1,Math.floor((y1-y0)/pitch));if(nx*ny>20000)return [{paths:[]},0,0];
   const inside=q=>{const w=from(q);if(w[0]<m||w[0]>c.W-m||w[1]<m||w[1]>c.H-m)return false;let hit=false;for(const ps of polys)for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;},cross=(a,b)=>a[0]*b[1]-a[1]*b[0],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],safe=(a,b)=>{if(!inside(a)||!inside(b))return false;const d=sub(b,a),ts=[0,1];for(const ps of polys)for(let k=0;k<ps.length;k++){const c=ps[k],e=sub(ps[(k+1)%ps.length],c),den=cross(d,e);if(Math.abs(den)<1e-10)continue;const h=sub(c,a),t=cross(h,e)/den,u=cross(h,d)/den;if(t>0&&t<1&&u>=0&&u<=1)ts.push(t);}ts.sort((a,b)=>a-b);for(let k=1;k<ts.length;k++){const t=(ts[k-1]+ts[k])/2;if(!inside([a[0]+t*d[0],a[1]+t*d[1]]))return false;}return true;},at=k=>[x0+(k%nx+.5)*pitch,y0+(Math.floor(k/nx)+.5)*pitch],active=new Uint8Array(nx*ny),seen=new Uint8Array(nx*ny),paths=[],pen=Math.max(0,Math.min(11,Math.round(+p.layer||0)));
   for(let k=0;k<active.length;k++)active[k]=+inside(at(k));
   if(p.route==='Scan rows'){let run=[];const flush=()=>{if(run.length>=2)paths.push({pts:run.map(from),closed:false,layer:pen});run=[];};for(let y=0;y<ny;y++)for(let j=0;j<nx;j++){const x=y%2?nx-1-j:j,k=y*nx+x;if(!active[k]){flush();continue;}const q=at(k);if(run.length&&!safe(run.at(-1),q))flush();run.push(q);}flush();}
@@ -14688,6 +14689,35 @@ export default {
       return { paths };
     }
   
+};
+```
+
+## emblem.js
+
+```js
+import { Pin, applyStyle } from '../helpers.js';
+import { composeEmblem } from '../emblem.js';
+
+export default {
+  key:'emblem',name:'Emblem Composer',cat:'duo',
+  desc:'Compose a plotter emblem inside a shield, oval, diamond or banner. Connect any drawing or imported SVG to Motif; unconnected uses an original star. Place one to four fitted motifs, rotate them, add a double border and divide the field. Every motif and division is clipped to the actual shape. Keep motif pens preserves source colours; otherwise Motif pen assigns one ink. The separate Boundary output can feed Hatch or Continuous Fill. An empty wired motif stays empty while the frame remains. No online image library or external artwork is loaded.',
+  ins:[Pin('paths','Motif'),Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('paths','Boundary')],
+  params:[
+    {key:'shape',label:'Shape',type:'select',options:['Shield','Oval','Diamond','Banner'],def:'Shield'},
+    {key:'width',label:'Width mm',type:'slider',min:20,max:300,step:1,def:100},
+    {key:'height',label:'Height mm',type:'slider',min:20,max:400,step:1,def:120},
+    {key:'division',label:'Field division',type:'select',options:['Plain','Per pale','Per fess','Quartered','Saltire'],def:'Plain'},
+    {key:'doubleBorder',label:'Double border',type:'check',def:true},
+    {key:'copies',label:'Motif copies',type:'slider',min:1,max:4,step:1,def:1},
+    {key:'motifSize',label:'Motif size %',type:'slider',min:5,max:150,step:1,def:65},
+    {key:'rotate',label:'Motif rotation °',type:'slider',min:-180,max:180,step:1,def:0},
+    {key:'keepPens',label:'Keep motif pens',type:'check',def:false},
+    {key:'outlinePen',label:'Border pen',type:'pen',def:0},
+    {key:'motifPen',label:'Motif pen',type:'pen',def:1,showIf:p=>!p.keepPens},
+    {key:'fieldPen',label:'Division pen',type:'pen',def:2,showIf:p=>p.division!=='Plain'},
+    {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12}
+  ],
+  compute(ins,p,ctx){const [drawing,boundary]=composeEmblem(ins[0],p,ctx);return [applyStyle(drawing,ins[1]),boundary];}
 };
 ```
 
@@ -21010,6 +21040,8 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "sampling", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform"], def: "Adaptive" },
+    { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .04, showIf: p => p.sampling === "Adaptive" },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "mode", label: "Mode", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette" },
     { key: "radius", label: "Radius mm", type: "slider", min: 20, max: 800, step: 5, def: 80 },
@@ -21077,7 +21109,7 @@ export default {
     const paths = [];
     // Complete unclipped family from the shared banknote mathematics, then the
     // node's own sheet clipping, pen mapping and budget policy on top.
-    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
+    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, tolerance:p.sampling === "Adaptive" ? num(p.curveTolerance,.04,.005,.5) : 0, maxCurvePoints:Math.max(16,Math.floor(100000/(mode === "Spiral"?1:N))), samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
     for (const f of fam) {
       for (const part of clipPolylineToRect(f.pts, f.closed, 0, 0, W, H)) {
         paths.push({ ...part, layer: f.slot === 1 ? layer2 : layer });
@@ -23306,12 +23338,13 @@ export default {
 ## image.js
 
 ```js
+import { centerline } from "../centerline.js";
 import { Pin, EMPTY, PENS, mulberry32, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
   key: "image",
     name: "Image", cat: "gen", group: "textimg", fileImage: true, imageMax: 640,
-    desc: "Turn a photo or a wired drawing into real pen paths. Connect any blue Paths output to Drawing; Auto uses the connected drawing, otherwise the loaded image. Source can force Image (file) or Drawing (wired). Drawing stroke mm sets the width used to interpret source lines, not the output pen width. Fill closed shapes uses even-odd interiors per source pen, preserving nested holes. Open lines stay strokes. Drawing keeps its canvas position and is clipped to Margin; source pen colours supply the image colours. Empty wired drawings stay empty. Dense drawings reduce raster detail across the whole sheet. Organic dots turns tone into varied circles, with Outline, Spiral fill or Concentric rings. Short strokes follows image contours, a flow field or a fixed angle; Shadow passes adds ink in darker areas. Cross stitches makes a woven interpretation. Square weave converts tone into the area of staggered squares, with Outline, Hatch fill or alternating Woven fill. Set Jitter to 0 for regular rows; Square layout also offers an aligned Grid. These four modes support 1–6 selected pens: Source colours chooses the closest ink from your Pens palette, Tone bands assigns light-to-dark ranges (Main pen is lightest). Colours change pen assignments without changing geometry. Spacing, Strength, Gamma and White cutoff tune the image; Jitter loosens the rows. Fill / pen pitch should match your pen width. Very dense settings thin marks across the whole image to stay within the point budget. New images load at up to 640 px; reload an older photo for more detail. Rams contour turns tone into long, ordered lines: tonal transitions bend and gather neighbouring lines. Cell / spacing sets the base line spacing; Contour depth sets the relief in millimetres and Strength scales it. Contour angle rotates the line direction, and Contour smoothing softens fine detail. This is a sculptural interpretation of tones, not a calibrated grayscale reproduction. White cutoff removes light areas unless Keep white background is enabled. Use a well-lit portrait with a plain light background; this is tone-based shaping, not face recognition or automatic background removal. A single selected pen draws every contour. Seed is not used by Rams contour. The five earlier render modes retain their original geometry and single-pen behavior. Vector dither adds fixed-size vector marks using Bayer 4×4/8×8, a seeded dispersed 16×16 screen or Floyd–Steinberg error diffusion. Tone changes occupancy, not mark size. Cell / spacing and Mark size are physical millimetres; very dense requests enlarge the spacing over the complete image. Dispersed screens stay fixed when the source animates; error diffusion may change neighbours as tone changes. No image is uploaded to a server.",
+    desc: "Turn a photo or a wired drawing into real pen paths. Centerline traces the middle of dark raster strokes: use scanned line drawings or handwriting. Threshold selects ink, Trace resolution trades detail for speed, and Min stroke mm removes small fragments. Junctions can need several strokes; there is no one-line promise. Isolated dots are retained at Min stroke 0. A bounded raster may lose details smaller than a pixel.  Connect any blue Paths output to Drawing; Auto uses the connected drawing, otherwise the loaded image. Source can force Image (file) or Drawing (wired). Drawing stroke mm sets the width used to interpret source lines, not the output pen width. Fill closed shapes uses even-odd interiors per source pen, preserving nested holes. Open lines stay strokes. Drawing keeps its canvas position and is clipped to Margin; source pen colours supply the image colours. Empty wired drawings stay empty. Dense drawings reduce raster detail across the whole sheet. Organic dots turns tone into varied circles, with Outline, Spiral fill or Concentric rings. Short strokes follows image contours, a flow field or a fixed angle; Shadow passes adds ink in darker areas. Cross stitches makes a woven interpretation. Square weave converts tone into the area of staggered squares, with Outline, Hatch fill or alternating Woven fill. Set Jitter to 0 for regular rows; Square layout also offers an aligned Grid. These four modes support 1–6 selected pens: Source colours chooses the closest ink from your Pens palette, Tone bands assigns light-to-dark ranges (Main pen is lightest). Colours change pen assignments without changing geometry. Spacing, Strength, Gamma and White cutoff tune the image; Jitter loosens the rows. Fill / pen pitch should match your pen width. Very dense settings thin marks across the whole image to stay within the point budget. New images load at up to 640 px; reload an older photo for more detail. Rams contour turns tone into long, ordered lines: tonal transitions bend and gather neighbouring lines. Cell / spacing sets the base line spacing; Contour depth sets the relief in millimetres and Strength scales it. Contour angle rotates the line direction, and Contour smoothing softens fine detail. This is a sculptural interpretation of tones, not a calibrated grayscale reproduction. White cutoff removes light areas unless Keep white background is enabled. Use a well-lit portrait with a plain light background; this is tone-based shaping, not face recognition or automatic background removal. A single selected pen draws every contour. Seed is not used by Rams contour. The five earlier render modes retain their original geometry and single-pen behavior. Vector dither adds fixed-size vector marks using Bayer 4×4/8×8, a seeded dispersed 16×16 screen or Floyd–Steinberg error diffusion. Tone changes occupancy, not mark size. Cell / spacing and Mark size are physical millimetres; very dense requests enlarge the spacing over the complete image. Dispersed screens stay fixed when the source animates; error diffusion may change neighbours as tone changes. No image is uploaded to a server.",
     // Keep Style at port 0 so existing patches keep their connections.
     ins: [Pin("style", "Style"), Pin("paths", "Drawing")], outs: [Pin("paths")],
     params: [
@@ -23319,11 +23352,14 @@ export default {
       { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
       { key: "drawingWidth", label: "Drawing stroke mm", type: "slider", min: 0.2, max: 12, step: 0.1, def: 1.8, showIf: p => p.source !== "Image (file)" },
       { key: "drawingFill", label: "Fill closed shapes", type: "check", def: false, showIf: p => p.source !== "Image (file)" },
-      { key: "mode", label: "Render", type: "select", options: ["Scanline wave", "Halftone dots", "Hatch levels", "Flow shade", "Contours (trace)", "Organic dots", "Short strokes", "Cross stitches", "Square weave", "Rams contour", "Vector dither"], def: "Scanline wave" },
-      { key: "cell", label: "Cell / spacing mm", type: "slider", min: 0.8, max: 12, step: 0.1, def: 2.4 },
-      { key: "strength", label: "Strength", type: "slider", min: 0.1, max: 1, step: 0.05, def: 0.8 },
-      { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
-      { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.06 },
+      { key: "mode", label: "Render", type: "select", options: ["Scanline wave", "Halftone dots", "Hatch levels", "Flow shade", "Contours (trace)", "Organic dots", "Short strokes", "Cross stitches", "Square weave", "Rams contour", "Vector dither", "Centerline"], def: "Scanline wave" },
+      { key: "traceThreshold", label: "Trace threshold", type: "slider", min: .05, max: .95, step: .01, def: .5, showIf: p => p.mode === "Centerline" },
+      { key: "traceResolution", label: "Trace resolution", type: "slider", min: 64, max: 512, step: 32, def: 384, showIf: p => p.mode === "Centerline" },
+      { key: "traceMinLength", label: "Min stroke mm", type: "slider", min: 0, max: 20, step: .1, def: 0, showIf: p => p.mode === "Centerline" },
+      { key: "cell", label: "Cell / spacing mm", type: "slider", min: 0.8, max: 12, step: 0.1, def: 2.4, showIf: p => p.mode !== "Centerline" },
+      { key: "strength", label: "Strength", type: "slider", min: 0.1, max: 1, step: 0.05, def: 0.8, showIf: p => p.mode !== "Centerline" },
+      { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1, showIf: p => p.mode !== "Centerline" },
+      { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.06, showIf: p => p.mode !== "Centerline" },
       { key: "invert", label: "Invert", type: "check", def: false },
       { key: "ditherScreen", label: "Dither screen", type: "select", options: ["Bayer 4×4", "Bayer 8×8", "Dispersed 16×16", "Floyd–Steinberg"], def: "Bayer 8×8", showIf: p => p.mode === "Vector dither" },
       { key: "ditherMark", label: "Dither mark", type: "select", options: ["Circle", "Short line", "Outlined cell"], def: "Circle", showIf: p => p.mode === "Vector dither" },
@@ -23781,6 +23817,10 @@ export default {
     compute(ins, p, ctx, node) {
       const img = this._usesDrawing(p,ins) ? this._drawingImage(p,ctx,ins?.[1]) : node?.data?.img;
       if (!img) return EMPTY;
+      if (p.mode === "Centerline") {
+        const fit=this._artFit(p,ctx,img);if(!fit)return EMPTY;
+        return applyStyle(centerline(img,fit,{threshold:p.traceThreshold,resolution:p.traceResolution,minLength:p.traceMinLength,invert:p.invert,layer:Math.round(p.layer||0)}),ins[0]);
+      }
       if (p.mode === "Vector dither") return this._ditherCompute(ins,p,ctx,img);
       if (p.mode === "Rams contour") return this._ramsCompute(ins, p, ctx, img);
       if (["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode)) return this._artCompute(ins, p, ctx, img);
@@ -56252,6 +56292,7 @@ export default {
 ## stipple.js
 
 ```js
+import { densityStipple } from "../density-stipple.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -56260,21 +56301,26 @@ export default {
   cat: "gen",
   group: "textimg",
   fileImage: true,
-  desc: "Organic adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
+  desc: "Density dots uses image-weighted Voronoi relaxation for fixed-diameter circles: darkness controls density. Target dots is an upper target; white areas and minimum spacing may reduce the final count. Relaxation rounds improves spacing, Seed repeats placement, and dot diameter/gap are millimetres. Organic dots retains the original adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "mode", label: "Stipple mode", type: "select", options: ["Organic dots", "Density dots"], def: "Organic dots" },
+    { key: "count", label: "Target dots", type: "slider", min: 100, max: 4000, step: 100, def: 1600, showIf: p => p.mode === "Density dots" },
+    { key: "diameter", label: "Dot diameter mm", type: "slider", min: .1, max: 3, step: .05, def: .5, showIf: p => p.mode === "Density dots" },
+    { key: "iterations", label: "Relaxation rounds", type: "slider", min: 0, max: 30, step: 1, def: 12, showIf: p => p.mode === "Density dots" },
+    { key: "densityGap", label: "Minimum dot gap mm", type: "slider", min: 0, max: 3, step: .05, def: .1, showIf: p => p.mode === "Density dots" },
     { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
-    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35 },
-    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8 },
-    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4 },
-    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3 },
-    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
+    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35, showIf: p => p.mode !== "Density dots" },
+    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8, showIf: p => p.mode !== "Density dots" },
+    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4, showIf: p => p.mode !== "Density dots" },
+    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3, showIf: p => p.mode !== "Density dots" },
+    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35, showIf: p => p.mode !== "Density dots" },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
     { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.9, step: 0.01, def: 0.08 },
     { key: "invert", label: "Invert", type: "check", def: false },
-    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5 },
-    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3 },
+    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "Density dots" },
+    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3, showIf: p => p.mode !== "Density dots" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 421 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -56303,6 +56349,8 @@ export default {
       if (p.invert) d = 1 - d;
       return Math.pow(Math.max(0, Math.min(1, d)), p.gamma);
     };
+
+    if (p.mode === "Density dots") return applyStyle(densityStipple(img,{x:x0,y:y0,w:iw,h:ih},{...p,gap:p.densityGap}),ins[0]);
 
     const rmin = Math.min(p.dotMin, p.dotMax);
     const rmax = Math.max(p.dotMin, p.dotMax);
@@ -58004,14 +58052,20 @@ export default {
 ## svgimport.js
 
 ```js
+import { adaptiveSvgText } from "../adaptive-svg.js";
 import { Pin, EMPTY } from "../helpers.js";
 import { placeImportedPaths } from "../import-placement.js";
 import { parseSvgWithLayers } from "../svg-layer-parser.js";
 
+const adaptiveCache=new WeakMap();
+
 export default {
   key: "svgimport",
     name: "Import SVG", cat: "gen", group: "textimg", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    desc: "Import SVG with layer and colour controls. Adaptive curves measures subdivision accuracy after SVG transforms and before paper placement, using Curve tolerance mm. Raw curve commands are retained in newly imported projects so the tolerance can be changed later. Earlier frozen-path projects keep their stored geometry until reimported. Uniform legacy uses the original importer. Very fine requests exceeding 100k points are refused; increase the tolerance. Unsupported SVG features retain the existing importer limitations.",
     params: [
+      { key: "curveMode", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform legacy"], def: "Adaptive" },
+      { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .05, showIf: p => p.curveMode === "Adaptive" },
       { key: "filename", label: "SVG file", type: "file", def: "" },
       { key: "fit", label: "Fit", type: "select", options: ["Fit to canvas", "Scale %"], def: "Fit to canvas" },
       { key: "scale", label: "Scale %", type: "slider", min: 1, max: 400, step: 1, def: 100 },
@@ -58024,9 +58078,18 @@ export default {
       { key: "colmode", label: "Colors", type: "select", options: ["From SVG colors", "Single pen"], def: "From SVG colors" },
       { key: "layer", label: "Pen (if single)", type: "pen", def: 0 },
     ],
-    onFile(text) { return parseSvgWithLayers(text); },
+    onFile(text) { if(text.length>2000000)throw Error("SVG exceeds 2 MB"); return { ...parseSvgWithLayers(text), sourceText:text }; },
     compute(ins, p, ctx, node) {
-      const svg = node && node.data && node.data.svg;
+      let svg = node && node.data && node.data.svg;
+      if(svg?.sourceText && p.curveMode !== "Uniform legacy") {
+        const b=svg.bbox, margin=Number(p.margin)||0;
+        const sc=(p.fit === "Fit to canvas" ? Math.min((ctx.W-2*margin)/b.w,(ctx.H-2*margin)/b.h) : (Number(p.scale)||100)/100) * Math.max(.01,(Number(p.editScale)||100)/100);
+        if(!(sc>0&&Number.isFinite(sc)))return EMPTY;
+        const tolerance=Math.max(.005,Math.min(.5,+p.curveTolerance||.05))/sc;
+        let entries=adaptiveCache.get(svg);if(!entries){entries=new Map();adaptiveCache.set(svg,entries);}
+        if(!entries.has(tolerance)){const text=adaptiveSvgText(svg.sourceText,tolerance);if(entries.size>=4)entries.delete(entries.keys().next().value);entries.set(tolerance,{...parseSvgWithLayers(text),bbox:b});}
+        svg=entries.get(tolerance);
+      }
       if (!svg) return EMPTY;
       return placeImportedPaths(svg, p, ctx, ins[0], (sp) => {
         if (sp.shapeVisible === false) return false;
