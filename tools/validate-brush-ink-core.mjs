@@ -33,6 +33,67 @@ check('Curved source and short final segment preserve full contact length',()=>{
  const input={paths:[{pts:[[20,30],[80,30],[80,90]],closed:false,layer:0}]};
  const ps=make({source:'Paths',strokeLength:50,preset:'Single'},{input});good(ps);near(ps.brushInk.stats.paintingDistance,120);assert.equal(ps.paths.length,3);assert.deepEqual(ps.paths.at(-1).pts.at(-1).slice(0,2),[80,90]);
 });
+check('Separate along/across marks follow local tangent and preserve input',()=>{
+ const input={paths:[{pts:[[40,70],[140,70]],closed:false}]},before=JSON.stringify(input);
+ const makeMarks=pathStrokes=>make({source:'Paths',pathStrokes,strokeLength:20,spacing:25},{input});
+ const along=makeMarks('Along path'),across=makeMarks('Across path');good(along);good(across);
+ assert.equal(along.paths.length,4);assert.equal(across.paths.length,4);
+ for(let i=0;i<4;i++){
+  const a=along.paths[i].pts,b=across.paths[i].pts;near(a[0][1],70);near(a.at(-1)[1],70);
+  near(a.at(-1)[0]-a[0][0],20);near(b[0][0],52.5+i*25);near(b.at(-1)[0],b[0][0]);near(b.at(-1)[1]-b[0][1],20);
+ }
+ assert.deepEqual(across,makeMarks('Across path'));assert.equal(JSON.stringify(input),before);
+ const code=brushInkGcode(across,ctx,machine);assert.ok(!code.includes('blocked'));assert.equal((code.match(/BRUSH_STROKE/g)||[]).length,4);
+ assert.ok(brushInkSVG(across,ctx).includes('M52.5,60L52.5,'));
+});
+check('Diagonal strokes are tangent/normal; spacing controls count independently of length',()=>{
+ const input={paths:[{pts:[[40,40],[100,100]]}]};
+ for(const pathStrokes of ['Along path','Across path']){
+  const ps=make({source:'Paths',pathStrokes,spacing:20,strokeLength:10},{input});good(ps);
+  for(const path of ps.paths){const a=path.pts[0],b=path.pts.at(-1);near(b[0]-a[0],(pathStrokes==='Across path'?-1:1)*(b[1]-a[1]));}
+  const shorter=make({source:'Paths',pathStrokes,spacing:20,strokeLength:5},{input});assert.equal(ps.paths.length,shorter.paths.length);
+  assert.ok(make({source:'Paths',pathStrokes,spacing:10,strokeLength:10},{input}).paths.length>ps.paths.length);
+ }
+});
+check('Separate marks handle closed seams, short/degenerate paths and paired strokes',()=>{
+ const closed={paths:[{pts:[[50,50],[100,50],[100,100],[50,100]],closed:true}]},old=JSON.stringify(closed);
+ for(const pathStrokes of ['Along path','Across path']){
+  const ps=make({source:'Paths',pathStrokes,spacing:50,strokeLength:10,preset:'Full'},{input:closed});good(ps);assert.equal(ps.paths.length,8);
+  assert.equal(ps.brushInk.stats.reloads,8);assert.equal(JSON.stringify(closed),old);
+  const short=make({source:'Paths',pathStrokes,spacing:25,strokeLength:10},{input:{paths:[{pts:[[50,50],[52,50]]}]}});good(short);assert.equal(short.paths.length,1);
+  const empty=make({source:'Paths',pathStrokes},{input:{paths:[{pts:[[50,50],[50,50]]}]}});assert.equal(empty.brushInk.error,'');assert.equal(empty.paths.length,0);
+ }
+});
+check('Legacy path default is unchanged and separate marks obey budgets and margin',()=>{
+ const input={paths:[{pts:[[40,50],[100,50],[100,100]]}]};
+ assert.deepEqual(make({source:'Paths'},{input}),make({source:'Paths',pathStrokes:'Follow path'},{input}));
+ assert.ok(make({source:'Paths',pathStrokes:'Across path',spacing:.5},{input:{paths:[{pts:[[20,70],[170,70]]},{pts:[[20,80],[170,80]]}]}}).brushInk.error.includes('300'));
+ assert.ok(make({source:'Paths',pathStrokes:'Across path',strokeLength:100},{input:{paths:[{pts:[[40,20],[100,20]]}]}}).brushInk.error.includes('margin'));
+ assert.ok(make({source:'Paths',pathStrokes:'invalid'},{input}).brushInk.error.includes('pathStrokes'));
+ const param=def.params.find(p=>p.key==='pathStrokes');assert.equal(param.def,'Follow path');assert.ok(param.showIf({mode:'Artwork',source:'Paths'}));assert.ok(!param.showIf({mode:'Calibration',source:'Paths'}));
+});
+check('Contact stops are even, offsettable, interpolated and do not lift or reset ink',()=>{
+ const input={paths:[{pts:[[30,70],[130,70]]}]},opts={source:'Paths',strokeLength:200,sampleStep:7,movement:'Move–stop–move',stopSpacing:20,stopOffset:5,stopDwell:250};
+ const ps=make(opts,{input});good(ps);const op=ps.brushInk.operations.find(o=>o.type==='BRUSH_STROKE');
+ assert.deepEqual(op.stops.map(i=>Math.round(op.points[i][0]*1e6)/1e6),[35,55,75,95,115]);
+ near(ps.brushInk.stats.paintingDistance,100);assert.equal(ps.brushInk.stats.reloads,1);near(op.inkAfter-op.inkBefore,100);
+ const base=make({...opts,movement:'Continuous movement'},{input});near(ps.brushInk.stats.waitingMs-base.brushInk.stats.waitingMs,1250);near(ps.brushInk.stats.nominalSeconds-base.brushInk.stats.nominalSeconds,1.25);
+ const code=brushInkGcode(ps,ctx,machine),body=code.split('BRUSH_STROKE')[1].split('TOOL_UP')[0];
+ assert.equal((body.match(/M400 ; brush contact stop/g)||[]).length,5);assert.equal((body.match(/G4 P250/g)||[]).length,5);assert.ok(!body.includes('G0 '));assert.ok(!body.includes('G1 Z3'));
+ assert.equal(ps.paths[0].__brushInk.stops.length,5);
+ const zero=make({...opts,stopDwell:0},{input});assert.equal((brushInkGcode(zero,ctx,machine).match(/brush contact stop/g)||[]).length,5);
+});
+check('Random contact stops are reproducible, seed-sensitive, shifted by offset and stay on curves',()=>{
+ const input={paths:[{pts:[[30,30],[130,30],[130,110]]}]},opts={source:'Paths',strokeLength:250,movement:'Move–stop–move',stopPlacement:'Random',stopSpacing:20,stopOffset:0};
+ const ps=make(opts,{input});good(ps);assert.deepEqual(ps,make(opts,{input}));
+ const op=ps.brushInk.operations.find(o=>o.type==='BRUSH_STROKE');
+ for(const i of op.stops){const q=op.points[i];assert.ok(Math.abs(q[1]-30)<1e-7||Math.abs(q[0]-130)<1e-7);}
+ assert.notDeepEqual(op.stops,make({...opts,seed:18},{input}).brushInk.operations.find(o=>o.type==='BRUSH_STROKE').stops);
+ const straight={paths:[{pts:[[30,70],[130,70]]}]};
+ const positions=offset=>{const job=make({...opts,stopOffset:offset},{input:straight});const o=job.brushInk.operations.find(o=>o.type==='BRUSH_STROKE');return o.stops.map(i=>o.points[i][0]);};
+ const a=positions(0),b=positions(1);assert.equal(a.length,b.length);a.forEach((v,i)=>near(b[i]-v,1));
+ const edited=structuredClone(ps);edited.brushInk.operations.find(o=>o.type==='BRUSH_STROKE').stops=[];assert.ok(brushInkGcode(edited,ctx,machine).includes('blocked'));
+});
 check('Near-integer stroke lengths keep browser and Node sample counts stable',()=>{
  const o={...p,preset:'Single',sampleStep:1};
  const sizes=[45-1e-12,45,45+1e-12].map(length=>physicalBrushStrokes([[20,50],[20+length,50]],o,0)[0].points.length);

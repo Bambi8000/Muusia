@@ -1,8 +1,9 @@
-import { mulberry32 } from './defs/helpers.js';
+import { mulberry32, hash2 } from './defs/helpers.js';
 import { INK_DECAY_DEFAULTS } from './ink-decay.js';
 
 export const BRUSH_DEFAULTS = Object.freeze({
-  mode:'Artwork', source:'Stroke study', distribution:'Raster', toneMapping:'Placement density',
+  movement:'Continuous movement', stopPlacement:'Even', stopSpacing:10, stopOffset:0, stopDwell:100,
+  mode:'Artwork', source:'Stroke study', pathStrokes:'Follow path', distribution:'Raster', toneMapping:'Placement density',
   preset:'Single', sizing:'Fixed stroke length', strokeLength:65, footprint:120, overlap:100,
   lengthBalance:0, lateralOffset:0, inkBalance:0, count:8, spacing:16, angle:0,
   angleVariation:0, lengthVariation:0, jitter:0, seed:17, margin:12, brushWidth:6,
@@ -22,6 +23,7 @@ export const BRUSH_DEFAULTS = Object.freeze({
 });
 const finite = Number.isFinite;
 const ranges = {
+  stopSpacing:[.5,1000], stopOffset:[-1000,1000], stopDwell:[0,60000,true],
   strokeLength:[1,2000], footprint:[1,4000], overlap:[0,100], lengthBalance:[-.8,.8], lateralOffset:[-100,100], inkBalance:[-.9,.9],
   count:[1,300,true], spacing:[.5,300], angle:[-3600,3600], angleVariation:[0,180], lengthVariation:[0,.9], jitter:[0,100], seed:[-2147483648,4294967295,true], margin:[0,500], brushWidth:[.1,50],
   gamma:[.1,5], contrast:[0,5], cutoff:[0,.99], usefulLength:[1,10000], startDensity:[0,1],
@@ -30,7 +32,7 @@ const ranges = {
   travelZ:[-100,200], travelSpeed:[1,18000], zSpeed:[1,3000], zMin:[-100,200], zMax:[-100,200],
   purgeX:[0,20000], purgeY:[0,20000], purgeWidth:[1,10000], purgeHeight:[1,10000], purgeGap:[0,100], fanSpeed:[0,1], drySpeed:[1,12000], dryPasses:[1,10,true], nozzleX:[-1000,1000], nozzleY:[-1000,1000], dryDelay:[0,60000], batchSize:[1,100,true], calibrationRepeats:[1,10,true], layer:[0,11,true],
 };
-const choices={ mode:['Artwork','Calibration','Z calibration'], source:['Stroke study','Image','Paths'], distribution:['Raster','Random'], toneMapping:['Placement density','Start density'], preset:['Single','Center Out','Outside In','Full','Offset Dual'], sizing:['Fixed stroke length','Fixed footprint'], curveSource:['Simulated','Calibration LUT'], envelope:['Constant','Three point','Ramp','Fade','Pulse','Double'], envelopeScope:['Per Stroke','Global Footprint','Independent A / B'], drying:['Off','Dedicated pass','Batch pass'] };
+const choices={ movement:['Continuous movement','Move–stop–move'], stopPlacement:['Even','Random'], pathStrokes:['Follow path','Along path','Across path'], mode:['Artwork','Calibration','Z calibration'], source:['Stroke study','Image','Paths'], distribution:['Raster','Random'], toneMapping:['Placement density','Start density'], preset:['Single','Center Out','Outside In','Full','Offset Dual'], sizing:['Fixed stroke length','Fixed footprint'], curveSource:['Simulated','Calibration LUT'], envelope:['Constant','Three point','Ramp','Fade','Pulse','Double'], envelopeScope:['Per Stroke','Global Footprint','Independent A / B'], drying:['Off','Dedicated pass','Batch pass'] };
 export function brushSettings(params,ctx) {
   const p={...BRUSH_DEFAULTS,...params};
   for(const [key,[lo,hi,integer]] of Object.entries(ranges)) if(!finite(p[key]) || p[key]<lo || p[key]>hi || (integer&&!Number.isInteger(p[key]))) throw Error(`${key} must be ${integer?'an integer ':''}between ${lo} and ${hi}.`);
@@ -95,7 +97,23 @@ export function generateBrushGeometry({image,input,p,ctx}) {
       points+=path.pts.length;if(points>20000)throw Error('Use at most 20000 source points.');
       if(path.pts.length<2)continue;
       const pts=path.closed?[...path.pts,path.pts[0]]:path.pts,L=curveLength(pts);
-      for(let d=0;d<L-1e-8;d+=F){logical.push({pts:sliceCurve(pts,d,Math.min(L,d+F)),target:1});if(logical.length>300)throw Error('More than 300 brush patterns; increase stroke length or simplify the source.');}
+      if(p.pathStrokes==='Follow path'){
+        for(let d=0;d<L-1e-8;d+=F){logical.push({pts:sliceCurve(pts,d,Math.min(L,d+F)),target:1});if(logical.length>300)throw Error('More than 300 brush patterns; increase stroke length or simplify the source.');}
+      }else if(L>1e-8){
+        // Sample centres by arc length. Closed curves wrap across the seam when
+        // estimating the tangent; short open paths still receive one centred mark.
+        const at=d=>curveAt(pts,path.closed?((d%L)+L)%L:Math.max(0,Math.min(L,d)));
+        for(let d=Math.min(p.spacing/2,L/2);d<L-1e-8;d+=p.spacing){
+          const q=at(d),delta=Math.min(.5,L/4),a=at(d-delta),b=at(d+delta);
+          let dx=b[0]-a[0],dy=b[1]-a[1],norm=Math.hypot(dx,dy);
+          if(norm<1e-9){const next=at(d+delta);dx=next[0]-q[0];dy=next[1]-q[1];norm=Math.hypot(dx,dy);}
+          if(norm<1e-9)continue;
+          dx/=norm;dy/=norm;
+          if(p.pathStrokes==='Across path')[dx,dy]=[-dy,dx];
+          logical.push({pts:[[q[0]-dx*F/2,q[1]-dy*F/2],[q[0]+dx*F/2,q[1]+dy*F/2]],target:1});
+          if(logical.length>300)throw Error('More than 300 brush patterns; increase Stroke spacing mm or simplify the source.');
+        }
+      }
     }
   } else {
     const m=p.margin+p.brushWidth/2,x0=m,y0=m,w=ctx.W-2*m,h=ctx.H-2*m;
@@ -120,6 +138,31 @@ export function generateBrushGeometry({image,input,p,ctx}) {
     }
   }
   return logical.flatMap((l,i)=>physicalBrushStrokes(l.pts,p,i,l.target));
+}
+// Insert stops on the existing XY polyline and interpolate its pressure. No
+// shortcuts, tool lifts or ink resets are introduced inside a physical stroke.
+export function brushMotionPoints(points,p,id) {
+  if(p.movement!=='Move–stop–move')return {points,stops:[]};
+  const L=curveLength(points),distances=[];
+  let key=0;for(const c of String(id))key=(Math.imul(key,31)+c.charCodeAt(0))|0;
+  const first=Math.floor(-p.stopOffset/p.stopSpacing)-1,last=Math.ceil((L-p.stopOffset)/p.stopSpacing);
+  if(last-first>80002)throw Error('Too many brush stops; increase Stop spacing mm.');
+  for(let i=first;i<=last;i++){
+    const d=p.stopOffset+(i+(p.stopPlacement==='Random'?.1+.8*hash2(i,key,p.seed):0))*p.stopSpacing;
+    if(d>1e-8&&d<L-1e-8)distances.push(d);
+  }
+  const out=[points[0].slice()],stops=[];let d=0,next=0;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    while(next<distances.length&&distances[next]<=d+len+1e-8){
+      const t=len?Math.max(0,Math.min(1,(distances[next]-d)/len)):0;
+      if(t<1-1e-8){out.push(a.map((v,k)=>v+(b[k]-v)*t));stops.push(out.length-1);}
+      else stops.push(out.length);
+      next++;
+    }
+    out.push(b.slice());d+=len;
+  }
+  return {points:out,stops};
 }
 export function calibrationBrushGeometry(p,ctx) {
   const text=p.mode==='Z calibration'?p.zTestDepths:p.calibrationLengths;

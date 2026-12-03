@@ -1,4 +1,4 @@
-import { brushSettings, curveLength, generateBrushGeometry, calibrationBrushGeometry } from './brush-ink-geometry.js';
+import { brushMotionPoints, brushSettings, curveLength, generateBrushGeometry, calibrationBrushGeometry } from './brush-ink-geometry.js';
 import { normalizeBrushProfile, simulatedBrushCurve, sampleBrushCurve, brushConditionDistance } from './brush-ink-profile.js';
 
 export function planBrushOperations(strokes,settings,profile) {
@@ -57,19 +57,23 @@ export function planBrushOperations(strokes,settings,profile) {
     const conditioning=p.mode==='Artwork'?brushConditionDistance(samples,stroke.target):0;
     purge(conditioning);
     up();move(stroke.points[0],'artwork');
+    const motion=brushMotionPoints(stroke.points,p,stroke.id),stops=motion.stops;
+    totalPoints+=motion.points.length-stroke.points.length;
+    if(totalPoints>80000)throw Error('Brush work exceeds 80000 points; increase Stop spacing mm or Sample mm.');
     let d=0;
-    const appearances=stroke.points.map((q,i)=>{
-      if(i)d+=Math.hypot(q[0]-stroke.points[i-1][0],q[1]-stroke.points[i-1][1]);
+    const appearances=motion.points.map((q,i)=>{
+      if(i)d+=Math.hypot(q[0]-motion.points[i-1][0],q[1]-motion.points[i-1][1]);
       const a=sampleBrushCurve(samples,inkDistance+d);
       // Pressure effects are a preview approximation. LUTs describe only the
       // recorded depth/velocity, never measured force or a multidimensional fit.
       return {distance:inkDistance+d,density:a.density,coverage:a.coverage,width:a.width*(.15+.85*q[2])};
     });
-    const depth=stroke.testDepth??p.depth,points=stroke.points.map(q=>[q[0],q[1],p.paperZ-depth*q[2]]),length=curveLength(points);
-    add({type:'BRUSH_STROKE',strokeId:stroke.id,logicalId:stroke.logicalId,side:stroke.side,space:'artwork',points,speed:p.velocity,length,depth,inkBefore:inkDistance,inkAfter:inkDistance+length,modeledElapsedSinceLoad:clock-loadedAt,appearances});
+    const depth=stroke.testDepth??p.depth,points=motion.points.map(q=>[q[0],q[1],p.paperZ-depth*q[2]]),length=curveLength(points);
+    add({type:'BRUSH_STROKE',strokeId:stroke.id,logicalId:stroke.logicalId,side:stroke.side,space:'artwork',points,...(stops.length?{stops,stopDwell:p.stopDwell}:{}),speed:p.velocity,length,depth,inkBefore:inkDistance,inkAfter:inkDistance+length,modeledElapsedSinceLoad:clock-loadedAt,appearances});
     // Path pins retain Muusia's immersion convention; physical operations
     // carry absolute Z independently. Geometry exports ignore this component.
-    paths.push({pts:points.map(q=>[q[0],q[1],p.paperZ-q[2]]),closed:false,layer:p.layer,strokeWidth:p.brushWidth,__brushInk:{id:stroke.id,appearances}});
+    paths.push({pts:points.map(q=>[q[0],q[1],p.paperZ-q[2]]),closed:false,layer:p.layer,strokeWidth:p.brushWidth,__brushInk:{id:stroke.id,appearances,...(stops.length?{stops}: {})}});
+    stats.waitingMs+=stops.length*p.stopDwell;clock+=stops.length*p.stopDwell/1000;
     inkDistance+=length;stats.paintingDistance+=length;clock+=length/p.velocity*60;up();
     if(p.drying!=='Off')pending.push(stroke);
     if(p.drying==='Dedicated pass'||(p.drying==='Batch pass'&&(pending.length>=p.batchSize||(p.dryBetweenPair&&stroke.side===0&&strokes.some(s=>s.logicalId===stroke.logicalId&&s.side===1)))))dry();

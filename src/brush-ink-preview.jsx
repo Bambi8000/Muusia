@@ -37,6 +37,7 @@ export default function BrushInkPreview({ps,ctx,machine,image}) {
         {p.purgeEnabled&&<rect x={p.purgeX} y={p.purgeY} width={p.purgeWidth} height={p.purgeHeight} fill="none" stroke="#C23A30" strokeWidth=".4"/>}
       </>}
       {view!=='Source image'&&drawing.map((path,i)=><BrushStroke key={i} path={path} pressure={view==='Pressure'}/>)}
+      {view!=='Source image'&&drawing.map((path,i)=>(path.__brushInk?.stops||[]).map(j=><circle key={i+':'+j} cx={path.pts[j][0]} cy={path.pts[j][1]} r=".8" fill="#d65b2a"/>))}
       {operations&&ops.map((op,i)=>{
         if(op.type==='PURGE_STROKE')return <polyline key={i} points={op.points.map(q=>q.slice(0,2).join(',')).join(' ')} fill="none" stroke="#9b6542" strokeWidth={p.brushWidth} opacity=".55"/>;
         if(op.type==='DRYING_PASS')return <g key={i}><polyline points={op.points.map(q=>map(q).join(',')).join(' ')} fill="none" stroke="#2A56A8" strokeWidth=".5" strokeDasharray="2 1"/><polyline points={op.points.map(q=>{const a=map(q);return [a[0]-op.nozzle[0],a[1]-op.nozzle[1]].join(',');}).join(' ')} fill="none" stroke="#8753ac" strokeWidth=".3" strokeDasharray="1 2"/></g>;
@@ -51,6 +52,7 @@ export default function BrushInkPreview({ps,ctx,machine,image}) {
       {(job?.strokes||[]).filter(s=>s.label).map(s=><text key={s.id} x={map(s.points[0])[0]} y={map(s.points[0])[1]-p.brushWidth/2-1} fontSize="2.5">{s.label}</text>)}
     </svg>
     {operations&&<div>Blue: air target · purple: offset carriage · brown: conditioning · dashed: lifted travel. Ink and purge use machine coordinates.</div>}
+    {p.movement==='Move–stop–move'&&<div>Orange dots: contact stops. The brush stays down; dwell does not consume contact distance. Pause effects on ink are not simulated.</div>}
     {view==='Appearance'&&<div>Density × coverage forms a simulated optical preview. Overlapping strokes combine through transparency; uniform black and a specific drying state are not guaranteed.</div>}
     {view==='Pressure'&&<div>Orange width is a relative pressure preview. Pressure is Z displacement, not measured force.</div>}
   </div>;

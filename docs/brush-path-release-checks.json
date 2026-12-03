@@ -1,0 +1,77 @@
+{
+  "version": "2.219",
+  "date": "2026-12-03",
+  "baseCommit": "984af7e3e28660a865245db894f55c893e5ef532",
+  "branch": "codex/brush-path-strokes",
+  "status": "validated_local",
+  "published": false,
+  "hardwareExecuted": false,
+  "validation": [
+    {
+      "name": "brush-core",
+      "exitCode": 0,
+      "log": "output/brush-path-release/brush-core.log"
+    },
+    {
+      "name": "brush-integration",
+      "exitCode": 0,
+      "log": "output/brush-path-release/brush-integration.log"
+    },
+    {
+      "name": "machine",
+      "exitCode": 0,
+      "log": "output/brush-path-release/machine.log"
+    },
+    {
+      "name": "examples",
+      "exitCode": 0,
+      "log": "output/brush-path-release/examples.log"
+    },
+    {
+      "name": "lint",
+      "exitCode": 0,
+      "log": "output/brush-path-release/lint.log"
+    },
+    {
+      "name": "catalog",
+      "exitCode": 0,
+      "log": "output/brush-path-release/catalog.log"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "log": "output/brush-path-release/build.log"
+    },
+    {
+      "name": "learn",
+      "exitCode": 0,
+      "log": "output/brush-path-release/learn.log"
+    }
+  ],
+  "counts": {
+    "brushInvariantGroups": 76,
+    "examples": 274,
+    "learn": 37924
+  },
+  "nativeBrowser": {
+    "origin": "http://127.0.0.1:5187/",
+    "graph": "Potato to Brush / Ink Decay",
+    "directions": [
+      "Along path",
+      "Across path"
+    ],
+    "movement": "Move\u2013stop\u2013move",
+    "stopPlacement": "Random",
+    "stopSpacingMm": 5,
+    "stopOffsetMm": 2,
+    "physicalStrokes": 52,
+    "previewStopMarkers": 121,
+    "gcodeLength": 44026,
+    "gcodeFnv1a": 3056510590,
+    "matchedLocalGenerator": true,
+    "browserErrors": 0
+  },
+  "legacy": "Three original path presets retain full SVG and G-code bytes against release 2.218 source.",
+  "testedAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+  "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279"
+}

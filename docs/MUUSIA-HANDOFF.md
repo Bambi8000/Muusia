@@ -264,6 +264,29 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### 2.219 — 2026-12-03 · Brush path marks and contact stops
+
+In `codex/brush-path-strokes`, based on `984af7e`: Source Paths adds Follow
+path (legacy default), Along path (separate tangent marks), and Across path
+(normal marks), spaced by arc length. Movement adds Continuous movement
+(default) or Move–stop–move without lifting within a stroke. Stops have independent
+spacing, Even/seeded Random placement, phase offset and dwell. Stops interpolate
+existing XY/Z segments; the canonical operation plan, preview dots, waiting time
+and ordered M400/G4 export agree. Contact distance and ink reloads are preserved.
+Pause effects on real ink are unmeasured. Example: `docs/examples/potato-brush-paths.muusia.json`.
+
+Checks: 76 brush invariant groups; actual evaluator/export integration; all 274
+Help examples; focused lint; catalog/build/37,924 Learn checks. Three legacy
+path presets retain complete SVG/G-code bytes. Actual local Chrome Potato UI
+verified both directions, random stops/offset, 52 strokes and 121 stop markers;
+44,026-character native G-code matched the expected FNV-1a checksum 3056510590.
+No browser errors or hardware execution. Local preview: `http://127.0.0.1:5187/`.
+Daniel authorized publication. Release preparation advances APP_VERSION to 2.219;
+exact-commit deployment and public-byte verification follow the push.
+Evidence: `docs/brush-path-release-checks.json`. Original public Chrome project
+remains open; verify in a separate tab.
+
+
 ### 2.218 — 2026-12-03 · Brush / Ink Decay
 
 Daniel requested publication of implementation `1402fa3`. Release prepared on

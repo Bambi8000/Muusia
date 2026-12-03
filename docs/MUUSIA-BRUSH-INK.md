@@ -1,6 +1,6 @@
 # Brush / Ink Decay
 
-Muusia 2.218, 2026-12-03. Software MVP and calibration/drying controls;
+Muusia 2.219, 2026-12-03. Software MVP and calibration/drying controls;
 no physical brush, ink or dryer measurements have been taken.
 
 ## Start with a study
@@ -16,6 +16,17 @@ choose real conditioning strokes before each mark. Raster and Random both make
 whole fixed-length strokes. Gamma, Contrast, Invert and White cutoff adjust tone.
 Paths are sampled along the existing direction and split into footprint-sized
 pieces, including the final short piece. Adjust Sample mm for geometric detail.
+
+With Source → Paths, **Path strokes** selects **Follow path** (the original
+continuous contour), **Along path** (separate straight strokes tangent to the
+incoming line), or **Across path** (separate strokes at 90° to it). **Stroke
+spacing mm** sets the distance between stroke centres along the source. Stroke
+length/footprint sets the length of each mark; paired stroke types, overlap,
+pressure and ink loading apply to each mark. Closed paths wrap their tangent
+across the seam. Complete marks must fit inside the canvas margin; reduce length
+or move the source inward if they do not fit. Existing projects default to Follow
+path. This selects XY stroke geometry, not physical brush-head rotation.
+
 
 The five stroke types share one generator:
 
@@ -56,6 +67,26 @@ offset carriage trajectory. Direction/order arrows make opposed strokes visible.
 The density/coverage graph is separate from the pressure preview. Appearance SVG
 uses varying width and transparency; overlaps combine visually. It is an artwork
 proof, not an executable loading/drying plan. DXF contains centreline geometry.
+
+Try the [Potato brush paths project](examples/potato-brush-paths.muusia.json):
+load it with Load, select Brush / Ink Decay, then switch Path strokes and Movement.
+
+## Continuous movement or contact stops
+
+**Movement → Continuous movement** keeps the original blended movement along
+each physical stroke. **Move–stop–move** stops the brush on the existing line
+without lifting it, inserting points without changing the route or Z envelope.
+**Stop spacing mm** is independent of Sample mm. **Even** places regular stops;
+**Random** places one seeded stop within each spacing interval. **Stop offset mm**
+shifts the stop pattern from the start of each physical stroke. **Stop dwell ms**
+sets the pause; zero still waits for the move to finish before continuing.
+Seed controls repeatable random positions. Endpoints are not duplicated as stops.
+
+Orange dots in the Brush preview show contact stops, which are also recorded in
+the operation log and ordered G-code. Loading, lifted travel and drying retain
+their existing sequence. Pauses add time without consuming contact distance or
+resetting ink. Pause-related ink pooling and drying are not simulated by the
+distance curve and require their own physical calibration.
 
 ## Machine setup and ordered export
 

@@ -44,7 +44,7 @@ keeps the brush lifted and applies nozzle XY offset after artwork origin/Flip Y.
 Simulated appearance, pressure, direction/order and full machine-operation views
 are available. Keep this node last: transformed/merged/cropped plans are refused
 for machine output. Use Brush Bed Z profile and set measured stations/limits.
-Seven Help starters; no physical calibration or hardware installation is implied.
+Seven Help starters; no physical calibration or hardware installation is implied. Source Paths offers Path strokes: Follow path (legacy contour), Along path (separate tangent strokes), or Across path (90° marks). Stroke spacing mm sets mark centres along the source; length and paired-stroke settings apply to each mark. Movement switches between continuous motion and contact stops without lifts, with Even/Random placement, independent stop spacing, offset and dwell; Seed repeats random stops.
 
 **Stamp / Ink Decay** — physical single-colour stamping from an image or wired
 points, with fixed stamp size and simulated or measured ink depletion. Tone Steps

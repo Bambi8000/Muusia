@@ -1,4 +1,4 @@
-# MUUSIA v2.217
+# MUUSIA v2.219
 
 Version 2.217 adds **Emblem Composer**, Image **Centerline**, Stipple **Density dots**,
 Continuous Fill **Fermat spiral**, and adaptive curve sampling for Guilloché and
@@ -23,6 +23,12 @@ available with the extended L-System and shape/field tools. Learn includes
 [Open Learn](https://bambi8000.github.io/Muusia/learn/).
 
 **A node-graph editor for generative pen-plotter art.**
+
+**Brush path strokes and contact stops.** Source Paths now offers Follow path,
+Along path and Across path. Movement selects continuous motion or contact stops
+without lifts, with Even/Random placement, stop spacing, offset and dwell.
+Try the [Potato project](docs/examples/potato-brush-paths.muusia.json);
+see the [Brush guide](docs/MUUSIA-BRUSH-INK.md) for details.
 
 **Stamp / Ink Decay.** Constant-size physical stamps use simulated or measured ink
 depletion for tone. Four deterministic toolpath modes plan ink loads, artwork and

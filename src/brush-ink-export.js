@@ -81,10 +81,12 @@ export function brushInkGcode(ps,ctx,machine,options) {
     else if(op.type==='BRUSH_STROKE'||op.type==='PURGE_STROKE'){
       if(fan||!lifted)throw Error('Internal brush sequence: invalid painting state.');
       zMove(op.points[0][2]);
+      const stops=new Set(op.stops||[]);
       for(let i=1;i<op.points.length;i++){
         const q=op.points[i],a=op.points[i-1],dz=Math.abs(q[2]-a[2]),distance=Math.hypot(q[0]-a[0],q[1]-a[1],q[2]-a[2]);
         const feed=dz?Math.min(op.speed,p.zSpeed*distance/dz):op.speed;if(feed<op.speed-1e-8)limitedSegments++;
         lines.push(`G1 X${fmt(q[0])} Y${fmt(q[1])} Z${fmt(q[2])} F${fmt(feed)}`);current=q;zDistance+=dz;seconds+=distance/feed*60;
+        if(stops.has(i)){lines.push('M400 ; brush contact stop');if(op.stopDwell){lines.push(`G4 P${op.stopDwell}`);seconds+=op.stopDwell/1000;}}
       }
     }else if(op.type==='DRYING_PASS'){
       if(!lifted||!fan)throw Error('Internal brush sequence: drying must stay lifted with fan on.');
