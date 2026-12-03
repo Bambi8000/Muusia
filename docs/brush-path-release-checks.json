@@ -3,8 +3,8 @@
   "date": "2026-12-03",
   "baseCommit": "984af7e3e28660a865245db894f55c893e5ef532",
   "branch": "codex/brush-path-strokes",
-  "status": "validated_local",
-  "published": false,
+  "status": "verified_public",
+  "published": true,
   "hardwareExecuted": false,
   "validation": [
     {
@@ -73,5 +73,25 @@
   },
   "legacy": "Three original path presets retain full SVG and G-code bytes against release 2.218 source.",
   "testedAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
-  "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279"
+  "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279",
+  "releaseCommit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+  "pagesRunId": 47081059944,
+  "url": "https://bambi8000.github.io/Muusia/",
+  "matchesTestedBuild": true,
+  "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+  "publicLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279",
+  "publicBrowser": {
+    "version": "2.219",
+    "directions": [
+      "Along path",
+      "Across path"
+    ],
+    "randomStopMarkers": 121,
+    "evenStopMarkers": 104,
+    "stopOffsetMm": 2,
+    "nativeGcodeLength": 44026,
+    "nativeGcodeFnv1a": 3056510590,
+    "nativeGcodeMatchesTestedOutput": true,
+    "browserErrors": 0
+  }
 }

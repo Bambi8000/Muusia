@@ -281,10 +281,13 @@ path presets retain complete SVG/G-code bytes. Actual local Chrome Potato UI
 verified both directions, random stops/offset, 52 strokes and 121 stop markers;
 44,026-character native G-code matched the expected FNV-1a checksum 3056510590.
 No browser errors or hardware execution. Local preview: `http://127.0.0.1:5187/`.
-Daniel authorized publication. Release preparation advances APP_VERSION to 2.219;
-exact-commit deployment and public-byte verification follow the push.
-Evidence: `docs/brush-path-release-checks.json`. Original public Chrome project
-remains open; verify in a separate tab.
+Release commit `8e996b5` published successfully through Pages run `47081059944`.
+Public app and Learn index match the complete tested build by SHA-256. A fresh
+public browser verified both path directions, 121 random/104 even stop markers,
+offset 2 mm, and the complete native G-code fingerprint (44,026 characters,
+FNV-1a 3056510590). No browser errors. Evidence:
+`docs/brush-path-release-checks.json`. Original public Chrome project preserved.
+Snapshot refreshed locally at `/private/tmp/muusia-brush-path-snapshot`.
 
 
 ### 2.218 — 2026-12-03 · Brush / Ink Decay

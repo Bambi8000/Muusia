@@ -2,24 +2,24 @@
   "schemaVersion": 1,
   "active": [],
   "lastPublished": {
-    "version": "2.218",
-    "commit": "f85618b7162d7b00329394c4fa4db91d758c9648",
-    "pagesRunId": 47072219894,
+    "version": "2.219",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
     "date": "2026-12-03",
     "url": "https://bambi8000.github.io/Muusia/",
     "matchesTestedBuild": true,
-    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
-    "checks": "docs/brush-ink-release-checks.json"
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "checks": "docs/brush-path-release-checks.json"
   },
   "lastIntegration": {
-    "version": "2.218",
-    "commit": "f85618b7162d7b00329394c4fa4db91d758c9648",
-    "pagesRunId": 47072219894,
+    "version": "2.219",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
     "date": "2026-12-03",
     "url": "https://bambi8000.github.io/Muusia/",
     "matchesTestedBuild": true,
-    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
-    "checks": "docs/brush-ink-release-checks.json"
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "checks": "docs/brush-path-release-checks.json"
   },
   "lastArtifact": {
     "id": "multicolour-cell-warp-patches",
@@ -1773,11 +1773,31 @@
     "baseCommit": "984af7e3e28660a865245db894f55c893e5ef532",
     "branch": "codex/brush-path-strokes",
     "worktree": "/private/tmp/muusia-brush-path-strokes",
-    "status": "validated_local_publication_authorized",
-    "published": false,
+    "status": "verified_public",
+    "published": true,
     "hardwareExecuted": false,
     "checks": "docs/brush-path-release-checks.json",
     "testedAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
-    "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279"
+    "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "publicBrowser": {
+      "version": "2.219",
+      "directions": [
+        "Along path",
+        "Across path"
+      ],
+      "randomStopMarkers": 121,
+      "evenStopMarkers": 104,
+      "stopOffsetMm": 2,
+      "nativeGcodeLength": 44026,
+      "nativeGcodeFnv1a": 3056510590,
+      "nativeGcodeMatchesTestedOutput": true,
+      "browserErrors": 0
+    },
+    "snapshot": "/private/tmp/muusia-brush-path-snapshot"
   }
 }
