@@ -1612,7 +1612,7 @@
     "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
     "branch": "codex/brush-ink-decay",
     "worktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
-    "status": "complete_local_unreleased",
+    "status": "release_2.218_prepared",
     "published": false,
     "outcome": "Brush / Ink Decay software MVP, distance calibration profiles and explicit drying passes; seven Help starters and guarded ordered physical export.",
     "checks": "docs/brush-ink-checks.json",
@@ -1628,6 +1628,86 @@
     },
     "hardwareExecuted": false,
     "snapshot": "/Users/daniel/plotter-patcher/wip/brush-ink-snapshot (after implementation commit)",
-    "nextStep": "Review locally; physical ink/Z/drying calibration remains. Publish only when separately requested."
+    "nextStep": "Authorized publication in progress; verify exact Pages run and public app."
+  },
+  "lastBrushInkRelease": {
+    "version": "2.218",
+    "date": "2026-12-03",
+    "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+    "implementationCommit": "1402fa3e2829db6507f3549a750415166577e49c",
+    "implementationEvidence": "docs/brush-ink-checks.json",
+    "releaseScope": "APP_VERSION and release documentation only; tested brush implementation unchanged.",
+    "validation": [
+      {
+        "name": "brush-core",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-core.log"
+      },
+      {
+        "name": "brush-integration",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-integration.log"
+      },
+      {
+        "name": "native-captures",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/native-captures.log"
+      },
+      {
+        "name": "stamp-regressions",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/stamp-regressions.log"
+      },
+      {
+        "name": "machine",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/machine.log"
+      },
+      {
+        "name": "brush-z",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-z.log"
+      },
+      {
+        "name": "fadeout",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/fadeout.log"
+      },
+      {
+        "name": "examples",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/examples.log"
+      },
+      {
+        "name": "catalog",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/catalog.log"
+      },
+      {
+        "name": "build",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/build.log"
+      },
+      {
+        "name": "learn",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/learn.log"
+      }
+    ],
+    "counts": {
+      "coreInvariantGroups": 70,
+      "helpExamples": 274,
+      "catalog": 376,
+      "learn": 37924,
+      "learnPages": 90
+    },
+    "testedAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
+    "testedLearnIndexSha256": "497567b9ee97631eec85755dfdcf04d6763a1baa95eb096f2a439d474d3b558e",
+    "status": "prepared_for_publication",
+    "published": false,
+    "hardwareExecuted": false,
+    "artifacts": "output/brush-ink-release/",
+    "worktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
+    "branch": "codex/brush-ink-decay"
   }
 }

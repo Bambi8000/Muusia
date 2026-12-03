@@ -1,8 +1,7 @@
 # Brush / Ink Decay
 
-Local implementation, 2026-12-03. Software MVP and calibration/drying controls;
-no physical brush, ink or dryer measurements have been taken. The public app
-remains Muusia 2.217 until a separate release.
+Muusia 2.218, 2026-12-03. Software MVP and calibration/drying controls;
+no physical brush, ink or dryer measurements have been taken.
 
 ## Start with a study
 

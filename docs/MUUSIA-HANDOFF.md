@@ -264,6 +264,20 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### 2.218 — 2026-12-03 · Brush / Ink Decay
+
+Daniel requested publication of implementation `1402fa3`. Release prepared on
+`codex/brush-ink-decay`, based on public main `0da4615`; primary dirty application
+sources remain untouched. Publishes the new Brush / Ink Decay node, seven Help
+starters, distance profiles, pressure envelopes, ordered loading/conditioning and
+explicit offset drying passes. See the implementation record and
+`docs/MUUSIA-BRUSH-INK.md` for measured-vs-simulated boundaries and hardware work.
+No physical job is sent. Focused regressions and ordered catalog/build/Learn gate
+passed for this release (70 core groups, 274 examples, 37,924 Learn checks).
+Exact workflow, public byte equality and browser
+checks are recorded in `docs/brush-ink-release-checks.json` after deployment.
+
+
 ### W — 2026-12-03 · Brush / Ink Decay software MVP (local, unreleased)
 
 - Implements Daniel's Brush / Ink Decay v0.1 handoff in
