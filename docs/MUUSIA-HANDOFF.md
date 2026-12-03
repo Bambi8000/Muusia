@@ -274,8 +274,11 @@ explicit offset drying passes. See the implementation record and
 `docs/MUUSIA-BRUSH-INK.md` for measured-vs-simulated boundaries and hardware work.
 No physical job is sent. Focused regressions and ordered catalog/build/Learn gate
 passed for this release (70 core groups, 274 examples, 37,924 Learn checks).
-Exact workflow, public byte equality and browser
-checks are recorded in `docs/brush-ink-release-checks.json` after deployment.
+Pages run **47072219894** for release commit **f85618b** succeeded. Public app
+and Learn index bytes equal the tested build. All seven public starters matched
+source counts; native Full with drying SVG/G-code matched complete implementation
+captures; Operations preview inspected and no browser errors. Evidence:
+`docs/brush-ink-release-checks.json`. No hardware execution.
 
 
 ### W — 2026-12-03 · Brush / Ink Decay software MVP (local, unreleased)

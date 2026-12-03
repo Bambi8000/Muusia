@@ -71,10 +71,67 @@
   },
   "testedAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
   "testedLearnIndexSha256": "497567b9ee97631eec85755dfdcf04d6763a1baa95eb096f2a439d474d3b558e",
-  "status": "prepared_for_publication",
-  "published": false,
+  "status": "verified_public",
+  "published": true,
   "hardwareExecuted": false,
   "artifacts": "output/brush-ink-release/",
   "worktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
-  "branch": "codex/brush-ink-decay"
+  "branch": "codex/brush-ink-decay",
+  "releaseCommit": "f85618b7162d7b00329394c4fa4db91d758c9648",
+  "pagesRunId": 47072219894,
+  "url": "https://bambi8000.github.io/Muusia/",
+  "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
+  "publicLearnIndexSha256": "497567b9ee97631eec85755dfdcf04d6763a1baa95eb096f2a439d474d3b558e",
+  "matchesTestedBuild": true,
+  "publicBrowser": {
+    "version": "2.218",
+    "starters": [
+      {
+        "name": "Single gradient",
+        "paths": 4,
+        "points": 444
+      },
+      {
+        "name": "Center out",
+        "paths": 8,
+        "points": 448
+      },
+      {
+        "name": "Outside in",
+        "paths": 8,
+        "points": 512
+      },
+      {
+        "name": "Full with drying",
+        "paths": 8,
+        "points": 888
+      },
+      {
+        "name": "Image study",
+        "paths": 21,
+        "points": 399
+      },
+      {
+        "name": "Curved geometry",
+        "paths": 12,
+        "points": 762
+      },
+      {
+        "name": "Calibration",
+        "paths": 12,
+        "points": 1212
+      }
+    ],
+    "browserErrors": 0,
+    "operationsPreviewInspected": true,
+    "nativeFullDryingGcode": {
+      "sha256": "1216cab2bbef3d05996ba57f2fc58305e7ffc63f4a032ab79a72d51ca711330d",
+      "completeContentsMatch": true
+    },
+    "nativeFullDryingSVG": {
+      "sha256": "966086ddc6f5a7897d3d27dea675fd249b53820e959777468d6dacfc02e5e70d",
+      "completeContentsMatch": true
+    }
+  },
+  "snapshot": "/Users/daniel/plotter-patcher/wip/brush-ink-snapshot (refreshed after final metadata commit; local only)"
 }
