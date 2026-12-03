@@ -909,6 +909,31 @@ const MULTICOLOUR_GRID_EXAMPLES = [
 ];
 
 export const EXAMPLES = [
+  ...[
+    ["Single gradient", "Single", 100, "Off"],
+    ["Center out", "Center Out", 0, "Off"],
+    ["Outside in", "Outside In", 25, "Off"],
+    ["Full with drying", "Full", 100, "Dedicated pass"]
+  ].map(([label,preset,overlap,drying])=>({
+    name:"Brush Ink · "+label,canvas:{W:180,H:140},
+    desc:"Select Brush / Ink Decay. Compare Stroke type, Overlap and Fixed footprint. Every physical stroke loads separately; opposite directions keep their own ink distance. Start, Middle and End pressure control Z immersion. Full begins at 100% overlap; a uniform dark result is not guaranteed. The simulated preview is not a measurement. Use Brush Bed Z profile below the preview for software export checks. Set Station / Z setup to your measured hardware positions. Full with drying also shows an offset nozzle path with the brush lifted. Downloads do not run the machine.",
+    make:defaults=>({nodes:[{id:9001,type:"brushink",x:30,y:20,params:{...defaults("brushink"),preset,overlap,drying,sizing:"Fixed footprint",footprint:110,count:4,spacing:22}}],edges:[]})
+  })),
+  {
+    name:"Brush Ink · Image study",canvas:{W:180,H:140},
+    desc:"Raster brush strokes turn this original generated shade study into ink marks. Source Image enables your own file. Placement density varies the number of strokes; Start density instead uses conditioning strokes in the purge tray. Set Max patterns, Stroke length, angle and simulated decay length. The source remains in the saved project. This is a fixed-stroke rendering, not the future iterative Image Matching solver.",
+    make:defaults=>{const w=96,h=64,g=Array.from({length:w*h},(_,i)=>{const x=((i%w)+.5-w/2)/(w*.44),y=(Math.floor(i/w)+.5-h/2)/(h*.44);return x*x+y*y>1?0:Math.min(1,Math.max(.05,.6+.35*x));});return {nodes:[{id:9001,type:"brushink",x:30,y:20,params:{...defaults("brushink"),source:"Image",count:100,strokeLength:18,spacing:10,usefulLength:28,envelope:"Constant",middlePressure:1},data:{img:{w,h,g}}}],edges:[]};}
+  },
+  {
+    name:"Brush Ink · Curved geometry",canvas:{W:180,H:140},
+    desc:"Lissajous feeds Geometry on Brush / Ink Decay. Paths preserves the source's physical order and splits it into fixed-length strokes, retaining the final short piece. All modifiers belong before Brush / Ink Decay. Exported G-code follows the ink operation plan; route optimisation cannot reverse it.",
+    make:defaults=>({nodes:[{id:9001,type:"lissajous",x:30,y:20,params:{...defaults("lissajous"),fx:2,fy:3,turns:1,margin:28}},{id:9002,type:"brushink",x:350,y:20,params:{...defaults("brushink"),source:"Paths",strokeLength:65,envelopeScope:"Global Footprint"}}],edges:[{id:"e9101",from:9001,fromPort:0,to:9002,toPort:0}]})
+  },
+  {
+    name:"Brush Ink · Calibration",canvas:{W:297,H:210},
+    desc:"Twelve loaded test strokes: 25, 50, 75, 100, 150 and 200 mm, twice each. Each starts with a fresh ink load at constant depth and speed. Compare Z calibration with Test depths to measure width, density and coverage separately. Larger tests may need a larger canvas and verified machine area. Measure the physical results before entering a distance LUT below the preview; simulated examples are not calibration measurements.",
+    make:defaults=>({nodes:[{id:9001,type:"brushink",x:30,y:20,params:{...defaults("brushink"),mode:"Calibration",spacing:8,calibrationRepeats:2,envelope:"Constant",middlePressure:1}}],edges:[]})
+  },
   {
     name:"Emblem Composer · Three stars",canvas:{W:180,H:160},
     desc:"A plotter-native emblem with three stars and a divided shield. Change Shape, Field division and Motif copies. Connect your own drawing or Import SVG to Motif to replace the stars. Boundary is a separate closed outline for Hatch Fill or Continuous Fill. No online artwork is loaded.",

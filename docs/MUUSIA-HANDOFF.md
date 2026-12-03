@@ -264,6 +264,48 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### W — 2026-12-03 · Brush / Ink Decay software MVP (local, unreleased)
+
+- Implements Daniel's Brush / Ink Decay v0.1 handoff in
+  `codex/brush-ink-decay`, based on public-main metadata commit
+  `0da461538dc82987e1f3761eed9a4a1c5b7a3099`. Canonical implementation checkout:
+  `/Users/daniel/plotter-patcher/wip/brush-ink-decay`. Primary dirty application
+  sources were not replaced. APP_VERSION remains 2.217; no push or publication.
+- New built-in `brushink`: Stroke study/Image/Paths; Raster/Random fixed strokes;
+  Single/Center Out/Outside In/Full/Offset Dual; overlap and fixed length/footprint;
+  six pressure envelopes with Per Stroke/Global Footprint/Independent A/B scopes.
+  Deterministic simulated distance depletion, independent darkness/coverage/width,
+  appearance/pressure/operations/source previews and seven Help starters.
+- Physical strokes reload separately, condition in bounded outside-artwork purge
+  lanes and export through a canonical ordered operation planner. Artwork and
+  station coordinates remain separate; drying offset is applied once after
+  origin/Flip Y. Dedicated/Batch drying preserves paired stroke dependencies.
+  Z feed, complete machine bounds, LUT width, purge capacity and operation order
+  are checked before motion output; edited/cropped/tiled plans are refused.
+  Registry/custom-node wrappers retain invalid-plan tracking without changing
+  the existing evaluator or ordinary computation results. Existing Stamp code
+  and Klipper files are unchanged; shared station/loading defaults are reused.
+- Calibration/Z calibration, distance LUT text/file import/export, recorded
+  conditions and metadata, browser profile storage, and project image/profile
+  roundtrips are implemented. Synthetic data is explicitly labelled unmeasured.
+  Physical mounting, ink/Z/drying measurements, fan/duct construction and Phase 4
+  hardware remain open. Advanced image matching, auto overlap, cleaning,
+  multidimensional calibration and reload optimisation remain roadmap work.
+- Validation: 70 core invariant groups; actual evaluator/export integration;
+  all nine existing Stamp validators; machine 62 checks; Brush Z and Fade Out;
+  274 Help graphs; focused lint. Actual built-app UI exported all seven SVG and
+  ordered G-code pairs plus Z calibration; complete outputs match source.
+  Actual PNG/LUT import, saved-project reopening and exported profile matched.
+  Two affected Learn pipelines were really recaptured: physical SVG full text
+  (localhost form CRLF normalized) and Stack per-pen native ZIP (both member
+  bytes identical, Red hidden only in preview). Historical artifacts retained.
+- User workflow/hardware boundaries: `docs/MUUSIA-BRUSH-INK.md`. Evidence:
+  `docs/brush-ink-checks.json`; native files/full logs: `output/brush-ink/` in
+  the implementation checkout. Ordered catalog/build/37,924 Learn checks all
+  passed. No physical job sent. Snapshot destination after final commit:
+  `/Users/daniel/plotter-patcher/wip/brush-ink-snapshot` (prepared locally only).
+
+
 ### 2.202 — 2026-11-18 · Word Shape, Slice Raster and Flying cloth
 
 Daniel explicitly requested publication, and separately confirmed Slice Raster

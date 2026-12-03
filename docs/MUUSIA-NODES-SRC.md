@@ -1,4 +1,4 @@
-# MUUSIA v2.29 — Node Sources (373 files, generated)
+# MUUSIA v2.29 — Node Sources (374 files, generated)
 
 All built-in node definitions from `src/defs/nodes/`. Engine, UI and the
 `group`/`reititys` entries live in `src/App.jsx`; shared helpers in `src/defs/helpers.js`.
@@ -4901,6 +4901,89 @@ export default {
     return { paths };
   },
 };
+```
+
+## brushink.js
+
+```js
+import { buildBrushInkJob } from "../../brush-ink-plan.js";
+import { Pin } from "../helpers.js";
+
+export default {key:"brushink",name:"Brush / Ink Decay",cat:"gen",group:"textimg",fileImage:true,imageMax:640,desc:"Physical brush painting with distance-based ink depletion. Source Image converts tones into Raster or Random fixed-length strokes; Placement density changes occupancy, Start density uses real conditioning strokes in the purge tray. Paths follows incoming geometry in its existing direction, retaining the final short piece. Single, Center Out, Outside In and Full share one stroke generator; Full starts with 100% overlap. Fixed stroke length changes the footprint as overlap changes; Fixed footprint keeps its size. Opposite strokes reload separately. Pressure is relative Z depth, not measured force; choose Per Stroke, Global Footprint or Independent A / B. Simulated density, coverage and width are estimates; imported LUTs apply only at recorded conditions. Calibration and Z calibration make repeatable loaded test strokes. Drying passes keep the brush lifted, compensate the nozzle in machine coordinates and do not consume contact distance. Configure stations, travel height and machine limits before G-code. Keep this node LAST; modified or cropped plans cannot be exported as ordinary drawing G-code. Software controls and profile tools are below the preview.",ins:[Pin("paths","Geometry")],outs:[Pin("paths","Brush strokes"),Pin("value","Reloads"),Pin("value","Contact mm")],params:[{"key":"mode","label":"Mode","type":"select","options":["Artwork","Calibration","Z calibration"],"def":"Artwork"},
+{"key":"source","label":"Source","type":"select","options":["Stroke study","Image","Paths"],"def":"Stroke study",showIf:p=>p.mode==='Artwork'},
+{"key":"file","label":"Image","type":"file","def":"",showIf:p=>p.source==='Image'&&p.mode==='Artwork'},
+{"key":"distribution","label":"Distribution","type":"select","options":["Raster","Random"],"def":"Raster",showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"preset","label":"Stroke type","type":"select","options":["Single","Center Out","Outside In","Full","Offset Dual"],"def":"Single",showIf:p=>p.mode==='Artwork'},
+{"key":"sizing","label":"Size control","type":"select","options":["Fixed stroke length","Fixed footprint"],"def":"Fixed stroke length",showIf:p=>p.mode==='Artwork'},
+{"key":"strokeLength","label":"Stroke length mm","type":"slider","min":1,"max":300,"step":1,"def":65,showIf:p=>(p.sizing==='Fixed stroke length'&&p.mode==='Artwork')||p.mode==='Z calibration'},
+{"key":"footprint","label":"Footprint mm","type":"slider","min":1,"max":500,"step":1,"def":120,showIf:p=>p.sizing==='Fixed footprint'&&p.mode==='Artwork'},
+{"key":"overlap","label":"Overlap %","type":"slider","min":0,"max":100,"step":1,"def":100,showIf:p=>p.preset!=='Single'&&p.mode==='Artwork'},
+{"key":"lengthBalance","label":"Length balance","type":"slider","min":-0.8,"max":0.8,"step":0.05,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset==='Offset Dual'},
+{"key":"lateralOffset","label":"Lateral offset mm","type":"slider","min":-30,"max":30,"step":0.5,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset!=='Single'},
+{"key":"inkBalance","label":"Ink balance","type":"slider","min":-0.9,"max":0.9,"step":0.05,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset==='Offset Dual'},
+{"key":"count","label":"Max patterns","type":"slider","min":1,"max":300,"step":1,"def":8,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"spacing","label":"Stroke spacing mm","type":"slider","min":0.5,"max":100,"step":0.5,"def":16},
+{"key":"brushWidth","label":"Brush width mm","type":"slider","min":0.1,"max":50,"step":0.1,"def":6},
+{"key":"angle","label":"Stroke angle °","type":"slider","min":-180,"max":180,"step":1,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"angleVariation","label":"Angle variation °","type":"slider","min":0,"max":180,"step":1,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"lengthVariation","label":"Length variation","type":"slider","min":0,"max":0.9,"step":0.05,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"jitter","label":"Position jitter mm","type":"slider","min":0,"max":100,"step":0.5,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"seed","label":"Seed","type":"seed","def":17},
+{"key":"margin","label":"Margin mm","type":"slider","min":0,"max":100,"step":1,"def":12},
+{"key":"toneMapping","label":"Image tone","type":"select","options":["Placement density","Start density"],"def":"Placement density",showIf:p=>p.source==='Image'&&p.mode==='Artwork'},
+{"key":"gamma","label":"Gamma","type":"slider","min":0.1,"max":5,"step":0.05,"def":1,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"contrast","label":"Contrast","type":"slider","min":0,"max":5,"step":0.05,"def":1,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"invert","label":"Invert image","type":"check","def":false,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"cutoff","label":"White cutoff","type":"slider","min":0,"max":0.95,"step":0.01,"def":0.04,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"curveSource","label":"Ink curve","type":"select","options":["Simulated","Calibration LUT"],"def":"Simulated"},
+{"key":"usefulLength","label":"Simulated decay length mm","type":"slider","min":1,"max":500,"step":1,"def":100,showIf:p=>p.curveSource==='Simulated'},
+{"key":"startDensity","label":"Start ink density","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'},
+{"key":"envelope","label":"Z envelope","type":"select","options":["Constant","Three point","Ramp","Fade","Pulse","Double"],"def":"Three point",showIf:p=>p.mode==='Artwork'},
+{"key":"envelopeScope","label":"Envelope scope","type":"select","options":["Per Stroke","Global Footprint","Independent A / B"],"def":"Per Stroke",showIf:p=>p.preset!=='Single'&&p.mode==='Artwork'},
+{"key":"startPressure","label":"Start pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.2,showIf:p=>p.mode==='Artwork'&&['Three point', 'Ramp', 'Fade', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"middlePressure","label":"Middle pressure","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'&&['Constant', 'Three point', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"endPressure","label":"End pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.1,showIf:p=>p.mode==='Artwork'&&['Three point', 'Ramp'].includes(p.envelope)},
+{"key":"bStart","label":"B start pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.2,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Three point', 'Ramp', 'Fade', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"bMiddle","label":"B middle pressure","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Constant', 'Three point', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"bEnd","label":"B end pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.1,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Three point', 'Ramp'].includes(p.envelope)},
+{"key":"pulseCount","label":"Pressure cycles","type":"slider","min":1,"max":30,"step":0.5,"def":3,showIf:p=>p.mode==='Artwork'&&p.envelope==='Pulse'},
+{"key":"depth","label":"Z depth mm","type":"slider","min":0,"max":6,"step":0.05,"def":0.5,showIf:p=>p.mode!=='Z calibration'},
+{"key":"velocity","label":"Stroke speed mm/min","type":"slider","min":60,"max":6000,"step":30,"def":1200},
+{"key":"sampleStep","label":"Sample mm","type":"slider","min":0.1,"max":10,"step":0.1,"def":1},
+{"key":"drying","label":"Drying","type":"select","options":["Off","Dedicated pass","Batch pass"],"def":"Off"},
+{"key":"fanSpeed","label":"Fan speed","type":"slider","min":0,"max":1,"step":0.05,"def":0.65,showIf:p=>p.drying!=='Off'},
+{"key":"drySpeed","label":"Drying speed mm/min","type":"slider","min":60,"max":6000,"step":30,"def":1800,showIf:p=>p.drying!=='Off'},
+{"key":"dryPasses","label":"Drying passes","type":"slider","min":1,"max":10,"step":1,"def":1,showIf:p=>p.drying!=='Off'},
+{"key":"nozzleX","label":"Nozzle offset X mm","type":"slider","min":-200,"max":200,"step":0.5,"def":25,showIf:p=>p.drying!=='Off'},
+{"key":"nozzleY","label":"Nozzle offset Y mm","type":"slider","min":-200,"max":200,"step":0.5,"def":0,showIf:p=>p.drying!=='Off'},
+{"key":"dryDelay","label":"Drying delay ms","type":"slider","min":0,"max":60000,"step":100,"def":0,showIf:p=>p.drying!=='Off'},
+{"key":"fanName","label":"Klipper dryer fan","type":"text","def":"ink_dryer",showIf:p=>p.drying!=='Off'},
+{"key":"batchSize","label":"Dry every N strokes","type":"slider","min":1,"max":100,"step":1,"def":4,showIf:p=>p.drying==='Batch pass'},
+{"key":"dryBetweenPair","label":"Dry between paired strokes","type":"check","def":true,showIf:p=>p.drying==='Batch pass'},
+{"key":"calibrationLengths","label":"Test lengths mm","type":"text","def":"25,50,75,100,150,200",showIf:p=>p.mode==='Calibration'},
+{"key":"zTestDepths","label":"Test depths mm","type":"text","def":"0.1,0.2,0.3,0.4,0.5",showIf:p=>p.mode==='Z calibration'},
+{"key":"calibrationRepeats","label":"Calibration repeats","type":"slider","min":1,"max":10,"step":1,"def":3,showIf:p=>p.mode!=='Artwork'},
+{"key":"showSetup","label":"Station / Z setup","type":"check","def":false},
+{"key":"paperZ","label":"Paper surface Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":0,showIf:p=>p.showSetup},
+{"key":"inkX","label":"Ink station X mm","type":"slider","min":0,"max":2000,"step":1,"def":310,showIf:p=>p.showSetup},
+{"key":"inkY","label":"Ink station Y mm","type":"slider","min":0,"max":2000,"step":1,"def":20,showIf:p=>p.showSetup},
+{"key":"inkZ","label":"Ink surface Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":0,showIf:p=>p.showSetup},
+{"key":"inkDepth","label":"Ink loading depth mm","type":"slider","min":0,"max":6,"step":0.05,"def":0.2,showIf:p=>p.showSetup},
+{"key":"inkDwell","label":"Ink loading dwell ms","type":"slider","min":0,"max":60000,"step":50,"def":500,showIf:p=>p.showSetup},
+{"key":"inkRepetitions","label":"Ink loading repetitions","type":"slider","min":1,"max":10,"step":1,"def":1,showIf:p=>p.showSetup},
+{"key":"loadWait","label":"Wait after loading ms","type":"slider","min":0,"max":60000,"step":100,"def":200,showIf:p=>p.showSetup},
+{"key":"travelZ","label":"Travel Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":3,showIf:p=>p.showSetup},
+{"key":"travelSpeed","label":"Travel speed mm/min","type":"slider","min":60,"max":12000,"step":60,"def":1800,showIf:p=>p.showSetup},
+{"key":"zSpeed","label":"Z speed mm/min","type":"slider","min":10,"max":3000,"step":10,"def":120,showIf:p=>p.showSetup},
+{"key":"zMin","label":"Allowed minimum Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":-2,showIf:p=>p.showSetup},
+{"key":"zMax","label":"Allowed maximum Z mm","type":"slider","min":-20,"max":200,"step":0.1,"def":10,showIf:p=>p.showSetup},
+{"key":"purgeX","label":"Purge origin X mm","type":"slider","min":0,"max":2000,"step":1,"def":220,showIf:p=>p.showSetup},
+{"key":"purgeY","label":"Purge origin Y mm","type":"slider","min":0,"max":2000,"step":1,"def":45,showIf:p=>p.showSetup},
+{"key":"purgeWidth","label":"Purge width mm","type":"slider","min":1,"max":500,"step":1,"def":100,showIf:p=>p.showSetup},
+{"key":"purgeHeight","label":"Purge height mm","type":"slider","min":1,"max":1000,"step":1,"def":170,showIf:p=>p.showSetup},
+{"key":"purgeGap","label":"Purge lane gap mm","type":"slider","min":0,"max":30,"step":0.5,"def":2,showIf:p=>p.showSetup},
+{"key":"purgeEnabled","label":"Enable purge conditioning","type":"check","def":true,showIf:p=>p.showSetup},
+{"key":"layer","label":"Preview pen","type":"pen","def":0}],overlay(p,c){return [{kind:"rect",x:p.margin,y:p.margin,w:Math.max(0,c.W-2*p.margin),h:Math.max(0,c.H-2*p.margin)}];},compute(ins,p,c,node){const ps=buildBrushInkJob({params:p,ctx:c,image:node?.data?.img,input:ins[0],profile:node?.data?.brushProfile});return [ps,ps.brushInk.stats?.reloads||0,ps.brushInk.stats?.contactDistance||0];}};
 ```
 
 ## burr_cluster.js

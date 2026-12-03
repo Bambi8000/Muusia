@@ -135,6 +135,11 @@ export const NODE_RECENCY = {
     "order": 11,
     "sha256": "c6aa9a5c8bce2c87780b546c353732760aacc0b0ca6952f1212706879cb31a45"
   },
+  "brushink": {
+    "date": "2026-12-03",
+    "order": 171,
+    "sha256": "c2e6dad9b8fd156daf496c40bc53f518f6dd14205e9473d56cf74b07f070787b"
+  },
   "burr_cluster": {
     "date": "2026-07-31",
     "order": 11,

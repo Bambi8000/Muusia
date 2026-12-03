@@ -1,7 +1,7 @@
 {
   "source": "Actual Muusia browser export",
-  "appVersion": "2.215",
-  "date": "2026-11-30",
+  "appVersion": "2.217",
+  "date": "2026-12-03",
   "patch": "examples/tutorial-svg-workflow.muusia.json",
   "patchSha256": "6707d0f11b0c68f4b7d8ea611f8585238cf44076b5528c6315af8d711ef97ed5",
   "bundle": "examples/svg-workflow-per-pen.zip",
@@ -64,12 +64,12 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "d6a3e1885f80b4e5affef6fd78ea0b4aee05e25bb240a3c15944dca811a6f8a0"
+      "sha256": "6c160d7409ccf727354dd02d2490749820cf11e48f0a5ec93b6f0d53ece70af0"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "8b2816a58692b3aa409cf13027a1841fe456e7a3454e2deb3a862d2cf9b2d20d"
+      "sha256": "8532fd3894b53e8e3f4bdefef043cf40ce3772808766819f5dc4651b06e79ea8"
     },
     {
       "path": "src/App.jsx",
@@ -107,11 +107,11 @@
       "sha256": "f205fbadb058509dbb4fcf68d475fda08c697e1173ae9d134d79d8e0b9e2cb6a"
     }
   ],
-  "sourceCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+  "sourceCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
   "sourceProvenanceVersion": 2,
-  "captureMethod": "Actual local Muusia UI export; complete SVG contents match prior reference; existing settings reproduced. No physical plotting.",
+  "captureMethod": "Actual built local Muusia Stack SVG ZIP download; Pens, margin 0, no mirror/numbers/drills, Red hidden in preview; both complete SVG member bytes identical to reference.",
   "sourceWorkingTree": "dirty",
-  "recaptureNote": "Actual local Muusia UI export after Merge adds receipt metadata. Original vector artifact bytes and geometry are identical. Existing PNG captures remain historical.",
+  "recaptureNote": "Brush export dispatch and route guard: actual affected browser export recaptured. Original vector artifacts preserved. Historical PNG and G-code captures, dates and checks remain historical.",
   "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
   "sourceRecaptures": [
     {
@@ -134,6 +134,27 @@
       "caseIds": [
         88
       ]
+    },
+    {
+      "appVersion": "2.217",
+      "date": "2026-12-03",
+      "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/brush-ink-checks.json",
+      "captureProofSha256": "ec33eb5be693da3b7bff21390cbf767c1c813a7ba4484a8315116cd1388e410a",
+      "sourceSnapshot": {
+        "src/App.jsx": "9009952b547b16ec963a702c9a88fdde934065614191a3a2bafe6f31f7ff7450",
+        "src/defs/nodes/brushink.js": "c2e6dad9b8fd156daf496c40bc53f518f6dd14205e9473d56cf74b07f070787b",
+        "src/brush-ink-controls.jsx": "6c573b16bed7a2b97462a1a0b1e64bfc39427661818edc52be9855264fa760a7",
+        "src/brush-ink-export.js": "5f22846b08b2419ae43c385bc93e2f04cf0f49a7bd58d1cf2621163b9dbf7855",
+        "src/brush-ink-geometry.js": "2cbcd996df446809a36556089b17772a50e7456bd3e2a5a677e7163f05de17e0",
+        "src/brush-ink-guard.js": "08db6cc9b1678018fbaf1b40cadf07bfc96d510ccd427accf52c57067655d4d6",
+        "src/brush-ink-plan.js": "d9b4c204bcdb205f56e786b5808a06c838d897f6001487afab4981ec25a49e08",
+        "src/brush-ink-preview.jsx": "e8ab5197bdb2a476220ac7458e9ea8d9b8c86f53a1027940c89d5124eedf1fdb",
+        "src/brush-ink-profile.js": "16b6fc41b36f7ba3290d3d3ce06ec96aadeee83d4cc12890922906f6bd95974f"
+      },
+      "method": "Actual built local Muusia Stack SVG ZIP download; Pens, margin 0, no mirror/numbers/drills, Red hidden in preview; both complete SVG member bytes identical to reference.",
+      "physicalExecuted": false
     }
   ]
 }

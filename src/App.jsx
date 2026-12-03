@@ -12,6 +12,10 @@ const CATALOG_TAGS = Object.entries(
 import { PENS_DEFAULT, PENS, savePens, resetPens, mulberry32, hash2, noise2, EMPTY, pathLength, resample, applyStyle, Pin, parseSVG, signedArea, SFONT, fontStrokes, isStyle } from "./defs/helpers.js";
 import DroPanel from "./dro.jsx";
 import InkDecayControls from "./ink-decay-controls.jsx";
+import BrushInkControls from "./brush-ink-controls.jsx";
+import BrushInkPreview, { BrushStroke } from "./brush-ink-preview.jsx";
+import { brushInkGcode, brushInkSVG } from "./brush-ink-export.js";
+import { hasBrushPlan, withBrushPlanGuard } from "./brush-ink-guard.js";
 import InkDecayPreview from "./ink-decay-preview.jsx";
 import { inkDecayGcode } from "./ink-decay-export.js";
 import LiveInput from "./live-input.jsx";
@@ -114,6 +118,7 @@ const CATS = {
 
 /* reitin optimointi: nearest-neighbor, valinnainen suunnan sailytys */
 function routeOptimize(ps, preserve) {
+  if (ps.brushInk || ps.brushInkInvalid || ps.paths.some(p => p.__brushInk)) return ps;
   if (ps.inkDecay || ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return ps;
   const rem = ps.paths.map((pa) => pa);
   const out = [];
@@ -1228,6 +1233,8 @@ function toDXF(ps, ctx) {
    REITTISIMULAATTORI — piirtojarjestyksen animaatio
    ============================================================ */
 function SimView({ ps, W, H, width, height, machine }) {
+  if (ps.brushInk) return <div style={{width,maxHeight:height,overflowY:"auto"}}><BrushInkPreview ps={ps} ctx={{W,H}} machine={machine}/></div>;
+  if (ps.brushInkInvalid) return <div>Select Brush / Ink Decay last to inspect its physical sequence.</div>;
   if (ps.inkDecay) return <div style={{ width, maxHeight: height, overflowY: "auto", padding: 8, boxSizing: "border-box" }}>
     <InkDecayPreview job={ps.inkDecay} machine={machine} ctx={{ W: ps.inkDecay.settings.artworkWidth, H: ps.inkDecay.settings.artworkHeight }} T={T} mono={mono} maxHeight={Math.max(100, height - 190)} />
   </div>;
@@ -1428,6 +1435,7 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
   });
   (ps.paths || []).forEach((p, i) => {
     if (p.pts.length < 2) return;
+    if (p.__brushInk) { els.push(<BrushStroke key={i} path={p} ox={ox} oy={oy} scale={s} color={PENS[p.layer % PENS.length].c}/>); return; }
     if (p.__stamp) {
       const stamp = p.__stamp;
       els.push(<circle key={i} cx={ox + stamp.x * s} cy={oy + stamp.y * s} r={stamp.diameter * s / 2} fill={PENS[p.layer % PENS.length].c} opacity={stamp.density} />);
@@ -1986,6 +1994,8 @@ export default function App() {
   const gcodeProf = isGcodeWorkflow(prof);
   const toGcodeGated = (ps, c) => {
     if (!gcodeProf) return gcodeRefusal(prof);
+    if (ps.brushInk || ps.brushInkInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid || prof.toolMode === "brush" || ps.paths.some(p => p.__brushInk))
+      return brushInkGcode(ps, c, prof, {allowPlan: !megaOn && !testCrop.active});
     if (ps.inkDecayInvalid || ((primaryPS.inkDecay || primaryPS.inkDecayInvalid) && !ps.inkDecay)
       || (ps.paths.some(p => p.__stamp) && !ps.inkDecay))
       return "; MUUSIA: Stamp G-code export blocked.\n; Select Stamp / Ink Decay last. Cropping, tiling, merging and downstream edits require a new stamp plan.\n";
@@ -2614,7 +2624,7 @@ export default function App() {
   const primaryPS = primaryOut && primaryOut[0] && primaryOut[0].paths ? primaryOut[0] : EMPTY;
   const stampExportWasActive = useRef(false);
   useEffect(() => {
-    const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid);
+    const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid);
     if (active || stampExportWasActive.current) setGcode(null);
     stampExportWasActive.current = active;
   }, [primaryPS, prof]);
@@ -2681,7 +2691,7 @@ export default function App() {
   useEffect(() => {
     if (!popout || popout.closed) return;
     const el = popout.document.getElementById("muusia-pop");
-    if (el) el.innerHTML = toSVG(primaryPS, { W: megaW, H: megaH });
+    if (el) el.innerHTML = primaryPS.brushInk ? brushInkSVG(primaryPS, {W:megaW,H:megaH}) : toSVG(primaryPS, { W: megaW, H: megaH });
   }, [popout, primaryPS, megaW, megaH]);
   useEffect(() => () => { if (popout && !popout.closed) popout.close(); }, [popout]);
   const stats = totalStats(primaryPS);
@@ -2759,6 +2769,7 @@ export default function App() {
     const { result } = evaluateSurfaceGraph(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, evalLevel);
     const output = result.out[nodeId]?.[0];
     if (!output?.paths) throw new Error("Choose a node whose first output contains drawing paths.");
+    if (hasBrushPlan(output)) throw new Error("Brush jobs require their original operation plan. Place geometry before Brush / Ink Decay and export that node directly.");
     if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
       throw new Error("Stamp jobs keep their original operation plan. Set placement before Stamp / Ink Decay and export that node directly.");
     return output;
@@ -2807,6 +2818,7 @@ export default function App() {
   const testSourcePS = testOut?.[0]?.paths ? testOut[0] : EMPTY;
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
+    if (kind === "gcode" && hasBrushPlan(testSourcePS)) { setTestCropError("Brush jobs require the complete physical plan; cropping would change ink and drying order."); return; }
     if (kind === "gcode" && (testSourcePS.inkDecay || testSourcePS.inkDecayInvalid)) {
       setTestCropError("Stamp jobs require their complete operation plan. Set the artwork canvas size before generating stamp points."); return;
     }
@@ -2832,6 +2844,7 @@ export default function App() {
   const directionOutputs = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
   const downloadDirectionPasses = (pass, sample) => {
     if (!directionOutputs || !gcodeProf || (sample && !testRect.fits)) return;
+    if (prof.toolMode === "brush" || directionOutputs.some(hasBrushPlan)) { setDirectionPassError("Brush jobs require their original physical sequence; direction passes cannot preserve it."); return; }
     if (prof.toolMode === "stamp" || directionOutputs.some(out => out?.inkDecay || out?.inkDecayInvalid)) {
       setDirectionPassError("Stamp jobs require the original Stamp / Ink Decay sequence. Direction passes cannot preserve ink order."); return;
     }
@@ -2903,7 +2916,7 @@ export default function App() {
       : `; ${note}\n` + toGcodeGated(t0, sheetCtx);
   };
   const doExport = () => { setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
-  const doExportSVG = () => { setGcode(megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
+  const doExportSVG = () => { setGcode(primaryPS.brushInk && !megaOn ? brushInkSVG(primaryPS, ctx) : megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
   const doExportDXF = () => { setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
   const doReceiptPrint = async () => {
     setPrintBusy(true);
@@ -3149,7 +3162,7 @@ export default function App() {
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
   const exportAllFrames = (kind) => {
     if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf)) return;
-    const byPen = frameExportOrder === "pens" && !primaryPS.inkDecay;
+    const byPen = frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.brushInk;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
@@ -3172,7 +3185,7 @@ export default function App() {
       let ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
       const serialize = output => {
         const ordered = routeOpt ? routeOptimize(output, preserveDir) : output;
-        return kind === "svg" ? toSVG(ordered, ctxF) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
+        return kind === "svg" ? (ordered.brushInk ? brushInkSVG(ordered, ctxF) : toSVG(ordered, ctxF)) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
       };
       if (byPen) {
         for (const { pen, ps: part } of splitFramePens(ps, palette)) {
@@ -3382,7 +3395,7 @@ export default function App() {
   const registerCustomNode = (code, silent) => {
     try {
       const def = evaluateNodeDef(code);
-      DEFS[def.key] = def;
+      DEFS[def.key] = withBrushPlanGuard(def);
       setCustomNodes((cs) => [...cs.filter((c) => c.key !== def.key), { key: def.key, source: code }]);
       if (!silent) setSelIds([]); /* pakota render -> paletti paivittyy */
       return def.key;
@@ -4291,6 +4304,11 @@ export default function App() {
             {testCropControls}
             {directionPassControls}
           </div>
+          {primaryPS.brushInkInvalid && <div role="alert" style={{padding:12,color:T.terra}}>Brush operation plan invalidated. Select Brush / Ink Decay last; place modifiers before it.</div>}
+          {primaryNode?.type === "brushink" && primaryPS.brushInk && <BrushInkControls key={primaryNode.id} node={primaryNode} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
+            onMachineChange={setProf} onExport={doExport}
+            onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
+            onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}
           {primaryNode?.type === "inkdecay" && primaryPS.inkDecay && <InkDecayControls key={primaryNode.id} node={primaryNode} job={primaryPS.inkDecay} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
             onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
             onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}

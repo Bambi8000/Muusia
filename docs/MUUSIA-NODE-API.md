@@ -390,3 +390,29 @@ Normal graph, catalog and mapped evaluation omit the field; nodes must provide
 a canvas fallback. Bound group inputs receive the same context. A partial print
 range crops the original paper evaluation; it never changes context or refits
 content. No device or mutable live state enters compute.
+
+## Brush / Ink Decay physical plan contract
+
+`brushink` returns `[PS, reloadCount, contactDistanceMm]`. Its ordinary path points
+use the existing immersion-depth third component. `PS.brushInk` version 1 holds
+settings, measured-or-simulated samples, source physical strokes, explicit ordered
+operations and statistics; operation stroke points carry absolute Z. Path markers
+`__brushInk` hold stroke IDs and appearance samples, not machine instructions.
+Artwork and machine coordinate spaces are explicit. Drying targets are mapped
+and nozzle-compensated exactly once by `brush-ink-export.js`.
+
+Both built-in registry definitions and imported custom definitions use
+`withBrushPlanGuard`. Identity output pass-through retains a physical plan;
+reconstructed path output from any physical input is marked `brushInkInvalid`.
+Errors in those computations also retain invalid-plan tracking. Generic route
+optimisation preserves physical jobs. UI machine export dispatches only canonical,
+complete brush plans to the ordered exporter and refuses transformed/cropped jobs.
+Do not strip a marker or metadata in order to export derived geometry as brush
+G-code. Put modifiers before this node and regenerate the physical plan.
+
+Brush calibration files use app `muusia-brush-ink-profile`, version 1 and
+`distanceUnit: "mm"`; samples contain strictly increasing `distance` starting at
+zero, independent `density`/`coverage` in 0–1, and positive `width` in mm.
+Profiles also retain conditions and metadata. These are incompatible with Stamp
+count calibration. See [Brush / Ink Decay](MUUSIA-BRUSH-INK.md) for user workflow,
+export limitations and unmeasured hardware work.

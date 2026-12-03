@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-03",
+  "appVersion": "2.217",
+  "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+  "published": false,
+  "hardwareExecuted": false,
+  "method": "Actual built local app UI. Seven Help starters copied in full to a localhost capture form; form transport CRLF is normalized to LF for complete-content comparisons. Native project, profile and Stack ZIP downloads. No fabricated browser captures.",
+  "captures": [
+    {
+      "name": "Brush Ink · Single gradient",
+      "paths": 4,
+      "points": 444,
+      "stats": {
+        "logicalStrokes": 4,
+        "physicalStrokes": 4,
+        "paintingDistance": 440,
+        "purgeDistance": 0,
+        "reloads": 4,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 800,
+        "nominalSeconds": 24.8,
+        "contactDistance": 440,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 110,
+        "lastLoadModeledSeconds": 5.699999999999999
+      },
+      "svgSha256": "0bac5b4887c7d116aaa909a71741bec3c1782fd9607e6fc00b58a80f4f8117b9",
+      "gcodeSha256": "95ec53f8fdaca6ee0c9ce8e89539fccbf52e603f7ad6e9edc4c013570075f8b7"
+    },
+    {
+      "name": "Brush Ink · Center out",
+      "paths": 8,
+      "points": 448,
+      "stats": {
+        "logicalStrokes": 4,
+        "physicalStrokes": 8,
+        "paintingDistance": 440,
+        "purgeDistance": 0,
+        "reloads": 8,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 1600,
+        "nominalSeconds": 27.599999999999998,
+        "contactDistance": 440,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 55,
+        "lastLoadModeledSeconds": 2.9499999999999993
+      },
+      "svgSha256": "7b02f214f791277b4737dd3f6033c22cdce17ce4610203d5bb4a0363fdc8e7c7",
+      "gcodeSha256": "cdc5358ad01bd18bb420f358df222afb5ef2220b0fd22bc4ba30a925b4dbbdd2"
+    },
+    {
+      "name": "Brush Ink · Outside in",
+      "paths": 8,
+      "points": 512,
+      "stats": {
+        "logicalStrokes": 4,
+        "physicalStrokes": 8,
+        "paintingDistance": 502.857142857143,
+        "purgeDistance": 0,
+        "reloads": 8,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 1600,
+        "nominalSeconds": 30.742857142857137,
+        "contactDistance": 502.857142857143,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 62.85714285714286,
+        "lastLoadModeledSeconds": 3.3428571428571416
+      },
+      "svgSha256": "e03b10d94d980b2d01eaa67605007a8f3adb4c3ca60dcb55a553af3de619acd6",
+      "gcodeSha256": "fd08d3509545b12c0bdb2485a578c247483608b833fcf05dfba423b29c99cf60"
+    },
+    {
+      "name": "Brush Ink · Full with drying",
+      "paths": 8,
+      "points": 888,
+      "stats": {
+        "logicalStrokes": 4,
+        "physicalStrokes": 8,
+        "paintingDistance": 880,
+        "purgeDistance": 0,
+        "reloads": 8,
+        "dryingPasses": 8,
+        "dryingDistance": 880,
+        "waitingMs": 1600,
+        "nominalSeconds": 78.93333333333335,
+        "contactDistance": 880,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 110,
+        "lastLoadModeledSeconds": 9.366666666666674
+      },
+      "svgSha256": "966086ddc6f5a7897d3d27dea675fd249b53820e959777468d6dacfc02e5e70d",
+      "gcodeSha256": "1216cab2bbef3d05996ba57f2fc58305e7ffc63f4a032ab79a72d51ca711330d"
+    },
+    {
+      "name": "Brush Ink · Image study",
+      "paths": 21,
+      "points": 399,
+      "stats": {
+        "logicalStrokes": 21,
+        "physicalStrokes": 21,
+        "paintingDistance": 378,
+        "purgeDistance": 0,
+        "reloads": 21,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 4200,
+        "nominalSeconds": 33.59999999999998,
+        "contactDistance": 378,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 18,
+        "lastLoadModeledSeconds": 1.1000000000000014
+      },
+      "svgSha256": "d03e0d15379506db2f0ca9b7e59ad204d55cccec5b67b1e709cc1a9bd3706f93",
+      "gcodeSha256": "340d5996841492546d143b960f8fa0377760fdccb44475a44ec50a454b510017"
+    },
+    {
+      "name": "Brush Ink · Curved geometry",
+      "paths": 12,
+      "points": 762,
+      "stats": {
+        "logicalStrokes": 12,
+        "physicalStrokes": 12,
+        "paintingDistance": 748.554887133583,
+        "purgeDistance": 0,
+        "reloads": 12,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 2400,
+        "nominalSeconds": 45.827744356679155,
+        "contactDistance": 748.554887133583,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 34.305295980111616,
+        "lastLoadModeledSeconds": 1.915264799005584
+      },
+      "svgSha256": "1faa20b2eb3d8547af20cbcc16f98158073e892749cc0b60bee731ac37c21942",
+      "gcodeSha256": "4819491e201f67b15619cae3ddd4f026d0071842e5059c943f275763bbe26510"
+    },
+    {
+      "name": "Brush Ink · Calibration",
+      "paths": 12,
+      "points": 1212,
+      "stats": {
+        "logicalStrokes": 12,
+        "physicalStrokes": 12,
+        "paintingDistance": 1200,
+        "purgeDistance": 0,
+        "reloads": 12,
+        "dryingPasses": 0,
+        "dryingDistance": 0,
+        "waitingMs": 2400,
+        "nominalSeconds": 68.40000000000002,
+        "contactDistance": 1200,
+        "usedPurgeLanes": 0,
+        "lastLoadContactDistance": 200,
+        "lastLoadModeledSeconds": 10.200000000000003
+      },
+      "svgSha256": "addb5bae35c81be444dca549b138620c95dce36cdd8182161c49d35761878ce4",
+      "gcodeSha256": "e410c6ac0767f56bf30e7931949fc4fa0dfc8c0fbb61a3af6bf49ba330b18f8a"
+    }
+  ],
+  "additional": {
+    "zCalibration": true,
+    "importedPNG": "learn/designminis/assets/tone-study.png",
+    "importedProfile": "Software fixture — not physically measured",
+    "projectRoundtrip": true,
+    "profileRoundtrip": true,
+    "invalidDuplicateDistanceRejected": true,
+    "conditionalControls": true,
+    "browserErrors": 0
+  },
+  "legacyRecapture": {
+    "physicalSVG": {
+      "sha256": "66c32f681b229a1132bbef1ecf8b414b8c87db8c6004d33996ee374ac904d15f",
+      "fullContentsIdentical": true,
+      "transport": "Copy → localhost form, CRLF normalized to LF"
+    },
+    "perPenZIP": {
+      "members": [
+        {
+          "name": "Export a two-colour SVG set-sheet01.svg",
+          "sha256": "71dd88eee3691977719e2975e209aae47bfdda6965e22bc18a150c8afe382d38",
+          "paths": 24
+        },
+        {
+          "name": "Export a two-colour SVG set-sheet02.svg",
+          "sha256": "f7daf05aed031d4018641df5eb35d64803616006e33aa35528c17df7bc4e2350",
+          "paths": 12
+        }
+      ],
+      "allMemberBytesIdentical": true,
+      "redHiddenInPreview": true,
+      "allPensExported": true
+    }
+  },
+  "sourceSnapshot": {
+    "src/App.jsx": "9009952b547b16ec963a702c9a88fdde934065614191a3a2bafe6f31f7ff7450",
+    "src/defs/nodes/brushink.js": "c2e6dad9b8fd156daf496c40bc53f518f6dd14205e9473d56cf74b07f070787b",
+    "src/brush-ink-controls.jsx": "6c573b16bed7a2b97462a1a0b1e64bfc39427661818edc52be9855264fa760a7",
+    "src/brush-ink-export.js": "5f22846b08b2419ae43c385bc93e2f04cf0f49a7bd58d1cf2621163b9dbf7855",
+    "src/brush-ink-geometry.js": "2cbcd996df446809a36556089b17772a50e7456bd3e2a5a677e7163f05de17e0",
+    "src/brush-ink-guard.js": "08db6cc9b1678018fbaf1b40cadf07bfc96d510ccd427accf52c57067655d4d6",
+    "src/brush-ink-plan.js": "d9b4c204bcdb205f56e786b5808a06c838d897f6001487afab4981ec25a49e08",
+    "src/brush-ink-preview.jsx": "e8ab5197bdb2a476220ac7458e9ea8d9b8c86f53a1027940c89d5124eedf1fdb",
+    "src/brush-ink-profile.js": "16b6fc41b36f7ba3290d3d3ce06ec96aadeee83d4cc12890922906f6bd95974f"
+  },
+  "focusedChecks": {
+    "coreInvariantGroups": 70,
+    "integration": "passed: actual evaluator, group/registry/custom guards and all UI export gates",
+    "nativeCaptureVerifier": "passed",
+    "stampRegressionSuite": "passed: all nine existing validators",
+    "machine": 62,
+    "brushZ": "passed",
+    "fadeOut": "passed",
+    "helpExamples": 274,
+    "focusedLint": "passed"
+  },
+  "sharedGate": {
+    "ordered": [
+      "catalog",
+      "build",
+      "learn"
+    ],
+    "allPassed": true,
+    "catalog": 376,
+    "learnChecks": 37924,
+    "learnPages": 90,
+    "log": "output/brush-ink/gate-checks.json"
+  },
+  "implementationWorktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
+  "branch": "codex/brush-ink-decay",
+  "artifacts": "output/brush-ink/",
+  "remoteMainVerified": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+  "limitations": [
+    "Hardware not executed: mounting, ink/Z/drying measurements and fan/duct validation remain physical work.",
+    "Phase 4 hardware and Phase 5 advanced rendering remain roadmap work.",
+    "Every physical stroke reloads independently.",
+    "Distance LUTs hold the final measured sample beyond their recorded length; changed operating conditions are not calibrated."
+  ]
+}

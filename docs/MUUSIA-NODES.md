@@ -1,6 +1,6 @@
 # MUUSIA — Node Reference
 
-All 375 built-in nodes in the current Muusia source. Conventions used below:
+All 376 built-in nodes in the current Muusia source. Conventions used below:
 most generators accept a **Style** input (wire a Stroke node to get dashes etc.)
 and have **Margin**, **Seed** and
 **Pen** parameters; those are not repeated in every entry. All numeric parameters
@@ -28,7 +28,23 @@ returns no punches when its specified calibration grid cannot fit.
 
 ---
 
-## Generators (239)
+## Generators (240)
+
+**Brush / Ink Decay** — a physical brush operation planner for fixed-length
+image marks or existing curved geometry. Single, Center Out, Outside In, Full
+and Offset Dual share overlap geometry, with Fixed stroke length or Fixed
+footprint sizing. Each physical stroke loads separately. Ink depletion follows
+contact distance; conditioning strokes consume ink in a separate machine-space
+purge tray. Three-point, ramp, fade and periodic Z envelopes support per-stroke,
+global-footprint or independent A/B pressure. Pressure is Z displacement, not
+measured force. Distance LUT profiles keep optical density, coverage and width
+separate and record brush/ink/paper/loading conditions. Calibration and Z
+calibration produce repeatable fresh-loaded tests. Dedicated or batched drying
+keeps the brush lifted and applies nozzle XY offset after artwork origin/Flip Y.
+Simulated appearance, pressure, direction/order and full machine-operation views
+are available. Keep this node last: transformed/merged/cropped plans are refused
+for machine output. Use Brush Bed Z profile and set measured stations/limits.
+Seven Help starters; no physical calibration or hardware installation is implied.
 
 **Stamp / Ink Decay** — physical single-colour stamping from an image or wired
 points, with fixed stamp size and simulated or measured ink depletion. Tone Steps
