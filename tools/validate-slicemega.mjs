@@ -1,4 +1,5 @@
 /* validate sliceMega on a PORTRAIT mega (A2 tall 2x2, Overlap 5) */
+import { cropTestPiece } from "../src/preview-crop.js";
 import fs from "fs";
 const src = fs.readFileSync("src/App.jsx", "utf8");
 const die = (m) => { console.error("FAIL: " + m); process.exit(1); };
@@ -9,7 +10,7 @@ for (; i < src.length; i++) {
   if (src[i] === "{") depth++;
   else if (src[i] === "}") { depth--; if (!depth) { end = i; break; } }
 }
-const sliceMega = new Function('"use strict"; return (' + src.slice(i0, end + 1).replace("function sliceMega", "function ") + ")")();
+const sliceMega = new Function("cropTestPiece", '"use strict"; return (' + src.slice(i0, end + 1).replace("function sliceMega", "function ") + ")")(cropTestPiece);
 
 const sw = 420, sh = 594, C = 2, R = 2, seam = 5;
 const strideX = sw - seam, strideY = sh - seam; /* Overlap */

@@ -4,6 +4,7 @@
    validator extracts the function source by brace matching and instantiates it
    with the real fontStrokes from src/defs/helpers.js. Run from the repo root:
      node tools/validate-mega-roll.mjs */
+import { cropTestPiece } from "../src/preview-crop.js";
 import fs from "node:fs";
 import { fontStrokes } from "../src/defs/helpers.js";
 
@@ -17,7 +18,7 @@ for (let i = start; i < src.length; i++) {
   else if (ch === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
 }
 const fnSrc = src.slice(start, end);
-const sliceRoll = new Function("fontStrokes", `return (${fnSrc.replace("function sliceRoll", "function")});`)(fontStrokes);
+const sliceRoll = new Function("cropTestPiece", "fontStrokes", `return (${fnSrc.replace("function sliceRoll", "function")});`)(cropTestPiece, fontStrokes);
 
 let fails = 0;
 const check = (name, ok, extra = "") => {

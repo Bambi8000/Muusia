@@ -6,6 +6,8 @@ export default {
     desc: "Living typography made from real pen strokes. Choose Columns for repeated phrases, then select one of fourteen Motion modes. Zoom builds a growing letter or phrase from more fixed-size copies of each letter. Zoom uses a centred text block (| starts a new line), not Layout; Size mm is always the small letter size. Max rows sets the largest letter grid, Cell spacing sets its pitch. The grid grows in whole-cell steps. In & out returns to its starting size; Zoom in/out restart at the loop boundary. Region limits stamp centres and centres the composition. Very large Zoom output stops at the point budget without enlarging the small letters. Shift keeps a filled field of fixed letter cells while their order changes: Rows and Columns wrap cyclically; Shuffle follows a seeded permutation. Use Fill region for a full text field. Shift skips spaces and unsupported characters and changes in whole-letter steps. Timeline follows Muusia’s ANIMATE controls automatically; Phase input uses Phase 0–1, which can be wired. Cycles sets whole motion repeats. Row lag and Letter lag send motion through the text. Word collapse removes letters toward Short text when it is a subsequence of the phrase; otherwise it condenses the whole phrase. Outer edges aligns alternate columns to opposite edges. Travel mm sets displacement; Amount sets effect strength. Clip to page clips animated strokes to the margin box. Other motions use Region for initial placement; moving letters can leave its outline. Motion Off preserves the four original layouts. Very dense animated text outside Zoom increases the effective font size and keeps a stable selection of complete glyphs under the point budget. Text is uppercase single-stroke geometry; export the current frame or an SVG frame set.",
     ins: [Pin("paths", "Region (optional)"), Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+    { key: "reveal", label: "Complete rows %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
+    { key: "baselines", label: "Show baselines", type: "check", def: false },
       { key: "text", label: "Text (| = line, space = word)", type: "text", def: "WORD IS IMAGE" },
       { key: "mode", label: "Layout", type: "select", options: ["Fill region", "Spiral", "Wave", "Scatter words", "Columns"], def: "Fill region", showIf: p => p.motion !== "Zoom" },
       { key: "columns", label: "Columns", type: "slider", min: 1, max: 4, step: 1, def: 2, showIf: p => p.mode === "Columns" && p.motion !== "Zoom" },
@@ -187,9 +189,12 @@ export default {
     },
     // Keep the legacy layout's operation order intact when motion is disabled.
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.track) && p.track >= 0.6)) p = { ...p, track: 0.6 };
+      if (!(Number.isFinite(p.lineh) && p.lineh >= 0.9)) p = { ...p, lineh: 0.9 };
+      if (!(Number.isFinite(p.size) && p.size >= 2)) p = { ...p, size: 2 };
       const num=(v,d,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));
       const motion=p.motion||"Off",amount=["Shift","Zoom"].includes(motion)?1:num(p.amount,0.8,0,1);
-      if(p.mode!=="Columns"&&(motion==="Off"||amount===0))return this._layout(ins,p,ctx);
+      if(!p.baselines && !(p.reveal<100) && p.mode!=="Columns"&&(motion==="Off"||amount===0))return this._layout(ins,p,ctx);
       const W=num(ctx.W,210,1,10000),H=num(ctx.H,297,1,10000);
       const q={...p,text:String(p.text||"").slice(0,2000),motion,amount,
         margin:num(p.margin,12,0,Math.min(W,H)/2),size:num(p.size,7,2,200),
@@ -207,8 +212,12 @@ export default {
       // Canonicalise the seam, including negative frame indices, before sin/cos.
       const phase=Math.round(((raw%1+1)%1)*1e12)/1e12%1,theta=phase*tau;
       if(motion==="Zoom"){
-        const paths=[];
-        for(const g of this._zoomGlyphs(ins,q,{W,H},phase)){
+        const paths=[], glyphs=this._zoomGlyphs(ins,q,ctx,phase);
+        const rows=[...new Set(glyphs.map(g=>g.y))].sort((a,b)=>a-b);
+        const visible=new Set(rows.slice(0,Math.ceil(rows.length*(p.reveal??100)/100)));
+        if (p.baselines) for(const y of visible) ctx.guide?.([[q.margin,y],[W-q.margin,y]]);
+        for(const g of glyphs){
+          if (!visible.has(g.y)) continue;
           const font=SFONT[g.ch],sc=g.size/10;
           for(const stroke of font.s){
             if(stroke.length<2)continue;
@@ -226,6 +235,12 @@ export default {
         q.size=Math.max(q.size,(H-2*q.margin)*q.columns*longest/(18000*q.lineh));
       }
       let glyphs=this._layout(ins,q,{...ctx,W,H},true);
+      if (p.baselines || p.reveal<100) {
+        const rows=[...new Set(glyphs.map(g=>g.row))].sort((a,b)=>a-b);
+        const selected=new Set(rows.slice(0,Math.ceil(rows.length*(p.reveal??100)/100)));
+        glyphs=glyphs.filter(g=>selected.has(g.row));
+        if (p.baselines) for (const g of glyphs) if (selected.delete(g.row)) ctx.guide?.([[q.margin,g.y],[W-q.margin,g.y]]);
+      }
       if(!glyphs.length)return EMPTY;
       const rowLag=num(p.rowLag,0.06,0,0.5),letterLag=num(p.letterLag,0.025,0,0.3);
       const travel=num(p.distance,12,0,50)*amount;
@@ -258,10 +273,10 @@ export default {
       const cost=g=>Math.max(0,(SFONT[g.ch]||SFONT[" "]).s.reduce((n,s)=>n+Math.max(0,s.length-1)*2,0));
       const shiftCost=motion==="Shift"?Math.max(...glyphs.map(cost)):0;
       const total=glyphs.reduce((n,g)=>n+(shiftCost||cost(g)),0),stride=Math.max(1,Math.ceil(total/112000));
-      const paths=[];let budget=112000;
+      const paths=[];let budget=112000, drawnGlyphs=0;
       const cx=W/2,cy=H/2,radius=Math.max(1,Math.min(W,H)/2-q.margin);
       for(const g of glyphs){
-        const reserve=shiftCost||cost(g);if(g.index%stride||reserve>budget)continue;budget-=reserve;
+        const reserve=shiftCost||cost(g);if(g.index%stride||reserve>budget)continue;budget-=reserve;drawnGlyphs++;
         const ca=Math.cos(g.ang),sa=Math.sin(g.ang),baseSx=g.baseSx||1;
         let x=g.x+g.adv/2*ca+g.size/2*sa,y=g.y+g.adv/2*sa-g.size/2*ca;
         let sx=1,sy=1,angle=g.ang;
@@ -321,6 +336,7 @@ export default {
           for(const part of pieces)paths.push({pts:part,closed:false,layer:q.layer});
         }
       }
+      if (drawnGlyphs<glyphs.length) ctx.report?.(drawnGlyphs+"/"+glyphs.length+" glyphs fit the point budget");
       return applyStyle({paths},ins[1]);
     },
     // Rasterise the enlarged stroke font into letter cells, then draw each cell
@@ -382,7 +398,7 @@ export default {
             const bx=(stroke[k][0]-f.x0)/Math.max(1,f.w)*(f.cols-1),by=(stroke[k][1]-f.y0)/Math.max(1,f.h)*(rows-1);
             const steps=Math.max(1,Math.ceil(Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2));
             for(let k=0;k<=steps;k++){
-              if(++work>200000)return result;
+              if(++work>200000){ctx.report?.("Zoom work limit · "+result.length+" glyphs placed");return result;}
               add(ax+(bx-ax)*k/steps,ay+(by-ay)*k/steps);
             }
           }
@@ -390,7 +406,7 @@ export default {
             const [col,row]=cell.split(":").map(Number),cx=x+col*pitch,cy=y+row*pitch;
             if(p.clip!==false&&(cx+size<x0||cx-size>x1||cy+size<y0||cy-size>y1))continue;
             if(!inside(cx,cy))continue;
-            if(f.cost>budget)return result;
+            if(f.cost>budget){ctx.report?.("Zoom · "+result.length+" glyphs placed · "+(112000-budget)+"/112000 points");return result;}
             budget-=f.cost;
             result.push({ch:f.ch,x:cx,y:cy,size,mx:f.mx,my:f.my,line,letter,col,row});
           }

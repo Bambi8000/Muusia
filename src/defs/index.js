@@ -4,5 +4,9 @@ const mods = import.meta.glob("./nodes/*.js", { eager: true });
 export const DEFS_NODES = {};
 for (const p of Object.keys(mods).sort()) {
   const d = mods[p].default;
+  if (!d?.key || typeof d.compute !== "function" || !Array.isArray(d.params))
+    throw new Error("Invalid node definition in " + p);
+  if (Object.hasOwn(DEFS_NODES, d.key) || ["group","reititys"].includes(d.key))
+    throw new Error("Duplicate or reserved node key " + d.key + " in " + p);
   DEFS_NODES[d.key] = withParameterVisibility(d);
 }

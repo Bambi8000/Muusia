@@ -45,11 +45,11 @@ const xy = (r) => r.paths.map((pa) => [pa.pts[0][0], pa.pts[0][1]]);
 
 console.log("\n[1] Structure: every punch is a degenerate 2-pt path with z on both points");
 {
-  const r = run([line(0, 50, 100, 50)], { mode: "Both", depth: 2.5, layer: 4 });
+  const r = run([line(0, 50, 100, 50)], { mode: "Both", depth: 1.5, layer: 4 });
   ok(r.paths.length > 0, "produces punches");
   ok(r.paths.every((pa) => pa.pts.length === 2), "exactly 2 points per path (survives pts.length<2 filters)");
   ok(r.paths.every((pa) => pa.pts[0][0] === pa.pts[1][0] && pa.pts[0][1] === pa.pts[1][1]), "both points identical XY");
-  ok(r.paths.every((pa) => pa.pts[0][2] === 2.5 && pa.pts[1][2] === 2.5), "z === Depth on BOTH points");
+  ok(r.paths.every((pa) => pa.pts[0][2] === 1.5 && pa.pts[1][2] === 1.5), "z === Depth on BOTH points");
   ok(r.paths.every((pa) => pa.closed === false), "closed: false");
   ok(r.paths.every((pa) => pa.layer === 4), "layer follows Pen param");
   ok(r.paths.every((pa) => pa.pts.every((q) => q.every(Number.isFinite))), "all coords finite");
@@ -144,15 +144,15 @@ console.log("\n[12] Min gap: duplicate identical line collapses to one punch set
   ok(r1.paths.length === r2.paths.length, `dedupe collapses coincident punches (${r1.paths.length} vs ${r2.paths.length})`);
 }
 
-console.log("\n[13] Depth: liveness + hard clamp to export's 6 mm ceiling");
-{
-  const r3 = run([line(0, 50, 100, 50)], { depth: 3 });
-  const r8 = run([line(0, 50, 100, 50)], { depth: 8 });
-  ok(r3.paths[0].pts[0][2] === 3, "depth 3 -> z 3");
-  ok(r8.paths[0].pts[0][2] === 6, `wire-pushed depth 8 clamps to 6 (got ${r8.paths[0].pts[0][2]})`);
+console.log("\n[13] Depth: reject unsafe requests before geometry generation");
+for (const depth of [3,8,NaN,0]) {
+  let rejected=false;
+  try { run([line(0, 50, 100, 50)],{depth}); }
+  catch (err) { rejected=/Needle depth/.test(err.message); }
+  ok(rejected, "reject depth "+depth);
 }
 
-console.log("\n[14] Guards: unwired input, empty input, missing mode");
+console.log("[14] Guards: unwired input, empty input, missing mode");
 {
   const ru = N.compute([undefined], defaults(), ctx, {});
   ok(ru && Array.isArray(ru.paths) && ru.paths.length === 0, "unwired -> empty path set");

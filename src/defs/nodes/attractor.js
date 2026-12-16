@@ -1,3 +1,4 @@
+import { planStops } from "../../travel-plan.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -9,6 +10,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "maxRun", label: "Max stroke m (0 off)", type: "slider", min: 0, max: 20, step: 0.1, def: 0 },
+    { key: "fixed", label: "Fixed mm/unit (0 auto)", type: "slider", min: 0, max: 100, step: 0.1, def: 0 },
+    { key: "skip", label: "Warm-up (−1 auto)", type: "slider", min: -1, max: 5000, step: 1, def: -1 },
     { key: "type", label: "Type", type: "select", options: ["Clifford", "De Jong", "Lorenz"], def: "Clifford" },
     { key: "plane", label: "Plane (Lorenz)", type: "select", options: ["x-z", "x-y", "y-z"], def: "x-z" },
     { key: "a", label: "a", type: "slider", min: -3, max: 3, step: 0.01, def: -1.4 },
@@ -36,17 +40,19 @@ export default {
       const sigma = Math.max(1, 10 + p.b * 3);
       const beta = Math.max(0.4, 8 / 3 + p.c * 0.8);
       const dt = 0.006 * Math.max(0.25, 1 + 0.5 * p.d);
-      for (let i = 0; i < iters + 200; i++) {
+      const skip = p.skip >= 0 ? Math.round(p.skip) : 200;
+      for (let i = 0; i < iters + skip; i++) {
         const dx = sigma * (y - x);
         const dy = x * (rho - z) - y;
         const dz = x * y - beta * z;
         x += dx * dt; y += dy * dt; z += dz * dt;
-        if (i >= 200) raw.push(p.plane === "x-y" ? [x, y] : p.plane === "y-z" ? [y, z] : [x, z]);
+        if (i >= skip) raw.push(p.plane === "x-y" ? [x, y] : p.plane === "y-z" ? [y, z] : [x, z]);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) break;
       }
     } else {
       let x = rng() * 0.2, y = rng() * 0.2;
-      for (let i = 0; i < iters + 100; i++) {
+      const skip = p.skip >= 0 ? Math.round(p.skip) : 100;
+      for (let i = 0; i < iters + skip; i++) {
         let nx, ny;
         if (p.type === "De Jong") {
           nx = Math.sin(p.a * y) - Math.cos(p.b * x);
@@ -56,7 +62,7 @@ export default {
           ny = Math.sin(p.b * x) + p.d * Math.cos(p.b * y);
         }
         x = nx; y = ny;
-        if (i >= 100) raw.push([x, y]);
+        if (i >= skip) raw.push([x, y]);
       }
     }
     if (raw.length < 10) return applyStyle({ paths: [] }, ins[0]);
@@ -66,16 +72,16 @@ export default {
       if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
       if (y < by0) by0 = y; if (y > by1) by1 = y;
     }
-    const sc = Math.min(bw / ((bx1 - bx0) || 1), bh / ((by1 - by0) || 1));
-    const ox = m + (bw - (bx1 - bx0) * sc) / 2 - bx0 * sc;
-    const oy = m + (bh - (by1 - by0) * sc) / 2 - by0 * sc;
+    const sc = p.fixed || Math.min(bw / ((bx1 - bx0) || 1), bh / ((by1 - by0) || 1));
+    const ox = p.fixed ? m+bw/2 : m + (bw - (bx1 - bx0) * sc) / 2 - bx0 * sc;
+    const oy = p.fixed ? m+bh/2 : m + (bh - (by1 - by0) * sc) / 2 - by0 * sc;
     const map = ([x, y]) => [x * sc + ox, y * sc + oy];
     const L = Math.round(p.layer);
     const paths = [];
     if (p.mode === "Dashes") {
       /* the classic attractor-dust look; stride-capped for the pen's sake */
       const MAXD = 6000;
-      const stride = Math.max(1, Math.floor(raw.length / MAXD));
+      const stride = Math.max(1, Math.ceil(raw.length / MAXD));
       for (let i = 0; i + stride < raw.length; i += stride) {
         const A = map(raw[i]), B = map(raw[i + 1]);
         const dx = B[0] - A[0], dy = B[1] - A[1];
@@ -96,6 +102,12 @@ export default {
         if (pts.length >= 100000) break;
       }
       if (pts.length > 1) paths.push({ pts, closed: false, layer: L });
+    }
+    ctx.report?.(raw.length + "/" + iters + " samples · " + paths.length + " strokes · " + sc.toFixed(3) + " mm/unit");
+    if (p.maxRun > 0) {
+      const split = planStops(paths.map(pa => ({...pa,__service:{every:p.maxRun*1000,split:true}})));
+      for (const pa of split) delete pa.__stop;
+      return applyStyle({paths:split},ins[0]);
     }
     return applyStyle({ paths }, ins[0]);
   }

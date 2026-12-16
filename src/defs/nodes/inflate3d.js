@@ -149,7 +149,12 @@ export default {
     };
     // Sanitized source in original millimetres. Open strokes are meaningful
     // for tubes and ink; never mutate the caller's points or frozen image.
-    const strokes=()=>surfaceSource(ins?.[0]);
+    const strokes=()=>{
+      const paths=ins?.[0]?.paths || [];
+      const points=paths.reduce((sum,pa)=>sum+pa.pts.length,0);
+      if (paths.length>30000 || points>120000) ctx.report?.("Surface rejected · "+paths.length+"/30000 paths · "+points+"/120000 points");
+      return surfaceSource(ins?.[0]);
+    };
     // Arc-length lookup makes both tube and ink density independent of the
     // source's point spacing. Include the closing segment exactly once.
     const track=q=>{

@@ -1,4 +1,4 @@
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { Pin, fontStrokes, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "subway",
@@ -9,6 +9,7 @@ export default {
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
+    { key: "numbers", label: "Number stations", type: "check", def: false, showIf:p=>p.stations },
       { key: "lines", label: "Lines", type: "slider", min: 1, max: 8, step: 1, def: 5 },
       { key: "grid", label: "Grid step mm", type: "slider", min: 6, max: 24, step: 1, def: 12 },
       { key: "gap", label: "Line gap mm", type: "slider", min: 1, max: 4, step: 0.25, def: 2 },
@@ -21,6 +22,7 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 7 }
     ],
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.statEvery) && p.statEvery >= 12)) p = { ...p, statEvery: 12 };
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
@@ -32,8 +34,9 @@ export default {
       const DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
       const paths = [];
       const BUDGET = 120000;
-      let total = 0;
+      let total = 0, requested = 0, stations = 0;
       const push = (pts, closed, layer) => {
+        requested += pts.length;
         if (pts.length < 2 || total + pts.length > BUDGET) return;
         total += pts.length;
         paths.push({
@@ -189,11 +192,13 @@ export default {
         };
         for (let li = 0; li < linePolys.length; li++) {
           const P = linePolys[li].poly;
+          let station = 0;
           let acc = p.statEvery * 0.5;
           for (let i = 1; i < P.length; i++) {
             const ds = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
             let s = 0;
             while (acc + (ds - s) >= p.statEvery) {
+              if (stations>=100000) throw new Error("More than 100,000 stations. Increase station spacing.");
               const need = p.statEvery - acc;
               s += need;
               const t = s / ds;
@@ -207,6 +212,9 @@ export default {
                   if (segD(sx, sy, sg) < GAP * 1.8) { inter = true; break; }
                 }
               }
+              station++; stations++;
+              if (p.numbers) for (const stroke of fontStrokes(String(station), 2, 1).strokes)
+                push(stroke.map(([x,y])=>[sx+2+x,sy+y]),false,Math.round(p.statPen));
               if (inter) push(circle(sx, sy, GAP * 1.3), true, Math.round(p.statPen));
               else push(circle(sx, sy, 1.0), true, linePolys[li].layer);
               acc = 0;
@@ -215,6 +223,7 @@ export default {
           }
         }
       }
+      ctx.report?.(stations + " stations · " + p.statEvery + " mm along route · " + total + "/" + requested + " points");
       return applyStyle({ paths }, ins[0]);
     }
   

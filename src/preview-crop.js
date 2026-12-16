@@ -19,7 +19,7 @@ export function testCropRect(settings, W, H) {
 const EPS = 1e-8;
 const same = (a, b) => Math.abs(a[0] - b[0]) <= EPS && Math.abs(a[1] - b[1]) <= EPS;
 const inside = (q, r) => q[0] >= r.x - EPS && q[0] <= r.x + r.w + EPS && q[1] >= r.y - EPS && q[1] <= r.y + r.h + EPS;
-const lerp = (a, b, t) => a.map((v, i) => typeof v === "number" && typeof b[i] === "number" ? v + (b[i] - v) * t : v);
+export const lerpPoint = (a, b, t) => t <= 0 ? a.slice() : t >= 1 ? b.slice() : a.map((v, i) => typeof v === "number" && typeof b[i] === "number" ? v + (b[i] - v) * t : v);
 
 function clipSegment(a, b, r) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -30,7 +30,7 @@ function clipSegment(a, b, r) {
     else hi = Math.min(hi, q / p);
     if (lo > hi + EPS) return null;
   }
-  return [lerp(a, b, lo), lerp(a, b, hi)];
+  return [lerpPoint(a, b, lo), lerpPoint(a, b, hi)];
 }
 
 export function cropTestPiece(ps, rect) {
@@ -38,27 +38,49 @@ export function cropTestPiece(ps, rect) {
   const margin = rect.margin ?? 0;
   if (!Number.isFinite(margin) || margin < 0 || 2 * margin >= Math.min(rect.w, rect.h)) throw new Error("Invalid test margin");
   const ink = { x: rect.x + margin, y: rect.y + margin, w: rect.w - 2 * margin, h: rect.h - 2 * margin };
+  return clipPaths(ps, ink, false, rect);
+}
+
+export function clipPaths(ps, ink, outside = false, offset = { x: 0, y: 0 }) {
   const paths = [];
   // Keep full paper coordinates: clipped lines begin at the inset, not zero.
-  const local = q => [q[0] - rect.x, q[1] - rect.y, ...q.slice(2)];
+  const local = q => [q[0] - offset.x, q[1] - offset.y, ...q.slice(2)];
   for (const path of ps.paths || []) {
     if (path.pts.length < 2) continue;
     if (path.pts.every(q => inside(q, ink))) {
-      paths.push({ ...path, pts: path.pts.map(local) });
+      if (!outside) paths.push({ ...path, pts: path.pts.map(local) });
       continue;
     }
     const pts = path.closed ? [...path.pts, path.pts[0]] : path.pts;
     const runs = [];
     let run = [];
     const flush = () => { if (run.length > 1) runs.push(run); run = []; };
-    for (let i = 1; i < pts.length; i++) {
-      const clipped = clipSegment(pts[i - 1], pts[i], ink);
-      if (!clipped || same(...clipped)) { if (!clipped) flush(); continue; }
-      const [a, b] = clipped;
+    const append = (a, b) => {
       if (run.length && !same(run.at(-1), a)) flush();
       if (!run.length) run.push(a);
-      if (!same(run.at(-1), b)) run.push(b);
-      if (!inside(pts[i], ink)) flush();
+      if (!same(run.at(-1), b) || run.at(-1)[2] !== b[2]) run.push(b);
+    };
+    let crossed = false;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], cut = clipSegment(a, b, ink);
+      if (!cut || (same(...cut) && !same(a, b))) {
+        if (outside) append(a, b);
+        else if (!cut) flush();
+        continue;
+      }
+      crossed = true;
+      if (outside) {
+        if (!inside(a, ink)) append(a, cut[0]);
+        flush();
+        if (!inside(b, ink)) append(cut[1], b);
+      } else {
+        append(...cut);
+        if (!inside(b, ink)) flush();
+      }
+    }
+    if (!crossed && outside) {
+      paths.push({ ...path, pts: path.pts.map(local) });
+      continue;
     }
     flush();
     // Avoid an extra pen lift at the original seam of a partly clipped loop.

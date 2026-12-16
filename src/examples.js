@@ -17,6 +17,44 @@ import { TYPE_STUDIO_STYLES } from "./defs/type-studio.js";
 
 export const EXAMPLES = [
   {
+    name: "Stamp / Ink Decay · Ink-efficient ramp",
+    desc: "Ink Priority reuses the available ink steps on matching unprinted artwork points. Compare the statistics with Sequential, then try Distance Priority or Balanced and its time weights. Point positions and assigned tones stay fixed; overlap order is preserved. The simulator shows the actual planned ink loads, artwork and purge stamps. Times are nominal estimates; measure machine and contact settings before physical printing.",
+    canvas: { W: 148, H: 105 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), source: "Tone ramp", spacing: 14, inkX: 190, purgeX: 190, purgeWidth: 96, optimization: "Ink Priority" } }], edges: [] }),
+  },
+  {
+    name: "Stamp / Ink Decay · Tone ramp",
+    desc: "A simulated single-colour stamp study. Tone Steps changes shades while every stamp stays 6 mm. Select the node for the curve, physical operation preview and calibration editor. Machine Setup → Stamp Z is required for G-code; measure all station, purge and Z settings on the real machine first.",
+    canvas: { W: 148, H: 105 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), source: "Tone ramp", spacing: 14, inkX: 190, purgeX: 190, purgeWidth: 96 } }], edges: [] }),
+  },
+  {
+    name: "Stamp / Ink Decay · Calibration",
+    desc: "Three numbered series of 20 stamps, with one ink load per series. No ink is reloaded inside a series. Print using measured Stamp Z settings, measure the dots, then paste one repeat per line into Calibration LUT & profiles. SVG includes reference labels; G-code stamps the dots only.",
+    canvas: { W: 210, H: 148 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "inkdecay", x: 30, y: 20, params: { ...defaults("inkdecay"), mode: "Calibration", calibrationColumns: 10 } }], edges: [] }),
+  },
+  {
+    name: "Receipt ASCII · Beautiful error",
+    desc: "Small ASCII groups drift into diagonal waves, inspired by an accidental error print. Select Receipt ASCII, then use PRINT ASCII RECEIPT or DOWNLOAD ESCPOS. Density, Drift per row, Wave and Corruption shape the rhythm. The printer uses its own font. The 80 × 300 canvas makes a short first study; choose Receipt 80 mm × 1 m for a long roll. Requires the updated Muusia print server; path modifiers and plotter exports do not apply.",
+    canvas: { W: 80, H: 300 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "receiptascii", x: 30, y: 20, params: { ...defaults("receiptascii") } }], edges: [] }),
+  },
+  {
+    name: "Receipt ASCII · Dense stream",
+    desc: "A denser one-metre stream of printable punctuation and digits. The text goes to the printer as native ESC/POS characters. Change Characters, Repeat columns and Corruption, or choose Waves for a more regular weave. Select the node to preview and print.",
+    canvas: { W: 80, H: 1000 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "receiptascii", x: 30, y: 20, params: { ...defaults("receiptascii"), pattern: "Stream", characters: "01:;|/<>+=.*", density: 0.78, repeat: 17.4, corruption: 0.2, seed: 3543 } }], edges: [] }),
+  },
+  {
+    name: "Needle Test · Depth and spacing",
+    desc: "Select Needle Test. Each horizontal row has one fixed depth and spacing, with at least 20 punches. All depth and spacing combinations appear on separate rows. Preview labels give the exact mm values and are never exported. Set Max depth (default 0.5 mm, at most 2 mm), then choose the Needle Z machine profile and export G-code. This node already outputs individual punches: connect directly to output without Needle Punch or modifiers. Calibrate the paper surface before running the file.",
+    canvas: { W: 148, H: 148 },
+    make: defaults => ({ nodes: [
+      { id: 9001, type: "needletest", x: 40, y: 20, params: { ...defaults("needletest") } },
+    ], edges: [] }),
+  },
+  {
     name: "Surface study · Torn organic rings",
     desc: "Organic Rings with small dotted rings and a full halo feeds Torn, then 2D to 3D Inflate / Auto. Select 2D to 3D. Tiny closed marks narrower than Stroke width become compact solids; dense curves adapt their approximation within one eighth of the width. Every mark/curve stays in the source allocation, while the complete mesh stays under its triangle cap. Try Extrude or Tubes, then lower Depth % for a shallower relief. This reproduces the formerly blank dense-input case; very small stamps are intentionally faceted rather than overlapping thick loops.",
     canvas: { W: 297, H: 210 },

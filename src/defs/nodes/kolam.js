@@ -308,7 +308,8 @@ export default {
 
     const paths = [];
     let total = 0;
-    const push = (pts, closed, layer) => { if (pts.length >= 2 && total < BUDGET) { paths.push({ pts, closed, layer }); total += pts.length; } };
+    let requested=0;
+    const push = (pts, closed, layer) => { requested+=pts.length; if (pts.length >= 2 && total + pts.length <= BUDGET) { paths.push({ pts, closed, layer }); total += pts.length; } };
     const strandPen = (k) => p.penPer ? (PL + k) % 12 : PL;
 
     /* ---- centerline output (with optional under gaps) ---- */
@@ -483,6 +484,7 @@ export default {
         }
       }
     }
+    if (requested>total) ctx.report?.(total+"/"+requested+" points fit · budget "+BUDGET);
     return applyStyle({ paths }, ins[1]);
   },
 

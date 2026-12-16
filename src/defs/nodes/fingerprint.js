@@ -9,6 +9,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "join", label: "Join ridge gaps mm", type: "slider", min: 0, max: 3, step: 0.1, def: 0 },
     { key: "seeds", label: "Centers", type: "slider", min: 1, max: 40, step: 1, def: 12 },
     { key: "gap", label: "Ring gap mm", type: "slider", min: 1, max: 8, step: 0.1, def: 2.2 },
     { key: "merge", label: "Merge", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
@@ -87,11 +88,11 @@ export default {
     /* ---- ring levels, marching squares, chaining ---- */
     const paths = [];
     const BUDGET = 116000;
-    let total = 0;
+    let total = 0, dots = 0, short = 0, joined = 0;
     const toMM = ([cx2, cy2]) => [m + (cx2 / gx) * bw, m + (cy2 / gy) * bh];
     const dotify = (x, y) => {
       if (total + 2 > BUDGET) return;
-      total += 2;
+      total += 2; dots++;
       paths.push({ pts: [[x, y], [x + 0.05, y]], closed: false, layer: L });
     };
     const emit = (ptsG, closed) => {
@@ -105,6 +106,7 @@ export default {
       }
       /* dashed ridges: draw stretches broken by short pen-up gaps, dots in some gaps */
       const rs = resample(pts, closed, 0.45);
+      let previous;
       let i = 0;
       while (i < rs.length - 1) {
         const drawLen = (6 + rng() * 24) * (1.25 - p.breaks);
@@ -112,7 +114,14 @@ export default {
         const piece = rs.slice(i, Math.min(rs.length, i + nDraw + 1));
         if (piece.length >= 2 && total + piece.length <= BUDGET) {
           total += piece.length;
-          paths.push({ pts: piece, closed: false, layer: L });
+          if ((piece.length-1)*.45 < 3) short++;
+          const last=previous?.at(-1);
+          if (last && p.join>0 && Math.hypot(last[0]-piece[0][0],last[1]-piece[0][1])<=p.join) {
+            previous.push(...piece); joined++;
+          } else {
+            paths.push({ pts: piece, closed: false, layer: L });
+            previous=piece;
+          }
         }
         i += nDraw;
         const gapLen = 0.8 + rng() * 1.8;
@@ -193,6 +202,7 @@ export default {
         else emit(chain, false);
       });
     }
+    ctx.report?.(dots+" dots · "+short+" ridge fragments <3 mm · "+joined+" joined");
     return applyStyle({ paths }, ins[0]);
   }
 };

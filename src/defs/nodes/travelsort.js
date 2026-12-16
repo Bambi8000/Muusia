@@ -1,3 +1,4 @@
+import { travelDistance } from "../../travel-plan.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 export default {
@@ -8,26 +9,35 @@ export default {
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
     params: [
+    { key: "lock", label: "Lock source order", type: "check", def: false },
       { key: "reverse", label: "Allow reversing", type: "check", def: true },
       { key: "rotate", label: "Rotate closed starts", type: "check", def: true },
       { key: "bypen", label: "Group by pen", type: "check", def: true }
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      if (src.paths.length < 3) {
-        return { paths: src.paths.map((pa) => ({ ...pa, pts: pa.pts.map((q) => q.slice()) })) };
-      }
-      /* group by pen (preserving order of first appearance), sort within groups */
+      if (src.routed) ctx?.report?.("Re-sorting an already routed input.");
       const groups = [];
-      const byLayer = new Map();
-      src.paths.forEach((pa) => {
+      let byLayer = new Map();
+      for (const pa of src.paths) {
+        if (p.lock || pa.__stop || pa.__locked || pa.pts.length < 2) {
+          groups.push([{ ...pa, __locked: true }]);
+          byLayer = new Map();
+          continue;
+        }
         const key = p.bypen ? pa.layer : 0;
         if (!byLayer.has(key)) { byLayer.set(key, []); groups.push(byLayer.get(key)); }
         byLayer.get(key).push(pa);
-      });
+      }
       const out = [];
       let cur = [0, 0];
       for (const group of groups) {
+        if (group[0].__locked) {
+          const pa = group[0];
+          out.push(pa);
+          if (pa.pts.length) cur = pa.closed ? pa.pts[0] : pa.pts.at(-1);
+          continue;
+        }
         const items = group.map((pa) => ({
           pa,
           start: pa.pts[0],
@@ -36,7 +46,9 @@ export default {
         }));
         const HARD = 3000; /* O(n^2) guard: beyond this, pass through unsorted */
         if (items.length > HARD) {
+          ctx?.report?.(items.length + " paths exceed 3000 per block. Order retained.");
           for (const it of items) out.push({ ...it.pa, pts: it.pa.pts.map((q) => q.slice()) });
+          cur = out.at(-1).closed ? out.at(-1).pts[0] : out.at(-1).pts.at(-1);
           continue;
         }
         for (let n = 0; n < items.length; n++) {
@@ -69,7 +81,8 @@ export default {
           cur = it.pa.closed ? pts[0] : pts[pts.length - 1];
         }
       }
-      return { paths: out };
+      ctx?.report?.("Pen-up in pen order · " + travelDistance(src.paths).toFixed(1) + " → " + travelDistance(out).toFixed(1) + " mm");
+      return { paths: out, routed:true };
     }
   
 };

@@ -1,3 +1,4 @@
+import { planStops } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import { isParameterActive, parameterPresentation } from "./defs/parameter-visibility.js";
 import { DEFS_NODES } from "./defs/index.js";
@@ -8,10 +9,14 @@ const CATALOG_TAGS = Object.entries(
 ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 import { PENS_DEFAULT, PENS, savePens, resetPens, mulberry32, hash2, noise2, EMPTY, pathLength, resample, applyStyle, Pin, parseSVG, signedArea, SFONT, fontStrokes, isStyle } from "./defs/helpers.js";
 import DroPanel from "./dro.jsx";
+import InkDecayControls from "./ink-decay-controls.jsx";
+import InkDecayPreview from "./ink-decay-preview.jsx";
+import { inkDecayGcode } from "./ink-decay-export.js";
 import LiveInput from "./live-input.jsx";
 import { makeAnalyzeButton, intakeImage } from "./analyze.js";
 import CatalogBrowser from "./catalog-browser.jsx";
 import { compareNodeRecency, nodeRecencyLabel } from "./node-recency.js";
+import NodeInspector from "./node-inspector.jsx";
 import StackView from "./stack-view.jsx";
 import { splitFramePens, penFrameName, finishPenPasses } from "./frame-export.js";
 import { cropTestPiece, testCropRect, DEFAULT_TEST_MARGIN } from "./preview-crop.js";
@@ -19,7 +24,9 @@ import PreviewCropControls from "./preview-crop-controls.jsx";
 import { directionPassFiles } from "./direction-pass-export.js";
 import DirectionPassControls from "./direction-pass-controls.jsx";
 import MuusiaGuide from "./muusia-guide.jsx";
-import { DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
+import { renderReceipt, renderAnimationReceipt, sendReceipt, RECEIPT_MAX_HEIGHT_DOTS } from "./thermal-print.js";
+import { asciiReceipt, encodeAsciiReceipt, RECEIPT_FONTS } from "./receipt-ascii.js";
+import { DEFAULT_STAMP_MACHINE, DEFAULT_NEEDLE_MACHINE, needleExportError, DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
 const AnalyzeButton = makeAnalyzeButton(React);
 
 /* ============================================================
@@ -54,18 +61,6 @@ function totalStats(ps) {
   for (const p of ps.paths) { n++; pts += p.pts.length; L += pathLength(p.pts, p.closed); }
   return { n, pts, L };
 }
-function pointInMask(ps, x, y) {
-  let inside = false;
-  for (const p of ps.paths) {
-    const pts = p.pts;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      const [xi, yi] = pts[i], [xj, yj] = pts[j];
-      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-  }
-  return inside;
-}
-
 /* ---------- Tyyli ---------- */
 const SOLID_STYLE = { kind: "style", mode: "Solid" };
 
@@ -102,7 +97,17 @@ const CATS = {
 
 /* reitin optimointi: nearest-neighbor, valinnainen suunnan sailytys */
 function routeOptimize(ps, preserve) {
-  const rem = ps.paths.map((pa) => pa);
+  if (ps.inkDecay || ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return ps;
+  if (ps.routed || ps.needleJob || ps.paths.some(pa => pa.__stop || pa.__locked)) return ps;
+  const groups = new Map();
+  for (const pa of ps.paths) {
+    if (!groups.has(pa.layer)) groups.set(pa.layer, []);
+    groups.get(pa.layer).push(pa);
+  }
+  if (groups.size > 1) return { ...ps, paths: [...groups.keys()].sort((a,b) => a-b)
+    .flatMap(layer => routeOptimize({ paths: groups.get(layer) }, preserve).paths) };
+  if (ps.paths.length > 3000 || ps.paths.some(pa=>pa.pts.length<2)) return ps;
+  const rem = ps.paths.slice();
   const out = [];
   let cx = 0, cy = 0;
   while (rem.length) {
@@ -122,7 +127,7 @@ function routeOptimize(ps, preserve) {
     const last = path.closed ? path.pts[0] : path.pts[path.pts.length - 1];
     cx = last[0]; cy = last[1];
   }
-  return { paths: out };
+  return { ...ps, paths: out };
 }
 
 
@@ -238,7 +243,12 @@ const DEFS = {
   reititys: {
     name: "Route", cat: "route", hidden: true, ins: [Pin("paths")], outs: [Pin("paths")],
     params: [{ key: "preserve", label: "Preserve direction", type: "check", def: true }],
-    compute(ins, p) { return routeOptimize(ins[0] || EMPTY, p.preserve); },
+    compute(ins, p, ctx) {
+      const src = ins[0] || EMPTY;
+      if (src.routed) ctx.report?.("Already routed. Preserving the existing path order.");
+      const out = routeOptimize(src, p.preserve);
+      return out === src ? src : { ...out, routed:true };
+    },
   },
 
 };
@@ -306,22 +316,51 @@ function defaultFor(type) {
   if (type === "mesh") return null;
   return EMPTY;
 }
-function evalLevel(level, ctx, boundIns) {
+function evalLevel(level, ctx, boundIns, targetId) {
+  const issues = {}, errors = {}, ghosts = {};
+  const incoming = new Map(level.edges.map(e => [e.to + "|" + e.toPort, e]));
+  const bindings = new Map((level.bindings || []).map((b, i) => [b.nodeId + "|" + b.port, i]));
   const byId = Object.fromEntries(level.nodes.map((n) => [n.id, n]));
   const cache = {}, visiting = new Set(), pvals = {};
   function outsOf(id) {
     if (cache[id]) return cache[id];
     const node = byId[id];
-    if (!node) return [EMPTY];
+    if (!node) { errors[id] = "Missing node #" + id + " · frame " + ((ctx.frameIdx || 0)+1); return [EMPTY]; }
     const outSpec = defOuts(node);
-    if (visiting.has(id)) return outSpec.map((o) => defaultFor(o.type));
+    const def = DEFS[node.type];
+    const fail = message => {
+      errors[id] ??= (def?.name || node.type) + " #" + id + " · frame " + ((ctx.frameIdx || 0) + 1) + " · " + message;
+    };
+    const report = message => {
+      const messages = issues[id] ??= [];
+      if (messages.length < 24 && !messages.includes(message)) messages.push(message);
+    };
+    const local = { ...ctx, report, guide: pts => { if ((ghosts[id]?.length || 0) < 500) (ghosts[id] ??= []).push({ pts }); } };
+    if (visiting.has(id)) {
+      fail("Cycle in graph");
+      return outSpec.map(o => defaultFor(o.type));
+    }
+    const source = edge => {
+      const result = outsOf(edge.from);
+      if (errors[edge.from]) { errors[id] ??= errors[edge.from]; return undefined; }
+      if (!byId[edge.from] || !Number.isInteger(edge.fromPort ?? 0) || edge.fromPort < 0 || (edge.fromPort || 0) >= result.length) fail("Missing source port");
+      return result[edge.fromPort || 0];
+    };
     visiting.add(id);
-    const merged = { ...node.params };
+    const merged = Object.fromEntries((def?.params || []).map(pd=>[pd.key,pd.def]));
+    Object.assign(merged, node.params);
     for (const np of numericParams(node)) {
-      const e = level.edges.find((ed) => ed.to === id && ed.toPort === "p:" + np.key);
-      const bound = !e && level.bindings && boundIns
-        ? level.bindings.findIndex((b) => b.nodeId === id && b.port === "p:" + np.key) : -1;
-      const v = e ? (outsOf(e.from) || [])[e.fromPort || 0] : bound >= 0 ? boundIns[bound] : undefined;
+      const key = id + "|p:" + np.key;
+      const e = incoming.get(key);
+      const bound = bindings.get(key);
+      const structural = np.key === "count" && (typeof def.ins === "function" || typeof def.outs === "function");
+      if (structural && (e || bound != null)) {
+        report("Port count is fixed. Disconnect the old count wire to edit it.");
+        continue;
+      }
+      const v = e ? source(e) : boundIns?.[bound];
+      if (typeof v === "number" && !Number.isFinite(v)) fail(np.label + " received a non-finite value");
+      if (v?.boundError) errors[id] ??= v.boundError;
       if (typeof v === "number" && isFinite(v)) {
         if (np.multiKey) {
           const selected = Array.isArray(merged[np.multiKey]) ? merged[np.multiKey] : np.multiDefault || [];
@@ -329,22 +368,55 @@ function evalLevel(level, ctx, boundIns) {
         } else merged[np.key] = np.type === "check" ? v >= 0.5 : v;
       }
     }
+    // Range extensions are saved explicitly. A wire must not turn a positive step into zero.
+    for (const pd of def?.params || []) {
+      if (!["slider","number"].includes(pd.type)) continue;
+      if (merged[pd.key] == null) {
+        if (pd.def != null) { fail(pd.label + " has no value"); merged[pd.key] = pd.def; }
+        continue;
+      }
+      const value = merged[pd.key];
+      if (!Number.isFinite(value)) { fail(pd.label + " is not finite"); merged[pd.key] = pd.def; continue; }
+      if (node.type === "needlepunch" && pd.key === "depth" && (value > pd.max || value < pd.min))
+        fail("Needle depth must be " + pd.min + "–" + pd.max + " mm.");
+      if (node.type === "needletest" && pd.key === "maxDepth" && (value > pd.max || value < pd.min))
+        fail("Needle test depth must be " + pd.min + "–" + pd.max + " mm.");
+      const limit = node.pmax?.[pd.key];
+      const portCount = pd.key === "count" && (typeof def.ins === "function" || typeof def.outs === "function");
+      const max = !portCount && Number.isFinite(limit) ? Math.max(pd.max ?? limit, limit) : pd.max;
+      const next = Math.min(max ?? Infinity, Math.max(pd.min ?? -Infinity, portCount ? Math.round(value) : value));
+      if (next !== value) {
+        merged[pd.key] = next;
+        report(pd.label + " · " + value + " → " + next);
+      }
+    }
     pvals[id] = merged;
     const pins = defIns(node);
     const ins = pins.map((pin, port) => {
-      const e = level.edges.find((ed) => ed.to === id && ed.toPort === port);
-      if (e) return (outsOf(e.from) || [])[e.fromPort || 0];
-      if (level.bindings && boundIns) {
-        const bi = level.bindings.findIndex((b) => b.nodeId === id && b.port === port);
-        if (bi >= 0 && boundIns[bi] !== undefined) return boundIns[bi];
-      }
+      const e = incoming.get(id + "|" + port);
+      if (e && port === 0 && !ctx._ff && def?.frameFan && (def.frameFan === true || def.frameFan(node, merged))) return undefined;
+      if (e) return source(e);
+      const bi = bindings.get(id + "|" + port);
+      if (boundIns?.[bi]?.boundError) errors[id] ??= boundIns[bi].boundError;
+      if (bi != null && boundIns) return boundIns[bi];
       return undefined;
     });
     visiting.delete(id);
     let outs;
     try {
+      if (errors[id]) throw new Error(errors[id]);
+      if (!def) throw new Error("Missing node definition");
+      if (node.type !== "group" && ins.some(v => v?.receiptText))
+        throw new Error("Native receipt text cannot be used as paths. Select vector output first.");
+      if (node.type !== "group" && ins.some(v => v?.needleJob))
+        throw new Error("Needle operations must be last. Edit the source paths instead.");
+      if (ctx._ff && def?.frameFan && (def.frameFan === true || def.frameFan(node, merged)))
+        throw new Error("Nested frame collection is not supported.");
       if (node.type === "group") {
-        const inner = evalLevel(node.data, ctx, ins);
+        const inner = evalLevel(node.data, ctx, ins, node.data.outputId);
+        if (inner.ghosts[node.data.outputId]) ghosts[id]=inner.ghosts[node.data.outputId];
+        if (inner.errors[node.data.outputId]) errors[id] = inner.errors[node.data.outputId];
+        for (const messages of Object.values(inner.issues)) for (const message of messages) report(message);
         outs = [inner.out[node.data.outputId] ? inner.out[node.data.outputId][0] : EMPTY];
       } else if (DEFS[node.type] && DEFS[node.type].frameFan && !ctx._ff) {
         /* frameFan seam v2: re-evaluate the level once per animation frame
@@ -358,30 +430,79 @@ function evalLevel(level, ctx, boundIns) {
           ? Math.max(0, Math.min(64, Math.round(ff(node, merged) || 0)))
           : outSpec.length;
         if (!nF) {
-          const r = DEFS[node.type].compute(ins, merged, ctx, node);
+          const r = DEFS[node.type].compute(ins, merged, local, node);
           outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
         } else {
-          const eF = level.edges.find((ed) => ed.to === id && ed.toPort === 0);
-          const frames = [];
-          for (let f = 0; f < nF; f++) {
-            if (!eF) { frames.push(EMPTY); continue; }
-            const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns);
-            const v = (sub.out[eF.from] || [])[eF.fromPort || 0];
-            frames.push(v && v.paths ? v : EMPTY);
+          const eF = incoming.get(id + "|0");
+          const frames = Array(nF).fill(EMPTY);
+          const cells = node.type === "frame_grid" ? Math.max(1, def._layout(merged, ctx).cells.length) : nF;
+          const pages = Math.ceil(nF / cells);
+          const page = Math.min(pages - 1, ctx.frameIdx || 0);
+          const begin = page * cells, end = Math.min(nF, begin + cells);
+          report("Sheet " + (page + 1) + "/" + pages + " · frames " + (begin + 1) + "–" + end + "/" + nF +
+            (end-begin<cells ? " · " + (cells-end+begin) + " empty cells" : ""));
+          const frozen = boundIns?.map((v,i)=>v!=null ? i+1 : null).filter(Boolean);
+          if (frozen?.length) report("Frozen at outer frame · group inputs " + frozen.join(", "));
+          for (let f = begin; f < end; f++) {
+            if (!eF) { frames[f] = ins[0] || EMPTY; continue; }
+            const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns, eF.from);
+            if (sub.errors[eF.from]) throw new Error(sub.errors[eF.from]);
+            for (const list of Object.values(sub.issues)) for (const message of list)
+              if (/limit|budget|exceed|fit ·|→/.test(message) && (issues[id]?.length || 0)<12) report("Frame "+(f+1)+" · "+message);
+            const v = sub.out[eF.from]?.[eF.fromPort || 0];
+            if (v?.needleJob || v?.receiptText || v?.inkDecay || v?.inkDecayInvalid)
+              throw new Error("Collect paths before converting to tool operations.");
+            frames[f] = v?.paths ? v : EMPTY;
           }
           if (typeof ff === "function") {
-            const r = DEFS[node.type].compute(frames, merged, ctx, node);
+            const r = DEFS[node.type].compute(frames, merged, local, node);
             outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
           } else {
             outs = frames;
           }
         }
       } else {
-        const r = DEFS[node.type].compute(ins, merged, ctx, node);
+        const r = DEFS[node.type].compute(ins, merged, local, node);
         outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
       }
+      if (outs.length !== outSpec.length) throw new Error("Output count does not match ports.");
+      for (let i = 0; i < outs.length; i++) {
+        const v = outs[i];
+        if (outSpec[i].type === "value" && !Number.isFinite(v)) throw new Error("Non-finite numeric output.");
+        if (v?.limitError) throw new Error(v.limitError);
+        if (!v?.paths) continue;
+        if (v.paths.some(pa => !Number.isInteger(pa.layer) || pa.layer < 0 ||
+            pa.pts.some(pt => !Number.isFinite(pt[0]) || !Number.isFinite(pt[1]) || (pt[2] != null && !Number.isFinite(pt[2])))))
+          throw new Error("Invalid point or pen in output.");
+        if (node.type === "brush_z" && merged.ghost) {
+          ghosts[id] = v.paths.filter(pa => pa.__ghost);
+          outs[i] = { ...v, paths: v.paths.filter(pa => !pa.__ghost) };
+        }
+        if (node.type === "needlepunch" || node.type === "needletest")
+          outs[i] = { ...v, needleJob: true };
+      }
+      const sourcePaths = ins.filter(v => v?.paths?.length);
+      const allDepth = sourcePaths.length && sourcePaths.every(v => v.paths.every(pa => pa.pts.every(pt=>pt[2]!=null)));
+      const hasDepth = v => v.paths.some(pa => pa.pts.some(pt=>pt[2]!=null));
+      const carriesDepth = sourcePaths.some(hasDepth);
+      const carriesService = sourcePaths.some(v=>v.paths.some(pa=>pa.__service));
+      const geometry = outs.filter(v=>v?.paths?.length);
+      // A partition may put the plain and depth-bearing paths on different ports.
+      if (geometry.length && carriesDepth && (!geometry.some(hasDepth) ||
+          (allDepth && geometry.some(v=>v.paths.some(pa=>pa.pts.some(pt=>pt[2]==null))))))
+        throw new Error("Depth lost. Move this operation before Brush Z.");
+      if (geometry.length && carriesService && !geometry.some(v=>v.paths.some(pa=>pa.__service)))
+        throw new Error("Service schedule lost. Place Travel Stop after this operation.");
     } catch (err) {
+      fail(err.message || String(err));
       outs = outSpec.map((o) => defaultFor(o.type));
+    }
+    // A physical sequence cannot survive arbitrary geometry edits or merging.
+    const stampInputs = ins.filter(v => v?.inkDecay || v?.inkDecayInvalid);
+    if (stampInputs.length && node.type !== "inkdecay" && outs.some(v=>v?.paths && !stampInputs.includes(v))) {
+      report("Stamp sequence changed by " + def.name + ". Rebuild the stamp plan after this operation.");
+      outs = outs.map(v =>
+        v?.paths && !stampInputs.includes(v) ? { ...v, inkDecay: undefined, inkDecayInvalid: true } : v);
     }
     // Generators bound their own work. Combining existing path sets must retain
     // every input: a prefix point cap here erased later pens and Merge branches.
@@ -389,8 +510,9 @@ function evalLevel(level, ctx, boundIns) {
     return outs;
   }
   const out = {};
-  for (const n of level.nodes) out[n.id] = outsOf(n.id);
-  return { out, pvals };
+  if (targetId != null) out[targetId] = outsOf(targetId);
+  else for (const n of level.nodes) out[n.id] = outsOf(n.id);
+  return { out, pvals, errors, issues, ghosts };
 }
 
 /* ============================================================
@@ -420,7 +542,7 @@ const NODE_HELP = {
   concrete: "text as image, using the built-in single-stroke font. Layouts: *Fill region* (repeating text rows clipped glyph-by-glyph to any closed shape wired into the Region input \u2014 a poem in the shape of anything), *Spiral* (text winds inward along an Archimedean spiral, letters rotated to the tangent), *Wave* (undulating baselines, letters lean with the slope), *Scatter words* (seeded dada scatter with siz",
   conway: "Game of Life replayed deterministically from a seeded board for N generations per compute; wire a value into Generations to animate growth. Live cells drawn as squares, dots or diamonds, with optional edge wrap.",
   copypoints: "instances the Motif input onto the Points input's path points (resampled at a spacing, or raw vertices): per-copy scale and rotation jitter, tangent-aligned or random rotation, keep probability, point budget.",
-  crop: "clips to a rectangle (keep inside or outside), with bisection-accurate boundary points; fully-inside closed paths stay closed. Guide overlay.",
+  crop: "Exact rectangular clipping. The second output contains removed segments. Both outputs interpolate point depth.",
   cull: "drop paths by criterion: Random keep-probability (seeded), Every Nth, or Shorter/Longer than a length, with Invert.",
   cycloidm: "simulation of the classic wooden drawing machine: two cranks, two linkage rods, the pen at the rods' circle-intersection, paper on a slowly rotating table. Continuity-safe branch selection; auto-fits to canvas.",
   dazzle: "WWI razzle-dazzle: recursive straight-chord splits carve the sheet into convex patches; each patch gets hatching at a quantized clashing angle (never repeating its neighbor), with blank, cross-hatch and wavy patch styles, and optional bold outlines. Serpentine stripe order.",
@@ -431,7 +553,7 @@ const NODE_HELP = {
   endcaps: "arrows, dots, circles or ticks at open-path ends (start/end/both), oriented by the path's final direction. Flow Field's missing arrowheads.",
   explosion: "rigid per-shape translation (shapes keep their form). Blast from a point (*Outward/Inward* with distance falloffs) or *Directional* at a fixed angle; effect limited to a circle or rectangle zone, and in rectangle mode movement can be constrained to the horizontal or vertical axis only. Jitter + angular spread keep it organic. Guide overlay with arrows.",
   fabric: "warp and weft lines deformed by one shared displacement field (so the weave stays coherent): *Curtain* folds deepening downward with sag, *Flag* traveling wave, *Silk* pure noise flow; plus fine rumple.",
-  fan: "duplicates one value to several outputs with per-output offsets \u2014 one knob driving many parameters.",
+  fan: "Fix the number of outputs before wiring. Animate Step to spread the channels around the input with Symmetric.",
   filterpath: "a state-variable audio filter run along each path, x and y as two signals. Lowpass smooths like an analog channel; highpass keeps only the detail re-centered; resonance makes the line ring with decaying oscillation after every feature, because the filter is causal.",
   fit_canvas: "scales and centres content into the margins: contain, stretch, fit-width or fit-height. The \"fix my composition\" node.",
   flow: "streamlines traced through a noise vector field. Scale sets feature size, steps set line length. The classic organic-flow workhorse.",
@@ -470,10 +592,10 @@ const NODE_HELP = {
   lsystem: "turtle-graphics rewriting systems. Presets (plant, Koch, dragon, Sierpinski, Lightning with midpoint displacement) plus editable rules, angle jitter and stochastic rule choice.",
   macrame: "knotted cordwork: top bar with lark's-head loops, vertical cords pinching into square knots (oval + wrap line), seeded wiggly fringe. Patterns: *Alternating net*, *Diamonds* (knots travel edge-to-center), *Sinnet columns*. Cords, rows, knot size, fringe length and wiggle.",
   magnet: "attracts/repels points within a radius (guide overlay).",
-  mask: "clips paths by closed mask shapes (keep inside/outside).",
-  matem: "A op B: + \u2212 \u00d7 \u00f7 min max pow mod; inputs override the sliders.",
+  mask: "Legacy even-odd mask. Check the dashed Container preview before converting this node.",
+  matem: "Arithmetic and Clamp 0…B. The preview tracks input A. Undefined powers and division by zero stop this branch.",
   mathknot: "mathematical decorative knots: *Torus p\u00b7q* (2\u00b73 trefoil, 2\u00b75 cinquefoil\u2026) and *Lissajous* (three frequencies, seeded phases). Crossing gap cuts the under strand at every planar self-intersection using the 3-D z-order, producing a true over-under weave; gap 0 draws the unbroken curve. Tube ratio, rotation, sample step.",
-  merge: "combines up to several path inputs; later inputs plot later.",
+  merge: "Set the number of inputs before wiring. Interleave takes one path from each branch in turn. Machine export groups paths by pen.",
   mesh: "jittered structural grid with selectable diagonals (none, \\\\, /, alternating, random) \u2014 truss look (compare Fabric/Net for cloth).",
   metaballs: "a blob field (sum of r\u00b2/d\u00b2) contoured with marching squares into 1-5 nested iso-bands; segments are stitched into closed organic loops that merge where blobs meet.",
   mirror8: "reflection orbits around a movable centre: left-right, up-down, quad (4), or full 8-way D4 (cardinal + diagonal). Axes shown as guides. Mirrored copies honestly reverse stroke direction.",
@@ -506,14 +628,14 @@ const NODE_HELP = {
   scan: "medical & scientific imaging aesthetics, drawn as procedural specimens: *X-ray* (ribcage: vertebra stack, double-line rib arcs, clavicles), *CT slice* (skin/fat rings, organ blobs \u2014 one hatch-filled, vertebra with beam star, R/L markers), *MRI head* (the iconic sagittal: face profile, skull, gyri meanders inside the brain ellipse, cerebellum folds, brainstem), *Ultrasound* (sector beam, noise-gate",
   scatter: "breaks paths into displaced fragments.",
   shaper: "easing curves for t: Linear, Smoothstep, Ease in/out/in-out, Bounce, Reverse, Triangle, with an integer repeat. End-inclusive: t=1 maps to the end of the curve, so a Frame-driven write-on never snaps back on its final frame; use Triangle for seamless loops.",
-  simplify: "removes points within a tolerance (Douglas-Peucker-style).",
+  simplify: "Reduce points within tolerance. Closed loops retain their winding and pressure samples stay intact.",
   skew: "X/Y shear in degrees (italicise Text, axonometry from Grid).",
   skyline: "horizon silhouettes in 1\u20134 receding layers. *Forest*: fBm hills with conifer-spike tops and optional trunk texture; *City*: stepped building skyline with height distribution, antennas and window dashes (some dark). Shares its Horizon Y convention with Water.",
   smooth: "Relax: arc-length moving average (Radius mm) that visibly smooths dense paths, endpoints pinned. Round corners: Chaikin corner-cutting for sparse polylines.",
   solar: "the whole system in one node: pick which planets to include (checkbox list), each on its orbit (tilted ellipse) at a phase angle, with major moons on their own sub-orbits \u2014 orbit paths, moons and moon-orbits each toggle independently. Even or log-ish spacing, view tilt, planet-size multiplier; Saturn/ Uranus get rings. Orbits and planets can go on separate pens.",
   solids: "wireframe 3-D: Sphere (lat/lon rings; *Solid* hides the back hemisphere, *Transparent* shows all), Cube, Tetra/Octa/Icosa/Dodecahedron (edges derived from geometry). Rotate X/Y/Z, perspective 0\u20131, position. Rotations are value-drivable \u2014 the animation star.",
   spiro: "hypo/epitrochoid gear curves: ring/wheel teeth ratio and pen offset.",
-  split: "separates paths into multiple outputs by rule (e.g. layer, index).",
+  split: "Set output count before wiring. Animate Active outputs to reveal transformed copies without moving ports.",
   stamp: "repeats a motif (or built-in marks; Line + Perpendicular = railway sleepers) along paths, with per-path variation. Takes a Motif input.",
   starfield: "stars (uniform or noise-clustered, size variation) plus connection modes: none, all pairs within a distance, k-nearest, or *Constellations* (chained 3\u20139-star figures). Separate star and line pens.",
   stencil: "pick ONE closed region from the Regions input (index wraps, so the slider steps next/previous \u2014 or wire Steps to animate the selection) and clip the Content input inside it, with an edge inset. All-regions mode, outline preview, and browse mode when Content is unwired.",
@@ -523,7 +645,7 @@ const NODE_HELP = {
   stringpluck: "a plucked string rendered as stacked time frames: modal sum with e^(-d k^2 t) damping, so high harmonics die first and the stack smooths downward, exactly like a real string. Serpentine rows for plotting.",
   superformula: "the Gielis superformula: one equation spanning stars, flowers, polygons and diatoms via m/n1/n2/n3. Rings with twist fill the shape concentrically.",
   svgimport: "load an SVG file's paths onto the canvas (no text/CSS support).",
-  switch: "a selector gate: the Select value picks which of the wired path inputs passes through; unwired inputs are skipped and the index wraps. Wire Steps into Select for per-frame scene switching.",
+  switch: "Select cycles through nonempty inputs. Fixed A/B/C slots preserves empty frames in a sequence.",
   symmetry: "mirror/radial kaleidoscope repetition.",
   tangle: "melts geometry into wandering tangle inside a zone, anchored at the zone edge (guide overlay).",
   tape_saturation: "parallel sinusoidal signal tracks hard-clipped at a saturation threshold, with low-frequency wow drift and fine flutter noise; clamped to the sheet, serpentine track order. Moir\u00e9-ribbon fields.",
@@ -533,14 +655,14 @@ const NODE_HELP = {
   tileshuffle: "the canvas is cut into a grid and tiles are permuted with optional flips/180s (bounds-safe). Cuts at tile borders are exact, so no ink is lost at the seams. Amount selects how many tiles join the shuffle.",
   topolar: "cartesian-to-polar remap: x becomes angle, y becomes radius, bending any horizontal composition into rings, discs or fans. Turns, start angle and inner radius shape the wrap.",
   traceimg: "legacy alias hidden from the palette since 2.51 — merged into Image as the *Contours (trace)* render mode. Old patches keep loading and rendering unchanged. Threshold contours of a loaded raster image: 1-6 tonal levels traced as vector contours fitted to the margin box, with invert and a minimum-contour filter for specks.",
-  travelsort: "greedy nearest-neighbour reordering of the plot: open paths may be reversed, closed loops are entered at the vertex nearest the pen, and pen groups stay intact. Same geometry, drastically less pen-up travel; place last before export.",
-  travelstop: "inserts a pause or pen-change after a set distance of drawing, for wearing/refilling media (chalk, charcoal, dip/fountain pens). Every N mm of drawn length it tags the next path so the G-code lifts and pauses (M0) with your message (\"Advance chalk / refill\"), or treats it as a pen change. Unlike the machine profile's Maintenance pause (which is fixed per machine), this lives in the graph and trave",
+  travelsort: "Sort paths within stop boundaries. The preview compares pen-up distance by pen. Lock source order keeps the input sequence across frames.",
+  travelstop: "Schedule maintenance after routing, by pen. Split long strokes pauses at the requested distance and resumes at the same point.",
   trimext: "shortens or lengthens path ends.",
   truchet: "tiled quarter-circle patterns. *Tiles* mode draws arc tiles (lines/spread/gap per tile); *Loop* mode grows a spanning tree and emits **one single closed line** that fills the canvas \u2014 a maze you can plot without lifting the pen.",
   trunks: "birch trunks only, no branches: two wandering edge lines per trunk. Smoothness (edge waver), lean, upward taper, and *Artifacts*: horizontal bark dashes (some doubled), on their own pen if desired.",
   tvnoise: "analog-TV static: cells randomly filled with square/circle pixels or horizontal *scanline dashes*; size/position jitter and rolling *interference bands* that modulate density row-wise. Budget-capped.",
   tyylita: "applies a Stroke style to existing paths.",
-  viiva: "not geometry: produces a *style* (dash patterns etc.) for generators' Style inputs.",
+  viiva: "Wire this style into a Style input. Phase shifts the start in mm. Dot stroke sets the length of each dot.",
   voronoi: "seeded sites carved into cells by half-plane clipping, with optional Lloyd relaxation (0-3) for even cell sizes. Shared edges are emitted exactly once, so no line is drawn twice. Optional site crosses.",
   warp: "4-corner perspective or full lattice grid deformation.",
   water: "lake/sea surface: ripple rows compressed toward a horizon (perspective), wave + slower swell + noise, and *Choppiness* that breaks lines into glinting dashes via a noise gate.",
@@ -617,45 +739,7 @@ function sliceMega(ps, sw, sh, C, R, seam, mode, marks, markPen = 0, labels = fa
   for (let r = 0; r < R; r++) {
     for (let c = 0; c < C; c++) {
       const x0 = c * strideX, y0 = r * strideY;
-      const clipSeg = (ax, ay, bx, by) => {
-        let t0 = 0, t1 = 1;
-        const dx = bx - ax, dy = by - ay;
-        const P = [-dx, dx, -dy, dy];
-        const Q = [ax - x0, x0 + sw - ax, ay - y0, y0 + sh - ay];
-        for (let i = 0; i < 4; i++) {
-          if (Math.abs(P[i]) < 1e-12) { if (Q[i] < 0) return null; }
-          else {
-            const rr = Q[i] / P[i];
-            if (P[i] < 0) { if (rr > t1) return null; if (rr > t0) t0 = rr; }
-            else { if (rr < t0) return null; if (rr < t1) t1 = rr; }
-          }
-        }
-        return [ax + dx * t0, ay + dy * t0, ax + dx * t1, ay + dy * t1, t1];
-      };
-      const paths = [];
-      for (const pa of ps.paths) {
-        const allIn = pa.pts.every(([x, y]) => x >= x0 && x <= x0 + sw && y >= y0 && y <= y0 + sh);
-        if (allIn) {
-          paths.push({ pts: pa.pts.map(([x, y]) => [x - x0, y - y0]), closed: pa.closed, layer: pa.layer });
-          continue;
-        }
-        const src = pa.closed ? [...pa.pts, pa.pts[0]] : pa.pts;
-        let run = [];
-        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: pa.layer }); run = []; };
-        for (let i = 1; i < src.length; i++) {
-          const cseg = clipSeg(src[i - 1][0], src[i - 1][1], src[i][0], src[i][1]);
-          if (!cseg) { flush(); continue; }
-          const A = [cseg[0] - x0, cseg[1] - y0], B = [cseg[2] - x0, cseg[3] - y0];
-          if (run.length && Math.hypot(run[run.length - 1][0] - A[0], run[run.length - 1][1] - A[1]) < 1e-6) {
-            run.push(B);
-          } else {
-            flush();
-            run = [A, B];
-          }
-          if (cseg[4] < 1) flush(); /* exited the tile mid-segment */
-        }
-        flush();
-      }
+      const { paths } = cropTestPiece(ps, { x: x0, y: y0, w: sw, h: sh });
       if (marks) {
         const iL = (!gap && c > 0) ? seam / 2 : 0;
         const iR = (!gap && c < C - 1) ? seam / 2 : 0;
@@ -703,45 +787,7 @@ function sliceRoll(ps, rw, segH, C, totalLen, seam, mode, marks, markPen = 0, la
     const th = Math.min(segH, totalLen - y0);
     for (let c = 0; c < C; c++) {
       const x0 = c * strideX;
-      const clipSeg = (ax, ay, bx, by) => {
-        let t0 = 0, t1 = 1;
-        const dx = bx - ax, dy = by - ay;
-        const P = [-dx, dx, -dy, dy];
-        const Q = [ax - x0, x0 + rw - ax, ay - y0, y0 + th - ay];
-        for (let i = 0; i < 4; i++) {
-          if (Math.abs(P[i]) < 1e-12) { if (Q[i] < 0) return null; }
-          else {
-            const rr = Q[i] / P[i];
-            if (P[i] < 0) { if (rr > t1) return null; if (rr > t0) t0 = rr; }
-            else { if (rr < t0) return null; if (rr < t1) t1 = rr; }
-          }
-        }
-        return [ax + dx * t0, ay + dy * t0, ax + dx * t1, ay + dy * t1, t1];
-      };
-      const paths = [];
-      for (const pa of ps.paths) {
-        const allIn = pa.pts.every(([x, y]) => x >= x0 && x <= x0 + rw && y >= y0 && y <= y0 + th);
-        if (allIn) {
-          paths.push({ pts: pa.pts.map(([x, y]) => [x - x0, y - y0]), closed: pa.closed, layer: pa.layer });
-          continue;
-        }
-        const src = pa.closed ? [...pa.pts, pa.pts[0]] : pa.pts;
-        let run = [];
-        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: pa.layer }); run = []; };
-        for (let i = 1; i < src.length; i++) {
-          const cseg = clipSeg(src[i - 1][0], src[i - 1][1], src[i][0], src[i][1]);
-          if (!cseg) { flush(); continue; }
-          const A = [cseg[0] - x0, cseg[1] - y0], B = [cseg[2] - x0, cseg[3] - y0];
-          if (run.length && Math.hypot(run[run.length - 1][0] - A[0], run[run.length - 1][1] - A[1]) < 1e-6) {
-            run.push(B);
-          } else {
-            flush();
-            run = [A, B];
-          }
-          if (cseg[4] < 1) flush(); /* exited the piece mid-segment */
-        }
-        flush();
-      }
+      const { paths } = cropTestPiece(ps, { x: x0, y: y0, w: rw, h: th });
       if (marks) {
         const LP = Math.max(0, Math.round(markPen));
         const MK = 4;
@@ -862,6 +908,7 @@ function magnetPlacement(ps, sw, sh, opts) {
 
 /* ---- Jig g-code: pen up, laser on, visit each position, M0 stops ---- */
 function jigGcode(positions, prof, sheetW, sheetH, label) {
+  if (prof.toolMode === "needle") return { text: "; MUUSIA: Laser jig export blocked in needle mode.\n", warnings: ["Laser jig export is disabled in needle mode"] };
   const f2 = (v) => Math.round(v * 100) / 100;
   const oX = prof.originX || 0, oY = prof.originY || 0;
   const fx = (x) => x + oX;
@@ -880,7 +927,8 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   positions.forEach(([x, y], k) => {
     const px = x - lx, py = y - ly; /* pen goes to position minus offset */
     const gx = fx(px), gy = fy(py);
-    if (gx < 0 || gx > (prof.workW || 1e9) || gy < 0 || gy > (prof.workH || 1e9)) {
+    if (![gx,gy,prof.workW,prof.workH,prof.originX??0,prof.originY??0,prof.laserOffX??0,prof.laserOffY??0].every(Number.isFinite)
+        || prof.workW <= 0 || prof.workH <= 0 || gx < 0 || gx > prof.workW || gy < 0 || gy > prof.workH) {
       warnings.push(`magnet ${k + 1}: pen target X${f2(gx)} Y${f2(gy)} outside work area`);
       lines.push(`; WARNING: next move outside work area (laser offset pushes pen off-bed)`);
     }
@@ -889,16 +937,39 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   });
   for (const l of String(prof.laserOffCmd || "").split("\n")) if (l.trim()) lines.push(l);
   for (const l of String(prof.endG || "").split("\n")) if (l.trim()) lines.push(l);
+  if (warnings.length || lines.some(line=>/NaN|Infinity|undefined/.test(line.split(";")[0])))
+    return {text:"; Magnet jig export blocked. Check work area and offsets.",warnings};
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.130"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.133"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
+  if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
+    return "; MUUSIA: Stamp G-code export blocked.\n; Use the original Stamp / Ink Decay operation plan; ordinary path exports cannot preserve physical ink order.\n";
+  if (ps.needleJob && prof.toolMode !== "needle") return "; Needle export blocked. Select the Needle Z profile.";
+  if (ps.paths.some(pa => pa.__service)) {
+    try { ps = { ...ps, paths: planStops(ps.paths.slice().sort((a,b) => a.layer-b.layer)) }; }
+    catch (err) { return "; Travel Stop export blocked. " + err.message; }
+  }
+  const needleError = needleExportError(ps, prof);
+  if (needleError) return `; MUUSIA: Needle G-code export blocked.\n; ${needleError}\n`;
   const f2 = (v) => Math.round(v * 100) / 100;
   const oX = prof.originX || 0, oY = prof.originY || 0;
   const fx = (x) => x + oX;
   const fy = (y) => (prof.flipY ? ctx.H - y : y) + oY;
+  if (![ctx.W, ctx.H, prof.workW, prof.workH, prof.feedDraw, prof.feedTravel].every(n => Number.isFinite(n) && n > 0) ||
+      ![prof.originX ?? 0, prof.originY ?? 0].every(Number.isFinite))
+    return "; G-code export blocked. Check machine dimensions, speeds and origin.";
+  for (const path of ps.paths) {
+    if (!Number.isInteger(path.layer) || path.layer < 0) return "; G-code export blocked. Invalid pen.";
+    for (const [x,y,z] of path.pts) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || (z != null && !Number.isFinite(z)))
+        return "; G-code export blocked. Non-finite coordinate.";
+      if (fx(x) < -1e-8 || fx(x) > prof.workW + 1e-8 || fy(y) < -1e-8 || fy(y) > prof.workH + 1e-8)
+        return "; G-code export blocked. Outside work area at X" + f2(fx(x)) + " Y" + f2(fy(y)) + ".";
+    }
+  }
   const lines = [];
   lines.push(`; Muusia v${APP_VERSION} — raw G-code`);
   lines.push(`; Machine: ${prof.name || "unnamed"} — work area ${prof.workW} x ${prof.workH} mm`);
@@ -922,7 +993,7 @@ function toGcode(ps, ctx, prof) {
   if ((prof.zMode || "bed") === "servo") lines.push(`; Z mode: SERVO "${prof.servoName || "pen"}" — up ${prof.servoUp}° / down ${prof.servoDown}° (bed-Z untouched)`);
   else if (prof.zHopOn) lines.push(`; Z-hop travel lift: ${f2(prof.penDown + prof.zHop)} mm (saves bed-Z time)`);
   if (prof.maintOn) lines.push(`; Maintenance pause every ${prof.maintEvery} mm: "${prof.maintMsg}"`);
-  if (ps.paths.some((p) => p.__stop)) lines.push(`; Travel Stop markers present \u2014 place Travel Stop LAST and keep route optimize off for accurate spacing`);
+  if (ps.paths.some((p) => p.__stop)) lines.push(`; Travel Stop markers present \u2014 scheduled in pen order`);
   lines.push(`; Pen settle: down ${prof.penDelayDown}ms / up ${prof.penDelayUp}ms`);
   for (const l of String(prof.startG || "").split("\n")) if (l.trim()) lines.push(l);
   /* canvas check: laser-framed bounds before plotting (CANVAS_CHECK macro in
@@ -931,7 +1002,6 @@ function toGcode(ps, ctx, prof) {
   if (prof.canvasCheckOn) {
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     for (const pa of ps.paths) {
-      if (pa.__stop) continue;
       for (const q of pa.pts) {
         const gx = fx(q[0]), gy = fy(q[1]);
         if (gx < bx0) bx0 = gx;
@@ -945,6 +1015,8 @@ function toGcode(ps, ctx, prof) {
   /* nostotaso siirroille: matala z-hop jos paalla, muuten taysi penUp.
      petiplotterille z-hop saastaa valtavasti aikaa kun ei nosteta koko matkaa. */
   const zServo = (prof.zMode || "bed") === "servo";
+  if (zServo && ps.paths.some(pa=>pa.pts.some(q=>q[2]!=null && q[2]!==0)))
+    lines.push("; WARNING: Servo mode ignores brush pressure. Select Bed Z to reproduce point depths.");
   const travelZ = () => (prof.zHopOn ? f2(Math.min(prof.penUp, prof.penDown + prof.zHop)) : f2(prof.penUp));
   /* Pisteen 3. komponentti = upotus mm pen-downin alle (Brush Z; negatiivinen
      = nosto pen-downin ylle, Fade Out -hannat). Vain bed-Z-tilassa; klampattu
@@ -1091,17 +1163,12 @@ function toGcode(ps, ctx, prof) {
       if (my) { const v = parseFloat(my[1]); if (v < 0 || v > prof.workH) bad.push(`line ${i + 1}: Y${f2(v)} outside 0..${prof.workH}`); }
     }
     if (bad.length) {
-      const at = Math.max(0, lines.findIndex((l) => !String(l).startsWith(";")));
-      const moves = new Set(bad.map((b) => b.split(":")[0])).size;
-      const block = [
-        `; !! OUT OF BOUNDS \u2014 ${moves} move(s), ${bad.length} coordinate(s) outside the ${prof.workW} x ${prof.workH} mm work area`,
-        ...bad.slice(0, 8).map((b) => "; !!   " + b),
-      ];
-      if (bad.length > 8) block.push(`; !!   ... and ${bad.length - 8} more`);
-      block.push(`M117 OUT OF BOUNDS - ${moves} moves off the bed`);
-      lines.splice(at, 0, ...block);
+      if (prof.toolMode === "needle") return "; MUUSIA: Needle G-code export blocked.\n; XY moves exceed the machine work area. Check origin and work area.\n";
+      return "; G-code export blocked. Outside work area.\n" + bad.slice(0,8).map(s => "; " + s).join("\n");
     }
   }
+  if (lines.some(line => /(?:NaN|Infinity|undefined)/.test(String(line).split(";")[0])))
+    return "; G-code export blocked. Invalid machine command.";
   lines.push("; done");
   return lines.join("\n");
 }
@@ -1118,10 +1185,11 @@ function toSVG(ps, ctx) {
       .filter((p) => p.layer === L)
       .map((p) => {
         if (p.pts.length < 2) return "";
-        return "M" + p.pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join("L") + (p.closed ? "Z" : "");
+        const dd = "M" + p.pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join("L") + (p.closed ? "Z" : "");
+        const stamp = p.__stamp;
+        return stamp ? `    <path d="${dd}" fill="${pen.c}" stroke="none" opacity="${stamp.density}"/>` : `    <path d="${dd}"/>`;
       })
       .filter(Boolean)
-      .map((dd) => `    <path d="${dd}"/>`)
       .join("\n");
     return `  <g id="pen-${L}-${pen.name.toLowerCase()}" fill="none" stroke="${pen.c}" stroke-width="0.3" stroke-linecap="round" stroke-linejoin="round">\n${d}\n  </g>`;
   });
@@ -1129,6 +1197,7 @@ function toSVG(ps, ctx) {
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<svg xmlns="http://www.w3.org/2000/svg" width="${ctx.W}mm" height="${ctx.H}mm" viewBox="0 0 ${ctx.W} ${ctx.H}">`,
     `  <!-- Muusia — ${ps.paths.length} paths, ${ctx.W}x${ctx.H} mm -->`,
+    ...(ps.inkDecay?.calibration?.labels || []).map(l => `  <text x="${f2(l.x)}" y="${f2(l.y)}" font-size="${l.size || 2}" fill="black">${String(l.text).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</text>`),
     ...groups,
     `</svg>`,
   ].join("\n");
@@ -1196,7 +1265,14 @@ function toDXF(ps, ctx) {
 /* ============================================================
    REITTISIMULAATTORI — piirtojarjestyksen animaatio
    ============================================================ */
-function SimView({ ps, W, H, width, height }) {
+function SimView({ ps, W, H, width, height, machine }) {
+  if (ps.inkDecay) return <div style={{ width, maxHeight: height, overflowY: "auto", padding: 8, boxSizing: "border-box" }}>
+    <InkDecayPreview job={ps.inkDecay} machine={machine} ctx={{ W: ps.inkDecay.settings.artworkWidth, H: ps.inkDecay.settings.artworkHeight }} T={T} mono={mono} maxHeight={Math.max(100, height - 190)} />
+  </div>;
+  if (ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return <div style={{ color: T.text, padding: 20 }}>Select the original Stamp / Ink Decay node to simulate its physical operation sequence.</div>;
+  return <PathSimView ps={ps} W={W} H={H} width={width} height={height} />;
+}
+function PathSimView({ ps, W, H, width, height }) {
   const [pos, setPos] = useState(0);          /* mm ajettua matkaa */
   const [play, setPlay] = useState(false);
   const [speed, setSpeed] = useState(60);     /* mm/s */
@@ -1379,8 +1455,21 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
   };
   const q1 = (v) => Math.round(v * 10) / 10;
   const els = [];
+  if (ps.receiptText) {
+    const receipt = ps.receiptText, metrics = RECEIPT_FONTS[receipt.font];
+    const scale = W / 512 * s;
+    els.push(<g key="receipt-text" transform={`translate(${ox},${oy}) scale(${scale})`} fill="black" fontFamily="'Courier New', monospace" fontSize={metrics.height}>
+      {receipt.lines.map((line, row) => line.trim() ? <text key={row} x={receipt.left} y={row * receipt.lineSpacing + metrics.height * 0.8}
+        xmlSpace="preserve" textLength={line.length * metrics.width} lengthAdjust="spacingAndGlyphs">{line}</text> : null)}
+    </g>);
+  }
   (ps.paths || []).forEach((p, i) => {
     if (p.pts.length < 2) return;
+    if (p.__stamp) {
+      const stamp = p.__stamp;
+      els.push(<circle key={i} cx={ox + stamp.x * s} cy={oy + stamp.y * s} r={stamp.diameter * s / 2} fill={PENS[p.layer % PENS.length].c} opacity={stamp.density} />);
+      return;
+    }
     const d = "M" + p.pts.map(([x, y]) => `${(ox + x * s).toFixed(1)},${(oy + y * s).toFixed(1)}`).join("L") + (p.closed ? "Z" : "");
     els.push(
       <path key={i} d={d} fill="none" stroke={PENS[p.layer % PENS.length].c}
@@ -1398,6 +1487,9 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
       );
     }
   });
+  for (const [i, label] of (ps.inkDecay?.calibration?.labels || []).entries()) {
+    els.push(<text key={"stamp-label-" + i} x={ox + label.x * s} y={oy + label.y * s} fill="#444" fontSize={(label.size || 2) * s}>{label.text}</text>);
+  }
   /* apuviivat: nodejen overlay-oppaat (vyohyke, pakopiste, suunta) */
   const G = "#E2574A";
   const gEls = [];
@@ -1405,6 +1497,8 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
     if (g.kind === "rect") {
       gEls.push(<rect key={"g" + i} x={ox + (g.x) * s} y={oy + (g.y) * s} width={g.w * s} height={g.h * s}
         fill="none" stroke={G} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />);
+    } else if (g.kind === "text") {
+      gEls.push(<text key={"g" + i} x={ox + g.x * s} y={oy + g.y * s} fontSize={(g.size || 2.2) * s} fill={G}>{g.text}</text>);
     } else if (g.kind === "circle") {
       gEls.push(<circle key={"g" + i} cx={ox + g.cx * s} cy={oy + g.cy * s} r={g.r * s}
         fill="none" stroke={G} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />);
@@ -1416,8 +1510,8 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
         <circle cx={px} cy={py} r={2.6} fill={G} stroke="none" />
       </g>);
     } else if (g.kind === "poly") {
-      const d = "M" + g.pts.map(([x, y]) => `${ox + x * s},${oy + y * s}`).join("L") + "Z";
-      gEls.push(<path key={"g" + i} d={d} fill="none" stroke={G} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />);
+      const d = "M" + g.pts.map(([x, y]) => `${ox + x * s},${oy + y * s}`).join("L") + (g.open ? "" : "Z");
+      gEls.push(<path key={"g" + i} d={d} fill="none" stroke={g.color || G} strokeWidth="1.2" strokeDasharray="5 4" opacity="0.85" />);
     } else if (g.kind === "arrow") {
       const x1 = ox + g.x1 * s, y1 = oy + g.y1 * s, x2 = ox + g.x2 * s, y2 = oy + g.y2 * s;
       const ang = Math.atan2(y2 - y1, x2 - x1), r = 7;
@@ -1660,7 +1754,7 @@ function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, por
         <div style={{ ...lbl, width: 100, flexShrink: 0 }}>{def.label}</div>
         <select value={value} onChange={(e) => onChange(e.target.value)}
           style={{ flex: 1, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, fontSize: 10, padding: "3px 4px" }}>
-          {def.options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {def.options.map((o) => <option key={o} value={o}>{def.optionLabel?.(o) ?? o}</option>)}
         </select>
       </div>
     );
@@ -1846,7 +1940,7 @@ export default function App() {
   const megaH = megaOn ? (megaRoll ? rollLen : (megaMode === "Gap" ? megaR * canvasH + (megaR - 1) * megaSeam : megaR * canvasH - (megaR - 1) * megaSeam)) : canvasH;
   const testRect = testCropRect(testCrop, megaW, megaH);
   /* machine templates live in src/machine.js (DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE) */
-  const [machines, setMachines] = useState(() => assignIds([DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C]));
+  const [machines, setMachines] = useState(() => assignIds([DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_NEEDLE_MACHINE, DEFAULT_STAMP_MACHINE]));
   const [helpFor, setHelpFor] = useState(null); /* node id whose help tooltip is open */
   const [setupFor, setSetupFor] = useState(null); /* node id in slider-setup mode */
   const [nodeNicks, setNodeNicks] = useState(() => {
@@ -1880,7 +1974,16 @@ export default function App() {
     i === Math.min(machineIdx, ms.length - 1) ? (typeof fn === "function" ? fn(m) : fn) : m));
   /* export-workflow gate: every G-code route goes through these two; an svg-external profile gets the refusal text */
   const gcodeProf = isGcodeWorkflow(prof);
-  const toGcodeGated = (ps, c) => (gcodeProf ? toGcode(ps, c, prof) : gcodeRefusal(prof));
+  const toGcodeGated = (ps, c) => {
+    if (!gcodeProf) return gcodeRefusal(prof);
+    if (primaryPS.needleJob && !ps.needleJob) return "; Needle export blocked. Use the complete original job.";
+    if (ps.inkDecayInvalid || ((primaryPS.inkDecay || primaryPS.inkDecayInvalid) && !ps.inkDecay)
+      || (ps.paths.some(p => p.__stamp) && !ps.inkDecay))
+      return "; MUUSIA: Stamp G-code export blocked.\n; Select Stamp / Ink Decay last. Cropping, tiling, merging and downstream edits require a new stamp plan.\n";
+    if (ps.inkDecay) return inkDecayGcode(ps, c, prof);
+    if (prof.toolMode === "stamp") return "; MUUSIA: Stamp G-code export blocked.\n; Select the Stamp / Ink Decay node for this machine profile.\n";
+    return toGcode(ps, c, prof);
+  };
   const jigGcodeGated = (positions, pr, w, h, label) => (gcodeProf ? jigGcode(positions, pr, w, h, label) : { text: gcodeRefusal(prof), warnings: ["G-code export is disabled for an External SVG profile"] });
   const setWorkflow = (wf) => setProf((pr) => convertWorkflow(pr, wf));
   const exportMachine = () => {
@@ -1943,7 +2046,7 @@ export default function App() {
   const [focusWatch, setFocusWatch] = useState(null);   /* locked WATCH node id; null = follow EDIT */
   const [focusGuides, setFocusGuides] = useState(true); /* overlay guides toggle in focus preview */
   const [lastSel, setLastSel] = useState(null);         /* last selected node id: preview fallback */
-  const [, setPensVer] = useState(0);
+  const [pensVer, setPensVer] = useState(0);
   const [gcode, setGcode] = useState(null);
 
   const lvl = levelOf(root, stack);
@@ -1974,13 +2077,13 @@ export default function App() {
       if (!g || !g.data) break;
       const gIns = g.data.bindings.map((b, k) => {
         const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-        return e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
+        return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
       });
       level = g.data;
       res = evalLevel(level, ctx, gIns);
     }
     return res;
-  }, [root, stack, ctx]);
+  }, [root, stack, ctx, pensVer]);
   const results = evalResult.out;
   const pvals = evalResult.pvals;
 
@@ -2089,7 +2192,9 @@ export default function App() {
     e.stopPropagation(); e.preventDefault();
   };
   const finishWire = (e, toId, toPort, expectType) => {
-    if (pending.current && pending.current.from !== toId && pending.current.type === expectType) {
+    const target = toPort === "p:count" && DEFS[lvl.nodes.find(n=>n.id===toId)?.type];
+    const structural = typeof target?.ins === "function" || typeof target?.outs === "function";
+    if (!structural && pending.current && pending.current.from !== toId && pending.current.type === expectType) {
       const { from, fromPort } = pending.current;
       setEdgesL((es) => [
         ...es.filter((ed) => !(ed.to === toId && ed.toPort === toPort)),
@@ -2448,7 +2553,7 @@ export default function App() {
       else if (e.key === "Escape") { if (guideOpen) setGuideOpen(false); else if (focusOn) { setFocusOn(false); setFocusWatch(null); } else { setBigPreview(false); setSelIds([]); } }
       else if (e.key === " ") {
         e.preventDefault();
-        if (!focusOn) setBigPreview((v) => (v ? false : primaryPS.paths.length > 0));
+        if (!focusOn) setBigPreview((v) => (v ? false : !!(primaryPS.receiptText || primaryPS.paths.length)));
       }
       else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -2486,6 +2591,8 @@ export default function App() {
   const primaryNode = lvl.nodes.find((n) => n.id === primary);
   const primaryOut = primary != null ? results[primary] : null;
   const primaryPS = primaryOut && primaryOut[0] && primaryOut[0].paths ? primaryOut[0] : EMPTY;
+  const nativeReceipt = primaryPS.receiptText;
+  const receiptAvailable = !!(nativeReceipt?.lines?.length || primaryPS.paths.length);
   /* --- Pop-out preview window (two-monitor workflow). No portal dependency:
      the drawing is written into the popup as an SVG string (toSVG), which keeps
      the file free of extra dependencies. CSS scales it to the window. --- */
@@ -2541,18 +2648,31 @@ export default function App() {
   }, [popout, primaryPS, megaW, megaH]);
   useEffect(() => () => { if (popout && !popout.closed) popout.close(); }, [popout]);
   const stats = totalStats(primaryPS);
+  const primaryError = evalResult.errors[primary];
+  const needleProblem = primaryPS.needleJob && prof.toolMode !== "needle"
+    ? "Select the Needle Z profile before G-code export."
+    : needleExportError(primaryPS, prof);
+  const outsidePaper = primaryPS.paths.some(pa => pa.pts.some(([x,y]) =>
+    x < -1e-8 || x > megaW + 1e-8 || y < -1e-8 || y > megaH + 1e-8));
   const primaryIsGroup = primaryNode && primaryNode.type === "group";
+  const primaryInputs = useMemo(() => primaryNode ? defIns(primaryNode).map((_,port) => {
+    const edge = lvl.edges.find(e => e.to === primary && e.toPort === port);
+    return edge ? results[edge.from]?.[edge.fromPort || 0] : undefined;
+  }) : [], [primaryNode, primary, lvl, results]);
   const primaryGuides = (() => {
     if (!primaryNode || primaryIsGroup) return null;
     const def = DEFS[primaryNode.type];
-    if (!def || !def.overlay) return null;
+    const guides = (evalResult.ghosts[primary] || []).map(pa => ({ kind: "poly", open: !pa.closed, color:PENS[pa.layer]?.c, pts: pa.pts }));
+    if (!def?.overlay && primaryNode.type !== "mask") return guides;
     const merged = { ...primaryNode.params, ...((pvals && pvals[primaryNode.id]) || {}) };
-    /* overlay-ins: resolve data inputs so zone nodes can guide wired regions */
-    const oins = defIns(primaryNode).map((pin, port) => {
-      const e = lvl.edges.find((ed) => ed.to === primaryNode.id && ed.toPort === port);
-      return e ? (results[e.from] || [])[e.fromPort || 0] : undefined;
-    });
-    try { return def.overlay(merged, ctx, oins, primaryNode); } catch (e) { return null; }
+    const oins = primaryInputs;
+    try {
+      if (primaryNode.type === "mask" && !primaryError) {
+        const modern = DEFS.container.compute(oins, { ...defaults("container"), keep:merged.keep, rule:"Even-odd" }, ctx);
+        return modern.paths.slice(0,500).map(pa => ({ kind:"poly", open:!pa.closed, pts:pa.pts }));
+      }
+      return guides.concat(def.overlay?.(merged, ctx, oins, primaryNode) || []);
+    } catch { return guides; }
   })();
 
   /* background underlay: first bgImage node with a loaded photo (one at a time by design) */
@@ -2570,6 +2690,11 @@ export default function App() {
 
   const [copied, setCopied] = useState(false);
   const [exportKind, setExportKind] = useState("gcode");
+  const [printUrl, setPrintUrl] = useState("http://127.0.0.1:8631");
+  const [printToken, setPrintToken] = useState("");
+  const [printCut, setPrintCut] = useState(true);
+  const [printBusy, setPrintBusy] = useState(false);
+  const [printStatus, setPrintStatus] = useState("");
   const gcodeRef = useRef(null);
   const loadRef = useRef(null);
   const [simOn, setSimOn] = useState(false);
@@ -2581,6 +2706,7 @@ export default function App() {
   const [flatAZ, setFlatAZ] = useState(false);
   const [routeOpt, setRouteOpt] = useState(true);
   const [preserveDir, setPreserveDir] = useState(true);
+  useEffect(() => { setGcode(null); }, [primaryPS, prof, routeOpt, preserveDir]);
   const changeTestCrop = patch => {
     setTestCropError("");
     setDirectionPassError("");
@@ -2600,12 +2726,16 @@ export default function App() {
   const testSourcePS = testOut?.[0]?.paths ? testOut[0] : EMPTY;
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
+    if (kind === "gcode" && (testSourcePS.inkDecay || testSourcePS.inkDecayInvalid)) {
+      setTestCropError("Stamp jobs require their complete operation plan. Set the artwork canvas size before generating stamp points."); return;
+    }
     try {
       const cropped = cropTestPiece(testSourcePS, testRect);
       if (!cropped.paths.length) { setTestCropError("No lines in this crop. Move the frame."); return; }
       const ordered = routeOpt ? routeOptimize(cropped, preserveDir) : cropped;
       const testCtx = { ...ctx, W: testRect.w, H: testRect.h };
       const text = kind === "svg" ? toSVG(ordered, testCtx) : kind === "dxf" ? toDXF(ordered, testCtx) : toGcodeGated(ordered, testCtx);
+      if (kind === "gcode" && text.includes("export blocked")) throw new Error(text);
       const url = URL.createObjectURL(new Blob([text], { type: kind === "svg" ? "image/svg+xml" : "text/plain" }));
       const a = document.createElement("a");
       a.href = url;
@@ -2622,6 +2752,9 @@ export default function App() {
   const directionOutputs = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
   const downloadDirectionPasses = (pass, sample) => {
     if (!directionOutputs || !gcodeProf || (sample && !testRect.fits)) return;
+    if (prof.toolMode === "stamp" || directionOutputs.some(out => out?.inkDecay || out?.inkDecayInvalid)) {
+      setDirectionPassError("Stamp jobs require the original Stamp / Ink Decay sequence. Direction passes cannot preserve ink order."); return;
+    }
     try {
       const passCtx = sample ? { ...ctx, W: testRect.w, H: testRect.h } : ctx;
       const files = directionPassFiles(directionOutputs, passCtx,
@@ -2631,6 +2764,8 @@ export default function App() {
           return routeOpt ? routeOptimize(clipped, preserveDir) : clipped;
         });
       const jobs = files.filter(file => file.pass);
+      const rejected = jobs.find(file => file.text.includes("export blocked"));
+      if (rejected) throw new Error(rejected.text);
       if (!jobs.length) { setDirectionPassError(sample ? "No lines in this test crop. Move the frame." : "No drawing paths to export."); return; }
       const chosen = pass === "all" ? null : jobs.find(file => file.pass === pass);
       if (pass !== "all" && !chosen) return;
@@ -2689,9 +2824,41 @@ export default function App() {
       ? toSVG(t0, sheetCtx).replace("?>\n", `?>\n<!-- ${note} -->\n`)
       : `; ${note}\n` + toGcodeGated(t0, sheetCtx);
   };
-  const doExport = () => { setGcode(megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
+  const doExport = () => { setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
   const doExportSVG = () => { setGcode(megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
   const doExportDXF = () => { setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
+  const doReceiptPrint = async () => {
+    setPrintBusy(true);
+    setPrintStatus(nativeReceipt ? "Preparing ASCII receipt…" : "Preparing 512-dot receipt…");
+    try {
+      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH);
+      setPrintStatus(nativeReceipt ? `Sending ${receipt.lines.length} rows of ESC/POS text…` : `Sending ${Math.round(receipt.height / 180 * 25.4)} mm receipt…`);
+      const job = await sendReceipt(printUrl, printToken, receipt, printCut);
+      setPrintStatus(`Printed · job ${job.id.slice(0, 8)}`);
+    } catch (err) {
+      setPrintStatus(`Print failed: ${err.message || err}`);
+    } finally {
+      setPrintBusy(false);
+    }
+  };
+  const downloadReceiptFile = () => {
+    try {
+      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH);
+      const data = nativeReceipt ? encodeAsciiReceipt(receipt, printCut) : JSON.stringify({ format: "muusia-receipt", version: 1, ...receipt, cut: printCut });
+      const blob = new Blob([data], { type: nativeReceipt ? "application/octet-stream" : "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${projName || "patch"}.${nativeReceipt ? "escpos" : "muusia-receipt.json"}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setPrintStatus(nativeReceipt ? `ESC/POS saved · ${receipt.lines.length} text rows` : `Receipt file saved · ${receipt.width} × ${receipt.height} dots`);
+    } catch (err) {
+      setPrintStatus(`Receipt export failed: ${err.message || err}`);
+    }
+  };
   const downloadMega = (kind) => {
     /* browsers block sequential programmatic downloads -> bundle everything in one zip */
     const tiles = megaTiles();
@@ -2702,6 +2869,8 @@ export default function App() {
         text: kind === "svg" ? toSVG(t, sheetCtx) : kind === "dxf" ? toDXF(t, sheetCtx) : toGcodeGated(t, sheetCtx)
       };
     });
+    const rejected = files.find(file => file.text.includes("export blocked"));
+    if (kind === "gcode" && rejected) { setGcode("; " + rejected.name + "\n" + rejected.text); return; }
     const blob = new Blob([buildZip(files)], { type: "application/zip" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -2727,6 +2896,13 @@ export default function App() {
     const opts = { magnets: jigN, grid: jigGrid, clearance: jigClear, magnetMargin: jigMargin, minSpacing: jigSpacing };
     const notes = [];
     const files = [];
+    const blocked = () => {
+      const bad = files.find(f => f.text.includes("export blocked"));
+      if (!bad) return false;
+      setGcode(bad.text+"\n"+notes.map(n=>"; "+n).join("\n"));
+      setExportKind("gcode"); setCopied(false);
+      return true;
+    };
     if (jigMode === "Manual") {
       if (!manualMags.length) { setGcode("; MAGNET JIG: no magnets placed - use + Place magnets in the preview"); setExportKind("gcode"); setCopied(false); return; }
       if (megaOn) {
@@ -2754,6 +2930,7 @@ export default function App() {
         g.warnings.forEach((w) => notes.push(w));
         files.push({ name: `${projName || "patch"}-jig.gcode`, text: g.text });
       }
+      if (blocked()) return;
       const head0 = notes.length ? notes.map((n) => `; MAGNET JIG: ${n}`).join("\n") + "\n" : "";
       setGcode(head0 + (files[0] ? files[0].text : "") + (files.length > 1 ? `\n; ... ${files.length - 1} more jig file(s) in the zip` : ""));
       setExportKind("gcode"); setCopied(false);
@@ -2796,6 +2973,7 @@ export default function App() {
         files.push({ name: `${projName || "patch"}-jig.gcode`, text: g.text });
       }
     }
+    if (blocked()) return;
     const head = notes.length ? notes.map((n) => `; MAGNET JIG: ${n}`).join("\n") + "\n" : "";
     if (!files.length) { setGcode(head || "; MAGNET JIG: no positions"); setExportKind("gcode"); setCopied(false); return; }
     setGcode(head + files[0].text + (files.length > 1 ? `\n; ... ${files.length - 1} more jig file(s) in the zip` : ""));
@@ -2816,8 +2994,8 @@ export default function App() {
   };
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
   const exportAllFrames = (kind) => {
-    if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf)) return;
-    const byPen = frameExportOrder === "pens";
+    if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf) || (kind === "receipt" && megaOn)) return;
+    const byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
@@ -2831,31 +3009,38 @@ export default function App() {
         if (!g || !g.data) break;
         const gIns = g.data.bindings.map((b, k) => {
           const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-          return e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
+          return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
         });
         level = g.data;
         res = evalLevel(level, ctxF, gIns);
       }
+      if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
       const out = res.out[primaryNode.id];
-      let ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
+      const ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
+      if (ps.receiptText) throw new Error("Use vector receipt output for frame exports.");
+      if (byPen && (ps.inkDecay || ps.needleJob || ps.inkDecayInvalid)) throw new Error("Tool plans cannot be split by pen.");
       const serialize = output => {
+        if (kind === "receipt") return JSON.stringify({ format: "muusia-receipt", version: 1, ...renderAnimationReceipt(output.paths, canvasW, canvasH, f + 1, n), cut: true });
         const ordered = routeOpt ? routeOptimize(output, preserveDir) : output;
-        return kind === "svg" ? toSVG(ordered, ctxF) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
+        const text = kind === "svg" ? toSVG(ordered, ctxF) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
+        if (kind==="gcode" && text.includes("export blocked")) throw new Error("Frame " + (f+1) + " · " + text);
+        return text;
       };
       if (byPen) {
         for (const { pen, ps: part } of splitFramePens(ps, palette)) {
           files.push({ name: penFrameName(projName, pen, f, kind), text: serialize(part), pen, frame: f, pathCount: part.paths.length });
         }
       } else {
-        files.push({ name: `${projName || "patch"}-f${String(f).padStart(3, "0")}.${kind}`, text: serialize(ps) });
+        files.push({ name: `${projName || "patch"}-f${String(f + (kind === "receipt" ? 1 : 0)).padStart(3, "0")}.${kind === "receipt" ? "muusia-receipt.json" : kind}`, text: serialize(ps) });
       }
+
       f++;
       setAnimBusy(f < n ? f / n : 0);
       if (f < n) { setTimeout(doOne, 8); return; }
       if (byPen) files = finishPenPasses(files, { frameCount: n, W: megaW, H: megaH, pens: palette, kind });
         const single = !byPen && files.length === 1;
         const blob = single
-          ? new Blob([files[0].text], { type: kind === "svg" ? "image/svg+xml" : "text/plain" })
+          ? new Blob([files[0].text], { type: kind === "svg" ? "image/svg+xml" : kind === "receipt" ? "application/json" : "text/plain" })
           : new Blob([buildZip(files)], { type: "application/zip" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -2921,6 +3106,11 @@ export default function App() {
       let maxId = 100;
       const scan = (lvl) => {
         for (const n of lvl.nodes || []) {
+          if (n.type === "splitpens" && n.params?.preview !== "All" && !/^pen:\d+$/.test(n.params?.preview)) {
+            const current = PENS.findIndex(pen => pen.name === n.params?.preview);
+            const i = current >= 0 ? current : PENS_DEFAULT.findIndex(pen=>pen.name===n.params?.preview);
+            if (i >= 0) n.params.preview = "pen:" + i;
+          }
           if (typeof n.id === "number" && n.id > maxId) maxId = n.id;
           if (n.data && n.data.nodes) scan(n.data);
         }
@@ -3197,6 +3387,7 @@ export default function App() {
             <option value="420x594">A2 tall</option>
             <option value="841x594">A1 wide</option>
             <option value="594x841">A1 tall</option>
+            <option value="80x1000">Receipt 80 mm × 1 m</option>
           </select>
           Canvas
           <NumBox value={canvasW} onChange={(v) => setCanvasW(Math.max(10, v))} min={10} width={56} />
@@ -3337,8 +3528,8 @@ export default function App() {
               <div key={cat} style={{ marginBottom: 12 }}>
                 <div style={{ fontSize: 9, color: meta.color, letterSpacing: "0.08em", marginBottom: 4, textTransform: "uppercase" }}>{meta.label}</div>
                 {(cat === "gen" || cat === "mod") ? (
-                  Object.entries(cat === "gen" ? GEN_GROUPS : MOD_GROUPS).map(([gk, glabel]) => {
-                    const items = Object.entries(DEFS).filter(([, d]) => d.cat === cat && d.group === gk && !d.hidden);
+                  Object.entries({ ...(cat === "gen" ? GEN_GROUPS : MOD_GROUPS), other:"Other" }).map(([gk, glabel]) => {
+                    const items = Object.entries(DEFS).filter(([, d]) => d.cat === cat && !d.hidden && (gk === "other" ? !Object.hasOwn(cat === "gen" ? GEN_GROUPS : MOD_GROUPS, d.group) : d.group === gk));
                     if (!items.length) return null;
                     const open = !!openGroups[gk];
                     return (
@@ -3419,7 +3610,7 @@ export default function App() {
                 const isGroup = node.type === "group";
                 const meta = isGroup ? { color: T.group } : CATS[def.cat];
                 const dataIns = defIns(node);
-                const nParams = numericParams(node);
+                const dynamicPorts = typeof def.ins === "function" || typeof def.outs === "function";
                 const outSpec = defOuts(node);
                 const outArr = results[node.id] || [];
                 const isSel = selIds.includes(node.id);
@@ -3429,6 +3620,7 @@ export default function App() {
                   [...lvl.edges.filter((e) => e.to === node.id && typeof e.toPort === "string").map((e) => e.toPort.slice(2)),
                     ...(lvl.bindings || []).filter((b) => b.nodeId === node.id && typeof b.port === "string" && b.port.startsWith("p:")).map((b) => b.port.slice(2))]
                 );
+                const nParams = numericParams(node).filter(pd=>pd.key!=="count" || !dynamicPorts || wiredParams.has(pd.key));
                 return (
                   <div key={node.id} ref={regCard(node.id)}
                     onMouseDownCapture={() => raiseNode(node.id)}
@@ -3550,6 +3742,8 @@ export default function App() {
                     {!collapsed && (
                       <>
                         <div style={{ padding: `${Math.max(8, Math.max(dataIns.length, outSpec.length) * PORT_DY - 24)}px 8px 4px` }}>
+                          {evalResult.errors[node.id] && <div role="alert" style={{color:T.accent}}>{evalResult.errors[node.id]}</div>}
+                          {evalResult.issues[node.id]?.map((s,i) => <div style={{fontSize:10, overflowWrap:"anywhere"}} key={i}>{s}</div>)}
                           <OutPreview out={outArr} W={megaW} H={megaH} width={NODE_W - 16} />
                         </div>
                         <div style={{ padding: "4px 12px 10px" }}>
@@ -3623,11 +3817,15 @@ export default function App() {
                             </div>
                           ) : (
                             def.params.filter((pd) => parameterPresentation(pd, pvals[node.id] || node.params, wiredParams.has(pd.key) || (pd.type === "multi" && pd.options.some((_, i) => wiredParams.has(`${pd.key}[${i}]`)))) !== "hidden").map((pd) => {
-                              const isNum = pd.type === "slider" || pd.type === "number" || pd.type === "seed" || pd.type === "check";
-                              const pdE = (node.pmax && node.pmax[pd.key] != null) ? { ...pd, max: node.pmax[pd.key] } : pd;
+                              const structural = pd.key === "count" && dynamicPorts;
+                              const locked = structural && (lvl.edges.some(e => e.to === node.id || e.from === node.id) || lvl.bindings?.some(b => b.nodeId === node.id));
+                              const isNum = structural ? wiredParams.has(pd.key) : pd.type === "slider" || pd.type === "number" || pd.type === "seed" || pd.type === "check";
+                              const hardLimit = structural || (node.type === "needlepunch" && pd.key === "depth") || (node.type === "needletest" && pd.key === "maxDepth");
+                              const pdE = locked ? { ...pd, label:pd.label+" · disconnect to edit" } :
+                                (!hardLimit && node.pmax && node.pmax[pd.key] != null) ? { ...pd, max: node.pmax[pd.key] } : pd;
                               return (
-                                <ParamRow key={pd.key} def={pdE} value={node.params[pd.key]}
-                                  wired={wiredParams.has(pd.key)}
+                                <ParamRow key={pd.key} def={pdE} value={node.params[pd.key] ?? pd.def}
+                                  wired={!!locked || wiredParams.has(pd.key)}
                                   inactive={!isParameterActive(pd, pvals[node.id] || node.params)}
                                   liveVal={pvals[node.id] ? pvals[node.id][pd.key] : undefined}
                                   optionInputs={pd.type === "multi" ? pd.options.map((_, i) => {
@@ -3645,7 +3843,7 @@ export default function App() {
                                   fileMode={def.fileImage || def.fileBinary ? "dataurl" : "text"}
                                   fileLabel={def.fileImage ? "Choose image…" : (def.fileLabel || null)}
                                   fileAccept={def.fileAccept || null}
-                                  onPromote={stack.length > 0 ? () => {
+                                  onPromote={!structural && stack.length > 0 ? () => {
                                     const gid = stack[stack.length - 1];
                                     setRoot((r) => updateAt(r, stack.slice(0, -1), (lvl) => ({
                                       ...lvl,
@@ -3771,7 +3969,7 @@ export default function App() {
                 {wOut && !wPS.paths.length && (isStyle(wOut[0]) || typeof wOut[0] === "number") ? (
                   <OutPreview out={wOut} W={megaW} H={megaH} width={Math.min(420, fw)} />
                 ) : simOn ? (
-                  <SimView ps={testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(wPS, testRect), preserveDir) : cropTestPiece(wPS, testRect)) : (routeOpt ? routeOptimize(wPS, preserveDir) : wPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH} width={fw} height={fh} />
+                  <SimView machine={prof} ps={wPS.inkDecay ? wPS : testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(wPS, testRect), preserveDir) : cropTestPiece(wPS, testRect)) : (routeOpt ? routeOptimize(wPS, preserveDir) : wPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH} width={fw} height={fh} />
                 ) : (
                   <ZoomBox width={fw} height={fh}>
                     <PathsSVG ps={wPS} W={megaW} H={megaH} width={fw} height={fh} arrows={showArrows} pad={12} bg={previewBg} guides={guides} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} />
@@ -3807,9 +4005,9 @@ export default function App() {
                 style={{ cursor: "pointer", color: popout ? T.accent : T.dim, fontSize: 12, lineHeight: 1, padding: "0 4px" }}>
                 ⧉
               </div>
-              <div onClick={() => primaryPS.paths.length && setBigPreview(true)}
+              <div onClick={() => receiptAvailable && setBigPreview(true)}
                 title="Enlarge preview"
-                style={{ cursor: primaryPS.paths.length ? "pointer" : "default", color: primaryPS.paths.length ? T.accent : T.dim, fontSize: 13, lineHeight: 1, padding: "0 2px" }}>
+                style={{ cursor: receiptAvailable ? "pointer" : "default", color: receiptAvailable ? T.accent : T.dim, fontSize: 13, lineHeight: 1, padding: "0 2px" }}>
                 ⛶
               </div>
             </div>
@@ -3837,12 +4035,28 @@ export default function App() {
               )}
               <div style={{ flex: 1 }} />
               <div style={{ fontSize: 10, color: T.dim, fontVariantNumeric: "tabular-nums", fontFamily: mono, whiteSpace: "nowrap" }}>
-                {String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m
+                {nativeReceipt ? `${nativeReceipt.lines.length} ASCII rows · Font ${nativeReceipt.font}` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
               </div>
             </div>
+            {primaryNode && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
+              def={DEFS[primaryNode.type]} inputs={primaryInputs} ctx={ctx} prof={prof} setProf={setProf} Preview={PathsSVG}/>}
+            {evalResult.issues[primary]?.map((s,i) => <div key={i}>{s}</div>)}
+            {measureOn && measurePts.length > 0 && primaryNode?.type === "move_scale" &&
+              <button onClick={()=>setParamsMulti(primary,{origin:"Custom point",ox:measurePts[0][0],oy:measurePts[0][1]})}>Use first measured point as origin</button>}
+            {primaryNode?.type === "mask" && <button onClick={() => setNodesL(ns => ns.map(n => n.id === primary ? { ...n, type:"container", params:{ ...defaults("container"), rule:"Even-odd", keep:n.params.keep } } : n))}>Convert to Container · dashed preview (first 500)</button>}
+            {primaryError && <div role="alert" style={{color:T.accent}}>{primaryError}</div>}
+            {prof.zMode==="servo" && !primaryPS.needleJob && primaryPS.paths.some(pa=>pa.pts.some(q=>q[2]!=null && q[2]!==0)) &&
+              <div role="alert" style={{color:T.accent}}>Servo mode ignores brush pressure. Select Bed Z to reproduce point depths.</div>}
+            {needleProblem && <div role="alert" style={{color:T.accent}}>{needleProblem}</div>}
+            {outsidePaper && <div style={{color:T.accent}}>Drawing extends beyond the paper. Check placement or crop.</div>}
+            {routeOpt && primaryPS.routed && <div>Already routed. Export keeps this order.</div>}
+            {routeOpt && primaryPS.paths.length > 3000 && <div style={{color:T.dim}}>Pen groups over 3,000 paths retain their order.</div>}
             {testCropControls}
             {directionPassControls}
           </div>
+          {primaryNode?.type === "inkdecay" && primaryPS.inkDecay && <InkDecayControls key={primaryNode.id} node={primaryNode} job={primaryPS.inkDecay} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
+            onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
+            onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}
 
           <div style={{ padding: 12, borderBottom: `1px solid ${T.line}` }}>
               <div style={{ padding: "10px 14px 4px", borderTop: `1px solid ${T.line}` }}>
@@ -3879,21 +4093,26 @@ export default function App() {
               </div>}
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                <button onClick={() => exportAllFrames("gcode")} disabled={animBusy > 0 || !primaryOut?.[0]?.paths || !gcodeProf} title={gcodeProf ? "" : "External SVG profile \u2014 use SVG"}
+                <button onClick={() => exportAllFrames("gcode")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths || !gcodeProf} title={gcodeProf ? "" : "External SVG profile \u2014 use SVG"}
                   style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   G-code {"\u00D7"} {frameCount}{animBusy > 0 ? " " + Math.round(animBusy * 100) + "%" : ""}
                 </button>
-                <button onClick={() => exportAllFrames("svg")} disabled={animBusy > 0 || !primaryOut?.[0]?.paths}
+                <button onClick={() => exportAllFrames("svg")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths}
                   style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   SVG {"\u00D7"} {frameCount}
                 </button>
-                <button onClick={() => exportAllFrames("dxf")} disabled={animBusy > 0 || !primaryOut?.[0]?.paths}
+                <button onClick={() => exportAllFrames("dxf")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths}
                   style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   DXF {"\u00D7"} {frameCount}
                 </button>
               </div>
+              <button onClick={() => exportAllFrames("receipt")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths || megaOn}
+                title={megaOn ? "Turn off Mega Canvas for 512-dot receipts" : "Export one print-ready receipt per animation frame with large L marks and frame numbers"}
+                style={{ width: "100%", marginTop: 6, padding: "6px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                Receipt JSON {"\u00D7"} {frameCount}
+              </button>
               <div style={{ fontSize: 9, color: T.dim, lineHeight: 1.4, marginTop: 5 }}>
-                Moving Lines, Move / Scale motion, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follow Play with Timeline. For other parameters, wire a Frame node (math). Files download in a ZIP; All frames by pen separates the colour passes.
+                Moving Lines, Move / Scale motion, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follow Play with Timeline. For other parameters, wire a Frame node (math). Receipt JSON adds larger L marks, a large F number and a machine-readable number strip to every 512-dot frame. Files download in a ZIP; All frames by pen separates only the plotter colour passes.
               </div>
             </div>
             <div data-machine-setup="true" onClick={() => setMchOpen((v) => !v)}
@@ -3923,6 +4142,20 @@ export default function App() {
                   <button onClick={exportMachine} title="Export machine profile"
                     style={{ background: T.panel2, border: `1px solid ${T.line}`, color: T.text, borderRadius: 3, fontSize: 12, padding: "3px 9px", cursor: "pointer", fontFamily: mono }}>⇡</button>
                 </div>
+                <button style={toolBtn(true)} onClick={() => {
+                  setMachines(ms => [...ms, { ...DEFAULT_NEEDLE_MACHINE, workW: prof.workW || DEFAULT_NEEDLE_MACHINE.workW, workH: prof.workH || DEFAULT_NEEDLE_MACHINE.workH, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, id: nextId(ms) }]);
+                  setMachineIdx(machines.length);
+                }}>Add Needle Z profile · max 2 mm</button>
+                <button style={{ ...toolBtn(true), marginTop: 5 }} onClick={() => {
+                  setMachines(ms => [...ms, { ...DEFAULT_STAMP_MACHINE, workW: prof.workW || DEFAULT_STAMP_MACHINE.workW, workH: prof.workH || DEFAULT_STAMP_MACHINE.workH, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, id: nextId(ms) }]);
+                  setMachineIdx(machines.length);
+                }}>Add Stamp Z profile</button>
+                {prof.toolMode === "stamp" && <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
+                  Stamp: home and establish paper/pad Z before running. Stamp / Ink Decay controls contact depths, dwell, travel heights and speeds. Ink station and purge use absolute machine coordinates. G-code contains its own lift/move/contact sequence and leaves the tool lifted; ordinary profile start/end commands are not used.
+                </div>}
+                {prof.toolMode === "needle" && <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
+                  Needle: rigid holder, servo removed. Paper surface = Z0; maximum plunge 2 mm; lift 3 mm. About 4 mm of backing leaves about 2 mm clearance. Start with a 0.5 mm test. Connect Needle Punch LAST and use one pen. On Klipper run NEEDLE_MODE_ON, home, jog the tip to the paper surface, NEEDLE_ZERO_HERE, then lift before moving XY. Recalibrate after homing or changing the needle/material. Requires the needle macros in klipper/printer.cfg.
+                </div>}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
                   <div style={{ fontSize: 10, color: T.dim, width: 110 }}>Machine name</div>
                   <input type="text" value={prof.name} onChange={(e) => setProf((pr) => ({ ...pr, name: e.target.value }))}
@@ -4024,7 +4257,7 @@ export default function App() {
                   <select value={prof.zMode || "bed"} onChange={(e) => setProf((pr) => ({ ...pr, zMode: e.target.value }))}
                     style={{ flex: 1, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 6px", fontSize: 11 }}>
                     <option value="servo">A — Servo lifts the pen</option>
-                    <option value="bed">B — Bed Z lifts the pen</option>
+                    <option value="bed">B — Z axis lifts the tool</option>
                   </select>
                 </div>
                 <div style={{ fontSize: 10, color: T.dim, letterSpacing: "0.05em", margin: "10px 0 4px" }}>Z &amp; SPEEDS</div>
@@ -4160,7 +4393,7 @@ export default function App() {
                 Preserve direction
               </label>
             </div>
-            <button onClick={doExport} disabled={!primaryPS.paths.length || !gcodeProf}
+            <button onClick={doExport} disabled={!primaryPS.paths.length || !gcodeProf || !!needleProblem}
               title={gcodeProf ? "" : "This machine profile uses the External SVG workflow \u2014 export SVG and open it in your plotter software"}
               style={{
                 width: "100%", marginTop: 8, padding: "8px 0", borderRadius: 5, border: "none",
@@ -4187,6 +4420,30 @@ export default function App() {
               }}>
               EXPORT DXF (laser cut, R12)
             </button>
+            <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>
+              <div style={{ fontFamily: disp, fontWeight: 700, fontSize: 11, letterSpacing: "0.08em", color: T.text }}>MUUSIA PRINT · TM-T88V</div>
+              <div style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, margin: "4px 0 7px" }}>
+                {nativeReceipt ? `ASCII receipt · Font ${nativeReceipt.font} · ${nativeReceipt.lines[0]?.length || 0} columns × ${nativeReceipt.lines.length} rows. Printed with the printer's own characters; preview uses a substitute font.` : `Selected node → black lines on 80 mm thermal paper. Fits canvas width to 512 dots (72 mm print area); maximum ${Math.round(RECEIPT_MAX_HEIGHT_DOTS / 180 * 25.4)} mm long.`}
+              </div>
+              <input aria-label="Receipt server URL" value={printUrl} onChange={e => setPrintUrl(e.target.value)} placeholder="http://127.0.0.1:8631"
+                style={{ boxSizing: "border-box", width: "100%", background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, padding: "5px 7px", fontSize: 10, fontFamily: mono }} />
+              <input aria-label="Receipt server token" type="password" value={printToken} onChange={e => setPrintToken(e.target.value)} placeholder="Print server token"
+                style={{ boxSizing: "border-box", width: "100%", marginTop: 5, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, padding: "5px 7px", fontSize: 10, fontFamily: mono }} />
+              <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 10, marginTop: 6, color: T.text }}>
+                <input type="checkbox" checked={printCut} onChange={e => setPrintCut(e.target.checked)} /> Cut after print
+              </label>
+              <button onClick={downloadReceiptFile} disabled={!receiptAvailable || megaOn}
+                title={megaOn ? "Turn off Mega Canvas for receipt export" : nativeReceipt ? "Save native ESC/POS text commands" : "Save a receipt file for LATU preview"}
+                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.line}`, background: "transparent", color: receiptAvailable && !megaOn ? T.text : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: receiptAvailable && !megaOn ? "pointer" : "default" }}>
+                {nativeReceipt ? "DOWNLOAD ESCPOS" : "DOWNLOAD RECEIPT FILE"}
+              </button>
+              <button onClick={doReceiptPrint} disabled={!receiptAvailable || megaOn || printBusy}
+                title={megaOn ? "Turn off Mega Canvas for the first receipt print" : "Send the selected node to the local Raspberry Pi print server"}
+                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.value}`, background: "transparent", color: receiptAvailable && !megaOn && !printBusy ? T.value : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: receiptAvailable && !megaOn && !printBusy ? "pointer" : "default" }}>
+                {printBusy ? "PRINTING…" : nativeReceipt ? "PRINT ASCII RECEIPT" : "PRINT RECEIPT"}
+              </button>
+              {printStatus && <div role="status" style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, marginTop: 5 }}>{printStatus}</div>}
+            </div>
           </div>
 
           {/* ---------- Mega canvas ---------- */}
@@ -4369,7 +4626,7 @@ export default function App() {
                   style={{ background: copied ? T.value : T.panel2, border: `1px solid ${T.line}`, color: copied ? "#0D1117" : T.text, borderRadius: 4, fontSize: 10, padding: "3px 10px", cursor: "pointer", fontFamily: mono, marginRight: 6 }}>
                   {copied ? "Copied!" : "Copy"}
                 </button>
-                <button onClick={download}
+                <button disabled={exportKind === "gcode" && /export blocked/i.test(gcode)} onClick={download}
                   style={{ background: T.panel2, border: `1px solid ${T.line}`, color: T.text, borderRadius: 4, fontSize: 10, padding: "3px 10px", cursor: "pointer", fontFamily: mono }}>
                   {megaOn ? `Download ${megaCols * megaRows} tiles (.zip)` : `Download ${exportKind === "svg" ? ".svg" : exportKind === "dxf" ? ".dxf" : ".gcode"}`}
                 </button>
@@ -4496,8 +4753,8 @@ export default function App() {
       {/* ---------- Stack View (3D layer stack) ---------- */}
       {stackOpen && (
         <StackView PENS={PENS} T={T} mono={mono} disp={disp} W={canvasW} H={canvasH}
-          frameCount={frameCount} primaryPS={primaryPS}
-          exportText={(kind, ps, ctxE) => kind === "svg" ? toSVG(ps, ctxE) : kind === "dxf" ? toDXF(ps, ctxE) : toGcodeGated(ps, ctxE)} gcodeEnabled={gcodeProf}
+          key={primary} frameCount={frameCount} primaryPS={primaryPS}
+          exportText={(kind, ps, ctxE) => kind === "svg" ? toSVG(ps, ctxE) : kind === "dxf" ? toDXF(ps, ctxE) : toGcodeGated(ps, ctxE)} gcodeEnabled={gcodeProf && !primaryPS.needleJob && !primaryPS.inkDecay && !primaryPS.inkDecayInvalid}
           buildZip={buildZip} projName={projName} fontStrokes={fontStrokes}
           sheetsCount={(() => { let m = 0; const walk = (g) => { for (const nd of g.nodes) { if (nd.type === "sheets") { const c = new Set(g.edges.filter((ed) => ed.to === nd.id && typeof ed.toPort === "number").map((ed) => ed.toPort)).size; if (c > m) m = c; } if (nd.type === "morphlayers" && nd.params && nd.params.output === "Sheets") { const c2 = Math.round(nd.params.layers) || 0; if (c2 > m) m = c2; } if (nd.type === "group" && nd.data) walk(nd.data); } }; walk(root); return m; })()}
           evalFrame={(f, n) => {
@@ -4509,12 +4766,15 @@ export default function App() {
               if (!g || !g.data) break;
               const gIns = g.data.bindings.map((b, k) => {
                 const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-                return e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
+                return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
               });
               level = g.data;
               res = evalLevel(level, ctxF, gIns);
             }
+            if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
             const out = res.out[primaryNode.id];
+            if (out?.[0]?.needleJob || out?.[0]?.inkDecay || out?.[0]?.inkDecayInvalid || out?.[0]?.receiptText)
+              throw new Error("Use the original tool plan. Stack cannot preserve this operation sequence.");
             return out && out[0] && out[0].paths ? out[0] : EMPTY;
           }}
           onClose={() => setStackOpen(false)} />
@@ -4660,7 +4920,7 @@ export default function App() {
           }}>
           <div onClick={(e) => e.stopPropagation()} style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.6)", borderRadius: 6 }}>
             {simOn ? (
-              <SimView ps={testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(primaryPS, testRect), preserveDir) : cropTestPiece(primaryPS, testRect)) : (routeOpt ? routeOptimize(primaryPS, preserveDir) : primaryPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH}
+              <SimView machine={prof} ps={primaryPS.inkDecay ? primaryPS : testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(primaryPS, testRect), preserveDir) : cropTestPiece(primaryPS, testRect)) : (routeOpt ? routeOptimize(primaryPS, preserveDir) : primaryPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH}
                 width={Math.min(previewViewport.w - 100, Math.max(120, previewViewport.h - (testCrop.active ? 380 : 190) - (directionOutputs ? 190 : 0)) * (canvasW / canvasH))}
                 height={Math.min(Math.max(120, previewViewport.h - (testCrop.active ? 380 : 190) - (directionOutputs ? 190 : 0)), (previewViewport.w - 100) * (canvasH / canvasW))} />
             ) : (

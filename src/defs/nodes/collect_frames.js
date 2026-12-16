@@ -37,7 +37,7 @@ export default {
 
   ins: [Pin("paths", "animated")],
   outs: (node) => {
-    const n = Math.max(2, Math.min(16, Math.round((node && node.params && node.params.count) || 6)));
+    const n = Math.max(2, Math.min(16, Math.round(node?.params?.count ?? 6) || 2));
     return Array.from({ length: n }, (_, i) => Pin("paths", "frame " + (i + 1)));
   },
 

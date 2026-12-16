@@ -4,6 +4,7 @@ export default {
   key: "lsystem",
     name: "L-System", cat: "gen", group: "machines", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+    { key: "browse", label: "Generation per frame", type: "check", def: false },
       { key: "preset", label: "Preset", type: "select", options: ["Koch", "Dragon", "Plant", "Sierpinski", "Hilbert", "Lightning", "Custom"], def: "Plant" },
       { key: "axiom", label: "Axiom (custom)", type: "text", def: "F" },
       { key: "rules", label: "Rules (custom)", type: "text", def: "F=F+F--F+F" },
@@ -91,12 +92,19 @@ export default {
         if (k && v !== undefined) ruleMap[k.trim()] = v.trim();
       }
       let s = cfg.axiom;
-      for (let i = 0; i < Math.round(p.iter); i++) {
+      const requested = p.browse ? (ctx.frameIdx || 0) % (1+Math.round(p.iter)) : Math.round(p.iter);
+      if (s.length > 200000) throw new Error("Axiom exceeds 200,000 characters");
+      let generation=0;
+      for (; generation < requested; generation++) {
         let next = "";
-        for (const ch of s) next += ruleMap[ch] !== undefined ? ruleMap[ch] : ch;
+        for (const ch of s) {
+          next += ruleMap[ch] ?? ch;
+          if (next.length > 200000) break;
+        }
         if (next.length > 200000) break;
         s = next;
       }
+      ctx.report?.("Generation " + generation + "/" + requested + " · " + s.length + "/200000 characters");
       const rad0 = (cfg.angle * Math.PI) / 180;
       let x = 0, y = 0, a = -Math.PI / 2;
       const stack = [];

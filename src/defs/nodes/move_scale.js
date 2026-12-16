@@ -43,6 +43,7 @@ export default {
     ins: [Pin("paths")],
     outs: [Pin("paths")],
     params: [
+    { key: "envelope", label: "Show full motion bounds", type: "check", def: false },
       { key: "dx", label: "Move X mm", type: "slider", min: -400, max: 400, step: 0.5, def: 0 },
       { key: "dy", label: "Move Y mm", type: "slider", min: -400, max: 400, step: 0.5, def: 0 },
       { key: "scale", label: "Scale %", type: "slider", min: 5, max: 400, step: 1, def: 100 },
@@ -68,6 +69,18 @@ export default {
       guides.push({ kind: "point", x: q.ox + q.dx, y: q.oy + q.dy });
       if (p.motion === "Orbit" && q.ax > 0 && q.ay > 0) guides.push({ kind: "poly", pts: Array.from({ length: 65 }, (_, i) => [x + q.ax * Math.cos(i / 64 * 2 * Math.PI), y + q.ay * Math.sin(i / 64 * 2 * Math.PI)]) });
       else if (q.ax || q.ay) guides.push({ kind: "poly", pts: [[x - q.ax, y - q.ay], [x + q.ax, y + q.ay]] });
+      if (p.envelope && ins?.[0]?.paths?.length) {
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+        for (const path of ins[0].paths) for (const [px,py] of path.pts) {
+          const u=(px-q.ox)*p.scale/100, v=(py-q.oy)*(p.scaleY || p.scale)/100;
+          const sx=u*(p.scaleSwing??1)/100, sy=v*(p.scaleSwing??1)/100;
+          const rx=p.motion==="Orbit" ? Math.hypot(sx,q.ax) : Math.abs(sx+q.ax);
+          const ry=Math.abs(sy+q.ay);
+          x0=Math.min(x0,x+u-rx); x1=Math.max(x1,x+u+rx);
+          y0=Math.min(y0,y+v-ry); y1=Math.max(y1,y+v+ry);
+        }
+        if (Number.isFinite(x0)) guides.push({kind:"rect",x:x0,y:y0,w:x1-x0,h:y1-y0});
+      }
       return guides;
     },
     compute(ins, p, ctx) {
@@ -76,9 +89,9 @@ export default {
       const { ox, oy, sx, sy, dx, dy } = placement(src, p, ctx);
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: path.pts.map(([x, y]) => [
+        pts: path.pts.map(([x, y, ...tail]) => [
           ox + (x - ox) * sx + dx,
-          oy + (y - oy) * sy + dy,
+          oy + (y - oy) * sy + dy, ...tail,
         ]),
       }));
       return { paths };

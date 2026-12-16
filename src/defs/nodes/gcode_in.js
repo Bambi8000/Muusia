@@ -11,6 +11,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "progress", label: "Replay %", type: "slider", min: 0, max: 100, step: 0.1, def: 100 },
     { key: "filename", label: "G-code file", type: "file", def: "" },
     { key: "mode", label: "Pen detect", type: "select", options: ["Auto (Muusia/Latu)", "G0 travel / G1 draw", "Z threshold"], def: "Auto (Muusia/Latu)" },
     { key: "zthresh", label: "Z threshold mm", type: "slider", min: -5, max: 20, step: 0.1, def: 0.5, showIf: (p) => p.mode === "Z threshold" },
@@ -33,6 +34,7 @@ export default {
   onFile(text) {
     const ops = [];
     const meta = { muusia: false, cw: null, ch: null, ox: 0, oy: 0, flip: false, sUp: null, sDown: null };
+    let skipped = 0;
     const lines = String(text || "").split(/\r?\n/);
     let skip = false;
     for (let li = 0; li < lines.length; li++) {
@@ -65,7 +67,7 @@ export default {
       if (w0 === "G28") { ops.push(["H"]); continue; }
       const g = (w0 === "G0" || w0 === "G00") ? 0 : (w0 === "G1" || w0 === "G01") ? 1
         : (w0 === "G2" || w0 === "G02") ? 2 : (w0 === "G3" || w0 === "G03") ? 3 : -1;
-      if (g < 0) continue;
+      if (g < 0) { skipped++; continue; }
       const P = {};
       const re = /([XYZIJR])\s*(-?\d*\.?\d+(?:[eE]-?\d+)?)/g;
       let mm;
@@ -88,12 +90,13 @@ export default {
           P.R !== undefined ? P.R : null]);
       }
     }
-    return { kind: "gcode", meta, ops };
+    return { kind: "gcode", meta, ops, skipped };
   },
 
   compute(ins, p, ctx, node) {
     const d = node && node.data && node.data.svg;
-    if (!d || d.kind !== "gcode" || !Array.isArray(d.ops) || !d.ops.length) return EMPTY;
+    if (!d || d.kind !== "gcode" || !Array.isArray(d.ops)) return EMPTY;
+    if (!d.ops.length) { ctx.report?.("No supported motion · unsupported lines "+(d.skipped ?? "?")); return EMPTY; }
     const meta = d.meta || {};
     const ops = d.ops;
 
@@ -109,6 +112,8 @@ export default {
 
     const auto = p.mode === "Auto (Muusia/Latu)";
     const gMode = p.mode === "G0 travel / G1 draw" || (auto && !hasServo && !hasZop);
+    const units = [...new Set(ops.filter(o => ["G20","G21"].includes(o[0])).map(o => o[0] === "G20" ? "in" : "mm"))];
+    ctx.report?.((units.join(" / ") || "mm (assumed)") + " · " + (gMode ? "G0/G1" : auto && hasServo ? "Servo" : "Z") + " · unsupported lines " + (d.skipped ?? "?"));
     const single = p.layers === "Single pen";
     const useL = p.layers === "Auto (pen comments)" && hasL;
     const splitP = p.layers === "Split at pauses" || (p.layers === "Auto (pen comments)" && !hasL);
@@ -285,7 +290,8 @@ export default {
     const BUDGET = 115000;
     let used = 0;
     const outPaths = [];
-    for (const q of paths) {
+    const visible = paths.slice(0, Math.ceil(paths.length*(p.progress ?? 100)/100));
+    for (const q of visible) {
       if (used >= BUDGET) break;
       if (used + q.pts.length <= BUDGET) { outPaths.push(q); used += q.pts.length; }
       else {
@@ -294,6 +300,7 @@ export default {
         used = BUDGET;
       }
     }
+    ctx.report?.(outPaths.length + "/" + paths.length + " paths · " + outPaths.reduce((n,q)=>n+q.pts.length,0) + "/" + visible.reduce((n,q)=>n+q.pts.length,0) + " points in selection");
     return applyStyle({ paths: outPaths }, ins[0]);
   },
 

@@ -28,7 +28,7 @@ export default {
       else if (p.ver === "Bottom") dy = ctx.H - p.margin - y1;
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: path.pts.map(([x, y]) => [x + dx, y + dy]),
+        pts: path.pts.map(([x, y, ...tail]) => [x + dx, y + dy, ...tail]),
       }));
       return { paths };
     }

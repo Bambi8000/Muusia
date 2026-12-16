@@ -1,4 +1,4 @@
-import { Pin, EMPTY, resample } from "../helpers.js";
+import { Pin, EMPTY, resample, pointInMask } from "../helpers.js";
 
 export default {
   key: "mask",

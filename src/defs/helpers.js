@@ -45,6 +45,18 @@ export function noise2(x, y, seed) {
   return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
 }
 
+export function pointInMask(ps, x, y) {
+  let inside = false;
+  for (const p of ps.paths) {
+    const pts = p.pts;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export function pathLength(pts, closed) {
   let L = 0;
   for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -54,6 +66,7 @@ export function pathLength(pts, closed) {
 
 export function resample(pts, closed, step) {
   if (pts.length < 2) return pts.slice();
+  if (!Number.isFinite(step) || step <= 0) throw new Error("Sample spacing must be positive.");
   const src = closed ? [...pts, pts[0]] : pts;
   const out = [src[0].slice()];
   let carry = 0;
@@ -61,8 +74,9 @@ export function resample(pts, closed, step) {
     let [x0, y0] = src[i - 1], [x1, y1] = src[i];
     let seg = Math.hypot(x1 - x0, y1 - y0);
     if (seg === 0) continue;
+    if (!Number.isFinite(seg) || out.length + seg / step > 2000000) throw new Error("Resampling exceeds 2 million points. Increase spacing.");
     let t = (step - carry) / seg;
-    while (t <= 1) { out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]); t += step / seg; }
+    while (t <= 1) { out.push(src[i-1].map((v,j) => v + ((src[i][j] ?? v) - v) * t)); t += step / seg; }
     carry = (carry + seg) % step;
   }
   if (!closed) {
@@ -75,7 +89,8 @@ export function resample(pts, closed, step) {
 export function applyStyle(ps, st) {
   if (!isStyle(st) || st.mode === "Solid") return ps;
   const out = [];
-  const DOT = 0.14;
+  const DOT = Math.max(0.01, Number(st.dot) || 0.14);
+  let samples = 0;
   ps.paths.forEach((path, pi) => {
     const pts = resample(path.pts, path.closed, 0.6);
     if (pts.length < 2) return;
@@ -89,11 +104,12 @@ export function applyStyle(ps, st) {
       while (ptr > 0 && cum[ptr] > d) ptr--;
       const seg = cum[ptr + 1] - cum[ptr] || 1;
       const t = (d - cum[ptr]) / seg;
-      return [pts[ptr][0] + (pts[ptr + 1][0] - pts[ptr][0]) * t, pts[ptr][1] + (pts[ptr + 1][1] - pts[ptr][1]) * t];
+      return pts[ptr].map((v,i)=>v+((pts[ptr+1][i] ?? v)-v)*t);
     };
     const rng = mulberry32((st.seed || 0) * 131 + pi * 977 + 5);
     let d = st.phase || 0, alt = 0, guard = 0;
-    while (d < L && guard++ < 5000) {
+    while (d < L) {
+      if (++guard > 250000 || out.length >= 250000) throw new Error("Stroke exceeds 250,000 marks. Increase spacing.");
       let on;
       if (st.mode === "Dashed") on = Math.max(0.1, st.dash * (1 + (rng() - 0.5) * 2 * st.vary));
       else if (st.mode === "Dots") on = DOT;
@@ -101,9 +117,12 @@ export function applyStyle(ps, st) {
       const end = Math.min(d + on, L);
       const seg = [];
       const steps = Math.max(1, Math.ceil((end - d) / 0.6));
-      ptr = 0;
+      samples += steps + 1;
+      if (samples > 2000000) throw new Error("Stroke exceeds 2 million points. Reduce the input length.");
       for (let s = 0; s <= steps; s++) seg.push(pointAt(d + ((end - d) * s) / steps));
-      out.push({ pts: seg, closed: false, layer: path.layer });
+      const stroke = { ...path, pts: seg, closed: false };
+      if (guard > 1) delete stroke.__stop;
+      out.push(stroke);
       d = end + Math.max(0.1, st.gap * (1 + (rng() - 0.5) * st.vary));
       alt++;
     }
@@ -276,7 +295,9 @@ export function parseSVG(text) {
     }
     return pts;
   };
-  function walk(el, m, color) {
+  const ignored = new Map();
+  let serial = 0;
+  function walk(el, m, color, group = "root") {
     for (const ch of Array.from(el.children)) {
       const tag = ch.tagName.toLowerCase();
       const cm = mMul(m, parseTransform(ch.getAttribute("transform")));
@@ -284,7 +305,8 @@ export function parseSVG(text) {
       const fill = ch.getAttribute("fill");
       const col = (stroke && stroke !== "none" ? stroke : null) || (fill && fill !== "none" ? fill : null) || color;
       const A = (a, d) => { const v = ch.getAttribute(a); return v === null ? d : parseFloat(v); };
-      if (tag === "g" || tag === "svg") walk(ch, cm, col);
+      const start = paths.length;
+      if (tag === "g" || tag === "svg") { walk(ch, cm, col, ch.getAttribute("id") || "group-" + (++serial)); continue; }
       else if (tag === "path") {
         for (const sub of parsePathD(ch.getAttribute("d") || "")) {
           paths.push({ pts: sub.pts.map(([x, y]) => mApply(cm, x, y)), closed: sub.closed, colorIdx: colorIdx(col) });
@@ -306,7 +328,8 @@ export function parseSVG(text) {
         const pts = [];
         for (let i = 0; i + 1 < raw.length; i += 2) pts.push(mApply(cm, raw[i], raw[i + 1]));
         if (pts.length > 1) paths.push({ pts, closed: tag === "polygon", colorIdx: colorIdx(col) });
-      }
+      } else ignored.set(tag,(ignored.get(tag) || 0)+1);
+      for (let i=start;i<paths.length;i++) paths[i].group = group;
     }
   }
   walk(svg, M_ID, null);
@@ -316,7 +339,7 @@ export function parseSVG(text) {
     if (x < minX) minX = x; if (y < minY) minY = y;
     if (x > maxX) maxX = x; if (y > maxY) maxY = y;
   }
-  return { paths, bbox: { x: minX, y: minY, w: Math.max(0.01, maxX - minX), h: Math.max(0.01, maxY - minY) }, colors };
+  return { paths, ignored:[...ignored], width:svg.getAttribute("width"), height:svg.getAttribute("height"), bbox: { x: minX, y: minY, w: Math.max(0.01, maxX - minX), h: Math.max(0.01, maxY - minY) }, colors };
 }
 
 export function signedArea(pts) {

@@ -1,4 +1,5 @@
 {
+ "inkdecay": ["dots", "image", "machine", "grid", "texture"],
  "aaltoilu": [
   "deform",
   "warp",
@@ -1035,6 +1036,12 @@
   "text",
   "wave"
  ],
+ "needletest": [
+  "dots",
+  "grid",
+  "machine",
+  "scientific"
+ ],
  "negspace": [
   "clip",
   "combine"
@@ -1262,6 +1269,16 @@
   "geometric",
   "hatch",
   "region"
+ ],
+ "receiptascii": [
+  "text",
+  "receipt",
+  "ascii",
+  "error",
+  "glitch",
+  "thermal",
+  "escpos",
+  "kuitti"
  ],
  "rectcollage": [
   "clip",

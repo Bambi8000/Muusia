@@ -5,7 +5,7 @@ export default {
   name: "Brush Z",
   cat: "mod",
   group: "penout",
-  desc: "Brush pressure modulation for a real Z axis: press down for a fat stroke, lift for a hairline. Encodes a Z value into every point (third component, millimetres below the profile's pen-down contact) that the G-code export turns into simultaneous Z moves \u2014 the brush breathes while it draws. Z min/max set the pressure band as fractions of Depth (mm of plunge at full press). Wave oscillates along each stroke's arc length: Sine, Triangle, Square, Pulse (with Duty), seeded Noise, Ramp up/down or Constant; Wavelength sets the period, Phase shifts it, Phase jitter and Amp jitter randomise per stroke, Noise adds seeded wobble on top of any wave. End taper eases pressure to zero at stroke ends for natural brush entry/exit (open paths only). Sample densifies points so the pressure curve is smooth. Ghost width draws a preview envelope of the stroke shape on its own pen (a visual aid \u2014 delete or keep). IMPORTANT: place this LAST in the chain; any modifier after it strips the Z data. Preview shows plain lines \u2014 the pressure lives in the export.",
+  desc: "Brush pressure modulation for a real Z axis: press down for a fat stroke, lift for a hairline. Encodes a Z value into every point (third component, millimetres below the profile's pen-down contact) that the G-code export turns into simultaneous Z moves \u2014 the brush breathes while it draws. Z min/max set the pressure band as fractions of Depth (mm of plunge at full press). Wave oscillates along each stroke's arc length: Sine, Triangle, Square, Pulse (with Duty), seeded Noise, Ramp up/down or Constant; Wavelength sets the period, Phase shifts it, Phase jitter and Amp jitter randomise per stroke, Noise adds seeded wobble on top of any wave. End taper eases pressure to zero at stroke ends for natural brush entry/exit (open paths only). Sample densifies points so the pressure curve is smooth. Ghost width shows the envelope as a preview guide. The depth chart follows pen-down distance. Use Bed Z to plot pressure. Move / Scale preserves depth and incompatible modifiers report a loss before export.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
@@ -41,7 +41,9 @@ export default {
     const paths = [];
     let budget = 112000;
     const push = (q) => {
-      if (q.pts.length < 2 || budget <= 0) return;
+      if (q.pts.length < 2) return;
+      if (q.__ghost) { paths.push(q); return; }
+      if (q.pts.length > budget) throw new Error("Brush Z exceeds 112,000 points. Increase sample spacing.");
       budget -= q.pts.length;
       paths.push(q);
     };
@@ -78,7 +80,7 @@ export default {
         zs.push(z);
         out.push([pts[i][0], pts[i][1], z * depth]); // Z in mm below pen-down
       }
-      push({ pts: out, closed: path.closed, layer: path.layer });
+      push({ ...path, pts: out });
 
       /* ghost envelope: preview of the intended stroke width */
       if (p.ghost && out.length >= 2) {
@@ -95,10 +97,10 @@ export default {
           R.push([out[i][0] + dy * w2, out[i][1] - dx * w2]);
         }
         if (path.closed) {
-          push({ pts: L, closed: true, layer: ghostPen });
-          push({ pts: R, closed: true, layer: ghostPen });
+          push({ pts: L, closed: true, layer: ghostPen, __ghost: true });
+          push({ pts: R, closed: true, layer: ghostPen, __ghost: true });
         } else {
-          push({ pts: [...L, ...R.reverse()], closed: true, layer: ghostPen });
+          push({ pts: [...L, ...R.reverse()], closed: true, layer: ghostPen, __ghost: true });
         }
       }
     });

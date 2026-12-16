@@ -9,6 +9,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "diagB", label: "Measured B mm (0 off)", type: "slider", min: 0, max: 2000, step: 0.01, def: 0 },
+    { key: "diagA", label: "Measured A mm (0 off)", type: "slider", min: 0, max: 2000, step: 0.01, def: 0 },
+    { key: "number", label: "Number by frame", type: "check", def: false },
     { key: "size", label: "Square size mm", type: "slider", min: 20, max: 600, step: 1, def: 100 },
     { key: "anchor", label: "Position", type: "select", options: ["Centre", "Custom"], def: "Centre" },
     { key: "posX", label: "Left edge X mm", type: "slider", min: 0, max: 700, step: 1, def: 30, showIf: (p) => p.anchor === "Custom" },
@@ -47,6 +50,8 @@ export default {
   compute(ins, p, ctx) {
     const L = this && this._layout ? this._layout(p, ctx) : null;
     if (!L) return applyStyle({ paths: [] }, ins[0]);
+    const nominal = L.size*Math.SQRT2;
+    ctx.report?.("Diagonal " + nominal.toFixed(2) + " mm" + ["A","B"].map(key=>p["diag"+key]>0 ? " · Δ" + key + " " + (p["diag"+key]-nominal).toFixed(2) + " mm" : "").join(""));
     const { W, H, size, x0, y0, x1, y1, cs, fits } = L;
     const pen = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
     const mark = Math.max(0, Math.min(11, Math.round(Number(p.markPen) || 0)));
@@ -130,7 +135,7 @@ export default {
          marks. A calibration sheet that overhangs the paper by a label is a
          calibration sheet you cannot plot. */
       const want = Math.max(1.5, Number(p.textSize) || 4);
-      const str = size + " MM  " + passes + "X";
+      const str = size + " MM  " + passes + "X" + (p.number ? "  NO " + ((ctx.frameIdx || 0)+1) : "");
       const probe = fontStrokes(str, 10, 1).width || 1;
       const h = Math.min(want, 10 * size / probe);
       const below = (p.ruler ? Math.max(0, Number(p.tickLen) || 0) : 0) + (p.crosses ? cs / 2 : 0);

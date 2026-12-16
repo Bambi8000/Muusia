@@ -192,7 +192,7 @@ ok(def.params.filter((q) => typeof q.showIf === "function").every((q) => p0[q.ke
 ok(!vis(ps).includes("rows") && !vis(ps).includes("distance"), "showIf: chart-scale controls hidden for the art plate");
 ok(vis(ps).includes("target") && !vis(p0).includes("target"), "showIf: hidden-number field only on the art plate");
 ok(!vis(gs).includes("topLogmar"), "showIf: top logMAR hidden for the fixed Golovin-Sivtsev scale");
-ok(!vis({ ...p0, chart: "Landolt C — ISO/logMAR" }).includes("inkPitch"), "showIf: ink pitch hidden for Landolt (arc-drawn, not hatched)");
+ok(vis({ ...p0, chart: "Landolt C — ISO/logMAR" }).includes("inkPitch"), "showIf: ink pitch adjusts Landolt ring spacing");
 
 /* --- overlay --- */
 const g1 = def.overlay(p0, { W: 297, H: 210 }, undefined, {});

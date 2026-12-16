@@ -1,3 +1,4 @@
+import { clipPaths, lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, resample } from "../helpers.js";
 
 export default {
@@ -8,6 +9,7 @@ export default {
   ins: [Pin("paths", "Content"), Pin("paths", "Region (closed)")],
   outs: [Pin("paths")],
   params: [
+    { key: "rule", label: "Wired regions", type: "select", options: ["Union","Even-odd"], def:"Union", showIf:p => p.shape === "Wired region" },
     { key: "shape", label: "Shape", type: "select", options: ["Wired region", "Rectangle", "Circle", "Triangle"], def: "Wired region" },
     { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 105 },
     { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 148 },
@@ -59,7 +61,7 @@ export default {
       for (const pa of wired.paths) {
         if (pa.closed && pa.pts.length >= 3) polys.push(pa.pts);
       }
-      if (!polys.length) return src; /* nothing to contain: pass through */
+      if (!polys.length) { ctx?.report?.("No closed region. Passing through."); return src; } /* nothing to contain: pass through */
     } else if (p.shape === "Rectangle") {
       const a = (p.rot * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
       polys.push([[-p.rw / 2, -p.rh / 2], [p.rw / 2, -p.rh / 2], [p.rw / 2, p.rh / 2], [-p.rw / 2, p.rh / 2]]
@@ -102,15 +104,17 @@ export default {
       return Math.sqrt(bd);
     };
     const insideAny = (x, y) => {
+      let odd = false;
       for (const poly of polys) {
         let inn = false;
         for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
           const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
           if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inn = !inn;
         }
-        if (inn) return true;
+        if (inn && p.rule !== "Even-odd") return true;
+        if (inn) odd = !odd;
       }
-      return false;
+      return odd;
     };
     const g = p.gap;
     const inRegion = (x, y) => {
@@ -119,6 +123,18 @@ export default {
       if (g > 0) return inn || distToBoundary(x, y) <= g;   /* grow */
       return inn && distToBoundary(x, y) >= -g;             /* shrink */
     };
+    if (g && ctx?.guide) {
+      // Draw short normals at the sampled offset boundary, including holes.
+      const stride = Math.max(1, Math.ceil(segs.length/180));
+      for (let i=0; i<segs.length; i+=stride) {
+        const [x,y,X,Y] = segs[i], dx=X-x, dy=Y-y, d=Math.hypot(dx,dy);
+        if (!d) continue;
+        const mx=(x+X)/2, my=(y+Y)/2;
+        const offset = insideAny(mx-dy/d*.001,my+dx/d*.001) ? -g : g;
+        const a=mx-dy/d*offset, b=my+dx/d*offset;
+        ctx.guide([[a-dx/2,b-dy/2],[a+dx/2,b+dy/2]]);
+      }
+    }
     const wantInside = p.keep === "Inside";
     const want = ([x, y]) => inRegion(x, y) === wantInside;
 
@@ -126,13 +142,15 @@ export default {
     const cross = (a, b) => { /* a wanted, b not */
       let lo = a, hi = b;
       for (let i = 0; i < 10; i++) {
-        const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+        const mid = lerpPoint(lo, hi, .5);
         if (want(mid)) lo = mid; else hi = mid;
       }
-      return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+      return lerpPoint(lo, hi, .5);
     };
     const paths = [];
-    for (const path of src.paths) {
+    if (p.shape === "Rectangle" && !p.rot && !g) {
+      for (const pa of clipPaths(src, {x:p.cx-p.rw/2,y:p.cy-p.rh/2,w:p.rw,h:p.rh}, !wantInside).paths) paths.push(pa);
+    } else for (const path of src.paths) {
       const pts = resample(path.pts, path.closed, 0.8);
       const seq = path.closed && pts.length > 1 ? [...pts, pts[0]] : pts;
       let run = [];

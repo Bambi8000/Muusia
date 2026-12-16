@@ -182,7 +182,7 @@ export default {
       const n=this._artNumber, {sample,rgb}=this._artSampler(img,fit);
       const seed=Math.round(n(p.seed,139,-2147483648,2147483647));
       const rng=mulberry32(seed*5479+101);
-      const cell=n(p.cell,2.4,0.4,30), strength=n(p.strength,0.8,0.1,1);
+      const cell=n(p.cell,2.4,0.8,30), strength=n(p.strength,0.8,0.1,1);
       const gamma=n(p.gamma,1,0.3,3), cutoff=n(p.cutoff,0.06,0,0.98);
       const jitter=n(p.jitter,0.25,0,0.45), pitch=n(p.pitch,0.3,0.15,2);
       const colours=Math.round(n(p.colours,1,1,6));
@@ -300,13 +300,14 @@ export default {
         if(cost<=budget){chosen.push({index:m.index,paths});budget-=cost;}
         if(budget<2)break;
       }
+      if (chosen.length<marks.length) ctx.report?.(chosen.length+"/"+marks.length+" marks selected · "+(112000-budget)+"/112000 points");
       chosen.sort((a,b)=>a.index-b.index);
       return applyStyle({paths:chosen.flatMap(m=>m.paths)},ins[0]);
     },
     _ramsCompute(ins, p, ctx, img) {
       const fit=this._artFit(p,ctx,img); if(!fit)return EMPTY;
       const n=this._artNumber, {sample}=this._artSampler(img,fit);
-      const cell=n(p.cell,2.4,0.4,30), strength=n(p.strength,0.8,0,1);
+      const cell=n(p.cell,2.4,0.8,30), strength=n(p.strength,0.8,0,1);
       const gamma=n(p.gamma,1,0.3,3), cutoff=n(p.cutoff,0.06,0,0.98);
       const smoothing=n(p.ramsSmooth,1.2,0,12), angle=n(p.ramsAngle,0,-180,180)*Math.PI/180;
       const minLength=n(p.ramsMin,1,0,30), layer=Math.round(n(p.layer,0,0,11));
@@ -412,8 +413,10 @@ export default {
       return applyStyle({paths},ins[0]);
     },
     compute(ins, p, ctx, node) {
+      if (!(Number.isFinite(p.cell) && p.cell >= 0.8)) p = { ...p, cell: 0.8 };
       const img = this._usesDrawing(p,ins) ? this._drawingImage(p,ctx,ins?.[1]) : node?.data?.img;
       if (!img) return EMPTY;
+      ctx.report?.((this._usesDrawing(p,ins) ? "Drawing" : "Photo") + " · " + img.w + " × " + img.h + " px · " + p.mode);
       if (p.mode === "Rams contour") return this._ramsCompute(ins, p, ctx, img);
       if (["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode)) return this._artCompute(ins, p, ctx, img);
       if (p.mode === "Contours (trace)") {
@@ -434,7 +437,7 @@ export default {
                 s(iu, iv + 1) * (1 - fu) * fv + s(iu + 1, iv + 1) * fu * fv;
         return p.invert ? 1 - d : d;
       };
-      const cell = Math.max(0.5, p.cell);
+      const cell = Math.max(0.8, p.cell);
       const cols = Math.max(2, Math.round(iw / cell) + 1);
       const rows = Math.max(2, Math.round(ih / cell) + 1);
       const gx = (c) => ox + (c / (cols - 1)) * iw;
@@ -591,7 +594,8 @@ export default {
         const rng = mulberry32(p.seed * 5479 + 101);
         const attempts = Math.round((iw * ih) / (p.cell * p.cell) * 1.6);
         let budget = 60000;
-        for (let i = 0; i < attempts && budget > 0; i++) {
+        let i=0;
+        for (; i < attempts && budget > 0; i++) {
           const sx = x0 + rng() * iw, sy = y0 + rng() * ih;
           const d0 = darkAt(sx, sy);
           if (d0 < p.cutoff || rng() > d0) continue;
@@ -608,6 +612,7 @@ export default {
           budget -= pts.length;
           paths.push({ pts, closed: false, layer: L });
         }
+        if (i<attempts) ctx.report?.(i+"/"+attempts+" flow samples · 60,000 point limit");
       }
       return applyStyle({ paths }, ins[0]);
     },

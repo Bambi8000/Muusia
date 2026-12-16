@@ -23,7 +23,7 @@ export default {
   key: "sheets",
   name: "Sheets", cat: "duo",
   ins: (node) => Array.from(
-    { length: (node && node.params && Math.round(node.params.count)) || 4 },
+    { length: Math.max(2, Math.min(12, Math.round(node?.params?.count ?? 4) || 2)) },
     (_, i) => Pin("paths", "sheet " + (i + 1))
   ),
   outs: [Pin("paths")],

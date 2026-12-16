@@ -4,15 +4,18 @@ export default {
   key: "ripple",
   name: "Ripple",
   cat: "mod",
-  group: "distort",
+  group: "deform",
   desc: "Water reflection with surface disturbance. Everything above the Waterline is mirrored below it, and the reflection is disturbed by horizontal ripple bands whose displacement grows with depth — reed stalks wiggle, a boulder's underside gets the jagged zigzag rim, exactly like a calm-evening lake. Breakup fragments the reflection into dashes the deeper it goes, Stretch lengthens or shortens it, Band scale sets the ripple frequency, and Pen shift moves reflections onto another pen (originals keep theirs and pass through untouched). Ripple originals too also disturbs any input already below the line, for content meant to sit in the water. Area confines the whole effect to an adjustable region under the waterline — Pool is a half-ellipse pond with a wobbly rim, Box a crisp rectangle (both use offset, width, depth; Draw pool edge plots the rim on the Pen shift pen). The region and waterline show as dashed guides when the node is selected. Pairs with Water for the surface itself and Sunset skies above.",
   ins: [Pin("paths", "Paths")],
   outs: [Pin("paths")],
   overlay(p, ctx) {
     const { W, H } = ctx;
     const seed = Math.round(p.seed) || 1;
-    const yw = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const phase = (p.phase || 0)*Math.PI*2;
+    const baseY = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const yw = baseY + (p.tide || 0)*Math.sin(phase);
     const g = [{ kind: "poly", pts: [[0, yw], [W, yw]] }];
+    if (p.tide) g.push({kind:"poly", pts:[[0,baseY],[W,baseY]]});
     if (p.area === "Box") {
       const pcx = W / 2 + p.poolx, prx = Math.max(5, p.poolw) / 2, pry = Math.max(5, p.poold);
       g.push({ kind: "rect", x: pcx - prx, y: yw, w: 2 * prx, h: pry });
@@ -31,6 +34,8 @@ export default {
     return g;
   },
   params: [
+    { key: "tide", label: "Tide mm", type: "slider", min: -50, max: 50, step: 0.5, def: 0 },
+    { key: "phase", label: "Wave phase", type: "slider", min: 0, max: 1, step: 0.01, def: 0 },
     { key: "area", label: "Area", type: "select", options: ["Full", "Pool", "Box"], def: "Full" },
     { key: "waterline", label: "Waterline", type: "slider", min: 0.1, max: 0.95, step: 0.01, def: 0.55 },
     { key: "poolx", label: "Pool offset X mm", type: "slider", min: -120, max: 120, step: 1, def: 0 },
@@ -50,7 +55,9 @@ export default {
     const src = ins[0] || EMPTY;
     const { W, H } = ctx;
     const seed = Math.round(p.seed) || 1;
-    const yw = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const phase = (p.phase || 0)*Math.PI*2;
+    const baseY = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const yw = baseY + (p.tide || 0)*Math.sin(phase);
     const amp = Math.max(0, p.amp);
     const sc = Math.max(0.02, p.scale);
     const brk = Math.max(0, Math.min(1, p.breakup));
@@ -83,7 +90,7 @@ export default {
       const d = Math.max(0, y - yw);
       const A = amp * (0.15 + 0.85 * Math.min(1, d / 35));
       return [
-        x + A * band(x, y),
+        x + A * band(x + 25*Math.sin(phase), y + 10*(Math.cos(phase)-1)),
         y + A * 0.25 * (noise2(x * 0.03 + 51, y * sc * 1.7 + 23, seed * 5 + 2) - 0.5) * 2,
       ];
     };

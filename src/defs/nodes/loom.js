@@ -1,3 +1,4 @@
+import { clipPaths } from "../../preview-crop.js";
 import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -9,6 +10,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "weftShift", label: "Weft drift mm", type: "slider", min: -100, max: 100, step: 0.5, def: 0 },
+    { key: "warpShift", label: "Warp drift mm", type: "slider", min: -100, max: 100, step: 0.5, def: 0 },
+    { key: "clip", label: "Clip threads to paper", type: "check", def: false },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "density", label: "Density (mm)", type: "slider", min: 1, max: 8, step: 0.1, def: 2.2 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
@@ -92,6 +96,7 @@ export default {
       for (let j = 0; j < ny; j++) {
         const pts = new Array(nx);
         for (let i = 0; i < nx; i++) pts[i] = P[j * nx + i].slice();
+        for (const pt of pts) pt[0] += (p.warpShift || 0)*j/(ny-1);
         paths.push({ pts, closed: false, layer });
       }
     }
@@ -99,9 +104,16 @@ export default {
       for (let i = 0; i < nx; i++) {
         const pts = new Array(ny);
         for (let j = 0; j < ny; j++) pts[j] = P[j * nx + i].slice();
+        for (const pt of pts) pt[1] += (p.weftShift || 0)*i/(nx-1);
         paths.push({ pts, closed: false, layer });
       }
     }
-    return applyStyle({ paths }, ins[0]);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for (const pa of paths) for (const [x,y] of pa.pts) {
+      x0=Math.min(x,x0); x1=Math.max(x,x1); y0=Math.min(y,y0); y1=Math.max(y,y1);
+    }
+    if (paths.length) ctx.report?.("Before clipping · " + (x1-x0).toFixed(1) + " × " + (y1-y0).toFixed(1) + " mm · " + nx + " × " + ny + " lattice");
+    const styled = applyStyle({ paths }, ins[0]);
+    return p.clip ? clipPaths(styled,{x:0,y:0,w:W,h:H}) : styled;
   },
 };

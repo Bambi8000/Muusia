@@ -9,13 +9,14 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    {key:"sample", label:"Pitch test pair", type:"check", def:false, showIf:p=>p.chart.startsWith("Landolt")},
     { key: "chart", label: "Chart", type: "select", options: ["Landolt C — ISO/logMAR", "Tumbling E — logMAR", "China GB/T E — 5-mark", "Golovin–Sivtsev", "Pseudoisochromatic art"], def: "Landolt C — ISO/logMAR" },
     { key: "rows", label: "Rows", type: "slider", min: 2, max: 14, step: 1, def: 11, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "distance", label: "Distance m", type: "slider", min: 0.3, max: 8, step: 0.1, def: 2.5, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "topLogmar", label: "Top logMAR", type: "slider", min: 0, max: 1.5, step: 0.1, def: 0.7, showIf: (p) => p.chart === "Landolt C — ISO/logMAR" || p.chart === "Tumbling E — logMAR" },
     { key: "scale", label: "Scale %", type: "slider", min: 10, max: 200, step: 1, def: 100 },
     { key: "spacing", label: "Spacing × size", type: "slider", min: 0.2, max: 2, step: 0.05, def: 1, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
-    { key: "inkPitch", label: "Ink pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.45, showIf: (p) => ["Tumbling E — logMAR","China GB/T E — 5-mark","Golovin–Sivtsev"].includes(p.chart) },
+    { key: "inkPitch", label: "Ink pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.45, showIf: (p) => ["Landolt C — ISO/logMAR","Tumbling E — logMAR","China GB/T E — 5-mark","Golovin–Sivtsev"].includes(p.chart) },
     { key: "labels", label: "Scale labels", type: "check", def: true, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "size", label: "Figure size mm", type: "slider", min: 30, max: 260, step: 1, def: 140, showIf: (p) => p.chart === "Pseudoisochromatic art" },
     { key: "target", label: "Hidden number", type: "text", def: "26", showIf: (p) => p.chart === "Pseudoisochromatic art" },
@@ -38,7 +39,14 @@ export default {
     const arc=(cx,cy,r,a0,a1,layer)=>{const N=Math.max(8,Math.min(160,Math.ceil(r*Math.abs(a1-a0)/.8))),pts=[];for(let i=0;i<=N;i++){const a=a0+(a1-a0)*i/N;pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}push(pts,false,layer);};
     const FONT={"0":"111101101101111","1":"010110010010111","2":"111001111100111","3":"111001111001111","4":"101101111001001","5":"111100111001111","6":"111100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001111","-":"000000111000000",".":"000000000000010"};
     const text=(str,x,y,h,layer)=>{const fs=fontStrokes(String(str),Math.max(1.8,h),1);for(const st of fs.strokes){if(st.length<2)continue;push(st.map(([sx,sy])=>[x+sx,y+sy]),false,layer);}};
-    const drawLandolt=(cx,cy,d,dir,layer)=>{const outer=d/2,inner=outer*.6,mid=dir*Math.PI/4,pitch=Math.max(.18,Math.min(d/10,Number(p.inkPitch)||.45));const steps=Math.max(1,Math.round((outer-inner)/pitch));for(let i=0;i<=steps;i++){const r=inner+(outer-inner)*i/steps,hg=Math.asin(Math.min(.99,(d/10)/Math.max(r,d/10)));arc(cx,cy,r,mid+hg,mid+Math.PI*2-hg,layer);}};
+    const drawLandolt=(cx,cy,d,dir,layer,spacing=p.inkPitch)=>{const outer=d/2,inner=outer*.6,mid=dir*Math.PI/4,pitch=Math.max(.18,Math.min(d/10,Number(spacing)||.45));const steps=Math.max(1,Math.round((outer-inner)/pitch));for(let i=0;i<=steps;i++){const r=inner+(outer-inner)*i/steps,hg=Math.asin(Math.min(.99,(d/10)/Math.max(r,d/10)));arc(cx,cy,r,mid+hg,mid+Math.PI*2-hg,layer);}};
+    if (p.sample && p.chart.startsWith("Landolt")) {
+      const d=Math.min(50,W*.36,H*.8);
+      drawLandolt(W*.26,H/2,d,0,main,p.inkPitch);
+      drawLandolt(W*.74,H/2,d,0,main,p.inkPitch*2);
+      ctx.report?.("Same diameter · target pitch " + p.inkPitch + " / " + p.inkPitch*2 + " mm");
+      return applyStyle({paths},ins[0]);
+    }
     const drawE=(cx,cy,d,turns,layer)=>{
       /* Viisi täsmällistä moduuliriviä: 0/2/4 ovat koko leveät sakarat,
          1/3 pelkkä varsi. Jokainen moduuli saa aina vähintään yhden vedon,

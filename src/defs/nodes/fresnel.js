@@ -4,6 +4,7 @@ export default {
   key: "fresnel",
     name: "Fresnel Lens", cat: "mod", group: "fillstyle", ins: [Pin("paths")], outs: [Pin("paths")],
     params: [
+    { key: "profile", label: "Show refraction profile", type: "check", def: false },
       { key: "mode", label: "Lens", type: "select", options: ["Circular", "Linear"], def: "Circular" },
       { key: "cx", label: "Center X mm", type: "slider", min: -100, max: 500, step: 1, def: 150 },
       { key: "cy", label: "Center Y mm", type: "slider", min: -100, max: 500, step: 1, def: 100 },
@@ -15,6 +16,7 @@ export default {
       { key: "edge", label: "Edge falloff", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
     ],
     overlay(p) {
+      if (!(Number.isFinite(p.zoneW) && p.zoneW >= 2)) p = { ...p, zoneW: 2 };
       const g = [{ kind: "point", x: p.cx, y: p.cy }];
       if (p.mode === "Circular") {
         g.push({ kind: "circle", cx: p.cx, cy: p.cy, r: p.radius / 2 });
@@ -40,6 +42,7 @@ export default {
       return g;
     },
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.zoneW) && p.zoneW >= 2)) p = { ...p, zoneW: 2 };
       const src = ins[0] || EMPTY;
       /* fresnel: linssin taittuma vyohykkeittain — siirtyma nollautuu joka uran
          reunalla -> samankeskiset leikkaus-epajatkuvuudet kuten oikeassa linssissa.
@@ -52,12 +55,16 @@ export default {
         if (p.curve === "Prism (linear)") {
           /* lineaarinen puristus vyohykkeen alkuun/loppuun */
           const k = 1 + s * 1.6;
-          const v = Math.pow(u, k);
+          const v = Math.pow(u, Math.max(.05,k));
           return v;
         }
         /* sileä linssikayra: eksponenttikartoitus (monotoninen) */
-        return Math.pow(u, 1 + s * 2.2);
+        return Math.pow(u, Math.max(.05,1 + s * 2.2));
       };
+      if (p.profile) ctx?.guide?.(Array.from({length:301}, (_,i) => {
+        const x=i*R/300, u=x/p.zoneW%1;
+        return [p.cx+x,p.cy-12*(remapU(u,1)-u)];
+      }));
       const paths = src.paths.map((path) => ({
         ...path,
         pts: resample(path.pts, path.closed, 0.7).map(([x, y]) => {

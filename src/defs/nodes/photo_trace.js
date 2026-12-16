@@ -20,6 +20,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "corners", label:"Lock TL TR BR BL (x,y px)", type:"text", def:"" },
     { key: "file", label: "Photo (PNG/JPG)", type: "file", def: "" },
     { key: "sheet", label: "Marker sheet", type: "select", options: ["A4", "A3"], def: "A4" },
     { key: "rot", label: "Rotate", type: "select", options: ["0\u00b0", "90\u00b0 CW", "180\u00b0", "90\u00b0 CCW"], def: "0\u00b0" },
@@ -92,7 +93,16 @@ export default {
       }
       blobs.push(b);
     }
-    if (blobs.length < 5) return applyStyle({ paths: [] }, st);
+    const missing = reason => { ctx.report?.(reason); return applyStyle({ paths: [] }, st); };
+    const manual = (p.corners || "").trim();
+    const used = new Set();
+    let cyc;
+    if (manual) {
+      const coords = manual.split(/[, ]+/).map(Number);
+      if (coords.length !== 8 || coords.some((v,i)=>!Number.isFinite(v) || v<0 || v>=(i%2?h:w)))
+        throw new Error("Enter four x,y pairs in raster pixels, starting at the holed marker.");
+      cyc = [0,2,4,6].map(i=>({cx:coords[i],cy:coords[i+1]}));
+    } else {
 
     /* ---- 3. marker pick: per image corner the nearest compact non-border blob ---- */
     const cand = [];
@@ -106,10 +116,12 @@ export default {
       if (b.area / (bw * bh) < 0.3) continue;
       cand.push({ bi, cx: b.sx / b.area, cy: b.sy / b.area });
     }
-    if (cand.length < 4) return applyStyle({ paths: [] }, st);
+    if (cand.length < 4) {
+      const absent = ["TL","TR","BR","BL"].filter((_,i)=>!cand.some(q=>(q.cx<w/2)===(i===0||i===3) && (q.cy<h/2)===(i<2)));
+      return missing("Check marker quadrants " + absent.join(", ") + " · " + cand.length + "/4 candidates");
+    }
     const imgCorners = [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]];
     const mk = [];
-    const used = new Set();
     for (const c of imgCorners) {
       let best = null, bd = Infinity;
       for (const q of cand) {
@@ -136,7 +148,7 @@ export default {
       const f = n > 0 ? light / n : 0;
       if (f > bestHole) { bestHole = f; anchor = k; }
     }
-    if (bestHole < 0.15) return applyStyle({ paths: [] }, st);
+    if (bestHole < 0.15) return missing("TL marker hole missing");
 
     /* ---- 5. cyclic order (clockwise on screen = ascending atan2 in y-down coords),
             rotated so anchor first; corresponds to sheet TL,TR,BR,BL ---- */
@@ -145,7 +157,9 @@ export default {
     const order = [0, 1, 2, 3].sort((a, b2) =>
       Math.atan2(mk[a].cy - gy, mk[a].cx - gx) - Math.atan2(mk[b2].cy - gy, mk[b2].cx - gx));
     const ai = order.indexOf(anchor);
-    const cyc = [0, 1, 2, 3].map((k) => mk[order[(ai + k) % 4]]);
+    cyc = [0, 1, 2, 3].map((k) => mk[order[(ai + k) % 4]]);
+    }
+    ctx.report?.((manual ? "Locked" : "Auto") + " · TL TR BR BL px · " + cyc.map(q => q.cx.toFixed(2)+","+q.cy.toFixed(2)).join(" "));
     const sheetPts = [[M, M], [S[0] - M, M], [S[0] - M, S[1] - M], [M, S[1] - M]];
 
     /* ---- 6. homography px -> mm (4-point DLT, h33 = 1, Gaussian elimination) ---- */
@@ -159,7 +173,7 @@ export default {
     for (let col = 0; col < 8; col++) {
       let piv = col;
       for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
-      if (Math.abs(A[piv][col]) < 1e-12) return applyStyle({ paths: [] }, st);
+      if (Math.abs(A[piv][col]) < 1e-12) return missing("Degenerate marker positions");
       const t = A[piv]; A[piv] = A[col]; A[col] = t;
       for (let r = 0; r < 8; r++) {
         if (r === col) continue;
@@ -197,7 +211,7 @@ export default {
       if (areaMm < p.minarea) continue;
       if (areaMm > objArea) { objArea = areaMm; obj = bi; }
     }
-    if (obj < 0) return applyStyle({ paths: [] }, st);
+    if (obj < 0) return missing("No object inside marker rectangle");
     const objId = obj + 1;
 
     /* ---- 8. Moore-neighbour boundary trace of the object blob ---- */

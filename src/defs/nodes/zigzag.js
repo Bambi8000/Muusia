@@ -9,10 +9,11 @@ export default {
   ins: [Pin("paths", "Spine (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fit", label: "Fit wave to paper", type: "check", def: false },
     { key: "wave", label: "Wave", type: "select", options: ["Zigzag", "Sine", "Square"], def: "Zigzag" },
     { key: "rows", label: "Rows", type: "slider", min: 1, max: 40, step: 1, def: 8 },
     { key: "amp", label: "Amplitude mm", type: "slider", min: 0.5, max: 40, step: 0.5, def: 6 },
-    { key: "period", label: "Period mm", type: "slider", min: 2, max: 60, step: 0.5, def: 12 },
+    { key: "period", label: "Period mm", type: "slider", min: 2, max: 80, step: 0.5, def: 12 },
     { key: "skew", label: "Skew (zigzag/square)", type: "slider", min: 0.05, max: 0.95, step: 0.05, def: 0.5 },
     { key: "phase", label: "Row phase", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
     { key: "envelope", label: "Envelope", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
@@ -25,7 +26,8 @@ export default {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
     const L = Math.round(p.layer);
-    const amp = Math.max(0.1, p.amp);
+    const requested = Math.max(0.1, p.amp);
+    const amp = p.fit && !ins[0]?.paths?.length ? Math.min(requested, Math.max(0,(H-2*m-2)/2)) : requested;
     const T = Math.max(1, p.period);
     const rows = Math.max(1, Math.round(p.rows));
     const sk = Math.min(0.95, Math.max(0.05, p.skew));
@@ -65,6 +67,15 @@ export default {
       return marks.map((d) => [d, wave(uAt(d))]);
     };
 
+    let excess = 0;
+    const result = () => {
+      for (const pa of paths) for (const pt of pa.pts) {
+        excess = Math.max(excess,-pt[0],pt[0]-W,-pt[1],pt[1]-H);
+
+      }
+      ctx.report?.("Envelope overflow " + excess.toFixed(2) + " mm · amplitude " + amp.toFixed(2) + " mm");
+      return applyStyle({ paths }, ins[1]);
+    };
     const spine = ins[0];
     if (spine && spine.paths && spine.paths.length) {
       for (const pa of spine.paths) {
@@ -86,18 +97,25 @@ export default {
           const pts = base.map((pt, i) => {
             const u0 = dArr[i] / T + ph;
             const w = wave(u0 - Math.floor(u0));
-            const off = off0 + w * amp * envAt(dArr[i], r);
+            let amplitude=amp*envAt(dArr[i],r);
+            for (let axis=0;axis<2;axis++) {
+              const n=normals[i][axis], c=pt[axis]+n*off0, extent=axis===0?W:H;
+              const room=Math.min(c,extent-c);
+              excess=Math.max(excess,Math.abs(n)*amplitude-room);
+              if (p.fit && Math.abs(n)>1e-10) amplitude=Math.min(amplitude, Math.max(0,room)/Math.abs(n));
+            }
+            const off = off0 + w * amplitude;
             return [pt[0] + normals[i][0] * off, pt[1] + normals[i][1] * off];
           });
           paths.push({ pts, closed: pa.closed, layer: L });
         }
       }
-      return applyStyle({ paths }, ins[1]);
+      return result();
     }
     /* straight rows across the margin box */
     const x0 = m, x1 = W - m;
     const len = x1 - x0;
-    if (len < 4 || H - 2 * m < 2 * amp + 2) return applyStyle({ paths }, ins[1]);
+    if (len < 4 || H - 2 * m < 2 * amp + 2) return result();
     const yLo = m + amp, yHi = H - m - amp;
     for (let r = 0; r < rows; r++) {
       const y = rows === 1 ? (yLo + yHi) / 2 : yLo + ((yHi - yLo) * r) / (rows - 1);
@@ -105,6 +123,6 @@ export default {
       const pts = s.map(([d, w]) => [x0 + d, y + w * amp * envAt(d, r)]);
       paths.push({ pts, closed: false, layer: L });
     }
-    return applyStyle({ paths }, ins[1]);
+    return result();
   },
 };

@@ -1,3 +1,4 @@
+import { NEEDLE_MAX_DEPTH } from "../../machine.js";
 import { Pin, EMPTY, mulberry32, noise2 } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Needle Punch",
   cat: "mod",
   group: "penout",
-  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: any modifier after it strips the z component.",
+  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Use the Needle Z machine profile for a maximum 2 mm plunge and a full lift between punches. Start with Depth 0.5 mm. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: the node outputs a physical sequence with a fixed order.",
   ins: [Pin("paths", "Lines")],
   outs: [Pin("paths")],
   params: [
@@ -17,7 +18,7 @@ export default {
     { key: "modAmt", label: "Mod amount", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
     { key: "modLen", label: "Mod length (mm)", type: "slider", min: 2, max: 100, step: 1, def: 25 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
-    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: 6, step: 0.1, def: 2 },
+    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: NEEDLE_MAX_DEPTH, step: 0.1, def: 0.5 },
     { key: "gap", label: "Min gap (mm)", type: "slider", min: 0, max: 5, step: 0.1, def: 0.5 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
@@ -25,7 +26,9 @@ export default {
     const src = ins[0] || EMPTY;
     if (!src.paths || !src.paths.length) return EMPTY;
     const mode = p.mode || "Interval";
-    const depth = Math.max(0.05, Math.min(6, +p.depth || 0));
+    const depth = p.depth;
+    if (!Number.isFinite(depth) || depth <= 0 || depth > NEEDLE_MAX_DEPTH)
+      throw new Error("Needle depth must be positive and at most " + NEEDLE_MAX_DEPTH + " mm.");
     const interval = Math.max(0.1, +p.interval || 0.1);
     const offset = Math.max(0, +p.offset || 0);
     const layer = Math.round(+p.layer) || 0;
@@ -89,6 +92,7 @@ export default {
           punches.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
           s += Math.max(0.1, interval * (1 + amt * f(s)));
         }
+        if (s<=L+EPS) throw new Error("Needle Punch exceeds 200,000 punches on path "+(pi+1)+". Increase interval.");
         if (p.ends && !path.closed) {
           const e = pts[pts.length - 1];
           punches.push([e[0], e[1]]);
@@ -114,9 +118,13 @@ export default {
          and insertion is deterministic, so punch order is deterministic too */
       const CELL = 8;
       const grid = new Map();
+      let cells=0;
       segs.forEach((s, idx) => {
         const ax = Math.floor(Math.min(s.x0, s.x1) / CELL), bx = Math.floor(Math.max(s.x0, s.x1) / CELL);
         const ay = Math.floor(Math.min(s.y0, s.y1) / CELL), by = Math.floor(Math.max(s.y0, s.y1) / CELL);
+        cells += (bx-ax+1)*(by-ay+1);
+        if (cells>2000000 || ![ax,ay,bx,by].every(Number.isSafeInteger))
+          throw new Error("Needle intersection grid exceeds two million cells. Split the drawing.");
         for (let cx = ax; cx <= bx; cx++) for (let cy = ay; cy <= by; cy++) {
           const k = cx + ":" + cy;
           let arr = grid.get(k);
@@ -177,6 +185,7 @@ export default {
 
     /* degenerate 2-pt paths: pts.length >= 2 survives every export/preview
        filter, and the round linecap renders each as a visible dot */
+    ctx?.report?.(`Punches: ${kept.length} · merged: ${punches.length - kept.length}`);
     return {
       paths: kept.map(([x, y]) => ({
         pts: [[x, y, depth], [x, y, depth]],

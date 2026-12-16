@@ -4,6 +4,7 @@ export default {
   key: "svgimport",
     name: "Import SVG", cat: "gen", group: "textimg", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+    { key: "progress", label: "Groups %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
       { key: "filename", label: "SVG file", type: "file", def: "" },
       { key: "fit", label: "Fit", type: "select", options: ["Fit to canvas", "Scale %"], def: "Fit to canvas" },
       { key: "scale", label: "Scale %", type: "slider", min: 1, max: 400, step: 1, def: 100 },
@@ -29,7 +30,12 @@ export default {
         ox = p.margin - svg.bbox.x * s;
         oy = p.margin - svg.bbox.y * s;
       }
-      const paths = svg.paths.map((sp) => {
+      const groups = [...new Set(svg.paths.map(sp => sp.group || "root"))];
+      const shown = new Set(groups.slice(0,Math.ceil(groups.length*(p.progress ?? 100)/100)));
+      ctx.report?.((svg.width || svg.bbox.w) + " × " + (svg.height || svg.bbox.h) + " · " + shown.size + "/" + groups.length + " groups · " + ([...shown].at(-1) || "—"));
+      if (svg.ignored?.length) ctx.report?.("Ignored " + svg.ignored.map(([tag,n])=>tag+" × "+n).join(", "));
+      ctx.report?.((svg.colors || []).slice(0,32).map((c,i)=> c + " → " + (1+(p.colmode === "Single pen" ? Math.round(p.layer) : i%PENS.length))).join(" · "));
+      const paths = svg.paths.filter(sp=>shown.has(sp.group || "root")).map((sp) => {
         let pts = sp.pts.map(([x, y]) => [x * s + ox + p.offx, y * s + oy + p.offy]);
         if (sp.closed && p.dirs !== "Original") {
           const cw = signedArea(pts) > 0; // y-alas -koordinaatistossa

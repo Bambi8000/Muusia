@@ -83,10 +83,18 @@
   },
   "paths": 14,
   "points": 4055,
-  "sources": {
+  "sourcesAtCapture": {
     "src/defs/nodes/type_studio.js": "cfdddcaa73d82ff9684cb099da89c4ed6dedcfc5f8f37a1ab83f4bf6c418d78b",
     "src/defs/type-studio.js": "339e5822cb1479d30b950e3f85858969a69ff1d8ab764bdb6551ec4e1ed50466",
     "src/defs/helpers.js": "145a35cb3c7e6af3ed72a99785231d29c2a99ee79dbbaefba9d2af33429b07c0",
+    "src/defs/nodes/hersheytext.js": "e2b669fb4405df3d56ee866c94f6c6fe35ceca2748f16f3f0a1302b94b62ec61",
+    "src/defs/nodes/sdfcontours.js": "5ceff5594207ac736aa7dd1f50d679d27f96b8b3363bbdbdebb9528ff0345e43"
+  },
+  "revalidation": "2026-12-16 · Existing browser SVG and G-code compared against P1 geometry. Original capture and source hashes retained.",
+  "sources": {
+    "src/defs/nodes/type_studio.js": "cfdddcaa73d82ff9684cb099da89c4ed6dedcfc5f8f37a1ab83f4bf6c418d78b",
+    "src/defs/type-studio.js": "a979addb8d5fd4cf3bab9e543d870d719f05599d2cb893c7f5d0145638d02a7a",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/nodes/hersheytext.js": "e2b669fb4405df3d56ee866c94f6c6fe35ceca2748f16f3f0a1302b94b62ec61",
     "src/defs/nodes/sdfcontours.js": "5ceff5594207ac736aa7dd1f50d679d27f96b8b3363bbdbdebb9528ff0345e43"
   },

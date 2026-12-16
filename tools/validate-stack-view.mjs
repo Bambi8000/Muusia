@@ -111,7 +111,7 @@ if (drillMarks) {
 ok(src.includes("export default function StackView"), "default export StackView");
 ok(src.includes("DRAW_BUDGET"), "point budget constant present");
 ok(/budget\s*<=\s*0/.test(src), "budget guard breaks the draw loop");
-ok(src.includes("MAX_SHEETS = 12"), "sheet cap is 12");
+ok(src.includes("MAX_SHEETS = 48"), "sheet cap is 48");
 ok(src.includes("preserve-3d") || src.includes("preserve3d") || src.includes('transformStyle: "preserve-3d"'), "CSS 3D stack (preserve-3d)");
 ok(src.includes("translateZ("), "per-sheet translateZ");
 ok(!src.includes("Math.random("), "no Math.random anywhere");

@@ -1,13 +1,14 @@
-import { Pin, EMPTY, resample } from "../helpers.js";
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "occlude",
     name: "Occlude",
     cat: "mod",
-    group: "occlusion",
+    group: "cutsplit",
     ins: [Pin("paths", "Lines"), Pin("paths", "Occluders (closed)")],
     outs: [Pin("paths")],
     params: [
+    { key: "byPen", label: "Higher pens in front", type: "check", def: false },
       { key: "gap", label: "Gap mm (+grow / -shrink)", type: "slider", min: -5, max: 8, step: 0.25, def: 0.8 },
       { key: "res", label: "Sample step mm", type: "slider", min: 0.3, max: 4, step: 0.1, def: 0.8 },
       { key: "drawOcc", label: "Draw occluders", type: "check", def: true }
@@ -73,6 +74,7 @@ export default {
         const runs = [];
         let run = [];
         for (let i = 0; i < pts.length; i++) {
+          if (i && vis[i] !== vis[i-1]) ctx?.guide?.([[pts[i][0]-1,pts[i][1]-1],[pts[i][0]+1,pts[i][1]+1]]);
           if (vis[i]) run.push(pts[i]);
           else { if (run.length > 1) runs.push(run); run = []; }
         }
@@ -97,11 +99,15 @@ export default {
         }
       } else {
         /* painter mode: within the set, LATER closed shapes occlude EARLIER paths */
-        const all = src.paths;
-        const occAfter = all.map((pa, i) =>
-          all.slice(i + 1).filter((o) => o.closed && o.pts.length >= 3).map(prepOcc));
-        all.forEach((path, i) => emitVisible(path, occAfter[i]));
+        const all = p.byPen ? src.paths.slice().sort((a,b)=>a.layer-b.layer) : src.paths;
+        const occs = all.map(pa => pa.closed && pa.pts.length >= 3 ? prepOcc(pa) : null).filter(Boolean);
+        for (const path of all) {
+          if (path.closed && path.pts.length >= 3) occs.shift();
+          emitVisible(path, occs);
+        }
       }
+      const length = list => list.reduce((sum,pa)=>sum+pathLength(pa.pts,pa.closed),0);
+      ctx?.report?.("Hidden ≈ " + Math.max(0,length(src.paths)-length(paths)+(twoInput && p.drawOcc ? length(ins[1].paths) : 0)).toFixed(1) + " mm");
       return { paths };
     }
   

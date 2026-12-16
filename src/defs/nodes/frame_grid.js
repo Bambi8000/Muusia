@@ -48,14 +48,14 @@ export default {
   key: "frame_grid",
   name: "Frame Grid",
   cat: "duo",
-  desc: "Animation frame imposition: lays frames into a grid with camera fiducial markers. Hatched squares keep photo_trace compatibility. Light outlines use only six pen strokes: four squares, with an X in the top-left one. Choose the matching Light outlines style in Liike Whole sheets mode; keep all four squares clear of artwork. Animate mode takes the whole animation through ONE input via the frameFan engine seam and pages overflow frames onto further sheets (outer frameIdx = sheet, P n/N tag, global numbering; evaluation cost multiplies by Total frames). Inputs mode gives one pin per cell; Clock mode places a single input into cell frameIdx for per-frame export merging. Canvas maps into every cell with one shared scale so frames stay registered. For per-frame close-up capture, Clearance mm keeps an ink-free band between the drawing and the cell frame line (the shared scale shrinks, registration holds) and Corner dots plots a 3 mm orientation circle outside each cell's top-left corner - the cell frame rectangle becomes the registration quad, the dot the rotation anchor.",
+  desc: "Animation frame imposition: lays frames into a grid with camera fiducial markers. Hatched squares keep photo_trace compatibility. Light outlines use only six pen strokes: four squares, with an X in the top-left one. Choose the matching Light outlines style in Liike Whole sheets mode; keep all four squares clear of artwork. Animate mode takes the whole animation through ONE input via the frameFan engine seam and pages overflow frames onto further sheets (outer frameIdx = sheet, P n/N tag, global numbering; only the current sheet is evaluated). Inputs mode gives one pin per cell; Clock mode places a single input into cell frameIdx for per-frame export merging. Canvas maps into every cell with one shared scale so frames stay registered. For per-frame close-up capture, Clearance mm keeps an ink-free band between the drawing and the cell frame line (the shared scale shrinks, registration holds) and Corner dots plots a 3 mm orientation circle outside each cell's top-left corner - the cell frame rectangle becomes the registration quad, the dot the rotation anchor.",
 
   ins: (node) => {
     const p = node && node.params;
     const fill = (p && p.fill) || "Animate";
     if (fill === "Animate") return [Pin("paths", "animation")];
     if (fill === "Clock") return [Pin("paths", "frames")];
-    const n = Math.max(2, Math.min(16, Math.round((p && p.count) || 6)));
+    const n = Math.max(2, Math.min(16, Math.round(p?.count ?? 6) || 2));
     return Array.from({ length: n }, (_, i) => Pin("paths", "frame " + (i + 1)));
   },
 
@@ -171,12 +171,13 @@ export default {
     const pages = anim && cellsN ? Math.max(1, Math.ceil(total / cellsN)) : 1;
     const page = anim ? Math.min(pages - 1, Math.max(0, fIdx)) : 0;
     const BUDGET = 110000;
-    let used = 0;
+    let used = 0, requested = 0;
     const paths = [];
-    const push = (pts, closed, layer) => {
-      if (used + pts.length > BUDGET) return false;
+    const push = (pts, closed, layer, source) => {
+      requested += pts.length;
+      if (used + pts.length > BUDGET) return;
       used += pts.length;
-      paths.push({ pts, closed, layer });
+      paths.push({ ...source, pts, closed, layer });
       return true;
     };
 
@@ -305,9 +306,10 @@ export default {
         oy = q.y + (q.h - L.H * s) / 2;
       }
       for (const pa of src.paths) {
+        if (used+pa.pts.length>BUDGET) { requested+=pa.pts.length; continue; }
         const pts = pa.pts.map((pt) =>
           pt.length > 2 ? [ox + pt[0] * s, oy + pt[1] * s, pt[2]] : [ox + pt[0] * s, oy + pt[1] * s]);
-        if (!push(pts, !!pa.closed, pa.layer)) return;
+        push(pts, !!pa.closed, pa.layer, pa);
       }
     };
 
@@ -326,7 +328,7 @@ export default {
       for (let i = 0; i < n && i < L.cells.length; i++) place(ins[i], L.cells[i]);
     }
 
-    return { paths };
+    return requested > used ? { paths, limitError: "Frame Grid · " + used + "/" + requested + " points fit. Reduce cells or simplify first." } : { paths };
   },
 
   overlay(p, ctx) {

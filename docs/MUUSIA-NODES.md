@@ -1,6 +1,6 @@
 # MUUSIA — Node Reference
 
-All 318 built-in nodes in the current Muusia source. Conventions used below:
+All 321 built-in nodes in the current Muusia source. Conventions used below:
 most generators accept a **Style** input (wire a Stroke node to get dashes etc.)
 and have **Margin**, **Seed** and
 **Pen** parameters; those are not repeated in every entry. All numeric parameters
@@ -21,7 +21,39 @@ live wired values as well as stored settings, including in Muusia Guide.
 
 ---
 
-## Generators (201)
+## Generators (204)
+
+**Stamp / Ink Decay** — physical single-colour stamping from image darkness or
+wired points. Stamp diameter stays constant while Tone Steps selects tones from
+an explicitly simulated or manually measured ink-decay LUT. Toolpath offers
+Sequential, Distance Priority, Ink Priority and Balanced; the latter weights XY
+travel time, ink loading and purge cycles. Optimization reorders operations,
+keeping each artwork position and tone fixed and preserving the original order
+of overlapping stamps. Calibration always prints full, numbered physical series
+with one reload per repeat. The selected-node panel provides the curve, tone
+histogram, physical operation simulator, nominal print time and distance,
+Sequential comparison, repeatability statistics and named calibration profiles
+with import/export. Use Stamp Z and select this node last for G-code. Artwork
+uses the machine origin / Flip Y; ink station and purge are absolute machine
+coordinates. Export verifies physical limits and safe lifts. Time excludes the
+unknown initial approach/lift, acceleration and controller delays. Help includes
+Tone ramp, Ink-efficient ramp and Calibration. See docs/MUUSIA-INK-DECAY.md for
+physical calibration and limitations. This differs from the Stamp decorator.
+
+**Needle Test** — needle puncture calibration in horizontal rows. Every row
+uses one fixed depth and one fixed point spacing, with at least 20 punches.
+All combinations of Depth steps and Spacing steps appear on separate rows:
+spacing increases first, then the next depth begins. Depth ranges from
+Max depth / Depth steps to Max depth, default maximum 0.5 mm, capped at 2 mm
+including wired values. One depth step uses Max depth; one spacing step uses
+Max spacing. Reversed spacing limits are sorted. Punches per row defaults to
+20 and cannot go below 20, including old projects and wired values. Row gap
+separates rows vertically. Preview labels show D (depth) and S (spacing) for
+each row; labels never export. An undersized canvas gives empty output and a
+preview message: enlarge the canvas or reduce settings. Calibration distances
+are never scaled. Connect directly to output without Needle Punch or
+modifiers. Use the Needle Z profile and G-code to preserve depth; SVG/DXF cannot.
+Help includes Needle Test · Depth and spacing.
 
 **Moving Lines** — a standalone animated field of open lines, with no eyes,
 rings or closed motifs. *Streaks* moves repeated segments along each track;
@@ -1112,6 +1144,22 @@ Threshold leaves the lightest cells empty. Columns sets resolution; characters
 are real pen strokes, so the result plots like any other geometry — and loop
 letters (O 0 D Q 8 Ö, dots) come out as real closed shapes, so Pattern Fill,
 Container and the other region nodes see them.
+
+**Receipt ASCII** — native ESC/POS character art for 80 mm receipt paper,
+inspired by an accidental error print. Error weave makes small drifting groups
+and diagonal waves; Waves, Stream and Noise offer alternate rhythms. Characters
+accepts printable ASCII (spaces remain gaps); control codes and non-ASCII are
+removed. Density, Repeat columns, Drift per row, Wave, Wave rows and Corruption
+control the composition. Seed repeats it exactly. Font B supports up to 56
+columns, Font A up to 42; the block is centred in the 512-dot print area.
+Canvas aspect sets the roll length, bounded to 65,535 dots; Row gap dots adds
+space above the font's minimum line height. All rows remain in long rolls.
+Select this node and use PRINT ASCII RECEIPT (updated print server required),
+or DOWNLOAD ESCPOS for a native command file. Preview uses a substitute
+monospace font with the same characters and layout; the device uses Epson's
+built-in glyphs. This is receipt text rather than path geometry: path modifiers,
+plotter exports and animation frame export do not apply. LATU currently reads
+image receipts only. Help: Receipt ASCII · Beautiful error and Dense stream.
 
 **Braille** — Grade 1 braille as a grid of dot circles at standard geometry
 (2.5 mm dot pitch, 6 mm cell, 10 mm line at Scale 1). Letters a–z plus Nordic

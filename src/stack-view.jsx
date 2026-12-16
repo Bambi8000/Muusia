@@ -135,6 +135,7 @@ function drawSheet(canvas, ps, W, H, PENS, dispW, dispH) {
 
 export default function StackView({ PENS, T, mono, disp, W, H, frameCount, primaryPS, evalFrame, exportText, buildZip, projName, fontStrokes, sheetsCount, onClose, gcodeEnabled = true }) {
   const [mode, setMode] = useState("frames");        /* "frames" | "pens" */
+  const [frameError, setFrameError] = useState("");
   const [frameSheets, setFrameSheets] = useState([]); /* [{ label, ps }] built lazily */
   const [gap, setGap] = useState(10);                 /* sheet spacing, mm */
   const [persp, setPersp] = useState(55);             /* 0 flat .. 100 strong */
@@ -184,6 +185,7 @@ export default function StackView({ PENS, T, mono, disp, W, H, frameCount, prima
 
   /* --- frames mode: lazy chunked evaluation, one frame per tick --- */
   useEffect(() => {
+    setFrameError("");
     if (mode !== "frames") return;
     let alive = true;
     const acc = [];
@@ -191,7 +193,8 @@ export default function StackView({ PENS, T, mono, disp, W, H, frameCount, prima
     const step = (f) => {
       if (!alive) return;
       let ps = { paths: [] };
-      try { ps = evalFrame(f, nFrames) || { paths: [] }; } catch (err) { /* keep the overlay alive */ }
+      try { ps = evalFrame(f, nFrames) || { paths: [] }; }
+      catch (err) { setFrameError("Frame " + (f+1) + " · " + err.message); return; }
       acc.push({ label: `${unit} ${f + 1}/${nFrames}`, ps });
       setFrameSheets(acc.slice());
       if (f + 1 < nFrames) setTimeout(() => step(f + 1), 16);
@@ -233,12 +236,14 @@ export default function StackView({ PENS, T, mono, disp, W, H, frameCount, prima
   /* --- per-sheet files as one ZIP: no browser multi-download permission --- */
   const exportZip = (kind) => {
     if (!sheets.length || loading || !exportText || !buildZip) return;
-    const ext = kind === "svg" ? "svg" : kind === "dxf" ? "dxf" : "gcode";
-    const files = sheets.map((s, i) => ({
-      name: `${projName || "stack"}-sheet${String(i + 1).padStart(2, "0")}.${ext}`,
-      text: exportText(kind, decorate(s, i, true), { W: sheetW, H: sheetH, frameIdx: i, frameCount: sheets.length }),
-    }));
     try {
+      const ext = kind === "svg" ? "svg" : kind === "dxf" ? "dxf" : "gcode";
+      const files = sheets.map((s, i) => ({
+        name: `${projName || "stack"}-sheet${String(i + 1).padStart(2, "0")}.${ext}`,
+        text: exportText(kind, decorate(s, i, true), { W: sheetW, H: sheetH, frameIdx: i, frameCount: sheets.length }),
+      }));
+      const failed = files.find(f => !f.text || (kind === "gcode" && /export blocked/i.test(f.text)));
+      if (failed) throw new Error(failed.name + " · " + (failed.text || "Empty export"));
       const blob = new Blob([buildZip(files)], { type: "application/zip" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -247,7 +252,7 @@ export default function StackView({ PENS, T, mono, disp, W, H, frameCount, prima
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-    } catch (err) { /* sandbox may block downloads */ }
+    } catch (err) { window.alert(err.message); }
   };
 
   /* --- display size: fit the physical sheet into the stage with room to rotate --- */
@@ -408,7 +413,8 @@ export default function StackView({ PENS, T, mono, disp, W, H, frameCount, prima
               {trunc.has(i) && <span style={{ fontSize: 8, color: T.dim }} title={`over ${DRAW_BUDGET} points — drawing truncated`}>trunc</span>}
             </label>
           ))}
-          {loading && <div style={{ fontSize: 9, color: T.dim }}>{"\u2026"}</div>}
+          {frameError && <div role="alert">{frameError}</div>}
+          {loading && !frameError && <div style={{ fontSize: 9, color: T.dim }}>{"\u2026"}</div>}
         </div>
 
         <div style={{ borderTop: `1px solid ${T.line}`, margin: "10px 0", paddingTop: 10 }}>

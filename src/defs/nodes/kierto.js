@@ -11,9 +11,9 @@ export default {
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       const rot = (pts, cx, cy, rad) =>
-        pts.map(([x, y]) => {
+        pts.map(([x, y, ...tail]) => {
           const dx = x - cx, dy = y - cy;
-          return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + dx * Math.sin(rad) + dy * Math.cos(rad)];
+          return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + dx * Math.sin(rad) + dy * Math.cos(rad), ...tail];
         });
       const n = src.paths.length || 1;
       const paths = src.paths.map((path, i) => {

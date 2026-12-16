@@ -9,7 +9,8 @@ export default {
       { key: "angTol", label: "Angle tolerance °", type: "slider", min: 5, max: 180, step: 1, def: 60 },
       { key: "samePen", label: "Same pen only", type: "check", def: true },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx) {
+      let changed = 0, joinsMade = 0, comparisons = 0;
       const src = ins[0] || EMPTY;
       const out = src.paths.filter((pa) => pa.closed || pa.pts.length < 2);
       let items = src.paths.filter((pa) => !pa.closed && pa.pts.length >= 2)
@@ -34,6 +35,7 @@ export default {
           pts.push([
             u * u * u * A[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * B[0],
             u * u * u * A[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * B[1],
+            ...(A[2] == null || B[2] == null ? [] : [A[2] + t * (B[2]-A[2])]),
           ]);
         }
         return pts;
@@ -48,9 +50,17 @@ export default {
           }
         });
         const cands = [];
+        const grid = new Map();
+        const size = Math.max(.1, p.gap);
         for (let a = 0; a < ends.length; a++) {
-          for (let b = a + 1; b < ends.length; b++) {
-            const A = ends[a], B = ends[b];
+          const x = Math.floor(ends[a].pt[0]/size), y = Math.floor(ends[a].pt[1]/size);
+          const key = x + "," + y;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(a);
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+          for (const b of grid.get((x+dx) + "," + (y+dy)) || []) {
+            if (++comparisons>30000000) throw new Error("Too many nearby ends. Reduce the gap.");
+            const A = ends[b], B = ends[a];
             if (A.ii === B.ii) continue;
             if (p.samePen && A.layer !== B.layer) continue;
             const dx = B.pt[0] - A.pt[0], dy = B.pt[1] - A.pt[1];
@@ -61,11 +71,12 @@ export default {
             const angB = angBetween(B.dir[0], B.dir[1], -dx / L, -dy / L);
             if (angA > tol || angB > tol) continue;
             /* pisteytys: etäisyys + kulmien sileyssakko */
-            cands.push({ a, b, d, score: d * (1 + (angA + angB) / Math.max(0.15, tol)) });
+            if (cands.length >= 500000) throw new Error("Too many nearby ends. Reduce the gap.");
+            cands.push({ a:b, b:a, d, score: d * (1 + (angA + angB) / Math.max(0.15, tol)) });
           }
         }
         if (!cands.length) break;
-        cands.sort((x, y) => x.score - y.score);
+        cands.sort((x, y) => x.score - y.score || x.a-y.a || x.b-y.b);
         const usedItem = new Set();
         const joins = [];
         for (const c of cands) {
@@ -84,6 +95,9 @@ export default {
           if (B.e === 1) pj = [...pj].reverse();
           const Ap = pi[pi.length - 1], Bp = pj[0];
           const conn = bezier(Ap, outDir(pi, 1), Bp, outDir(pj, 0), c.d);
+          if (A.layer !== B.layer) changed++;
+          joinsMade++;
+          ctx?.guide?.([Ap,...conn,Bp]);
           added.push({ pts: [...pi, ...conn, ...pj], layer: items[A.ii].layer });
           remove.add(A.ii); remove.add(B.ii);
         }
@@ -99,12 +113,16 @@ export default {
           const L = d || 1;
           if (angBetween(dA[0], dA[1], dx / L, dy / L) <= tol &&
               angBetween(dB[0], dB[1], -dx / L, -dy / L) <= tol) {
-            it.pts = [...it.pts, ...bezier(A, dA, B, dB, d)];
+            const curve = bezier(A, dA, B, dB, d);
+            ctx?.guide?.([A,...curve,B]);
+            joinsMade++;
+            it.pts = [...it.pts, ...curve];
             it.closed = true;
           }
         }
         out.push({ pts: it.pts, closed: !!it.closed, layer: it.layer });
       }
+      ctx?.report?.(joinsMade + " joins · first pen replaces second on " + changed + " joins");
       return { paths: out };
     },
   

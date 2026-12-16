@@ -226,8 +226,14 @@ export function computeTypeStudio(ins,p,ctx) {
   const k=Math.min(1,420/Math.max(frame.W,frame.H));
   const work={...ctx,W:frame.W*k,H:frame.H*k};
   const wp={...p,margin:frame.margin*k,size:p.size*k};
-  const raw=studioBudget(studioRecipe(wp,work,ins?.[1]));
+  const bound = (result,label) => {
+    const limited=studioBudget(result);
+    const count=ps=>ps.paths.reduce((n,pa)=>n+pa.pts.length,0);
+    if(count(limited)<count(result)) ctx.report?.(label+" · "+count(limited)+"/"+count(result)+" points · "+limited.paths.length+"/"+result.paths.length+" paths");
+    return limited;
+  };
+  const raw=bound(studioRecipe(wp,work,ins?.[1]),"Layout");
   const page={paths:raw.paths.map(q=>({...q,pts:q.pts.map(([x,y])=>[x/k,y/k])}))};
   const placed=fitStudioPaths(page,frame,p.scale/100,p.align);
-  return studioBudget(applyStyle(placed,ins?.[0]));
+  return bound(applyStyle(placed,ins?.[0]),"Style");
 }
