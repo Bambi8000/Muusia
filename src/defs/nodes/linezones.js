@@ -5,7 +5,7 @@ export default {
   name: "Line Zones",
   cat: "gen",
   group: "geometric",
-  desc: "Op-art line compositions in the Vera Molnár tradition: the canvas is split into rectangular zones (seeded BSP — always splitting the largest zone along its long axis), and every zone is filled with a strict vertical or horizontal grating at a shared pitch. Balance sets the vertical/horizontal mix; a share of zones go Solid (lines at 0.45 mm — pen-width black) and a share go Dither (dashed lines with half-cell offsets forming a checkerboard, plus seeded dropouts for the noisy data-column look). Diagonal cuts truncate a random corner of some zones at 45°, so the line ends form the classic staircase edge. Phase jitter de-syncs the grating between neighbouring zones for the subtle seam, Zone gap leaves a white gutter, and Frame draws a solid border band. Every line stays strictly axis-aligned.",
+  desc: "Op-art line compositions in the Vera Molnár tradition: the canvas is split into rectangular zones (seeded BSP — always splitting the largest zone along its long axis), and every zone is filled with a strict vertical or horizontal grating at a shared pitch. Balance sets the vertical/horizontal mix; a share of zones go Solid (lines at 0.45 mm — pen-width black) and a share go Dither (dashed lines with half-cell offsets forming a checkerboard, plus seeded dropouts for the noisy data-column look). Diagonal cuts truncate a random corner of some zones at 45°, so the line ends form the classic staircase edge. Phase jitter de-syncs the grating between neighbouring zones for the subtle seam, Zone gap leaves a white gutter, and Frame draws a solid border band. Every line stays strictly axis-aligned. Paper phase aligns the stripe and dash lattices across zones. The legend reports pitch and fill counts.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -17,11 +17,14 @@ export default {
     { key: "cell", label: "Dither cell mm", type: "slider", min: 0.6, max: 4, step: 0.05, def: 1.3 },
     { key: "diag", label: "Diagonal cuts", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
     { key: "gap", label: "Zone gap mm", type: "slider", min: 0, max: 4, step: 0.1, def: 0.8 },
-    { key: "phase", label: "Phase jitter", type: "slider", min: 0, max: 1, step: 0.01, def: 1 },
+    { key: "phase", label: "Phase jitter", type: "slider", min: 0, max: 1, step: 0.01, def: 1, showIf: p => !p.anchor },
     { key: "frame", label: "Frame mm", type: "slider", min: 0, max: 15, step: 0.5, def: 5 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 314 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "anchor", label: "Paper phase", type: "check", def: false },
+    { key: "offset", label: "Paper offset °", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.anchor },
+    { key: "legend", label: "Density legend", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -78,6 +81,7 @@ export default {
 
     /* ---- viivat per vyohyke ---- */
     const g2 = Math.max(0, p.gap) / 2;
+    let solid=0,dashed=0,plain=0;
     for (const [rx0, ry0, rx1, ry1] of rects) {
       const x0 = rx0 + g2, y0 = ry0 + g2, x1 = rx1 - g2, y1 = ry1 - g2;
       if (x1 - x0 < 2 || y1 - y0 < 2) continue;
@@ -87,6 +91,7 @@ export default {
       const vert = zr() < p.balance;
       const pitch = isSolid ? SOLID_PITCH : Math.max(0.4, p.pitch);
       const ph = zr() * pitch * p.phase;
+      if (isSolid) solid++; else if (isDither) dashed++; else plain++;
 
       /* viistoleikkaus: poista kolmio satunnaisesta nurkasta 45-asteessa */
       let cutFn = null;
@@ -129,17 +134,23 @@ export default {
         }
         /* dither: shakkiruutu puolisolun offsetilla + kylvetyt pudotukset */
         const dr = mulberry32(Math.floor(c * 53) + i * 7 + (Math.round(p.seed) || 1));
-        let t = lo - (i % 2) * cell;
-        let on = true;
+        const delta=(p.offset%360)/180;
+        const first=p.anchor ? Math.floor(lo/cell-delta) : 0;
+        let t = p.anchor ? (first+delta)*cell : lo - (i % 2) * cell;
+        let on = !p.anchor || (first+i)%2===0;
         while (t < hi) {
           const a = Math.max(lo, t), b = Math.min(hi, t + cell);
-          if (on && b - a > 0.15 && dr() > 0.25) push(mk(a, b));
+          if (on && b - a > 0.15 && (p.anchor || dr() > 0.25)) push(mk(a, b));
           t += cell;
           on = !on;
         }
       };
 
-      if (vert) {
+      if (p.anchor) {
+        const low=vert?x0:y0, high=vert?x1:y1, offset=(p.offset%360)/180;
+        for(let i=Math.ceil(low/pitch-offset); (i+offset)*pitch<high; i++)
+          emitLine((i+offset)*pitch,i,vert);
+      } else if (vert) {
         let i = 0;
         for (let x = x0 + ph; x <= x1 + 1e-9; x += pitch) emitLine(Math.min(x, x1), i++, true);
       } else {
@@ -147,6 +158,7 @@ export default {
         for (let y = y0 + ph; y <= y1 + 1e-9; y += pitch) emitLine(Math.min(y, y1), i++, false);
       }
     }
+    if (p.legend) ctx.report?.(solid+" solid at "+SOLID_PITCH+" mm · "+plain+" ruled and "+dashed+" dashed at "+p.pitch+" mm");
     return applyStyle({ paths }, ins[0]);
   },
 };
