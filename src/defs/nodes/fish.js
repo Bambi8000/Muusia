@@ -1,3 +1,5 @@
+import { radians, unit } from "../nature.js";
+import { school } from "../school.js";
 import { Pin, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +7,7 @@ export default {
   name: "Fish",
   cat: "gen",
   group: "creatures",
-  desc: "Line-drawn fish in two hands. Simple is a child's fish: a lens body, a triangle tail, one big eye, a smile, a few fins and stripes, every stroke shaken by Wobble so it reads as crayon rather than geometry. Detailed is a naturalist's ink drawing: a species body profile (perch, pike, roach, bream, burbot, trout or Generic), rayed fins, gill cover, lateral line, eye with pupil, species markings and crescent scales whose density follows Detail %. Mixed rolls the style and the species per fish. Layout Rows fills a Count x Rows grid, School scatters a shoal swimming toward Heading with Turn jitter, Spine strings fish along a wired path facing its travel direction, offset to a side or sitting on the line. Bodies output carries the closed body-and-tail silhouettes for fill and hatch nodes.",
+  desc: "Line-drawn fish in two hands. Simple is a child's fish: a lens body, a triangle tail, one big eye, a smile, a few fins and stripes, every stroke shaken by Wobble so it reads as crayon rather than geometry. Detailed is a naturalist's ink drawing: a species body profile (perch, pike, roach, bream, burbot, trout or Generic), rayed fins, gill cover, lateral line, eye with pupil, species markings and crescent scales whose density follows Detail %. Mixed rolls the style and the species per fish. Layout Rows fills a Count x Rows grid, School scatters a shoal swimming toward Heading with Turn jitter, Spine strings fish along a wired path facing its travel direction, offset to a side or sitting on the line. Bodies output carries the closed body-and-tail silhouettes for fill and hatch nodes. A swim wave moves the body and trails down the tail. Inspect intersecting body boxes.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
   outs: [Pin("paths", "Lines"), Pin("paths", "Bodies")],
   params: [
@@ -30,10 +32,13 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "swim", label: "Swim (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "phase", label: "Swim cycle (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.swim > 0 },
+    { key: "lag", label: "Tail lag (°)", type: "slider", def: 110, min: 0, max: 360, step: 1, showIf: p => p.swim > 0 },
+    { key: "check", label: "Check body boxes", type: "check", def: false },
   ],
 
   compute(ins, p, ctx, node) {
-    const W = ctx.W, H = ctx.H;
     const seed = Math.round(Number(p.seed) || 0);
     const pen = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -354,72 +359,8 @@ export default {
     };
 
     /* ---------------------------------------------------------- placement */
-    const styleMode = p.style, spMode = p.species, layout = p.layout;
-    const baseSize = Math.max(2, Number(p.size) || 40);
-    const rngG = mulberry32(seed * 7919 + 11);
-    const placements = [];   /* { cx, cy, ang, L, mirror } */
-    const extraFront = p.bubbles ? 0.2 : 0.02;   /* bubbles stick out past the nose */
-    const totalW = (L) => L * (1 + extraFront);
-
-    if (layout === "Rows") {
-      const cols = Math.max(1, Math.round(Number(p.count) || 1)), rows = Math.max(1, Math.round(Number(p.rows) || 1));
-      const cw = (W - 2 * margin) / cols, ch = (H - 2 * margin) / rows;
-      const Lfit = Math.min(baseSize, cw * 0.92 / (1 + extraFront), ch * 0.9 / 0.62);   /* shrink only */
-      const jit = clamp(Number(p.jitter) || 0, 0, 100) / 100;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const L = Math.max(0.5, Lfit * (1 - vary * 0.55 * rngG()));
-        const cx0 = margin + cw * (c + 0.5) - L * extraFront * 0.5, cy0 = margin + ch * (r + 0.5);
-        const fx = (cw - totalW(L)) / 2 * jit * (rngG() * 2 - 1), fy = (ch - L * 0.62) / 2 * jit * (rngG() * 2 - 1);
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: cx0 + fx, cy: cy0 + fy, ang: 0, L, mirror, box: [margin + cw * c + cw * 0.03, margin + ch * r + ch * 0.03, margin + cw * (c + 1) - cw * 0.03, margin + ch * (r + 1) - ch * 0.03] });
-      }
-    } else if (layout === "School") {
-      const N = Math.max(1, Math.round(Number(p.count) || 1));
-      const head = ((Number(p.heading) || 0) * Math.PI) / 180, turn = ((Number(p.turn) || 0) * Math.PI) / 180;
-      const avail = Math.min(W, H) - 2 * margin;
-      const Lmax = Math.min(baseSize, Math.max(2, avail * 0.7));
-      for (let i = 0; i < N; i++) {
-        const L = Lmax * (1 - vary * 0.6 * rngG());
-        const R = L * 0.62;
-        let best = null, bestD = -Infinity;
-        for (let a = 0; a < 30; a++) {
-          const cx = margin + R + rngG() * Math.max(0, W - 2 * margin - 2 * R);
-          const cy = margin + R + rngG() * Math.max(0, H - 2 * margin - 2 * R);
-          let d = 1e9;
-          for (const q of placements) d = Math.min(d, Math.hypot(q.cx - cx, q.cy - cy) - (q.L + L) * 0.42);
-          if (d > bestD) { bestD = d; best = [cx, cy]; }
-          if (d > 0) break;
-        }
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: best[0], cy: best[1], ang: head + (rngG() * 2 - 1) * turn, L, mirror, box: [margin, margin, W - margin, H - margin] });
-      }
-    } else {
-      /* Spine */
-      const src = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1] : null;
-      const spines = src ? src.paths.filter((q) => q.pts && q.pts.length >= 2) : [{ pts: [[margin + baseSize * 0.6, H / 2], [W - margin - baseSize * 0.6, H / 2]], closed: false }];
-      const space = Math.max(3, Number(p.space) || 45);
-      let alt = false;
-      spines.forEach((sp, si) => {
-        const pts = resample(sp.pts, sp.closed, space);
-        const rngS = mulberry32(seed * 883 + si * 127 + 5);
-        pts.forEach((pt, i) => {
-          if (placements.length > 4000) return;
-          const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
-          let tx0 = pts[nI][0] - pts[pI][0], ty0 = pts[nI][1] - pts[pI][1];
-          if (Math.hypot(tx0, ty0) < 1e-9) { const a0 = sp.pts[0], a1 = sp.pts[sp.pts.length - 1]; tx0 = a1[0] - a0[0]; ty0 = a1[1] - a0[1]; }
-          const tl = Math.hypot(tx0, ty0) || 1, tx = tx0 / tl, ty = ty0 / tl;
-          const L = baseSize * (1 - vary * 0.55 * rngS());
-          let s = 0;
-          if (p.mount === "Left") s = 1;
-          else if (p.mount === "Right") s = -1;
-          else if (p.mount === "Both (alternate)") { s = alt ? 1 : -1; alt = !alt; }
-          else if (p.mount === "Both (random)") s = rngS() > 0.5 ? 1 : -1;
-          /* Fur convention: Left normal is (-ty, tx) relative to travel */
-          const off = s === 0 ? 0 : L * 0.36;
-          placements.push({ cx: pt[0] + (-ty) * s * off, cy: pt[1] + tx * s * off, ang: Math.atan2(ty, tx), L, mirror: false, box: null });
-        });
-      });
-    }
+    const styleMode = p.style, spMode = p.species;
+    const placements = school(ins,p,ctx,seed,margin,vary,p.bubbles ? .2 : .02);
 
     /* ------------------------------------------------------------ assemble */
     /* Each fish is transformed, then fitted into its box: shrink only (never grow),
@@ -436,7 +377,15 @@ export default {
       const mouthOpen = p.mouth === "Open" ? true : p.mouth === "Closed" ? false : rng() < 0.3;
       const F = drawFish(pl.L, simple, spKey, rng, i, mouthOpen);
       const c = Math.cos(pl.ang), sn = Math.sin(pl.ang), mx = pl.mirror ? -1 : 1;
-      const T0 = ([x, y]) => { const xx = x * mx; return [pl.cx + xx * c - y * sn, pl.cy + xx * sn + y * c]; };
+      const cycle = radians(p.phase)+i*.83;
+      const T0 = ([x, y]) => {
+        if (p.swim > 0) {
+          const t = unit(.5-x/pl.L);
+          const wave = Math.sin(cycle-(p.lag || 0)*Math.PI/180*t);
+          y += pl.L*p.swim*.001*(.36*Math.sin(cycle)+1.2*t*t*wave);
+          x += pl.L*p.swim*.0006*Math.cos(cycle);
+        }
+        const xx = x * mx; return [pl.cx + xx * c - y * sn, pl.cy + xx * sn + y * c]; };
       const tE = F.ess.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tX = F.ext.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tB = F.body ? F.body.map(T0) : null;
@@ -466,6 +415,23 @@ export default {
     /* decoration last, so a budget cut removes scales before it removes fish */
     outer: for (const ext of extras) {
       for (const q of ext) { if (total > BUDGET) break outer; lines.push(q); total += q.pts.length; }
+    }
+    if (p.check) {
+      const boxes = bodies.map(({pts}) => {
+        let l=Infinity, r=-Infinity, t=Infinity, b=-Infinity;
+        for (const [x,y] of pts) { l=Math.min(l,x); r=Math.max(r,x); t=Math.min(t,y); b=Math.max(b,y); }
+        return {l,r,t,b,pts};
+      }).sort((a,b)=>a.l-b.l);
+      const hits = new Set();
+      for (let i=0; i<boxes.length; i++) {
+        const a = boxes[i];
+        for (let j=i+1; j<boxes.length && boxes[j].l<a.r; j++) {
+          const b = boxes[j];
+          if (a.b>b.t && b.b>a.t) { hits.add(a); hits.add(b); }
+        }
+      }
+      for (const q of hits) ctx.guide?.(q.pts);
+      ctx.report?.(hits.size+" fish with overlapping body boxes");
     }
     return [applyStyle({ paths: lines }, ins[0]), { paths: bodies }];
   },

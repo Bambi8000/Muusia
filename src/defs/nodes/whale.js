@@ -1,3 +1,6 @@
+import { sideRuns } from "../deformation.js";
+import { grow, radians } from "../nature.js";
+import { school } from "../school.js";
 import { Pin, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,9 +8,9 @@ export default {
   name: "Whale",
   cat: "gen",
   group: "creatures",
-  desc: "Line-drawn whales in two hands, with an octopus hiding in the species list. Simple is a child's whale: a fat blob body, heart-shaped flukes, a fountain spout, one eye and a smile, every stroke shaken by Wobble so it reads as crayon. Detailed is a naturalist's ink drawing: a species body profile (blue whale, humpback, sperm whale, orca, narwhal or Generic), the flukes turned to show both lobes, a species dorsal fin, a swept flipper, eye, mouth line, spout and species markings such as throat pleats, humpback tubercles, sperm-whale wrinkles and knuckles, orca patches or a narwhal tusk with its spiral. Octopus swaps the whole plan for a mantle, slit-pupil eyes, siphon and eight tapered arms with suckers. Mixed rolls the style and the species per creature. Layout Rows fills a Count x Rows grid, School scatters a pod swimming toward Heading with Turn jitter, Spine strings creatures along a wired path facing its travel direction. Bodies output carries the closed silhouettes for fill and hatch nodes (mantle plus each arm for the octopus).",
+  desc: "Line-drawn whales in two hands, with an octopus hiding in the species list. Simple is a child's whale: a fat blob body, heart-shaped flukes, a fountain spout, one eye and a smile, every stroke shaken by Wobble so it reads as crayon. Detailed is a naturalist's ink drawing: a species body profile (blue whale, humpback, sperm whale, orca, narwhal or Generic), the flukes turned to show both lobes, a species dorsal fin, a swept flipper, eye, mouth line, spout and species markings such as throat pleats, humpback tubercles, sperm-whale wrinkles and knuckles, orca patches or a narwhal tusk with its spiral. Octopus swaps the whole plan for a mantle, slit-pupil eyes, siphon and eight tapered arms with suckers. Mixed rolls the style and the species per creature. Layout Rows fills a Count x Rows grid, School scatters a pod swimming toward Heading with Turn jitter, Spine strings creatures along a wired path facing its travel direction. Bodies output carries the closed silhouettes for fill and hatch nodes (mantle plus each arm for the octopus). Pulse the fountain with each breath. Surface isolates lines above the waterline. The guide includes spray.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
-  outs: [Pin("paths", "Lines"), Pin("paths", "Bodies")],
+  outs: [Pin("paths", "Lines"), Pin("paths", "Bodies"), Pin("paths","Surface")],
   params: [
     { key: "style", label: "Style", type: "select", options: ["Simple", "Detailed", "Mixed"], def: "Detailed" },
     { key: "species", label: "Species", type: "select", options: ["Mixed", "Generic", "Blue", "Humpback", "Sperm", "Orca", "Narwhal", "Octopus"], def: "Mixed" },
@@ -30,6 +33,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "breath", label: "Breathing", type: "check", def: false, showIf: p => p.spout },
+    { key: "phase", label: "Breath (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.breath && p.spout },
+    { key: "water", label: "Waterline (%)", type: "slider", def: 50, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Check envelope", type: "check", def: false },
   ],
 
   compute(ins, p, ctx, node) {
@@ -111,6 +118,7 @@ export default {
       const wstep = Math.max(0.6, L * 0.03);
       const push = (arr, pts, closed, wk) => { if (pts.length >= 2) { arr.push({ pts: wob(pts, closed, wobAmp, fi * 17 + wk, wstep), closed, layer: pen }); return arr[arr.length - 1].pts; } return null; };
       const spout = (sx, sy, hgt, wk) => {
+        const first = ext.length;
         const n = 3 + Math.floor(rng() * 3);
         for (let k = 0; k < n; k++) {
           const a = -Math.PI / 2 + ((k / (n - 1)) - 0.5) * Math.PI * 0.7;
@@ -119,6 +127,9 @@ export default {
           for (let i = 0; i <= 6; i++) { const s = i / 6; pts.push([sx + Math.cos(a) * len * s + Math.sin(a) * len * s * s * 0.35, sy + Math.sin(a) * len * s - len * s * s * 0.15]); }
           push(ext, pts, false, wk + k);
           if (detail > 0.5) push(ext, circle(pts[6][0] + (rng() - 0.5) * hgt * 0.1, pts[6][1] - hgt * 0.08, hgt * 0.03, 6), true, wk + 10 + k);
+        }
+        if (p.breath) {
+          for (let j=first; j<ext.length; j++) ext[j].vent = [sx,sy];
         }
       };
 
@@ -422,72 +433,8 @@ export default {
     };
 
     /* ---------------------------------------------------------- placement */
-    const styleMode = p.style, spMode = p.species, layout = p.layout;
-    const baseSize = Math.max(2, Number(p.size) || 40);
-    const rngG = mulberry32(seed * 7919 + 11);
-    const placements = [];   /* { cx, cy, ang, L, mirror } */
-    const extraFront = 0.04;   /* the fit step handles tusks and arms; this only nudges the grid cell */
-    const totalW = (L) => L * (1 + extraFront);
-
-    if (layout === "Rows") {
-      const cols = Math.max(1, Math.round(Number(p.count) || 1)), rows = Math.max(1, Math.round(Number(p.rows) || 1));
-      const cw = (W - 2 * margin) / cols, ch = (H - 2 * margin) / rows;
-      const Lfit = Math.min(baseSize, cw * 0.92 / (1 + extraFront), ch * 0.9 / 0.62);   /* shrink only */
-      const jit = clamp(Number(p.jitter) || 0, 0, 100) / 100;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const L = Math.max(0.5, Lfit * (1 - vary * 0.55 * rngG()));
-        const cx0 = margin + cw * (c + 0.5) - L * extraFront * 0.5, cy0 = margin + ch * (r + 0.5);
-        const fx = (cw - totalW(L)) / 2 * jit * (rngG() * 2 - 1), fy = (ch - L * 0.62) / 2 * jit * (rngG() * 2 - 1);
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: cx0 + fx, cy: cy0 + fy, ang: 0, L, mirror, box: [margin + cw * c + cw * 0.03, margin + ch * r + ch * 0.03, margin + cw * (c + 1) - cw * 0.03, margin + ch * (r + 1) - ch * 0.03] });
-      }
-    } else if (layout === "School") {
-      const N = Math.max(1, Math.round(Number(p.count) || 1));
-      const head = ((Number(p.heading) || 0) * Math.PI) / 180, turn = ((Number(p.turn) || 0) * Math.PI) / 180;
-      const avail = Math.min(W, H) - 2 * margin;
-      const Lmax = Math.min(baseSize, Math.max(2, avail * 0.7));
-      for (let i = 0; i < N; i++) {
-        const L = Lmax * (1 - vary * 0.6 * rngG());
-        const R = L * 0.62;
-        let best = null, bestD = -Infinity;
-        for (let a = 0; a < 30; a++) {
-          const cx = margin + R + rngG() * Math.max(0, W - 2 * margin - 2 * R);
-          const cy = margin + R + rngG() * Math.max(0, H - 2 * margin - 2 * R);
-          let d = 1e9;
-          for (const q of placements) d = Math.min(d, Math.hypot(q.cx - cx, q.cy - cy) - (q.L + L) * 0.42);
-          if (d > bestD) { bestD = d; best = [cx, cy]; }
-          if (d > 0) break;
-        }
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: best[0], cy: best[1], ang: head + (rngG() * 2 - 1) * turn, L, mirror, box: [margin, margin, W - margin, H - margin] });
-      }
-    } else {
-      /* Spine */
-      const src = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1] : null;
-      const spines = src ? src.paths.filter((q) => q.pts && q.pts.length >= 2) : [{ pts: [[margin + baseSize * 0.6, H / 2], [W - margin - baseSize * 0.6, H / 2]], closed: false }];
-      const space = Math.max(3, Number(p.space) || 45);
-      let alt = false;
-      spines.forEach((sp, si) => {
-        const pts = resample(sp.pts, sp.closed, space);
-        const rngS = mulberry32(seed * 883 + si * 127 + 5);
-        pts.forEach((pt, i) => {
-          if (placements.length > 4000) return;
-          const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
-          let tx0 = pts[nI][0] - pts[pI][0], ty0 = pts[nI][1] - pts[pI][1];
-          if (Math.hypot(tx0, ty0) < 1e-9) { const a0 = sp.pts[0], a1 = sp.pts[sp.pts.length - 1]; tx0 = a1[0] - a0[0]; ty0 = a1[1] - a0[1]; }
-          const tl = Math.hypot(tx0, ty0) || 1, tx = tx0 / tl, ty = ty0 / tl;
-          const L = baseSize * (1 - vary * 0.55 * rngS());
-          let s = 0;
-          if (p.mount === "Left") s = 1;
-          else if (p.mount === "Right") s = -1;
-          else if (p.mount === "Both (alternate)") { s = alt ? 1 : -1; alt = !alt; }
-          else if (p.mount === "Both (random)") s = rngS() > 0.5 ? 1 : -1;
-          /* Fur convention: Left normal is (-ty, tx) relative to travel */
-          const off = s === 0 ? 0 : L * 0.36;
-          placements.push({ cx: pt[0] + (-ty) * s * off, cy: pt[1] + tx * s * off, ang: Math.atan2(ty, tx), L, mirror: false, box: null });
-        });
-      });
-    }
+    const styleMode = p.style, spMode = p.species;
+    const placements = school(ins,p,ctx,seed,margin,vary,.04);
 
     /* ------------------------------------------------------------ assemble */
     /* Each fish is transformed, then fitted into its box: shrink only (never grow),
@@ -508,6 +455,9 @@ export default {
       const tE = F.ess.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tX = F.ext.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tB = F.bodies.filter((b) => b && b.length > 2).map((b) => b.map(T0));
+      // Fit with the whole plume extended, then contract it about the blowhole.
+      const plume = F.ext.findIndex(q=>q.vent);
+      let vent = plume<0 ? null : T0(F.ext[plume].vent);
       if (pl.box) {
         let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
         const grow = (pts) => { for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; } };
@@ -524,7 +474,15 @@ export default {
         if (k < 0.9999 || Math.abs(ncx - cxm) > 1e-9 || Math.abs(ncy - cym) > 1e-9) {
           tE.forEach((q) => { q.pts = q.pts.map(fix); });
           tX.forEach((q) => { q.pts = q.pts.map(fix); });
+          if (vent) vent = fix(vent);
           tB.forEach((b) => { for (let j = 0; j < b.length; j++) b[j] = fix(b[j]); });
+        }
+      }
+      if (vent) {
+        const spray = tX.filter((_,j)=>F.ext[j].vent);
+        grow(spray,0,vent,.5-.5*Math.cos(radians(p.phase)));
+        if (!spray.length) {
+          for (let j=tX.length-1; j>=plume; j--) if (F.ext[j].vent) tX.splice(j,1);
         }
       }
       for (const q of tE) { if (pl.mirror && q.closed) q.pts.reverse(); lines.push(q); total += q.pts.length; }
@@ -535,7 +493,17 @@ export default {
     outer: for (const ext of extras) {
       for (const q of ext) { if (total > BUDGET) break outer; lines.push(q); total += q.pts.length; }
     }
-    return [applyStyle({ paths: lines }, ins[0]), { paths: bodies }];
+    const level = H*(p.water ?? 50)/100;
+    const [above] = sideRuns(lines,([,y])=>y-level);
+    if (p.check) {
+      ctx.guide?.([[0,level],[W,level]]);
+      let l=Infinity, r=-Infinity, t=Infinity, b=-Infinity;
+      for (const q of lines) for (const [x,y] of q.pts) {
+        l=Math.min(l,x); r=Math.max(r,x); t=Math.min(t,y); b=Math.max(b,y);
+      }
+      if (l<=r) ctx.guide?.([[l,t],[r,t],[r,b],[l,b],[l,t]]);
+    }
+    return [applyStyle({ paths: lines }, ins[0]), { paths: bodies },applyStyle(above,ins[0])];
   },
 
 

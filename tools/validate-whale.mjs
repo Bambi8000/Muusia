@@ -43,13 +43,13 @@ const pM = defaults();
 ok(def.cat === "gen" && def.group === "creatures", "definition: gen/creatures");
 ok(typeof def.desc === "string" && def.desc.length > 200, "definition: desc present");
 ok(Array.isArray(def.ins) && def.ins.length === 2 && def.ins[0].type === "style" && def.ins[1].type === "paths", "pins: Style + Spine inputs");
-ok(Array.isArray(def.outs) && def.outs.length === 2, "pins: two outputs (Lines, Bodies)");
+ok(Array.isArray(def.outs) && def.outs.map(p=>p.label).join() === "Lines,Bodies,Surface", "pins: Lines, Bodies and Surface");
 ok(def.params.every((q) => /^[a-z][a-z0-9]*$/i.test(q.key)) && new Set(def.params.map((q) => q.key)).size === def.params.length, "params: unique keys");
 ok(def.params.some((q) => q.type === "seed") && def.params.some((q) => q.type === "pen"), "params: seed and pen present");
 
 /* --- universal invariants at defaults --- */
 const a1 = runAll(p0), a2 = runAll(p0);
-ok(Array.isArray(a1) && a1.length === 2, "compute returns two path sets");
+ok(Array.isArray(a1) && a1.length === 3 && a1.every(o=>Array.isArray(o.paths)), "compute returns three path sets");
 const r1 = a1[0], b1 = a1[1];
 ok(JSON.stringify(a1) === JSON.stringify(a2), "deterministic (double run byte-identical)");
 ok(r1.paths.length > 0, "non-empty at defaults (" + r1.paths.length + " paths, " + npts(r1) + " pts)");
