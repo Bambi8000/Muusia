@@ -30,3 +30,16 @@ if (input) {
   });
   filter();
 }
+
+for (const study of document.querySelectorAll(".organic-study")) {
+  const links = study.querySelectorAll("[data-sample]");
+  for (const link of links) link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    for (const other of links) other.setAttribute("aria-current",String(other === link));
+    const image = study.querySelector("img");
+    image.src = link.href;
+    image.alt = study.querySelector("h2").textContent + ", frame " + link.dataset.sample;
+    study.querySelector(".organic-zoom").href = link.href;
+  });
+}
