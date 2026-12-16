@@ -3008,6 +3008,7 @@ The source pen is inherited unless *Inherit source pens* is off. Open and
 closed input paths work; twists wrap around closed loops without a seam.
 *Clip to paper* cuts barbs at the selected margin. Very dense input is evenly
 thinned to keep the drawing bounded. Help includes Barbed Wire · Four strands.
+Turn limit skips ornaments at tight bends without moving subsequent marks. Preview reach shows the extent of the motifs as a guide. Neither guide strokes nor their outlines appear in exports.
 
 **Wind** — bends paths in the selected wind direction. *Wind direction* uses
 page angles: 0° blows right, 90° down. *Position X/Y %* places the wind source
@@ -3168,6 +3169,7 @@ step, Random and Noise are seeded; *Angle* is the base — wire Frame into it to
 spin every disc. *Gap* parts the rotated content from the rim, *Rim* draws the
 circle, *Disc pen* recolours the twisted content. Overlay shows the discs and
 the margin box.
+Lock disc phase aligns built-in stripes relative to each disc centre. One turn of Disc phase moves the stripes by one spacing. Wired drawings retain their own geometry. Check tips marks short chords in the preview.
 
 **Fray** — loose threads fraying off the source line, like yarn ends pulled
 out of an embroidered outline: strands leave the path at *Spacing* intervals
@@ -3247,12 +3249,14 @@ waves; *Seismic* is seeded noise bursts between calm stretches; *Glitch* holds
 quantized offset steps that jump every period. On closed paths the period snaps
 so whole cycles fit and the seam stays continuous. Compare Zigzag's Spine input:
 that draws wave rows around a path — this rewrites the line itself.
+Rhythm repeats signed heights from −1 to 1, each lasting one Period. Animate Rhythm phase to shift the sequence. Use Paper X or Paper Y to align waves across paths. Seismic and Glitch retain their own timing.
 
 **Jitter** — per-point random displacement (densifies first).
 
 **Rotate** — rotates content around a point.
 
 **Glitch** — segment displacement/slicing artifacts.
+Protect a circle in millimetres and position it as a percentage of the sheet. Segments touching the circle keep both endpoints. Strokes crossing it survive Drop strokes. Show dropped strokes adds preview guides only. Check the paper edges after large displacements.
 
 **Offset** — parallel copies at a distance, with *Clean corners* cusp removal.
 
@@ -3261,6 +3265,7 @@ that draws wave rows around a path — this rewrites the line itself.
 **Smooth** — smooths paths in two modes. *Relax* runs an arc-length moving average (Radius mm) over the line — visible on typical densely sampled geometry; endpoints stay pinned and closed paths wrap. *Round corners* is classic Chaikin corner-cutting for sparse polylines like Random Lines or Delaunay edges.
 
 **Magnet** — attracts/repels points within a radius (guide overlay).
+Turn on Second pole or wire a drawing to Pole 2. Its first point overrides the manual position. Negative strength attracts. Show neutral samples marks approximate cancellation, and the readout measures sampled points after deformation.
 
 **Trim/Extend** — shortens or lengthens path ends.
 
@@ -3347,6 +3352,7 @@ discontinuities. Circular or linear (sheet-lens) mode, groove pitch, smooth-lens
 prism profile, edge falloff; overlay shows the lens and a few grooves.
 
 **Smear** — pixel-stretch for lines inside a rectangular zone (guide overlay). *Vertical* / *Horizontal* replace zone content with straight axis-aligned streaks at the boundary crossings (sign follows travel direction; Streak length 0 runs to the far edge). *Free (bridge)* instead joins each path's entry and exit with one straight chord, so the line continues unbroken through the zone. *From edge* picks which zone edge feeds the effect — e.g. Right continues only right-edge crossings seamlessly along their own tangents while other edges are simply cut. Compare Stretch: that remaps geometry, this replaces it.
+Edge taper shortens streaks near corners. With Free (bridge) and All edges, Bridge limit marks spans over the threshold in the preview. Zero disables the check.
 
 **Stretch** — monotonic band remap: geometry entering the band stretches uniformly
 along it and everything beyond shifts by the amount — no folds, straight smears.
@@ -3355,6 +3361,7 @@ jitter. The pixel-smear effect, done right. Guide overlay.
 
 **Tangle Zone** — melts geometry into wandering tangle inside a zone, anchored at
 the zone edge (guide overlay).
+Unwind clears the edges first and restores the original at 100%. Compare crossings counts proper intersections, excluding shared endpoints and collinear segments. Simplify very dense input if the comparison reaches its limit.
 
 **Scatter** — breaks paths into displaced fragments.
 
@@ -3420,12 +3427,14 @@ ring.
 **Glitch Loom** — slices paths at horizontal loom rows and shifts each row by a
 seeded warp offset (clamped to the sheet); torn ends may spawn frayed threads that
 drip downward. Pitch, max shift, fray probability and length.
+Fabric combines the hanging threads (Warp) and shifted strokes (Weft). Select a port to export one group. Alternate gaps shortens opposite ends on successive rows. Segments shorter than the gap can disappear. The readout measures the longest thread.
 
 **Origami Glitch Fold** — mirrors everything on one side of an adjustable fold line
 back across it, with a distance-proportional crease warp; optional Keep Original
 for layered folds. The fold pivots around a movable point (Pivot X/Y or the
 canvas center) and *Axis Position* slides the line along its normal; dashed
 guides show the fold line, pivot and mirrored side. Output clamped to the sheet.
+Repeat up to eight folds with a turn between passes. Reverse every other side changes which half moves. Print intermediate folds adds every stage to the actual drawing. Turn it off to reduce ink and point count.
 
 **Flash Distort** — the lightning-bolt poster cut: slices everything into
 parallel strips and slides each strip along its own direction. *Angle* rotates
@@ -3434,10 +3443,12 @@ strips, *Shift pattern* picks Alternate (the classic zigzag), Ramp, Wave,
 Random or Walk with *Jitter* on top. Cuts are exact; *Close cut faces* clips
 closed shapes into per-strip closed polygons (new edges along the cuts) — feed
 those into Hatch Fill for the filled flash-stripe poster. Guides show the cuts.
+Set Shift pattern to Rhythm and enter up to 64 numbers from −1 to 1. Each multiplies Shift for one strip. Rhythm phase interpolates between steps over a full pattern. Show closures marks edges made by Close cut faces.
 
 **Cellular Mosaic Displace** — assigns points to lattice cells, splits paths at
 cell borders and displaces each fragment by its cell's seeded offset; optional
 sub-lattice quantize snap for a crystalline look. Duplicate points cleaned.
+Linked seams pairs cells Across or Down. At 100% Pair influence, paired cells share a displacement and a continuous run. Check edges measures the shortest surviving sampled edge.
 
 **Occlude** (occlusion) — hidden-line removal. Wire closed shapes into the
 Occluders input to hide the Lines input behind them, or leave it unwired for
@@ -3639,6 +3650,7 @@ glitches in screen space — horizontal bands tear loose and shift sideways, som
 quantizing into blocky steps. Color split adds a displaced duplicate on another
 pen (plotter chromatic aberration). Wire Drift to Frame and the corruption
 crawls through an animation.
+Depth delay runs a wave through the relief over one timeline cycle. Its angle controls the local phase difference. Set it to zero for manual Drift alone. With Color split enabled, Show overlaps marks the band overlap in the preview.
 
 **Ripple Chain** — chains of concentric ring clusters strung along the input
 path like beads. The walk stamps a cluster every 2 x radius x Spacing (1 =
@@ -4024,6 +4036,7 @@ pushes intact geometry apart so the wound opens, *Ragged* roughens the edge,
 edges — raise Detail for smooth edge cuts; both are intended looks. Stack
 several Torn nodes for multiple rips; classic pairings: Loom → Torn,
 Op Tunnel → Torn.
+Animate Progress to move the tear along its axis. Torn is the complete drawing. Side − and Side + separate the resulting geometry along the straight centre line, leaving cut ends open. Check width measures the narrowest sampled band, which can differ from the final white space.
 
 **Controller** — turns live input into graph values. *Layout* picks
 what drives the outputs. **Channels** is the generic 1-6 set nudged by the arrow

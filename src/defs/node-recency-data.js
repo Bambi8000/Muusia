@@ -71,9 +71,9 @@ export const NODE_RECENCY = {
     "sha256": "e6089ec34ba7513c488a558539c839205ee2c31745e87993ed2d8924c34d567b"
   },
   "barbed_wire": {
-    "date": "2026-11-05",
-    "order": 106,
-    "sha256": "acf05265a34c3d04b3c2d4952fd2a029b668f8020aaa1fca5e80ed5fec48d36c"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "ab53c33db774cfc9c92bd965ea2f4e1ba5336a839d24af2dbf743a72d2fbed28"
   },
   "barcode": {
     "date": "2026-07-22",
@@ -186,9 +186,9 @@ export const NODE_RECENCY = {
     "sha256": "c0d209c5ecbcae0b0c131d8b4fcbd28a5fd69be43ec03f902d40bba452f1b5aa"
   },
   "cellular_mosaic": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "003d0200ac992c2263f39f974e0454421befe9fdd376ea38108c0aca5db1bf17"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "f8d367f123f2a3a2b1bd2b23ef540e9df79fd3f8617c94fe865efbd66e94354f"
   },
   "chain": {
     "date": "2026-08-17",
@@ -476,9 +476,9 @@ export const NODE_RECENCY = {
     "sha256": "cb459e249973f3577d9ebe9805f4f1b860247df454335a870bccc26bcf077f4f"
   },
   "flash_distort": {
-    "date": "2026-08-09",
-    "order": 22,
-    "sha256": "809069d84b79841963ff1d87bb9fc7cbcebe08d59893715e7d46ff67739eb305"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "a9f8796ce2f1df1129249968da05b5ba44bc2458f834497a19a978d5e35a505c"
   },
   "flow": {
     "date": "2026-10-19",
@@ -581,19 +581,19 @@ export const NODE_RECENCY = {
     "sha256": "7076ec010c5d0099db1b01af687c406a3553de5a01ced004cf654ae904622f63"
   },
   "glitch": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "93f35663f1e4b16328623d7b554086ccf67c7280a58b1d7b64d6cc7192954280"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "880c49de65da2385efe2b7a37af5fbef035d06900016aa89412fe66342e7e88d"
   },
   "glitch3d": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "c9e0a218b036b610b6c2326da0e0c3f680c75552cd1daf58ef5ef20dd61438d2"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "5f430aab8e87aa6ae83f89a90ff3cd1d1ead85036fd449486ab7da9f65c47575"
   },
   "glitch_loom": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "d081a38f269920ee1dc7414804183665cea14864680e8109a0bd43ae1386db2f"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "fe7f732841dad5abee490890be8a7dfe47a48aef145e1b8cb27ac40c5ccb056f"
   },
   "glyphtone": {
     "date": "2026-10-20",
@@ -871,9 +871,9 @@ export const NODE_RECENCY = {
     "sha256": "3f2743486eab909d884fb82ce86eff110ed27d199b73348a92ba48fad79d5cdf"
   },
   "magnet": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "f8ba1cd156ccf5f7dbf4f0b84c6e98c81479eb168248719bd78e02d16ba28e13"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "9690ba758129a1fb4abddb54561409d119811b5664e5aeac5856ab94f5839f29"
   },
   "map_import": {
     "date": "2026-07-31",
@@ -1081,9 +1081,9 @@ export const NODE_RECENCY = {
     "sha256": "456ad4e18482c80c2ebe60b4d666bc11d4f4c4600903e40e1da2be15d735aaea"
   },
   "origami_glitch_fold": {
-    "date": "2026-08-09",
-    "order": 22,
-    "sha256": "38ebfed69dd31a516dadb381736207b98530a9f4320da9e964e7bd73857bfde6"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "04ce9e4c71c3f659494119fe3ddaaa3c53b723173a3853e4a0e2bbb916daf510"
   },
   "outline": {
     "date": "2026-07-22",
@@ -1461,9 +1461,9 @@ export const NODE_RECENCY = {
     "sha256": "bdfbb48f631fad13d4a37fbe50f3d9d06f0e1d1fc48f9c7b1a02e311a9f0073e"
   },
   "smear": {
-    "date": "2026-07-22",
-    "order": 8,
-    "sha256": "336975245753dcb88153e0901685c28d505e0d23e2ae90e78e36a254329e1a2f"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "d5a014a824e2b19db5df05b3cc5b30127fc857be505a0579259e1ed2c152819c"
   },
   "smoke": {
     "date": "2026-12-16",
@@ -1531,9 +1531,9 @@ export const NODE_RECENCY = {
     "sha256": "348322e54306547d902debadd586ff8c1a9ae9460f441946ef2a9ec500e0258b"
   },
   "squiggle": {
-    "date": "2026-07-23",
-    "order": 9,
-    "sha256": "fba6ab8892843786990966cd57aa3b006c8273397ddd3f49411410f7c0337566"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "674b7ded5642b9f351d5a0f38b63e10dacfdeeb871dfd10a4bedac760f0acf0f"
   },
   "stamp": {
     "date": "2026-07-22",
@@ -1586,9 +1586,9 @@ export const NODE_RECENCY = {
     "sha256": "42e62c49521e664ce2d45188522c90485b189c987c330609aaeb9b59ab45b381"
   },
   "stripediscs": {
-    "date": "2026-09-29",
-    "order": 64,
-    "sha256": "4a91a6fba411ec80c65512f7e23e346be2d9bbf4f5355c95b7fd1825aea4b862"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "2f7cabfc9dbfc0b827be9a79f4e908bf2f41522c8a4fcd0682a6ac3fab5859e2"
   },
   "subway": {
     "date": "2026-12-16",
@@ -1631,9 +1631,9 @@ export const NODE_RECENCY = {
     "sha256": "c2ebcab9700d2d9020fce892f358587e0e39b8b4000de87ca9c801bb10e3c0d7"
   },
   "tangle": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "cc243dfa3a1fd2538f23cd7cf04936dbaa7a7b2947384dcf14b8e10ce1250929"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "cf38f882ee808c048cccedd2f25e4cb028a0677b7df073e4adb17b52159debf9"
   },
   "tessellation": {
     "date": "2026-10-20",
@@ -1686,9 +1686,9 @@ export const NODE_RECENCY = {
     "sha256": "ef88f72522082c9e28fdcc03ea67f0ba5bd2ee6d8ca0d60287fec052801d75ee"
   },
   "torn": {
-    "date": "2026-08-10",
-    "order": 24,
-    "sha256": "bee49b6224973f9a9bc10c674ee27bb823171b35c9717f750c7031b500a1a6ac"
+    "date": "2026-12-16",
+    "order": 194,
+    "sha256": "5c2c3c39c7d6b13a435cc7bcc99a123b3c04d3f7e03948693080deb71676daea"
   },
   "traceimg": {
     "date": "2026-12-16",
