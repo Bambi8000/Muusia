@@ -1,5 +1,6 @@
 import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
+import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
@@ -493,6 +494,8 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
         const r = node.study?.enabled ? runStudy(def,ins,merged,local,node) : def.compute(ins, merged, local, node);
         outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
       }
+      if (node.registration && ["needlepunch","needletest","brushink","inkdecay"].includes(node.type)) throw Error("Register artwork before creating tool operations.");
+      if (node.registration) outs=outs.map(v=>registerPaths(v,node.registration,PENS.length));
       if (outs.length !== outSpec.length) throw new Error("Output count does not match ports.");
       for (let i = 0; i < outs.length; i++) {
         const v = outs[i];
