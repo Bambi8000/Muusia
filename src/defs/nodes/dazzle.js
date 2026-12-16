@@ -5,6 +5,7 @@ export default {
     name: "Dazzle Camouflage",
     cat: "gen",
     group: "geometric",
+    desc: "Split the sheet into striped polygon patches. Choose a minimum angle between neighbouring primary stripes. Check angles outlines patches where the palette cannot satisfy the limit.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -18,6 +19,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 17 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "avoid", label: "Minimum angle °", type: "slider", def: 0, min: 0, max: 90, step: 1 },
+    { key: "turn", label: "Stripe turn °", type: "slider", def: 0, min: 0, max: 180, step: 1 },
+    { key: "check", label: "Check angles", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -88,6 +92,22 @@ export default {
       ];
       const angleSteps = [0, 30, 60, 90, 120, 150];
       let prevIdx = -1;
+      const painted=[];
+      let conflicts=0;
+      // Split lines may end halfway along an older edge. A shared vertex
+      // alone is insufficient to make two patches neighbours.
+      const adjacent=(a,b)=>a.some(([x,y],i)=>{
+        const [u,v]=a[(i+1)%a.length], dx=u-x, dy=v-y, length=Math.hypot(dx,dy);
+        if(length<1e-7) return false;
+        const on=([X,Y])=>Math.abs((X-x)*dy-(Y-y)*dx)<1e-6*length;
+        const along=([X,Y])=>((X-x)*dx+(Y-y)*dy)/length;
+        return b.some((q,j)=>{
+          const r=b[(j+1)%b.length];
+          if(!on(q)||!on(r)) return false;
+          const s=along(q),t=along(r);
+          return Math.min(length,Math.max(s,t))-Math.max(0,Math.min(s,t))>1e-6;
+        });
+      });
 
       const hatch = (poly, phi, spacing, wavyAmp, wavePhase) => {
         const dx = Math.cos(phi), dy = Math.sin(phi);
@@ -149,7 +169,24 @@ export default {
         if (ai === prevIdx) ai = (ai + 2) % angleSteps.length;
         prevIdx = ai;
         const jit = (hash2(i * 7 + 3, 11, p.seed) - 0.5) * 24 * Math.max(0, Math.min(1, p.jitter));
-        const phi = ((angleSteps[ai] + jit) * Math.PI) / 180;
+        let angle=angleSteps[ai]+jit;
+        if(p.avoid>0 || p.check){
+          const neighbours=painted.filter(item=>adjacent(poly,item.poly));
+          const score=a=>neighbours.reduce((min,item)=>{
+            const d=Math.abs(a-item.angle)%180;
+            return Math.min(min,d,180-d);
+          },90);
+          const limit=p.avoid||10;
+          if(p.avoid>0 && score(angle)<limit){
+            for(const step of angleSteps) if(score(step+jit)>score(angle)) angle=step+jit;
+          }
+          if(score(angle)+1e-7<limit){
+            conflicts++;
+            if(p.check) ctx.guide?.([...poly,poly[0]]);
+          }
+          painted.push({poly,angle});
+        }
+        const phi = ((angle+(p.turn||0)) * Math.PI) / 180;
         const spLocal = sp * (0.75 + 0.5 * hash2(i * 7 + 4, 13, p.seed));
         const isWavy = hash2(i * 7 + 5, 15, p.seed) < Math.max(0, Math.min(1, p.wavy));
         const amp = isWavy ? Math.min(spLocal * 0.32, 1.6) : 0;
@@ -159,6 +196,7 @@ export default {
           hatch(poly, phi + Math.PI / 2 + 0.12, spLocal * 1.4, 0, 0);
         }
       }
+      if(p.check) ctx.report?.(conflicts+" patches below "+(p.avoid||10)+"°");
       return applyStyle({ paths }, ins[0]);
     },
   
