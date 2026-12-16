@@ -5,7 +5,7 @@ export default {
     name: "3D Glitch",
     cat: "mod",
     group: "deform",
-    desc: "Throws the 2D drawing into 3D space and corrupts it: the sheet undulates with noise relief, tilts with yaw and pitch under perspective, then glitches in screen space - horizontal bands tear loose and shift sideways, some quantize into blocky steps. Color split adds a displaced duplicate on another pen (plotter chromatic aberration). Wire Drift to Frame and the corruption crawls through an animation.",
+    desc: "Throws the 2D drawing into 3D space and corrupts it: the sheet undulates with noise relief, tilts with yaw and pitch under perspective, then glitches in screen space - horizontal bands tear loose and shift sideways, some quantize into blocky steps. Color split adds a displaced duplicate on another pen (plotter chromatic aberration). Wire Drift to Frame and the corruption crawls through an animation. Depth delay offsets an automatic one-turn wave by the local relief. Drift still sets the base position. Show overlaps marks the vertical overlap between the main and split bands.",
     ins: [Pin("paths", "Paths")],
     outs: [Pin("paths")],
     params: [
@@ -18,7 +18,9 @@ export default {
       { key: "split", label: "Color split", type: "check", def: false },
       { key: "splitPen", label: "Split pen", type: "pen", def: 1 },
       { key: "drift", label: "Drift (wire Frame)", type: "slider", min: 0, max: 10, step: 0.05, def: 0 },
-      { key: "seed", label: "Seed", type: "seed", def: 9 }
+      { key: "seed", label: "Seed", type: "seed", def: 9 },
+      { key: "delay", label: "Depth delay °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
+      { key: "overlap", label: "Show overlaps", type: "check", def: false, showIf: p => p.split },
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
@@ -39,9 +41,15 @@ export default {
       const cyw = Math.cos(ya), syw = Math.sin(ya);
       const cpw = Math.cos(pa2), spw = Math.sin(pa2);
       const FOC = Math.max(bw, bh) * 2.2;
+      const clock = 2*Math.PI*(ctx.frameIdx||0)/Math.max(1,ctx.frameCount||1);
       const proj = (x, y) => {
         const ox = x - cx, oy = y - cy;
-        const z = (noise2(x * f + D, y * f + D * 0.7, p.seed) - 0.5) * 2 * zAmp;
+        let d = D;
+        if (p.delay>0) {
+          const depth = noise2(x*f,y*f,p.seed);
+          d += 0.55*Math.sin(clock-depth*p.delay*Math.PI/180);
+        }
+        const z = (noise2(x * f + d, y * f + d * 0.7, p.seed) - 0.5) * 2 * zAmp;
         /* yaw around vertical, pitch around horizontal */
         let X = ox * cyw + z * syw;
         let Z = -ox * syw + z * cyw;
@@ -104,11 +112,19 @@ export default {
           if (bandQ[b] > 0) gx = Math.round(gx / bandQ[b]) * bandQ[b];
           run.push([gx, y]);
         }
-        if (run.length > 1) glitched.push({ pts: run, closed: curB === bandOf(pts[0][1]) && pa.closed && glitched.length === 0 ? false : false, layer: pa.layer });
+        if (run.length > 1) glitched.push({ pts: run, closed: false, layer: pa.layer });
       }
       for (const g of glitched) emit(g.pts, g.closed, g.layer);
       if (p.split) {
         const dx = 0.6 + p.glitch * 1.6, dy = -0.3 - p.glitch * 0.5;
+        if (p.overlap) {
+          const overlap=Math.min(bandH,Math.abs(dy));
+          for (let i=1;i<NB;i++) {
+            const y=by0+i*bandH;
+            ctx.guide?.([[bx0,y],[bx1,y],[bx1,y-overlap],[bx0,y-overlap],[bx0,y]]);
+          }
+          ctx.report?.("Split into previous band · "+overlap.toFixed(2)+" mm");
+        }
         const sp = Math.round(p.splitPen);
         for (const g of glitched) emit(g.pts.map(([x, y]) => [x + dx, y + dy]), g.closed, sp);
       }
