@@ -1760,6 +1760,11 @@ export const NODE_RECENCY = {
     "order": 87,
     "sha256": "ad0b6fe010f6537e68b4bf0d27b9c35449a2b102657850710a2f67e563f65cb2"
   },
+  "vector_field": {
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "6c7d561aefb3e36670279526baeff8f16f3913eeb20571a3471c8a4bd336679c"
+  },
   "venation": {
     "date": "2026-10-20",
     "order": 92,

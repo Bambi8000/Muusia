@@ -1907,6 +1907,11 @@ profile before Instances × resolution explodes.
 weave stays coherent): *Curtain* folds deepening downward with sag, *Flag* traveling
 wave, *Silk* pure noise flow; plus fine rumple.
 
+**Vector Field** — draw directed strokes as wind, a vortex, radial rays, waves
+or seeded noise. Connect Vectors to Field on Fur, Hairs, Grid Hairs, Root Web,
+Mycelium Fill or Smoke. Animate Phase through one turn. Field influence mixes guide direction
+with the local stroke. A drawing can also supply guides by stroke direction.
+
 **Hairs** — area fill of short curved hairs. Direction: noise flow / fixed angle /
 radial; curl with random handedness; gravity droop. Optional **Region input**: wire
 closed shapes (Text outlines, silhouettes) and hairs grow only inside (even-odd).
