@@ -1,3 +1,4 @@
+import { unit, lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Snowflake",
   cat: "gen",
   group: "nature",
-  desc: "Snow crystals with true six-fold symmetry: one arm is grown from the seed and copied round the centre, so every flake is perfectly symmetric like the real thing while no two flakes in a sheet match. Styles: Dendrite (a main arm with mirrored side branches and sub-branches), Fern (dense feathery branching), Stellar (few branches, hexagonal plates on every tip, a large core plate), Plate (a big sectored hexagonal plate with short dendrites from its corners) and Paper (a child's cut-paper flake: a jagged mirrored silhouette with cut-out holes, shaken by Wobble). Arms sets the symmetry (6 is snow; 3, 4, 5, 8 and 12 are for art), Branches, Depth, Branch angle and Falloff shape the growth, Tip caps every arm with a needle, a plate, a fan or an arrow, Core sets the centre plate and Width turns centre lines into outlined rods that taper to the tips. Layout Rows fills a grid; Scatter drops a seeded flurry of different sizes and spins.",
+  desc: "Snow crystals with true six-fold symmetry: one arm is grown from the seed and copied round the centre, so every flake is perfectly symmetric like the real thing while no two flakes in a sheet match. Styles: Dendrite (a main arm with mirrored side branches and sub-branches), Fern (dense feathery branching), Stellar (few branches, hexagonal plates on every tip, a large core plate), Plate (a big sectored hexagonal plate with short dendrites from its corners) and Paper (a child's cut-paper flake: a jagged mirrored silhouette with cut-out holes, shaken by Wobble). Arms sets the symmetry (6 is snow; 3, 4, 5, 8 and 12 are for art), Branches, Depth, Branch angle and Falloff shape the growth, Tip caps every arm with a needle, a plate, a fan or an arrow, Core sets the centre plate and Width turns centre lines into outlined rods that taper to the tips. Layout Rows fills a grid; Scatter drops a seeded flurry of different sizes and spins. Grow dendrite branches by generation. Compare the shortest open stroke with the nib width.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Lines")],
   params: [
@@ -31,6 +32,8 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 12 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "growth", label: "Branches (%)", type: "slider", def: 100, min: 0, max: 100, step: 1, showIf: p => p.style !== "Paper" },
+    { key: "nib", label: "Check nib (mm)", type: "slider", def: 0, min: 0, max: 2, step: 0.05 },
   ],
 
   compute(ins, p, ctx, node) {
@@ -110,7 +113,7 @@ export default {
             for (const sg of [-1, 1]) sub(x + Math.cos(dir) * len * s, y + Math.sin(dir) * len * s, dir + sg * sideAng, bl, level + 1, wk + 7);
           }
         }
-        if (st === "Stellar" && level === 1) shapes.push(hexagon(ex, ey, len * 0.16, dir));
+        if (st === "Stellar" && level === 1 && (p.growth ?? 100)*depth>=100) shapes.push(hexagon(ex, ey, len * 0.16, dir));
       };
       /* main arm */
       strokes.push({ pts: [[armStart, 0], [1, 0]], w: 0 });
@@ -209,11 +212,15 @@ export default {
         const a = (k / ARMS) * Math.PI * 2 + Math.PI / 2;
         const R = (q) => rot2(q, a);
         for (const s of A.strokes) {
+          const t = s.w ? unit((p.growth ?? 100)*depth/100+1-s.w) : 1;
+          if (!t) continue;
+          const [a,b] = s.pts;
+          const branch = t===1 ? s.pts : [a,a.map((v,i)=>v+(b[i]-v)*t)];
           if (unitW > 0.0005) {
             const w0 = unitW * (s.w === 0 ? 1 : s.w === 1 ? 0.6 : 0.4);
-            const r = rod(s.pts, w0, 0.3);
+            const r = rod(branch, w0, 0.3);
             if (r) emit(r.map(R), true);
-          } else emit(s.pts.map(R), false);
+          } else emit(branch.map(R), false);
         }
         for (const sh of A.shapes) emit(sh.map(R), true);
         for (const d of A.dots) { const c = R(d); emit(hexagon(c[0], c[1], 0.012, 0), true); }
@@ -285,6 +292,18 @@ export default {
       const ncx = Math.min(bx1 - hw, Math.max(bx0 + hw, cxm)), ncy = Math.min(by1 - hh, Math.max(by0 + hh, cym));
       if (k < 0.9999 || Math.abs(ncx - cxm) > 1e-9 || Math.abs(ncy - cym) > 1e-9) items.forEach((q) => { q.pts = q.pts.map(([x, y]) => [ncx + (x - cxm) * k, ncy + (y - cym) * k]); });
       for (const q of items) { if (total > BUDGET) break; if (q.pts.length < 2) continue; paths.push({ pts: q.pts, closed: q.closed, layer: pen }); total += q.pts.length; }
+    }
+    if (p.nib > 0) {
+      let min = Infinity, stroke;
+      for (const path of paths) {
+        if (path.closed) continue;
+        const len = lengthMM(path.pts);
+        if (len<min) { min=len; stroke=path; }
+      }
+      if (stroke) {
+        ctx.guide?.(stroke.pts);
+        ctx.report?.("Shortest stroke · "+min.toFixed(2)+" mm · "+(min/p.nib).toFixed(1)+" nib widths");
+      } else ctx.report?.("Select open branches to check stroke length");
     }
     return applyStyle({ paths }, ins[0]);
   },

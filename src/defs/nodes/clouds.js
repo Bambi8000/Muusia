@@ -1,3 +1,4 @@
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Clouds",
   cat: "gen",
   group: "nature",
-  desc: "Old-etching cumulus: each cloud is a row of overlapping lobe circles plus a few stacked on top, drawn as scalloped visible arcs. Inner creases lets each arc continue a little way behind its neighbour, like an engraver's line; Hatch shading adds horizontal rows that thin upward plus a dashed drop shadow under the flat base.",
+  desc: "Old-etching cumulus: each cloud is a row of overlapping lobe circles plus a few stacked on top, drawn as scalloped visible arcs. Inner creases lets each arc continue a little way behind its neighbour, like an engraver's line; Hatch shading adds horizontal rows that thin upward plus a dashed drop shadow under the flat base. Move cloud layers at different depths and shift hatching away from the light. Check hatch crossings.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -21,6 +22,11 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 33 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "shadePen", label: "Shade pen", type: "pen", def: 0 },
+    { key: "drift", label: "Drift (mm)", type: "slider", def: 0, min: 0, max: 40, step: 0.5 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.drift > 0 },
+    { key: "light", label: "Shadow offset (mm)", type: "slider", def: 0, min: 0, max: 15, step: 0.5 },
+    { key: "angle", label: "Light (°)", type: "slider", def: 270, min: 0, max: 360, step: 1, showIf: p => p.light > 0 },
+    { key: "check", label: "Check crossings", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -35,6 +41,7 @@ export default {
       const nL = Math.max(3, Math.round(p.lobes));
       const nB = Math.max(2, Math.round(nL * 0.6));
       const nT = Math.max(0, nL - nB);
+      const outline = paths.length;
       const lobes = [];
       for (let i = 0; i < nB; i++) {
         const t = nB === 1 ? 0.5 : i / (nB - 1);
@@ -103,6 +110,7 @@ export default {
       }
       /* hatch shading: horizontal rows thinning upward, inset from the silhouette */
       if (p.shade > 0.02) {
+        const shade = paths.length;
         const inside = (x, y) => {
           if (p.flat && y > baseY - 0.4) return false;
           for (const c of lobes) if (Math.hypot(x - c.x, y - c.y) < c.r - 0.7) return true;
@@ -139,6 +147,24 @@ export default {
             }
           }
         }
+        for (let i=shade; i<paths.length; i++) {
+          const line = paths[i];
+          if (p.light) line.pts = line.pts.map(([x,y]) => [
+            Math.max(.5,Math.min(W-.5,x-p.light*Math.cos(radians(p.angle)))),
+            Math.max(.5,Math.min(H-.5,y-p.light*Math.sin(radians(p.angle))))
+          ]);
+          if (!p.check || !ctx.guide) continue;
+          const [[lo,level],[hi]] = line.pts;
+          for (let j=outline; j<shade; j++) {
+            const edge = paths[j].pts;
+            for (let k=paths[j].closed ? 0 : 1; k<edge.length; k++) {
+              const [x,y] = edge.at(k-1), [u,v] = edge[k];
+              if ((y>level) === (v>level)) continue;
+              const hit = x+(level-y)*(u-x)/(v-y);
+              if (hit>lo && hit<hi) mark(ctx,[hit,level],.6);
+            }
+          }
+        }
       }
     };
 
@@ -162,7 +188,10 @@ export default {
       }
       if (!ok) continue;
       placed.push([cx, cy, w, h]);
-      drawCloud(cx, cy, w, h, p.seed * 197 + placed.length * 131);
+      const depth = (cy-m)/zoneH;
+      const wind = (p.drift || 0)*(.3+.7*depth)*Math.sin(radians(p.phase)-depth);
+      const shift = Math.sign(wind)*Math.min(Math.abs(wind),Math.max(0,(wind>0?W-cx:cx)-we/2));
+      drawCloud(cx+shift, cy, w, h, p.seed * 197 + placed.length * 131);
     }
     return applyStyle({ paths }, ins[0]);
   },

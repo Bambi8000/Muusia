@@ -1,11 +1,13 @@
+import { radians } from "../nature.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "skyline",
       name: "Skyline",
+    desc: "Layered forest or city. Cycle window lights independently of the buildings. Roofs isolates horizontal roof edges.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Roofs")],
     params: [
       { key: "mode", label: "Mode", type: "select", options: ["Forest", "City"], def: "Forest" },
       { key: "horizon", label: "Horizon Y mm", type: "slider", min: 10, max: 400, step: 1, def: 85 },
@@ -17,14 +19,16 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "seed", label: "Seed", type: "seed", def: 97 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "lights", label: "Window cycle (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.mode === "City" && p.texture },
+      { key: "phase", label: "Night (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.lights > 0 && p.mode === "City" && p.texture },
     ],
     compute(ins, p, ctx) {
       const { W } = ctx;
       const L = Math.round(p.layer);
       const m = p.margin;
       const w = W - 2 * m;
-      if (w < 20) return EMPTY;
-      const paths = [];
+      if (w < 20) return [EMPTY,EMPTY];
+      const paths = [], roofs = [];
       const nL = Math.round(p.layers);
       for (let ly = 0; ly < nL; ly++) {
         /* kerros 0 = etummainen (korkein, horisontissa), taaemmat nousevat ylos ja madaltuvat */
@@ -85,6 +89,7 @@ export default {
             pts.push([x, yBase - bh]);
             pts.push([x + bw, yBase - bh]);
             pts.push([x + bw, yBase]);
+            roofs.push({pts:[[x,yBase-bh],[x+bw,yBase-bh]],closed:false,layer:L});
             bldgs.push([x, bw, bh]);
             /* antenni satunnaisesti korkeimpiin */
             if (tall > 1.2 && rng() < 0.6) {
@@ -101,7 +106,8 @@ export default {
               const rows = Math.max(1, Math.floor(bh / 4.5));
               for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
-                  if (rng() < 0.45) continue;   /* osa ikkunoista pimeana */
+                  const threshold = .45 + (p.lights || 0)*.0045*Math.sin(radians(p.phase)+bx*.056+r*.21);
+                  if (rng() < threshold) continue;   /* osa ikkunoista pimeana */
                   const wx = bx + 1.6 + c * ((bw - 3.2) / Math.max(1, cols - 1 || 1));
                   const wy = yBase - bh + 2.5 + r * ((bh - 5) / Math.max(1, rows - 1 || 1));
                   paths.push({ pts: [[wx - 0.7, wy], [wx + 0.7, wy]], closed: false, layer: L });
@@ -111,7 +117,7 @@ export default {
           }
         }
       }
-      return applyStyle({ paths }, ins[0]);
+      return [applyStyle({ paths }, ins[0]), applyStyle({paths:roofs}, ins[0])];
     }
   
 };

@@ -1,3 +1,4 @@
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
     name: "Comets",
     cat: "gen",
     group: "nature",
-    desc: "Comets with a nucleus and a sweeping tail. Detailed style draws the ball with coma arcs and a fan of curved tail streamlines; Minimal is just a dot and a single line. Body and tail on separate pens for two-color plots. Tails all point away from the sun direction with a little natural scatter.",
+    desc: "Comets with a nucleus and a sweeping tail. Detailed style draws the ball with coma arcs and a fan of curved tail streamlines; Minimal is just a dot and a single line. Body and tail on separate pens for two-color plots. Tails all point away from the sun direction with a little natural scatter. Move each nucleus on an arc with a trailing fan. Inspect strands clamped at the sheet edge.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -19,7 +20,10 @@ export default {
       { key: "bodyPen", label: "Ball pen", type: "pen", def: 0 },
       { key: "tailPen", label: "Tail pen", type: "pen", def: 1 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
-      { key: "seed", label: "Seed", type: "seed", def: 2 }
+      { key: "seed", label: "Seed", type: "seed", def: 2 },
+      { key: "orbit", label: "Orbit radius (mm)", type: "slider", def: 0, min: 0, max: 50, step: 0.5 },
+      { key: "phase", label: "Orbit (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.orbit > 0 },
+      { key: "check", label: "Check sheet edge", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -32,6 +36,10 @@ export default {
       let total = 0;
       const push = (pts, closed, layer) => {
         if (pts.length < 2 || total + pts.length > BUDGET) return;
+        if (p.check && !closed) {
+          const cut = pts.find(([x,y]) => x<.5 || x>W-.5 || y<.5 || y>H-.5);
+          if (cut) mark(ctx,[Math.max(.5,Math.min(W-.5,cut[0])),Math.max(.5,Math.min(H-.5,cut[1]))]);
+        }
         total += pts.length;
         paths.push({
           pts: pts.map(([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))]),
@@ -54,7 +62,7 @@ export default {
         const r = (p.size / 2) * (0.6 + rng() * 0.6);
         const fitTail = Math.min(p.tailLen, Math.max(10, Math.min(x1 - x0, y1 - y0) * 0.45));
         const tl = fitTail * (0.6 + rng() * 0.5);
-        const ta = ((p.sunAng + 180) * Math.PI) / 180 + (rng() - 0.5) * 0.35; /* tail away from sun */
+        let ta = ((p.sunAng + 180) * Math.PI) / 180 + (rng() - 0.5) * 0.35; /* tail away from sun */
         /* keep ball + tail box inside margins */
         const pad = r * 2 + 2;
         const ex = Math.cos(ta) * tl, ey = Math.sin(ta) * tl;
@@ -66,10 +74,16 @@ export default {
           ok = lo(cx, ex) >= x0 - 0.5 && hi(cx, ex) <= x1 + 0.5 && lo(cy, ey) >= y0 - 0.5 && hi(cy, ey) <= y1 + 0.5;
         }
         if (!ok) continue;
+        // Solve placement once at phase zero. Rotating before rejection sampling reshuffles the sky.
+        if (p.orbit > 0) {
+          ta += radians(p.phase);
+          cx -= p.orbit*Math.sin(ta);
+          cy += p.orbit*Math.cos(ta);
+        }
         if (p.style === "Minimal") {
           if (p.size < 1.2) push([[cx, cy], [cx + 0.1, cy]], false, bodyPen);
           else push(circle(cx, cy, r), true, bodyPen);
-          push([[cx + Math.cos(ta) * r, cy + Math.sin(ta) * r], [cx + ex, cy + ey]], false, tailPen);
+          push([[cx + Math.cos(ta) * r, cy + Math.sin(ta) * r], [cx + Math.cos(ta)*tl, cy + Math.sin(ta)*tl]], false, tailPen);
           continue;
         }
         /* Detailed: nucleus + coma arcs + fan of curved streamlines */

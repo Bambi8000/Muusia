@@ -1,3 +1,4 @@
+import { radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
     name: "Moon Craters",
     cat: "gen",
     group: "nature",
-    desc: "Cratered lunar terrain from a heightfield of bowl-and-rim craters (natural size mix). Top view draws rim and floor outlines or a relief-displaced mesh; 3D view looks across the plain to a horizon (not a sphere) - rotate with Yaw, raise the camera with Pitch. 3D Mesh uses classic silhouette occlusion (near ridges hide far ones); 3D Outlines drapes the crater rings over the terrain.",
+    desc: "Cratered lunar terrain from a heightfield of bowl-and-rim craters (natural size mix). Top view draws rim and floor outlines or a relief-displaced mesh; 3D view looks across the plain to a horizon (not a sphere) - rotate with Yaw, raise the camera with Pitch. 3D Mesh uses classic silhouette occlusion (near ridges hide far ones); 3D Outlines drapes the crater rings over the terrain. Rotate shadow arcs inside outlined craters. Inspect rims clipped by the oblique view.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -19,7 +20,10 @@ export default {
       { key: "pitch", label: "Pitch deg (3D)", type: "slider", min: 8, max: 55, step: 1, def: 20 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 11 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "shadows", label: "Shadow arcs", type: "slider", def: 0, min: 0, max: 6, step: 1, showIf: p => p.style === "Outlines" },
+      { key: "phase", label: "Light (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.shadows > 0 && p.style === "Outlines" },
+      { key: "check", label: "Check rim bounds", type: "check", def: false, showIf: p => p.view === "3D" && p.style === "Outlines" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -70,12 +74,20 @@ export default {
         return c;
       };
 
+      const arcAngle = t => radians(p.phase) + Math.PI + (t-.5)*2.5;
       if (p.view === "Top") {
         const fit = ([x, y]) => [m + ((x / S) + 0.5) * bw, m + ((y / S) + 0.5) * bh];
         if (p.style === "Outlines") {
           for (const c of craters) {
             const nn = Math.max(12, Math.round(c.R * 1.6));
             push(circle3(c.x, c.y, c.R, nn).map(fit), true);            /* rim crest */
+            for (let j=0; j<p.shadows; j++) {
+              const r = c.R*(.92-.054*j);
+              push(Array.from({length:nn+1},(_,k) => {
+                const a = arcAngle(k/nn);
+                return fit([c.x+r*Math.cos(a),c.y+r*Math.sin(a)]);
+              }),false);
+            }
             push(circle3(c.x, c.y, c.R * 0.55, nn).map(fit), true);     /* floor */
             if (c.R > p.size * 0.28) push(circle3(c.x, c.y, c.R * 0.8, nn).map(fit), true); /* terrace */
           }
@@ -169,26 +181,35 @@ export default {
         }
       } else {
         /* Outlines: crater rim + floor rings draped over the terrain, plus the horizon line */
-        const drape = (cx0, cy0, r) => {
+        const drape = (cx0, cy0, r, shadow = false) => {
           const nn = Math.max(16, Math.round(r * 2));
           const ring = [];
+          let cut = false;
+          const visible = [];
           for (let k = 0; k <= nn; k++) {
-            const a = (k / nn) * Math.PI * 2;
+            const a = shadow ? arcAngle(k/nn) : (k / nn) * Math.PI * 2;
             const wx = cx0 + Math.cos(a) * r, wy = cy0 + Math.sin(a) * r;
             /* world -> view rotated coords */
             const vx = wx * cy2 + wy * sy2;
             const vy = -wx * sy2 + wy * cy2;
-            if (vy < -S / 2 || vy > S / 2 || vx < -S / 2 || vx > S / 2) { if (ring.length > 1) { push(ring.map(toScreen), false); ring.length = 0; } continue; }
+            if (vy < -S / 2 || vy > S / 2 || vx < -S / 2 || vx > S / 2) { cut = true; if (ring.length > 1) { push(ring.map(toScreen), false); ring.length = 0; } continue; }
             const t = (vy / S + 0.5);
             const persp = 1 / (0.55 + t * 1.6 * (0.35 / Math.max(0.15, Math.tan(pa2))));
             const h = heightAt(wx, wy);
             ring.push([vx * persp, -t * rowSpread - h * persp * hMul]);
+            if (p.check && !shadow) visible.push(toScreen(ring.at(-1)));
           }
           if (ring.length > 1) push(ring.map(toScreen), false);
+          if (visible.length>1) {
+            const xs=visible.map(q=>q[0]), ys=visible.map(q=>q[1]);
+            const l=Math.min(...xs), u=Math.max(...xs), t=Math.min(...ys), b=Math.max(...ys);
+            if (cut || b-t < .25*(u-l)) ctx.guide?.([[l,t],[u,t],[u,b],[l,b],[l,t]]);
+          }
         };
         for (const c of craters) {
           drape(c.x, c.y, c.R);
           drape(c.x, c.y, c.R * 0.55);
+          for (let j=0; j<p.shadows; j++) drape(c.x,c.y,c.R*(.92-.054*j),true);
         }
         /* horizon = far edge row */
         push(rowsP[rowsP.length - 1].map(toScreen), false);
