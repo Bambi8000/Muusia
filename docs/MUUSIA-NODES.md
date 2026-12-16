@@ -1676,6 +1676,7 @@ into it and the loop closes byte-perfectly, with *Bob* adding a pitch sway
 that also loops. Dropout and wobble are hashed per line, never from phase, so
 frames never flicker, and the scale is measured over the whole orbit so no
 frame ever leaves the sheet. *Pen per grid* cycles pens by plane.
+Weave alternates which band passes below at intersections on the same plane. Warp and weft gaps use paper millimetres after projection. Check density locates the smallest spacing between consecutive underpasses on each plane.
 
 **Broken Grid** — a grid falling apart by regions, in the early-computer-art
 tradition. Every cell edge is its own seeded decision driven by two noise
@@ -1690,6 +1691,7 @@ lattice for isolated swastika-reading motifs (both chiralities, arm lengths
 1–2) and deterministically removes one bend edge from any it finds — motifs
 buried inside dense regions do not read and are left alone; the guard is
 always on by design.
+Fracture advances through seeded zones. Intact cells reserves a share of the cells with all four edges. Check cells counts complete cells. Double spacing gives the offset of the parallel strokes.
 
 **Grid** — vertical/horizontal line grid. The plain sheet of paper of generative art;
 feed it to Warp, Stretch or Lens to bend space itself.
@@ -1932,6 +1934,7 @@ height distribution, antennas and window dashes (some dark). Shares its Horizon 
 convention with Water.
 
 **Tiles** — Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input. Tutorial: Weave, build and prepare.
+Enable Paint cells and drag in Shape map to substitute the Painted shape in individual cells. The map repeats. Shift it in whole columns. Show overhangs marks a tip outside each affected cell before Clip to own cell is applied.
 
 **Reg Marks** — registration marks in selectable corners (+ optional centre):
 cross, printer's circle-and-cross, or inward corner-L; adjustable insets. For
@@ -1958,6 +1961,7 @@ to a triangle, like a classic radial baton) and *Quarter scale* enlarges the
 markers sitting on exact quarter fractions of the circle (12/3/6/9 on a
 twelve-hour dial). Outlines only — hatch downstream for solid batons. Diameter
 and center are value ports, so the dial can be driven.
+Highlight interval moves the hour baton and its following minute ticks onto the Highlight pen. Animate Highlight over 360° for one circuit. Check minutes shows the actual fitted tick length or dot diameter.
 
 **Noise** — animated analog-TV snow made from square/circle pixels or horizontal
 *scanline dashes*, with size/position jitter and rolling *interference bands*.
@@ -2189,6 +2193,7 @@ only the currently selected frame.
 sheet into convex patches; each patch gets hatching at a quantized clashing angle
 (never repeating its neighbor), with blank, cross-hatch and wavy patch styles, and
 optional bold outlines. Serpentine stripe order.
+Minimum angle separates primary stripe directions across shared edges. A six-angle palette cannot always meet the target. Check angles outlines conflicts and uses a 10° threshold when Minimum angle is zero. Stripe turn rotates all patches together.
 
 **Mushroom** — Follow rim redistributes gills by distance along the sculpted cap without changing the mesh. Seven Finnish forest species as true 3D revolution models
 drawn from any camera angle: *Yaw* spins, *Pitch* tilts from side profile (0)
@@ -2216,6 +2221,7 @@ strands. Spore count, growth cycles, split rate, wander, internode, spawn radius
 **Sand Line Hatch** — broken multi-segment scanlines whose ink probability is
 noise × density, producing grain-gradient fields; runs collapse to 2-point
 segments and lines alternate direction (serpentine).
+Choose Uniform, Short bias or Long bias, then vary Length variation. Check lifts estimates moves between strokes before route optimisation.
 
 **Gravity Cascade** — particles launched into a field of gravity wells trace decaying orbits. *Wells layout* places the attractors (Triangle, Line, Ring, Center + ring, Random with a Wells count); *Launch* picks the start (Ring around the center, Top rain from the upper edge, Spiral). Paths end at the sheet edge.
 
@@ -2251,6 +2257,7 @@ Near-integer frequency ratios plus a small detune give the iconic almost-closing
 loops.
 
 **FM Rose** — Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen. Tutorial: Weave, build and prepare.
+Lock FM ratio and change Multiples to scale both frequencies together. In Maurer mode First cycle removes repeated passes for integer angular steps. Check closure reports the repeating period.
 
 **Conway** — Game of Life replayed deterministically from a seeded board for N
 generations per compute; wire a value into Generations to animate growth. Live
@@ -2309,6 +2316,7 @@ ring-and-line wireframe; radius is noise-modulated; wire Drift to animate.
 **Girih** — Islamic star patterns by Hankin's method: rays leave every tile-edge
 midpoint at a contact angle and weave a continuous star-and-polygon lattice over
 a hexagon or square tiling. One angle slider (54 deg classic) morphs the family.
+Draw braid joins each ray to the matching continuation on the next tile. Set Underpass gap to zero for uninterrupted strands. The Braid port always supplies the joined geometry without outlines or styling. Check joins distinguishes open ends at the perimeter from failed joins.
 
 **Aggregate** — WASP-style discrete aggregation: copies of a module (wired in,
 or built-in) snap together at bounding-box connectors with collision checks,
@@ -2405,6 +2413,7 @@ concentric rings or one continuous inward spiral; Head pens cycles the balls
 across several pens like a real pin assortment while shafts keep Shaft pen; Bend
 curves the needles. Every pin fits the margin whole. Unlike Comets, whose few
 tails share a sun direction, Pins is an order-to-chaos field of up to 200 needles.
+Order pens by length ranks the pins from short to long and colours the heads in groups. Show overlaps connects the centres of intersecting head discs in the preview.
 
 **Blueberry Sprig** — hand-drawn blueberry sprigs after an embroidered original:
 a wandering main stem with sharp little kinks, sparse side branches, berries as
@@ -2473,6 +2482,7 @@ Terrain and Horizon appear only for Laser floor, with Seed available when
 Terrain is positive. Perspective runs from near-orthographic to wide-angle
 for the funnel shapes; Laser floor uses its own projection. Drawn transparent
 (no hidden-line removal) like the retro prints. Pair with Solids for a planet disc.
+Horizon cut removes the top part of the projected drawing without rescaling it. Check hidden length compares the visible line length with the complete projection before styling.
 
 **Diagram** — flow-diagram generator: numbered circle or square nodes joined by
 directed orthogonal arrow lines (L/Z routing with node avoidance). Line styles:
@@ -2487,6 +2497,7 @@ seeded size jitter). Tilt is the viewing elevation — low angles hide the crate
 floor behind the near rim; Yaw spins the volcano (flutes, rock noise, spokes and
 dots turn with it). Steepness, Dip, fBm Roughness and radial Flutes shape the rock.
 Animate Tilt or Yaw with the frame clock for a fly-over.
+Crater offset shifts the peak along the local X axis while the base stays fixed. Yaw rotates the offset. Check contours flags close samples on separate visible strokes after canvas fitting. It is a preview estimate.
 
 **Nested Circles** — overlapping ring- or ray-filled discs woven into an over/under
 illusion. Order: *Weave* interlocks two discs along their center line (the classic
@@ -2495,6 +2506,7 @@ sectors so the central multi-overlap stays filled; *Stack* is painter order.
 Background Opaque gives every disc a solid backing (hides what lies beneath even
 between its own rings); Transparent overprints complete discs like stacked pen
 layers. Gap cuts a white halo around the covering disc. Discs alternate Pen A/B.
+With Rings, Inner spacing changes the pitch progressively towards the centre. Check spacing reports the minimum radial step after canvas fitting. The measurement includes the inner outline and precedes any styling.
 
 **Road Map** — procedural city map. Seeded Voronoi districts each get a street
 pattern — grid, organic, radial rings-and-spokes, sparse blocks — built by
@@ -2605,6 +2617,7 @@ dropouts — the noisy data-column look); Diagonal cuts truncate a corner at 45�
 line ends form the classic staircase; Frame draws a solid border band, Zone gap a
 white gutter, Phase jitter de-syncs neighbouring gratings. Every line is strictly
 axis-aligned.
+Paper phase aligns line rows and dither cells to a shared origin. Dashes repeat without random omissions. Paper offset moves the grid by two pitches per turn. Density legend reports the number of zones of each kind and their pitch.
 
 **Type Grating** — typography concealed inside a strict line grating, readable up
 close, op-art from a distance. The single-stroke font is thickened into a mask and
@@ -2629,6 +2642,7 @@ the same letter always maps to the same glyph. Tracking goes negative for piled
 scrawl.
 
 **Mini Squares** — A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth. Rectangles packs integer-width and height modular cells with separate Max width/height, Gap and Corner radius. Square nesting controls are bypassed. At Density 1 all allocated rectangles draw; very large gaps may remove their visible outlines. Extreme density coarsens Cell uniformly. Help: Rounded rectangle mosaic.
+For square packing, Generations reveals the nested outlines in stages without reseeding the outer mosaic. Nest depth sets the maximum. Pen clearance stops a branch when its inset is too small. Coverage counts occupied cells, including their gaps.
 
 **Color Mesh** — crumpled-paper facet field filled with fine cross-hatch mesh. The
 sheet is fractured into convex facets by random BSP cuts; each facet gets its own
@@ -2662,6 +2676,7 @@ uniform even off-center. *Depth %* is the center hole, *Fill step* hatches
 every second band solid for the painted look, and *Glitches* punch seeded
 rectangular patches where stripes shift half a period inward, flipping the
 apparent color. VP X/Y place the vanishing point.
+Layer limit reveals stripes from the outside inward. Zero enables the full depth. Pen clearance omits extra fill strokes where the projected band is too narrow. The test uses band geometry before local glitch offsets.
 
 **Woven Ribbon** — a multi-track ribbon woven over and under itself: a seeded
 lattice walk (no edge reused; an already-visited point is crossed straight
@@ -2803,6 +2818,7 @@ Cross. *Link size* is a true millimetre measurement — the fit shrinks and neve
 grows — and *Hatch spacing* is in paper millimetres, so it survives the fit.
 At one link the chain parameters hide themselves and the node is simply a
 hatched ring or polygon band.
+Link sizes repeats a list of scale factors from 0.4 to 1.5 along the chain. For example, try 1 0.7 1.2. Check openings marks a centre when another band covers it in the current view. It needs Hidden lines enabled.
 
 **Circuit** — constructivist circuit compositions: solid blocks in aligned
 columns, orthogonal trace bundles between them, and a baseline the picture rests
@@ -2859,6 +2875,7 @@ that shrinks to fit the sheet. Values 1-6 are the standard die faces, 0 and 7-9
 conventional domino-style extensions on the same 3x3 grid. Pips only, or a square,
 rounded-square or circular frame on its own pen. *Rings* and *Spiral* fill turn
 each pip into a solid plotter dot — set *Fill pitch* to suit the nib.
+Custom mode gives you a single editable face. Click to add pips, drag them or type percentages. Check fill reports the fitted diameter and how many fill pitches span it.
 
 **Sand Painting** — a raked dry garden. *Open rake* draws calm parallel furrows;
 *Flow around stones* bends them around seeded rocks; *Island rings* lays nested
