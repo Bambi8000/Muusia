@@ -1,3 +1,4 @@
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,8 +6,8 @@ export default {
     name: "Smoke",
     cat: "gen",
     group: "organic",
-    desc: "Incense smoke in 3D: a laminar stream rises smoothly, then breaks into turbulent curls past the break height. The line is a ribbon of parallel filaments that twist around the stream and fold like real smoke sheets. Wind bends the column; View yaw orbits it; wire Drift to Frame and the smoke flows through an animation. Each filament is one continuous pen stroke.",
-    ins: [Pin("style", "Style")],
+    desc: "Incense smoke in 3D: a laminar stream rises smoothly, then breaks into turbulent curls past the break height. The line is a ribbon of parallel filaments that twist around the stream and fold like real smoke sheets. Wind bends the column; View yaw orbits it; wire Drift to Frame and the smoke flows through an animation. Each filament is one continuous pen stroke. Connect a Vector Field to bend the column before fitting it into the margins. Direction is sampled in the front view, before View yaw.",
+    ins: [Pin("style", "Style"), Pin("paths", "Field")],
     outs: [Pin("paths")],
     params: [
       { key: "streams", label: "Streams", type: "slider", min: 1, max: 4, step: 1, def: 1 },
@@ -22,9 +23,11 @@ export default {
       { key: "drift", label: "Drift (wire Frame)", type: "slider", min: 0, max: 10, step: 0.05, def: 0 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 4 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      fieldMix(),
     ],
     compute(ins, p, ctx) {
+      const steer = comb(ins[1], p, ctx);
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const bw = W - 2 * m, bh = H - 2 * m;
@@ -57,6 +60,12 @@ export default {
           const ty = (noise2(px * f + D, pz * f + s * 7, sd + 2) - 0.5) * amp * 0.45;
           const tz = (noise2(px * f, py * f + D, sd + 3) - 0.5) * amp;
           let vx = windX * 0.9 + tx, vy = 1 + ty, vz = windZ * 0.9 + tz;
+          if (steer) {
+            const a = steer(W/2+px*bh/p.rise, H-m-py*bh/p.rise, Math.atan2(-vy,vx));
+            const speed = Math.hypot(vx,vy);
+            vx = speed*Math.cos(a);
+            vy = -speed*Math.sin(a);
+          }
           /* inertia: blend previous direction for smooth curls */
           vx = dx * 0.78 + vx * 0.22; vy = dy * 0.78 + vy * 0.22; vz = dz * 0.78 + vz * 0.22;
           const vl = Math.hypot(vx, vy, vz) || 1;
@@ -95,7 +104,7 @@ export default {
           const fil = [];
           for (let i = 0; i < st.C.length; i++) {
             const h = st.C[i][1];
-            const env = 0.12 + 0.88 * Math.min(1, h / (p.rise * 0.25 + 1));
+            const env = 0.12 + 0.88 * Math.max(0, Math.min(1, h / (p.rise * 0.25 + 1)));
             const fold = 1 + 0.8 * (noise2(h * 0.025 + k * 0.7, D + 9.3, st.sd + 4) - 0.5);
             const tw = (noise2(h * 0.014 + D * 0.5, k * 0.31, st.sd + 5) - 0.5) * Math.PI * 2.2;
             const off = e * p.width * env * fold;

@@ -1466,9 +1466,9 @@ export const NODE_RECENCY = {
     "sha256": "336975245753dcb88153e0901685c28d505e0d23e2ae90e78e36a254329e1a2f"
   },
   "smoke": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "2ccd786161c7bdf187ae1876c1f51ea33ea36f6fd14be8210305c9f011e530c6"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "fc5e501f1838855aa53ca7b24aca781534c087d58ce704abc0532cdf19a018cc"
   },
   "smoke_mesh": {
     "date": "2026-08-09",

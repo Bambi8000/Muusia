@@ -2324,7 +2324,7 @@ splits species across the palette; Crack width tunes the gaps (0 = seamless);
 fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural
 small-to-large distribution.
 
-**Smoke** — incense smoke in 3D: a laminar stream rises smoothly, then breaks
+**Smoke** — Field steers the column in the front view before yaw and final fitting. Incense smoke in 3D: a laminar stream rises smoothly, then breaks
 into turbulent curls past the break height. The line is a ribbon of parallel
 filaments twisting around the stream and folding like real smoke sheets. Wind
 bends the column, View yaw orbits it, and Drift wired to Frame makes the smoke
