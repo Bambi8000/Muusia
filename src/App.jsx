@@ -27,7 +27,7 @@ import NodeInspector from "./node-inspector.jsx";
 import StackView from "./stack-view.jsx";
 import SurfaceComposer from "./surface-composer.jsx";
 import { generateComposition } from "./surface-layouts.js";
-import { createSurfaceSession, readSurfaceSession, readSurfaceLayouts, evaluateSurfaceGraph, surfaceGraphLevel } from "./surface-session.js";
+import { createSurfaceSession, readSurfaceSession, readSurfaceLayouts, surfaceGraphLevel } from "./surface-session.js";
 import { splitFramePens, penFrameName, finishPenPasses } from "./frame-export.js";
 import { cropTestPiece, testCropRect, DEFAULT_TEST_MARGIN } from "./preview-crop.js";
 import PreviewCropControls from "./preview-crop-controls.jsx";
@@ -122,7 +122,7 @@ const DEFS = {
   group: {
     name: "Group", cat: "duo", hidden: true,
     ins: (node) => (node && node.data ? node.data.bindings.map((b, i) => Pin(bindingType(node, b), "In " + (i + 1))) : []),
-    outs: (node) => [Pin(node && node.data ? groupOutType(node) : "paths")],
+    outs: node => groupPins(node),
     params: [],
     compute() { return EMPTY; },
   
@@ -267,12 +267,6 @@ function bindingType(gnode, b) {
   const pins = defIns(inner);
   return (pins[b.port] && pins[b.port].type) || "value";
 }
-function groupOutType(gnode) {
-  const inner = gnode.data.nodes.find((n) => n.id === gnode.data.outputId);
-  if (!inner) return "paths";
-  const outs = defOuts(inner);
-  return (outs[0] && outs[0].type) || "paths";
-}
 function defIns(node) {
   const def = DEFS[node.type];
   if (!def) return [];
@@ -282,6 +276,16 @@ function defOuts(node) {
   const def = DEFS[node.type];
   if (!def) return [];
   return typeof def.outs === "function" ? def.outs(node) : def.outs || [];
+}
+function groupPorts(level) {
+  return level?.outputs?.length ? level.outputs : [{ id:level?.outputId, port:level?.outputPort ?? 0 }];
+}
+function groupPins(node) {
+  return groupPorts(node?.data).map(({id, port, name}, i) => {
+    const n = node?.data?.nodes.find(n => n.id === id);
+    const pin = n && defOuts(n)[port];
+    return { type:pin?.type || "paths", label:name || pin?.label || "Out " + (i+1) };
+  });
 }
 function numericParams(node) {
   const def = DEFS[node.type];
@@ -300,11 +304,32 @@ function defaultFor(type) {
   if (type === "mesh") return null;
   return EMPTY;
 }
-function evalLevel(level, ctx, boundIns, targetId) {
+// A request owns the index. Frame fan-out reuses wiring, never computed values.
+function indexLevel(level, indexes) {
+  if (!indexes.has(level)) {
+    const incoming = new Map(level.edges.map(e => [e.to + "|" + e.toPort, e]));
+    const bindings = new Map((level.bindings || []).map((b, i) => [b.nodeId + "|" + b.port, i]));
+    const byId = Object.fromEntries(level.nodes.map(n => [n.id, n]));
+    indexes.set(level, { incoming, bindings, byId });
+  }
+  return indexes.get(level);
+}
+function evaluateAt(root, stack, ctx, targets, indexes = new WeakMap()) {
+  let level = root, bound;
+  for (const gid of stack) {
+    const { incoming, byId } = indexLevel(level, indexes);
+    const group = byId[gid];
+    if (!group?.data) throw new Error("Missing group #" + gid);
+    const edges = group.data.bindings.map((_, k) => incoming.get(gid + "|" + k));
+    const r = evalLevel(level, ctx, bound, edges.filter(Boolean).map(e => e.from), indexes);
+    bound = edges.map(e => e && (r.errors[e.from] ? {boundError:r.errors[e.from]} : r.out[e.from]?.[e.fromPort ?? 0]));
+    level = group.data;
+  }
+  return evalLevel(level, ctx, bound, targets, indexes);
+}
+function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
   const issues = {}, errors = {}, ghosts = {};
-  const incoming = new Map(level.edges.map(e => [e.to + "|" + e.toPort, e]));
-  const bindings = new Map((level.bindings || []).map((b, i) => [b.nodeId + "|" + b.port, i]));
-  const byId = Object.fromEntries(level.nodes.map((n) => [n.id, n]));
+  const { incoming, bindings, byId } = indexLevel(level, indexes);
   const cache = {}, visiting = new Set(), pvals = {};
   function outsOf(id) {
     if (cache[id]) return cache[id];
@@ -401,11 +426,16 @@ function evalLevel(level, ctx, boundIns, targetId) {
       if (ctx._ff && def?.frameFan && (def.frameFan === true || def.frameFan(node, merged)))
         throw new Error("Nested frame collection is not supported.");
       if (node.type === "group") {
-        const inner = evalLevel(node.data, ctx, ins, node.data.outputId);
-        if (inner.ghosts[node.data.outputId]) ghosts[id]=inner.ghosts[node.data.outputId];
-        if (inner.errors[node.data.outputId]) errors[id] = inner.errors[node.data.outputId];
+        const ports = groupPorts(node.data);
+        const inner = evalLevel(node.data, ctx, ins, ports.map(p => p.id), indexes);
+        outs = ports.map(({id: sourceId, port}) => {
+          if (inner.errors[sourceId]) throw new Error(inner.errors[sourceId]);
+          const values = inner.out[sourceId];
+          if (!Number.isInteger(port) || !values || port < 0 || port >= values.length) throw new Error("Missing group output");
+          if (inner.ghosts[sourceId]) ghosts[id] = inner.ghosts[sourceId];
+          return values[port];
+        });
         for (const messages of Object.values(inner.issues)) for (const message of messages) report(message);
-        outs = [inner.out[node.data.outputId] ? inner.out[node.data.outputId][0] : EMPTY];
       } else if (DEFS[node.type] && DEFS[node.type].frameFan && !ctx._ff) {
         /* frameFan seam v2: re-evaluate the level once per animation frame
            and collect this node's input across the runs. frameFan: true
@@ -433,7 +463,7 @@ function evalLevel(level, ctx, boundIns, targetId) {
           if (frozen?.length) report("Frozen at outer frame · group inputs " + frozen.join(", "));
           for (let f = begin; f < end; f++) {
             if (!eF) { frames[f] = ins[0] || EMPTY; continue; }
-            const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns, eF.from);
+            const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns, eF.from, indexes);
             if (sub.errors[eF.from]) throw new Error(sub.errors[eF.from]);
             for (const list of Object.values(sub.issues)) for (const message of list)
               if (/limit|budget|exceed|fit ·|→/.test(message) && (issues[id]?.length || 0)<12) report("Frame "+(f+1)+" · "+message);
@@ -501,9 +531,9 @@ function evalLevel(level, ctx, boundIns, targetId) {
     return outs;
   }
   const out = {};
-  if (targetId != null) out[targetId] = outsOf(targetId);
+  if (targetId != null) for (const id of Array.isArray(targetId) ? targetId : [targetId]) out[id] = outsOf(id);
   else for (const n of level.nodes) out[n.id] = outsOf(n.id);
-  return { out, pvals, errors, issues, ghosts };
+  return { out:Array.isArray(targetId)?{...cache,...out}:out, pvals, errors, issues, ghosts };
 }
 
 /* ============================================================
@@ -2432,21 +2462,32 @@ export default function App() {
       const sinks = inner.filter((n) => !consumed.has(n.id));
       outputId = (sinks.length ? sinks[sinks.length - 1] : inner[inner.length - 1]).id;
     }
-    const dataIn = inEdges.filter((e) => typeof e.toPort === "number");
+    const dataIn = inEdges;
+    const outputs = [];
+    const outputIndex = e => {
+      const port = e.fromPort ?? 0;
+      const i = outputs.findIndex(o => o.id === e.from && o.port === port);
+      if (i !== -1) return i;
+      const n = inner.find(n => n.id === e.from);
+      outputs.push({ id:e.from, port, name:(DEFS[n.type]?.name || n.type) + " · " + (defOuts(n)[port]?.label || port + 1) });
+      return outputs.length - 1;
+    };
+    const externalPorts = outEdges.map(outputIndex);
+    if (!outputs.length) outputIndex({from:outputId, fromPort:inner.find(n=>n.id===outputId)?.exportPort});
     const bindings = dataIn.map((e) => ({ nodeId: e.to, port: e.toPort }));
     const gid = NEXT_ID++;
     const gx = inner.reduce((s, n) => s + n.x, 0) / inner.length;
     const gy = inner.reduce((s, n) => s + n.y, 0) / inner.length;
     const gnode = {
       id: gid, type: "group", x: gx, y: gy, params: {},
-      data: { nodes: inner.map((n) => ({ ...n })), edges: innerEdges.map((e) => ({ ...e })), bindings, outputId },
+      data: { nodes: inner.map((n) => ({ ...n })), edges: innerEdges.map((e) => ({ ...e })), bindings, outputId, outputs },
     };
     setLevel((l) => ({
       nodes: [...l.nodes.filter((n) => !sel.has(n.id)), gnode],
       edges: [
         ...l.edges.filter((e) => !sel.has(e.from) && !sel.has(e.to)),
         ...dataIn.map((e, i) => ({ id: "e" + NEXT_ID++, from: e.from, fromPort: e.fromPort || 0, to: gid, toPort: i })),
-        ...outEdges.map((e) => ({ id: "e" + NEXT_ID++, from: gid, fromPort: 0, to: e.to, toPort: e.toPort })),
+        ...outEdges.map((e,i) => ({ id: "e" + NEXT_ID++, from: gid, fromPort: externalPorts[i], to: e.to, toPort: e.toPort })),
       ],
     }));
     setSelIds([gid]);
@@ -2469,7 +2510,9 @@ export default function App() {
           const b = g.data.bindings[e.toPort];
           if (b) external.push({ id: "e" + NEXT_ID++, from: e.from, fromPort: e.fromPort || 0, to: idMap[b.nodeId], toPort: b.port });
         } else if (e.from === g.id) {
-          external.push({ id: "e" + NEXT_ID++, from: idMap[g.data.outputId], fromPort: 0, to: e.to, toPort: e.toPort });
+          const o = groupPorts(g.data)[e.fromPort ?? 0];
+          if (!o) throw new Error("Missing group output");
+          external.push({ id: "e" + NEXT_ID++, from: idMap[o.id], fromPort: o.port, to: e.to, toPort: e.toPort });
         } else external.push(e);
       }
       return { nodes: [...l.nodes.filter((n) => n.id !== g.id), ...restored], edges: [...external, ...restoredEdges] };
@@ -2478,7 +2521,11 @@ export default function App() {
   };
   const enterGroup = (gid) => setStack((s) => [...s, gid]);
   const exitTo = (depth) => setStack((s) => s.slice(0, depth));
-  const setAsOutput = (id) => setLevel(() => ({ outputId: id }));
+  const setAsOutput = id => setLevel(level => {
+    const n = level.nodes.find(n => n.id === id);
+    const port = n?.exportPort ?? 0;
+    return { outputId:id, outputPort:port, outputs:[{id,port},...groupPorts(level).slice(1)] };
+  });
   const toggleCollapse = (id) =>
     setNodesL((ns) => ns.map((n) => (n.id === id ? { ...n, collapsed: !n.collapsed } : n)));
 
@@ -2652,7 +2699,8 @@ export default function App() {
 
   const primaryNode = lvl.nodes.find((n) => n.id === primary);
   const primaryOut = primary != null ? results[primary] : null;
-  const primaryPS = primaryOut && primaryOut[0] && primaryOut[0].paths ? primaryOut[0] : EMPTY;
+  const port = primaryNode?.exportPort ?? 0;
+  const primaryPS = primaryOut?.[port]?.paths ? primaryOut[port] : EMPTY;
   const stampExportWasActive = useRef(false);
   useEffect(() => {
     const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid);
@@ -2726,7 +2774,8 @@ export default function App() {
   }, [popout, primaryPS, megaW, megaH]);
   useEffect(() => () => { if (popout && !popout.closed) popout.close(); }, [popout]);
   const stats = totalStats(primaryPS);
-  const primaryError = evalResult.errors[primary];
+  const primaryError = evalResult.errors[primary] ||
+    (primaryOut && !(port in primaryOut) ? "Selected output no longer exists. Choose another port." : null);
   const needleProblem = primaryPS.needleJob && prof.toolMode !== "needle"
     ? "Select the Needle Z profile before G-code export."
     : needleExportError(primaryPS, prof);
@@ -2811,9 +2860,12 @@ export default function App() {
     else setSurfaceLayouts(old => ({ ...old, [surfaceFamily]: typeof value === "function" ? value(old[surfaceFamily]) : value }));
   };
   const surfaceEvaluate = useMemo(() => (W, H, graphPath, nodeId, surface) => {
-    const { result } = evaluateSurfaceGraph(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, evalLevel);
-    const output = result.out[nodeId]?.[0];
-    if (!output?.paths) throw new Error("Choose a node whose first output contains drawing paths.");
+    const n = surfaceGraphLevel(root, graphPath)?.nodes.find(n=>n.id===nodeId);
+    if (!n) throw Error("The selected source no longer exists.");
+    const result = evaluateAt(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, nodeId);
+    if (result.errors[nodeId]) throw Error(result.errors[nodeId]);
+    const output = result.out[nodeId]?.[n.exportPort ?? 0];
+    if (!output?.paths) throw new Error("Choose an output that contains drawing paths.");
     if (hasBrushPlan(output)) throw new Error("Brush jobs require their original operation plan. Place geometry before Brush / Ink Decay and export that node directly.");
     if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
       throw new Error("Stamp jobs keep their original operation plan. Set placement before Stamp / Ink Decay and export that node directly.");
@@ -2861,7 +2913,8 @@ export default function App() {
     });
   };
   const testOut = focusOn && focusWatch != null && lvl.nodes.some(n => n.id === focusWatch) ? results[focusWatch] : primaryOut;
-  const testSourcePS = testOut?.[0]?.paths ? testOut[0] : EMPTY;
+  const testPort = testOut === primaryOut ? port : lvl.nodes.find(n=>n.id===focusWatch)?.exportPort ?? 0;
+  const testSourcePS = testOut?.[testPort]?.paths ? testOut[testPort] : EMPTY;
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
     if (kind === "gcode" && hasBrushPlan(testSourcePS)) { setTestCropError("Brush jobs require the complete physical plan; cropping would change ink and drying order."); return; }
@@ -3227,23 +3280,15 @@ export default function App() {
     const n = Math.max(1, frameCount);
     let f = 0;
     let files = [];
+    const indexes = new WeakMap();
     const doOne = () => {
       try {
       const ctxF = { W: megaW, H: megaH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
-      let level = root, res = evalLevel(root, ctxF, null);
-      for (const gid of stack) {
-        const g = level.nodes.find((nd) => nd.id === gid);
-        if (!g || !g.data) break;
-        const gIns = g.data.bindings.map((b, k) => {
-          const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-          return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
-        });
-        level = g.data;
-        res = evalLevel(level, ctxF, gIns);
-      }
+      const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
       if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
       const out = res.out[primaryNode.id];
-      const ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
+      if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
+      const ps = out[port];
       if (ps.receiptText) throw new Error("Use vector receipt output for frame exports.");
       if (byPen && (ps.brushInk || ps.brushInkInvalid || ps.inkDecay || ps.needleJob || ps.inkDecayInvalid)) throw new Error("Tool plans cannot be split by pen.");
       const serialize = output => {
@@ -3264,7 +3309,7 @@ export default function App() {
       f++;
       setAnimBusy(f < n ? f / n : 0);
       if (f < n) { setTimeout(doOne, 8); return; }
-      if (byPen) files = finishPenPasses(files, { frameCount: n, W: megaW, H: megaH, pens: palette, kind });
+      if (byPen) files = finishPenPasses(files, { frameCount: n, W: megaW, H: megaH, pens: palette, kind, outputPort:port });
         const single = !byPen && files.length === 1;
         const blob = single
           ? new Blob([files[0].text], { type: kind === "svg" ? "image/svg+xml" : kind === "receipt" ? "application/json" : "text/plain" })
@@ -3292,22 +3337,15 @@ export default function App() {
     let f = 0;
     const files = [];
     const receipts = [];
+    const indexes = new WeakMap();
     const doOne = () => {
       try {
         const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
-        let level = root, res = evalLevel(root, ctxF, null);
-        for (const gid of stack) {
-          const g = level.nodes.find(nd => nd.id === gid);
-          if (!g || !g.data) break;
-          const gIns = g.data.bindings.map((b, k) => {
-            const e = level.edges.find(ed => ed.to === g.id && ed.toPort === k);
-            return e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
-          });
-          level = g.data;
-          res = evalLevel(level, ctxF, gIns);
-        }
+        const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
+        if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
         const out = res.out[primaryNode.id];
-        const ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
+        if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
+        const ps = out[port];
         const receipt = renderReceipt(ps.paths, canvasW, canvasH, { number: f + 1, count: n }, ps.thermalText);
         if (continuous) {
           if (receipt.thermalText?.length) throw new Error("Continuous strips do not support Thermal Text. Disconnect it or use separate receipt frames.");
@@ -4275,7 +4313,8 @@ export default function App() {
           const locked = focusWatch != null;
           const wNode = lvl.nodes.find((n) => n.id === watchId);
           const wOut = watchId != null ? results[watchId] : null;
-          const wPS = wOut && wOut[0] && wOut[0].paths ? wOut[0] : EMPTY;
+          const wPort = wNode?.exportPort ?? 0;
+          const wPS = wOut?.[wPort]?.paths ? wOut[wPort] : EMPTY;
           const wStats = totalStats(wPS);
           const nameOf = (n) => n ? (n.type === "group" ? "Group " + n.id : (DEFS[n.type] ? DEFS[n.type].name : n.type)) : "\u2014";
           const guides = focusGuides && watchId === primary ? primaryGuides : null;
@@ -4349,9 +4388,9 @@ export default function App() {
                 ⛶
               </div>
             </div>
-            {primaryOut && !primaryPS.paths.length && (isStyle(primaryOut[0]) || typeof primaryOut[0] === "number") ? (
+            {primaryOut && !primaryPS.paths.length && (isStyle(primaryOut[port]) || typeof primaryOut[port] === "number") ? (
               <>
-                <OutPreview out={primaryOut} W={megaW} H={megaH} width={316} />
+                <OutPreview out={[primaryOut[port]]} W={megaW} H={megaH} width={316} />
                 {primaryGuides?.length > 0 && <PathsSVG ps={EMPTY} W={megaW} H={megaH} width={316}
                   height={316 * (megaH / megaW)} guides={primaryGuides} pad={8} />}
               </>
@@ -4380,6 +4419,18 @@ export default function App() {
                 {nativeReceipt ? `${asciiLayers(nativeReceipt).length} ASCII layer(s) · ${asciiLayers(nativeReceipt).reduce((n, layer) => n + layer.lines.length, 0)} text rows` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
               </div>
             </div>
+            {primaryNode && (defOuts(primaryNode).length > 1 || port>0) && <label className="node-port">Preview &amp; export
+              <select aria-label="Preview and export port" value={port} onChange={e => {
+                const exportPort = Number(e.target.value);
+                setNodesL(ns=>ns.map(n=>n.id===primary ? {...n,exportPort} : n));
+              }}>{defOuts(primaryNode).map((o,i)=><option key={i} value={i}>{i+1} · {o.label || o.type}</option>)}</select>
+            </label>}
+            {primaryNode?.type==="group" && groupPorts(primaryNode.data).map((o,i)=><label key={i}>Output {i+1}
+              <input aria-label={"Group output "+(i+1)} value={o.name || ""} maxLength={40} onChange={e=>{
+                const name=e.target.value;
+                setNodesL(ns=>ns.map(n=>n.id===primary ? {...n,data:{...n.data,outputs:groupPorts(n.data).map((v,j)=>j===i?{...v,name}:v)}} : n));
+              }}/>
+            </label>)}
             {primaryNode && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
               def={DEFS[primaryNode.type]} inputs={primaryInputs} ctx={ctx} prof={prof} setProf={setProf} Preview={PathsSVG}/>}
             {evalResult.issues[primary]?.map((s,i) => <div key={i}>{s}</div>)}
@@ -4441,16 +4492,16 @@ export default function App() {
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
               <div hidden={customSurfaceOutput || !!nativeReceipt}>
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                <button onClick={() => exportAllFrames("gcode")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths || !gcodeProf} title={gcodeProf ? "" : "External SVG profile \u2014 use SVG"}
-                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                <button onClick={() => exportAllFrames("gcode")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[port]?.paths || !gcodeProf} title={gcodeProf ? "" : "External SVG profile \u2014 use SVG"}
+                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[port]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   G-code {"\u00D7"} {frameCount}{animBusy > 0 ? " " + Math.round(animBusy * 100) + "%" : ""}
                 </button>
-                <button onClick={() => exportAllFrames("svg")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths}
-                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                <button onClick={() => exportAllFrames("svg")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[port]?.paths}
+                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[port]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   SVG {"\u00D7"} {frameCount}
                 </button>
-                <button onClick={() => exportAllFrames("dxf")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths}
-                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                <button onClick={() => exportAllFrames("dxf")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[port]?.paths}
+                  style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[port]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
                   DXF {"\u00D7"} {frameCount}
                 </button>
               </div>
@@ -5108,22 +5159,13 @@ export default function App() {
           evalFrame={(f, n) => {
             if (!primaryNode) return EMPTY;
             const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
-            let level = root, res = evalLevel(root, ctxF, null);
-            for (const gid of stack) {
-              const g = level.nodes.find((nd) => nd.id === gid);
-              if (!g || !g.data) break;
-              const gIns = g.data.bindings.map((b, k) => {
-                const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-                return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
-              });
-              level = g.data;
-              res = evalLevel(level, ctxF, gIns);
-            }
+            const res = evaluateAt(root, stack, ctxF, primaryNode.id);
             if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
             const out = res.out[primaryNode.id];
-            if (out?.[0]?.needleJob || out?.[0]?.inkDecay || out?.[0]?.inkDecayInvalid || out?.[0]?.receiptText)
+            if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
+            if (out[port].needleJob || out[port].inkDecay || out[port].inkDecayInvalid || out[port].receiptText || out[port].brushInk || out[port].brushInkInvalid)
               throw new Error("Use the original tool plan. Stack cannot preserve this operation sequence.");
-            return out && out[0] && out[0].paths ? out[0] : EMPTY;
+            return out[port];
           }}
           onClose={() => setStackOpen(false)} />
       )}

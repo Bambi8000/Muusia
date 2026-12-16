@@ -14,13 +14,10 @@ export default {
    * Frame node sees frameCount = N here regardless of the ANIMATE panel,
    * so the fan is complete and seamless whatever the panel is set to.
    *
-   * Costs and bounds, stated honestly: every evaluation of a patch that
-   * contains this node runs the level N extra times, so a heavy generator
-   * behind a 16-frame collector multiplies its cost by 17 on every param
-   * tweak. Inside a Group the level's own upstream animates but the group's
-   * BOUND inputs arrive frozen at the outer frame; chained collectors do
-   * not nest (the inner one yields empty frames during collection) — one
-   * collector per dependency chain.
+   * The collector requests only the upstream branch for each frame and
+   * reuses this level's edge index. Other visible previews can still run
+   * once. Group inputs are fixed at the outer frame. A nested collector
+   * reports an error instead of exporting a partially evaluated job.
    *
    * Without the seam (validators, older builds, and the engine's own inner
    * collection passes) compute falls back to routing the single current

@@ -76,7 +76,7 @@ for(const mode of ['Extrude','Tubes','Ink height'])for(const input of [ps(),ps(p
 for(const img of [undefined,{}, {w:2,h:2,g:[0]}, {w:0,h:2,g:[]}, {w:2.5,h:2,g:[]},{w:2,h:1,g:[NaN,0]},{w:2,h:1,g:['0',0]}]){assert.equal(N.compute([],{...base,mode:'Depth map'},ctx,{data:{img}})[2],null);checks++;}
 // Actual evaluator and built-in Help examples, including the unchanged saved key.
 const defs=Object.fromEntries([N,Spikes,Slice,Container,Superformula,Merge,Zigzag].map(d=>[d.key,d]));
-const source=await fs.readFile('src/App.jsx','utf8'),ast=parseAst(source,{lang:'jsx'}),names=['defIns','defOuts','numericParams','defaultFor','evalLevel'];
+const source=await fs.readFile('src/App.jsx','utf8'),ast=parseAst(source,{lang:'jsx'}),names=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'];
 const funcs=names.map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return source.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',funcs+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
 const exampleResults=[];

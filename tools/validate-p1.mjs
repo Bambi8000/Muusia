@@ -10,7 +10,7 @@ import { cropTestPiece } from "../src/preview-crop.js";
 
 const source = fs.readFileSync("src/App.jsx","utf8");
 const { body } = parseAst(source,{lang:"jsx"});
-const names = ["bindingType","groupOutType","defIns","defOuts","numericParams","defaultFor","evalLevel","routeOptimize","toGcode"];
+const names = ["bindingType","defIns","defOuts","numericParams","groupPorts","groupPins","indexLevel","defaultFor","evalLevel","routeOptimize","toGcode"];
 const code = names.map(name => {
   const fn=body.find(n => n.type==="FunctionDeclaration" && n.id.name===name);
   return source.slice(fn.start,fn.end);

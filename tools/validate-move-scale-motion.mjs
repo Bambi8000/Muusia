@@ -77,7 +77,7 @@ const custom={paths:[{...source.paths[0],__stop:{mode:'Pause',msg:'refill'},cust
 assert.deepEqual(N.compute([],base,canvas),EMPTY);assert.deepEqual(N.compute([{paths:[{pts:[]}]}],base,canvas),EMPTY);
 // Actual app evaluator, including numeric Phase input and Merge output.
 const defs={move_scale:N,moire_disc:Disc,merge:Merge,frame:Frame},app=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(app,{lang:'jsx'});
-const functions=['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
+const functions=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',functions+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
 for(const ex of EXAMPLES.filter(e=>e.name.startsWith('Move / Scale · Moire'))){
  const graph=ex.make(key=>defaults(defs[key])),last=graph.nodes.at(-1).id,initial=hash(evaluate(graph,{...ex.canvas,frameCount:48,frameIdx:0}).out[last][0]);

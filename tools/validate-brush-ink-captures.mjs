@@ -14,7 +14,7 @@ const hash=v=>createHash('sha256').update(v).digest('hex');
 const source=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(source,{lang:'jsx'});
 const fn=name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id?.name===name);assert.ok(n,name);return source.slice(n.start,n.end);};
 const DEFS={};for(const key of ['brushink','lissajous']){const d=(await import('../src/defs/nodes/'+key+'.js')).default;DEFS[d.key]=withBrushPlanGuard(d);}
-const evaluate=Function('DEFS','EMPTY','SOLID_STYLE',['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(fn).join('\n')+';return evalLevel;')(DEFS,EMPTY,{mode:'Solid'});
+const evaluate=Function('DEFS','EMPTY','SOLID_STYLE',['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(fn).join('\n')+';return evalLevel;')(DEFS,EMPTY,{mode:'Solid'});
 const machine=brushMachineProfile({workW:330,workH:240}),captures=[];
 const evaluatePatch=patch=>{const ctx=patch.canvas;const result=evaluate(patch.root,ctx,null);const node=patch.root.nodes.findLast(n=>n.type==='brushink');const ps=result.out[node.id][0];assert.equal(ps.brushInk.error,'');return {ps,ctx};};
 for(let i=0;i<7;i++){

@@ -93,7 +93,7 @@ test("embedded image source persists at original dimensions and rejects remote/e
 // node definitions. This verifies the integration contract without a mock engine.
 const app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const ast = parseAst(app, { lang: "jsx" }, "src/App.jsx");
-const functions = ["bindingType", "groupOutType", "defIns", "defOuts", "numericParams", "defaultFor", "evalLevel"];
+const functions = ["bindingType", "defIns", "defOuts", "numericParams", "groupPorts","groupPins","indexLevel","defaultFor","evalLevel"];
 const code = functions.map(name => {
   const fn = ast.body.find(n => n.type === "FunctionDeclaration" && n.id.name === name);
   assert.ok(fn, name); return app.slice(fn.start, fn.end);

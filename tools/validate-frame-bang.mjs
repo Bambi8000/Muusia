@@ -30,7 +30,7 @@ for(const chance of [0,1,25,75,100]) {
 assert.notDeepEqual(Array.from({length:96},(_,i)=>clock(i,{bangRate:'Random',bangSeed:4})[5]),Array.from({length:96},(_,i)=>clock(i,{bangRate:'Random',bangSeed:5})[5]));
 assert.deepEqual(Frame.compute([],{}, {frameIdx:3,frameCount:12}),clock(3,{},12),'Old Frame nodes with empty saved params');
 const source=await fs.readFile('src/App.jsx','utf8'),ast=parseAst(source,{lang:'jsx'});
-const needed=['bindingType','groupOutType','defIns','defOuts','numericParams','defaultFor','evalLevel'];
+const needed=['bindingType','defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'];
 const functions=needed.map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert.ok(n,name);return source.slice(n.start,n.end);}).join('\n');
 const defs={frame:Frame,spikes3d:Spikes,constant:{name:'Test number',ins:[],outs:[Pin('value')],params:[],compute(_ins,_p,_ctx,node){return node.data.value;}}};
 // Execute the actual app evaluator; test no copied approximation of its wire handling.

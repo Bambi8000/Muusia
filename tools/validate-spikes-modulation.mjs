@@ -95,7 +95,7 @@ for(const patch of [{count:0},{length:0},{modulation:'Off'},{modDepth:0}]){
 }
 // Actual app evaluator: Frame rot output -> phase, plus automatic Timeline.
 const defs={spikes3d:N,frame:Frame},source=await fs.readFile('src/App.jsx','utf8'),ast=parseAst(source,{lang:'jsx'});
-const funcs=['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return source.slice(n.start,n.end);}).join('\n');
+const funcs=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return source.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',funcs+'\nreturn evalLevel;')(defs,helpers.EMPTY,{kind:'style',mode:'Solid'},helpers.Pin);
 const ex=EXAMPLES.find(e=>e.name==='3D Spikes · Travelling lengths');assert.ok(ex);const graph=ex.make(k=>defaults(defs[k]));
 for(const frameIdx of [0,6,12,18,23,0]){const c={...ex.canvas,frameIdx,frameCount:24},r=evaluate(graph,c);assert.equal(r.pvals[9002].modPhase,frameIdx/24*360);assert.ok(r.out[9002][0].paths.length);const p={...graph.nodes[1].params,modMotion:'Timeline',modPhase:0};assert.equal(hash(r.out[9002][0]),hash(N.compute([],p,c)),'Wired phase and automatic timeline agree');checks++;}

@@ -54,7 +54,7 @@ const guide=N.overlay(base,canvas)[0];assert.deepEqual(guide,{kind:'rect',x:15,y
 assert.deepEqual(N.overlay(base,{W:0,H:0}),[]);
 // Use the same real evaluator as ANIMATE, including an actual Frame Phase wire.
 const defs={moving_lines:N,frame:Frame},app=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(app,{lang:'jsx'});
-const functions=['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
+const functions=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',functions+'\nreturn evalLevel;')(defs,H.EMPTY,{kind:'style',mode:'Solid'},H.Pin);
 const examples=EXAMPLES.filter(e=>e.name.startsWith('Moving Lines ·'));assert.equal(examples.length,2);
 for(const ex of examples){const graph=ex.make(key=>defaults(defs[key]));for(const frameIdx of [0,6,12,23]){const out=evaluate(graph,{...ex.canvas,frameCount:24,frameIdx}).out[graph.nodes.at(-1).id][0];assert.ok(out.paths.length>0);checks++;}}

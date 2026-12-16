@@ -19,7 +19,7 @@ const plain={paths:[{pts:[[30,30],[120,30]],closed:false,layer:0}]};
 const strip=withBrushPlanGuard({ins:[Pin('paths')],outs:[Pin('paths')],params:[],compute:ins=>({paths:ins[0].paths.map(path=>({pts:path.pts.map(q=>[q[0]+1,q[1]]),closed:false,layer:0}))})});
 const pass=withBrushPlanGuard({ins:[Pin('paths')],outs:[Pin('paths')],params:[],compute:ins=>ins[0]});
 const defs={brushink:withBrushPlanGuard(brush),line:{ins:[],outs:[Pin('paths')],params:[],compute:()=>plain},strip,pass,group:{ins:n=>n.data.bindings.map(()=>Pin('paths')),outs:[Pin('paths')],params:[]}};
-const evaluate=Function('DEFS','EMPTY','SOLID_STYLE',['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(fn).join('\n')+';return evalLevel;')(defs,EMPTY,{mode:'Solid'});
+const evaluate=Function('DEFS','EMPTY','SOLID_STYLE',['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(fn).join('\n')+';return evalLevel;')(defs,EMPTY,{mode:'Solid'});
 const root={nodes:[{id:1,type:'line',params:{}},{id:2,type:'brushink',params:{...p,source:'Paths'}}],edges:[{from:1,to:2,toPort:0}]};
 const ps=evaluate(root,context).out[2][0];assert.equal(ps.brushInk.error,'');assert.equal(ps.paths.length,2);
 for(const preserve of [true,false])assert.equal(routeOptimize(ps,preserve),ps);

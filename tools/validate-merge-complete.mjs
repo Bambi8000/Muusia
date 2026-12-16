@@ -6,7 +6,7 @@ const patch=JSON.parse(fs.readFileSync('tools/fixtures/merge-complete.muusia.jso
 const defs={};for(const n of patch.root.nodes)defs[n.type]=(await import('../src/defs/nodes/'+n.type+'.js')).default;
 const app=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(app,{lang:'jsx'});
 const source=names=>names.map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
-const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',source(['defIns','defOuts','numericParams','defaultFor','evalLevel'])+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
+const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',source(['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'])+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
 const svg=Function('PENS',source(['toSVG'])+'\nreturn toSVG;')(PENS),before=JSON.stringify(patch);
 const run=evaluate(patch.root,patch.canvas),foreground=run.out[109][0],background=run.out[111][0],merged=run.out[114][0];
 const points=ps=>ps.paths.reduce((s,p)=>s+p.pts.length,0);

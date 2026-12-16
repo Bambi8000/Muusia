@@ -14,7 +14,7 @@ const safeName = value => String(value).normalize('NFKD').replace(/[^a-zA-Z0-9_-
 export function penFrameName(project, pen, frame, kind) {
   return `pen-${String(pen).padStart(2, '0')}/${safeName(project || 'patch')}-frame-${String(frame + 1).padStart(3, '0')}.${kind}`;
 }
-export function finishPenPasses(files, { frameCount, W, H, pens, kind }) {
+export function finishPenPasses(files, { frameCount, W, H, pens, kind, outputPort }) {
   files.sort((a, b) => a.pen - b.pen || a.frame - b.frame);
   const used = [...new Set(files.map(f => f.pen))];
   const passes = used.map(pen => ({
@@ -24,7 +24,7 @@ export function finishPenPasses(files, { frameCount, W, H, pens, kind }) {
       return { frame: frame + 1, file: f?.name || null, paths: f?.pathCount || 0 };
     }),
   }));
-  const manifest = { format: 'muusia-pen-passes', version: 1, kind, frameCount, canvasMm: { W, H }, passes };
+  const manifest = { format: 'muusia-pen-passes', version: 1, ...(outputPort == null ? {} : {outputPort, settingsVersion:2, sourceFrameIndices:Array.from({length:frameCount},(_,i)=>i)}), kind, frameCount, canvasMm: { W, H }, passes };
   const instructions = [
     'MUUSIA — ALL FRAMES BY PEN', '',
     `Canvas: ${W} × ${H} mm. ${frameCount} frames/sheets. File frame numbers start at 001.`,

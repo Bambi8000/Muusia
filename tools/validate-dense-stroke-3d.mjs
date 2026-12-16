@@ -62,7 +62,7 @@ assert.notEqual(hash(original[2]),hash(moreSides[2]));assert.notEqual(hash(origi
 for(const mode of ['Inflate','Extrude'])for(const depth of [0,8])check(input,{mode,depth,back:'Flat'},ctx);
 // Reproduce the three-node Help graph through the actual engine evaluator.
 const defs={organicrings:O,torn:T,inflate3d:N},app=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(app,{lang:'jsx'});
-const functions=['defIns','defOuts','numericParams','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
+const functions=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'].map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',functions+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
 const ex=EXAMPLES.find(e=>e.name==='Surface study · Torn organic rings');assert.ok(ex);const graph=ex.make(key=>defaults(defs[key]));assert.ok(evaluate(graph,ex.canvas).out[9003][2]?.tri>0);checks++;
 console.log(JSON.stringify({checks,records},null,2));console.log(`PASS: ${checks} dense stroke cases; exact reported chain on A4/A2, every mark/curve allocated, bounded physical approximation, closed outward stamps, flat backs/sheets, adaptive tube controls and actual graph evaluator.`);

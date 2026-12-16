@@ -70,7 +70,7 @@ const subdivided={paths:[{...flatLine.paths[0],pts:Array.from({length:101},(_,i)
 assert.equal(hash(geometry(flatLine,{mode:'Tubes'})[2]),hash(geometry(subdivided,{mode:'Tubes'})[2]));
 // Both actual Help graphs run through the real evaluator, not only direct computes.
 const defs={type_studio:T,inflate3d:N},app=fs.readFileSync('src/App.jsx','utf8'),ast=parseAst(app,{lang:'jsx'});
-const names=['defIns','defOuts','numericParams','defaultFor','evalLevel'],functions=names.map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
+const names=['defIns','defOuts','numericParams','groupPorts','groupPins','indexLevel','defaultFor','evalLevel'],functions=names.map(name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);return app.slice(n.start,n.end);}).join('\n');
 const evaluate=Function('DEFS','EMPTY','SOLID_STYLE','Pin',functions+'\nreturn evalLevel;')(defs,EMPTY,{kind:'style',mode:'Solid'},Pin);
 for(const example of EXAMPLES.filter(e=>['3D Typography · Text tubes','3D Typography · Extruded pen strokes'].includes(e.name))){const graph=example.make(key=>defaults(defs[key])),out=evaluate(graph,example.canvas).out;assert.ok(out[9002][2]?.tri>0&&out[9002][0].paths.length);checks++;}
 console.log(JSON.stringify({checks,records},null,2));

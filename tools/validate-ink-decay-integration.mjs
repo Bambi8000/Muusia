@@ -45,7 +45,7 @@ const defs = { inkdecay: stampNode, merge: mergeNode, pass: passNode, strip: str
   line: { ins: [], outs: [Pin("paths")], params: [], compute: () => ({ paths: [plainPath] }) },
   group: { ins: node => node.data.bindings.map(() => Pin("paths")), outs: [Pin("paths")], params: [] } };
 const evalLevel = new Function("DEFS", "EMPTY", "SOLID_STYLE",
-  ["defIns", "defOuts", "numericParams", "defaultFor", "evalLevel"].map(fn).join("\n") + "; return evalLevel;")(defs, EMPTY, { mode: "Solid" });
+  ["defIns", "defOuts", "numericParams", "groupPorts","groupPins","indexLevel","defaultFor","evalLevel"].map(fn).join("\n") + "; return evalLevel;")(defs, EMPTY, { mode: "Solid" });
 const ctx = { W: 100, H: 100, machine: machineCtx({ ...DEFAULT_STAMP_MACHINE, workW: 400, workH: 300 }) };
 const params = { ...INK_DECAY_DEFAULTS, source: "Points", pointMode: "Vertices", purgeWidth: 40, purgeX: 140,
   inkX: 180, inkY: 20, purgeY: 20, purgeHeight: 80, toneSteps: 3, maxStampsPerLoad: 4, minDensity: 0 };
