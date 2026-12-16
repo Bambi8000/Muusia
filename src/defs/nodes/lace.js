@@ -7,16 +7,21 @@ export default {
     group: "organic",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
+    desc: "Draw a doily, edging, mesh or braided ring. Braid alternates the upper strand at each crossing. Set the gap in millimetres and choose a separate second pen.",
     params: [
-      { key: "mode", label: "Pattern", type: "select", options: ["Doily", "Edging", "Mesh ground"], def: "Doily" },
+      { key: "mode", label: "Pattern", type: "select", options: ["Doily", "Edging", "Mesh ground", "Braid"], def: "Doily" },
       { key: "rings", label: "Rings (doily)", type: "slider", min: 1, max: 10, step: 1, def: 5 },
       { key: "sectors", label: "Sectors / scallops", type: "slider", min: 4, max: 40, step: 1, def: 16 },
       { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.05, def: 0.6 },
-      { key: "picots", label: "Picots", type: "check", def: true },
+      { key: "picots", label: "Picots", type: "check", def: true, showIf: p => p.mode !== "Braid" },
       { key: "depth", label: "Depth mm (edging)", type: "slider", min: 10, max: 80, step: 1, def: 30 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 7 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "width", label: "Braid width mm", type: "slider", min: 1, max: 40, step: 0.5, def: 15, showIf: p => p.mode === "Braid" },
+      { key: "gap", label: "Crossing gap mm", type: "slider", min: 0, max: 6, step: 0.1, def: 1.4, showIf: p => p.mode === "Braid" },
+      { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.mode === "Braid" },
+      { key: "second", label: "Second pen", type: "pen", def: 1, showIf: p => p.mode === "Braid" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -26,6 +31,30 @@ export default {
       const det = Math.max(0, Math.min(1, p.detail));
       const TWO = Math.PI * 2;
       const paths = [];
+      if (p.mode === "Braid") {
+        const outer = Math.min(W,H)/2-m;
+        if (outer < 3) return applyStyle({paths},ins[0]);
+        const amplitude = Math.min(outer*0.42,p.width/2);
+        const mid = outer-amplitude;
+        const samples = Math.ceil(12+det*36);
+        // From one underpass to the next. Each stroke crosses the other
+        // strand at its midpoint, so no connecting line crosses the gap.
+        const halfGap = Math.min(0.2,p.gap/(2*TWO*Math.hypot(mid/S,amplitude)));
+        for (let side=0; side<2; side++) {
+          const layer = side ? Math.round(p.second) : L;
+          for (let i=0; i<S; i++) {
+            const pts=[];
+            for (let j=0; j<=samples; j++) {
+              const t=halfGap + (1-2*halfGap)*j/samples;
+              const a=TWO*((i+t+side*0.5)/S+(p.phase%360)/360);
+              const r=mid+amplitude*Math.sin(TWO*t);
+              pts.push([W/2+r*Math.cos(a),H/2+r*Math.sin(a)]);
+            }
+            paths.push({pts,closed:false,layer});
+          }
+        }
+        return applyStyle({paths},ins[0]);
+      }
       const circleAt = (cx, cy, r, n) => {
         const pts = [];
         for (let i = 0; i < n; i++) {

@@ -2129,7 +2129,7 @@ Start/Center/End, start offset %, baseline offset along the normal, Flip side,
 Repeat-to-fill with gap, curve sampling. Open and closed spines; falls back to a
 horizontal line when unwired.
 
-**Lace** — classic lace in three patterns: *Doily* (center flower, ring bands with
+**Lace** — Braid weaves two pen colours around a ring with alternating gaps at crossings. Classic lace in four patterns: *Doily* (center flower, ring bands with
 seed-picked motifs — plain/double rings, zigzag diamond mesh, sector fans, picot
 loops — and a scalloped picot edge), *Edging* (header lines, mesh strip, scallops
 with fans and picots), *Mesh ground* (torchon diamond net with hashed spiders).

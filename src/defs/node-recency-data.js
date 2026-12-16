@@ -801,9 +801,9 @@ export const NODE_RECENCY = {
     "sha256": "3e52514a3c08409bfdd0e528701e0f190b41670acfb8adf7943fa90196255735"
   },
   "lace": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "84953fb39616101fe8bb048ed77902e25e88e7e80296036a1eb03a6a0a298447"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "c202911252d27b22496134fe1f3dd6a9f795fc12f9123944e3c8d41bb5b3fb61"
   },
   "lathe": {
     "date": "2026-11-12",
