@@ -1006,9 +1006,9 @@ export const NODE_RECENCY = {
     "sha256": "94ee852e9f43df27f282d3ce47ee334921cbcc381edc64b2504cffb154e687ff"
   },
   "myco_net": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "d737947dccf82518985c8b5758069d017e038db5653f01120ce6e46b63eeb0b6"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "16efe16cf552931b1ec95c361a20c17b00fd818737ac15391c6b385b2190bce2"
   },
   "nanotubes": {
     "date": "2026-08-01",

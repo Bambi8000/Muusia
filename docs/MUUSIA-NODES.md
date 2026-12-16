@@ -2209,7 +2209,7 @@ instant shirt-print sheets — and *Cap texture* Stipple dusts the cap top with
 dots for the classic top-view print. The **Mesh** output carries the FIRST
 mushroom as a watertight normalized mesh for Mesh Slice.
 
-**Root Web** — hyphal growth: queued tips step through noise-steered incremental
+**Root Web** — Field steers tips, Join radius fuses tips to older branches and Colour new branches selects a second pen for late forks. Hyphal growth: queued tips step through noise-steered incremental
 turns and split into binary branches at a seeded rate; edge and point budgets end
 strands. Spore count, growth cycles, split rate, wander, internode, spawn radius.
 
