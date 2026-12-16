@@ -5,7 +5,7 @@ export default {
   name: "Smear",
   cat: "mod",
   group: "deform",
-  desc: "Pixel-stretch for lines inside a rectangular zone. Vertical and Horizontal replace zone content with straight axis-aligned streaks at boundary crossings; Free (bridge) joins each path's entry and exit with one straight chord so the line continues unbroken. From edge picks which zone edge feeds the effect: with e.g. Right selected, only right-edge crossings continue - seamlessly attached to their outside line, straight along their own tangent, through the zone - while crossings on other edges are simply cut at the border. Streak length 0 runs to the far zone edge; Keep zone content overlays the original inside the zone.",
+  desc: "Pixel-stretch for lines inside a rectangular zone. Vertical and Horizontal replace zone content with straight axis-aligned streaks at boundary crossings; Free (bridge) joins each path's entry and exit with one straight chord so the line continues unbroken. From edge picks which zone edge feeds the effect: with e.g. Right selected, only right-edge crossings continue - seamlessly attached to their outside line, straight along their own tangent, through the zone - while crossings on other edges are simply cut at the border. Streak length 0 runs to the far zone edge; Keep zone content overlays the original inside the zone. Edge taper shortens streaks near corners. Bridge limit highlights longer spans in Free mode, without adding them to the drawing.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
@@ -17,6 +17,8 @@ export default {
     { key: "zh", label: "Zone H mm", type: "slider", min: 5, max: 400, step: 1, def: 95 },
     { key: "len", label: "Streak length mm (0 = zone edge)", type: "slider", min: 0, max: 400, step: 1, def: 0 },
     { key: "keep", label: "Keep zone content", type: "check", def: false },
+    { key: "taper", label: "Edge taper %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => p.mode !== "Free (bridge)" || p.edge !== "All" },
+    { key: "warn", label: "Bridge limit mm", type: "slider", min: 0, max: 300, step: 1, def: 0, showIf: p => p.mode === "Free (bridge)" && p.edge === "All" },
   ],
   overlay(p) {
     return [{ kind: "rect", x: p.zx, y: p.zy, w: p.zw, h: p.zh }];
@@ -30,6 +32,7 @@ export default {
     const bridge = p.mode === "Free (bridge)";
     const fromEdge = p.edge || "All";
     const out = [];
+    let warnings=0;
     const cross = (a, b) => {
       let lo = a, hi = b;
       if (inZ(a)) { lo = b; hi = a; }
@@ -56,6 +59,11 @@ export default {
       if (d[1] < -1e-9) t = Math.min(t, (y0 - c[1]) / d[1]);
       if (!isFinite(t)) t = 0;
       if (p.len > 0.5) t = Math.min(t, p.len);
+      if (p.taper>0) {
+        const side=edgeOf(c);
+        const u=(side==="Left" || side==="Right")?(c[1]-y0)/(y1-y0):(c[0]-x0)/(x1-x0);
+        t*=1-Math.min(1,p.taper/100)*Math.abs(2*u-1);
+      }
       return [c[0] + d[0] * t, c[1] + d[1] * t];
     };
     const streakDir = (tan) => {
@@ -114,6 +122,11 @@ export default {
           /* -------- leaving the zone -------- */
           insideRun.push(c.slice());
           if (bridge && fromEdge === "All") {
+            const start=run.at(-1);
+            if (p.warn>0 && start && Math.hypot(c[0]-start[0],c[1]-start[1])>p.warn) {
+              warnings++;
+              ctx.guide?.([start,c]);
+            }
             run.push(c.slice());
             run.push(q.slice());
           } else if (bridge) {
@@ -140,6 +153,7 @@ export default {
       flushOut();
       flushIn();
     }
+    if (warnings) ctx.report?.(warnings+" bridges longer than "+p.warn+" mm");
     return { paths: out };
   },
 };

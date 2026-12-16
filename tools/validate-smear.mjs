@@ -1,35 +1,5 @@
-import fs from "fs";
-const code = fs.readFileSync("nodes-lab/smear.plotternode.js", "utf8");
+import def from "../src/defs/nodes/smear.js";
 const die = (m) => { console.error("FAIL: " + m); process.exit(1); };
-function realResample(pts, closed, step) {
-  if (pts.length < 2) return pts.map((q) => q.slice());
-  const P = closed ? pts.concat([pts[0]]) : pts;
-  const out = [pts[0].slice()];
-  let acc = 0;
-  for (let i = 1; i < P.length; i++) {
-    let ax = P[i - 1][0], ay = P[i - 1][1];
-    const bx = P[i][0], by = P[i][1];
-    let seg = Math.hypot(bx - ax, by - ay);
-    while (acc + seg >= step && seg > 1e-9) {
-      const t = (step - acc) / seg;
-      ax += (bx - ax) * t; ay += (by - ay) * t;
-      out.push([ax, ay]);
-      seg = Math.hypot(bx - ax, by - ay);
-      acc = 0;
-    }
-    acc += seg;
-  }
-  const e = pts[pts.length - 1];
-  if (!closed && Math.hypot(out[out.length - 1][0] - e[0], out[out.length - 1][1] - e[1]) > 0.01) out.push(e.slice());
-  return out;
-}
-const H = {
-  Pin: (t, l) => ({ type: t, label: l }), EMPTY: { paths: [] },
-  PENS: Array.from({ length: 12 }, () => ({})),
-  mulberry32: () => () => 0.5, hash2: () => 0.5, noise2: () => 0.5,
-  resample: realResample, pathLength: () => 0, applyStyle: (ps) => ps, signedArea: () => 0,
-};
-const def = new Function(...Object.keys(H), '"use strict"; return (' + code.trim().replace(/^\(/, "").replace(/\)\s*;?\s*$/, "") + ");")(...Object.values(H));
 const P = (o) => Object.assign(Object.fromEntries(def.params.map((q) => [q.key, q.def])), o);
 const CTX = { W: 300, H: 200 };
 const Z = { zx: 50, zy: 20, zw: 200, zh: 80 }; /* zone 50..250 x 20..100 */
