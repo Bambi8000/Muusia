@@ -22,9 +22,9 @@ function PercentField({ value, label, onCommit, control, labelColor }) {
     style={{ ...control, width: 43 }} /></label>;
 }
 
-export default function DrawnPathEditor({ pointsOnly=false, value, onChange, label, closed, smoothness = 70, paperW = 300, paperH = 200, margin = 12, theme: T }) {
+export default function DrawnPathEditor({ pointsOnly=false, maxPoints=MAX_POINTS, value, onChange, label, closed, smoothness = 70, paperW = 300, paperH = 200, margin = 12, theme: T }) {
   const width=pointsOnly ? HEIGHT : WIDTH;
-  const points = cleanPoints(value);
+  const points = cleanPoints(value).slice(0,maxPoints);
   const latest = useRef(points);
   latest.current = points;
   const svg = useRef(null);
@@ -61,7 +61,7 @@ export default function DrawnPathEditor({ pointsOnly=false, value, onChange, lab
       commit([p]);
       drag.current = { kind: "freehand" };
     } else {
-      if (latest.current.length >= MAX_POINTS) return;
+      if (latest.current.length >= maxPoints) return;
       const i = latest.current.length;
       commit([...latest.current, p]);
       setSelected(i);

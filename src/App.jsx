@@ -1889,7 +1889,7 @@ function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, por
     );
   }
   if (def.type === "tilepoints") return <TileEditor value={value} onChange={onChange} label={def.label} theme={T} />;
-  if (def.type === "drawpath") return <DrawnPathEditor pointsOnly={def.pointsOnly} value={value} onChange={onChange} label={def.label} closed={def.closed} smoothness={def.smoothness} paperW={def.paperW} paperH={def.paperH} margin={def.margin} theme={T} />;
+  if (def.type === "drawpath") return <DrawnPathEditor pointsOnly={def.pointsOnly} maxPoints={def.maxPoints} value={value} onChange={onChange} label={def.label} closed={def.closed} smoothness={def.smoothness} paperW={def.paperW} paperH={def.paperH} margin={def.margin} theme={T} />;
   if (def.type === "patterngrid") return <PatternTileEditor value={value} onChange={onChange} label={def.label} grid={def.grid} theme={T} />;
   if (def.type === "text") {
     return (

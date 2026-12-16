@@ -1,3 +1,4 @@
+import { mark } from "../nature.js";
 import { Pin, EMPTY, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Pebble",
   cat: "gen",
   group: "nature",
-  desc: "A rock two ways. Spiral shells fills a pebble outline with continuous spirals that wind from the edge into 1–3 eye points — shells pack tight at the boundary (Edge packing) and Weave rotates each turn so the shells cross into a moiré net, like a woven stone; Rot Y spins the drawing and Rot X tilts it flat. Mesh renders the same rock as a 3D wireframe (quad mesh; Surface picks Solid with hidden faces removed, or Transparent to see the back through, Rot X/Y to spin). Round–Angular morphs the form from a smooth pebble to a faceted chunk: in 2D a blurred blob sharpens into a polygon, in 3D a noise boulder blends into a convex plane-cut rock. Facets sets the corner/plane count, Irregular the radius variance, Detail adds fine surface noise. Distinct from Stone (flat facet illustration): Pebble is about the shell/mesh line systems.",
+  desc: "A rock two ways. Spiral shells fills a pebble outline with continuous spirals that wind from the edge into 1–3 eye points — shells pack tight at the boundary (Edge packing) and Weave rotates each turn so the shells cross into a moiré net, like a woven stone; Rot Y spins the drawing and Rot X tilts it flat. Mesh renders the same rock as a 3D wireframe (quad mesh; Surface picks Solid with hidden faces removed, or Transparent to see the back through, Rot X/Y to spin). Round–Angular morphs the form from a smooth pebble to a faceted chunk: in 2D a blurred blob sharpens into a polygon, in 3D a noise boulder blends into a convex plane-cut rock. Facets sets the corner/plane count, Irregular the radius variance, Detail adds fine surface noise. Distinct from Stone (flat facet illustration): Pebble is about the shell/mesh line systems. Place spiral eyes in the point editor. Points are limited to the shell. Check sampled turn spacing.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -15,7 +16,7 @@ export default {
     { key: "irregular", label: "Irregular", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5 },
     { key: "facets", label: "Facets", type: "slider", min: 5, max: 24, step: 1, def: 9 },
     { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.01, def: 0.15 },
-    { key: "eyes", label: "Eyes", type: "slider", min: 1, max: 3, step: 1, def: 2 },
+    { key: "eyes", label: "Eyes", showIf: p=>!p.manual, type: "slider", min: 1, max: 3, step: 1, def: 2 },
     { key: "turns", label: "Shell turns", type: "slider", min: 10, max: 120, step: 1, def: 45 },
     { key: "pack", label: "Edge packing", type: "slider", min: 0.5, max: 3, step: 0.05, def: 1.5 },
     { key: "weave", label: "Weave", type: "slider", min: 0, max: 1, step: 0.01, def: 0.4 },
@@ -26,6 +27,9 @@ export default {
     { key: "outline", label: "Outline", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 4 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "manual", label: "Place eyes", type: "check", def: false, showIf: p => p.mode === "Spiral shells" },
+    { key: "points", label: "Eye layout", type: "drawpath", pointsOnly: true, maxPoints: 3, def: [[.3,.42],[.7,.58]], showIf:p=>p.manual && p.mode === "Spiral shells" },
+    { key: "gap", label: "Check gap (mm)", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.mode === "Spiral shells" },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -110,6 +114,16 @@ export default {
         const a = rng() * TAU, f = 0.15 + rng() * 0.4;
         eyes.push([cx + Math.cos(a) * B(a) * S * f, cy + Math.sin(a) * B(a) * S * f, rng() * TAU]);
       }
+      if (p.manual && Array.isArray(p.points)) {
+        eyes.length = 0;
+        for (const pt of p.points.slice(0,3)) {
+          if (!Array.isArray(pt) || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) continue;
+          const [x,y] = pt;
+          const a = Math.atan2(y-.5,x-.5);
+          const r = Math.min(B(a)*.95,2*Math.hypot(x-.5,y-.5))*S;
+          eyes.push([cx+r*Math.cos(a),cy+r*Math.sin(a),rng()*TAU]);
+        }
+      }
       const turns = Math.max(3, Math.round(p.turns));
       const pack = Math.max(0.3, p.pack);
       const weave = Math.max(0, Math.min(1.5, p.weave));
@@ -122,6 +136,16 @@ export default {
           const t = Math.pow(u, pack) * 0.995;
           const th = u * turns * TAU + ph + weave * t * 2.6;
           pts.push(pt(th, t, ex, ey));
+        }
+        if (p.gap > 0) {
+          let min = Infinity, near;
+          for (let k=perTurn; k<pts.length; k++) {
+            const [x,y] = pts[k-perTurn];
+            const d = Math.hypot(pts[k][0]-x,pts[k][1]-y);
+            if (d < min) { min = d; near = pts[k]; }
+          }
+          if (min < p.gap) mark(ctx, near);
+          ctx.report?.("Sampled turn gap · "+min.toFixed(2)+" mm");
         }
         paths.push({ pts, closed: false, layer });
       }

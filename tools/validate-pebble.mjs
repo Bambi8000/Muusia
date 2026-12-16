@@ -1,18 +1,5 @@
-// validate-pebble.mjs — harness per MUUSIA-NODE-API §9, real helper impls
-import fs from "fs";
-
-const Pin = (t, l) => ({ type: t, label: l });
-const EMPTY = { paths: [] };
-const PENS = Array.from({ length: 12 }, (_, i) => ({ name: "P" + i, c: "#000" }));
-function mulberry32(seed) { let a = seed >>> 0; return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function hash2(x, y, seed) { let h = seed + x * 374761393 + y * 668265263; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-function noise2(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s); return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v; }
-function pathLength(pts, closed) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (closed && pts.length > 1) L += Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]); return L; }
-const resample = (p) => p, applyStyle = (ps) => ps, signedArea = () => 0;
-
-const H = { Pin, EMPTY, PENS, mulberry32, hash2, noise2, resample, pathLength, applyStyle, signedArea };
-const src = fs.readFileSync(new URL("../nodes-lab/pebble.plotternode.js", import.meta.url), "utf8");
-const N = new Function(...Object.keys(H), '"use strict"; return (' + src + ");")(...Object.values(H));
+import N from "../src/defs/nodes/pebble.js";
+import { pathLength } from "../src/defs/helpers.js";
 
 const CTX = { W: 210, H: 297 };
 const defs = () => { const p = {}; for (const pr of N.params) p[pr.key] = pr.def; return p; };

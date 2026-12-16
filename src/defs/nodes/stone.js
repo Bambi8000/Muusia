@@ -1,8 +1,10 @@
+import { radians } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "stone",
-    name: "Stone", cat: "gen", group: "nature",
+    name: "Stone", desc: "Merge shallow turns in each stone outline. The check groups hatch lengths by face, clockwise from the first interior spoke.",
+    cat: "gen", group: "nature",
     ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "count", label: "Stones", type: "slider", min: 1, max: 40, step: 1, def: 8 },
@@ -17,6 +19,8 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 173 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
       { key: "shadePen", label: "Shade pen", type: "pen", def: 0 },
+      { key: "merge", label: "Merge below (°)", type: "slider", def: 0, min: 0, max: 60, step: 1 },
+      { key: "check", label: "Inspect hatching", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -36,25 +40,55 @@ export default {
           radii.push(r);
           outline.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82]);
         }
+        if (p.merge > 0) {
+          for (let i=outline.length-1; i>=0 && outline.length>3; i--) {
+            const [a,b] = outline.at(i-1), [x,y] = outline[i], [u,v] = outline[(i+1)%outline.length];
+            const turn = Math.atan2((x-a)*(v-y)-(y-b)*(u-x),(x-a)*(u-x)+(y-b)*(v-y));
+            if (Math.abs(turn) < radians(p.merge)) outline.splice(i,1);
+          }
+        }
         paths.push({ pts: outline, closed: true, layer: L });
         /* sisafasetit: muutama viiva reunapisteista sisaan -> kolmiulotteinen lohkare */
+        const hi = [cx - sz * 0.12, cy - sz * 0.12], spokes = [];
         if (p.shade) {
-          const hi = [cx - sz * 0.12, cy - sz * 0.12];
           const nEdge = Math.min(nF, 3 + Math.floor(rr() * 3));
           for (let k = 0; k < nEdge; k++) {
-            const idx = Math.floor(rr() * nF);
+            const idx = Math.floor(rr() * outline.length);
+            if (p.check && !spokes.includes(outline[idx])) spokes.push(outline[idx]);
             paths.push({ pts: [outline[idx], hi], closed: false, layer: L });
           }
         }
         /* viivoitusvarjo alaoikealla */
         if (p.hatch > 0.05) {
+          const angle = ([x,y])=>Math.atan2(y-hi[1],x-hi[0]);
+          spokes.sort((a,b)=>angle(a)-angle(b));
+          const ink = Array(Math.max(1,spokes.length)).fill(0);
           const nH = Math.round(p.hatch * 10);
           for (let s = 0; s < nH; s++) {
             const t = s / (nH + 1);
             const y = cy + sz * 0.1 + t * sz * 0.32;
             const half = sz * 0.4 * (1 - t) * 0.6;
+            if (p.check) {
+              // Split the stroke at each radial facet boundary before measuring.
+              const x=cx+sz*.05, dx=half, dy=-half*.4;
+              const cuts=[0,1];
+              for (const [u,v] of spokes) {
+                const rx=u-hi[0], ry=v-hi[1], det=dx*ry-dy*rx;
+                if (Math.abs(det)<1e-10) continue;
+                const f=((hi[0]-x)*ry-(hi[1]-y)*rx)/det;
+                const g=((hi[0]-x)*dy-(hi[1]-y)*dx)/det;
+                if (f>0 && f<1 && g>0) cuts.push(f);
+              }
+              cuts.sort((a,b)=>a-b);
+              for (let j=1; j<cuts.length; j++) {
+                const t=(cuts[j-1]+cuts[j])/2, a=angle([x+dx*t,y+dy*t]);
+                const face=spokes.findLastIndex(pt=>angle(pt)<=a);
+                ink[face<0 ? ink.length-1 : face] += (cuts[j]-cuts[j-1])*Math.hypot(dx,dy);
+              }
+            }
             paths.push({ pts: [[cx + sz * 0.05, y], [cx + sz * 0.05 + half, y - half * 0.4]], closed: false, layer: SP });
           }
+          if (p.check) ctx.report?.("Stone "+placed.length+" · "+"faces "+ink.map(v=>v.toFixed(2)).join(" / ")+" mm");
         }
       };
       const n = Math.round(p.count);
