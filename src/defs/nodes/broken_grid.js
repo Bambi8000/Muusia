@@ -10,7 +10,7 @@ export default {
   name: "Broken Grid",
   cat: "gen",
   group: "geometric",
-  desc: "A grid falling apart by regions. Every cell edge is its own seeded decision driven by two noise fields, one for vertical edges and one for horizontal: Zones sets the size of the regions, Contrast sharpens them from gentle drift to hard either-or territories, Density scales everything, and Mix couples the two fields - at 0 vertical and horizontal zones live separate lives (columns of dashes here, rows there), at 1 they agree and the drawing becomes solid boxes against empty voids. Every drawn edge is a dash: Gap shortens it at both ends with per-edge jitter, Shift knocks it off the lattice by a fraction of the cell, Doubles gives a share of edges a second parallel stroke (the inked-twice look) and Wobble bends them by hand. All decisions are hashed per edge - fully deterministic. A built-in guard scans the lattice for isolated swastika-reading motifs (both chiralities, arm lengths 1-2) and deterministically removes one bend edge from any it finds, so the pattern can never accidentally form one; motifs buried inside dense grid regions do not read and are left alone.",
+  desc: "A grid falling apart by regions. Every cell edge is its own seeded decision driven by two noise fields, one for vertical edges and one for horizontal: Zones sets the size of the regions, Contrast sharpens them from gentle drift to hard either-or territories, Density scales everything, and Mix couples the two fields - at 0 vertical and horizontal zones live separate lives (columns of dashes here, rows there), at 1 they agree and the drawing becomes solid boxes against empty voids. Every drawn edge is a dash: Gap shortens it at both ends with per-edge jitter, Shift knocks it off the lattice by a fraction of the cell, Doubles gives a share of edges a second parallel stroke (the inked-twice look) and Wobble bends them by hand. All decisions are hashed per edge - fully deterministic. A built-in guard scans the lattice for isolated swastika-reading motifs (both chiralities, arm lengths 1-2) and deterministically removes one bend edge from any it finds, so the pattern can never accidentally form one; motifs buried inside dense grid regions do not read and are left alone. Sweep the fracture through seeded zones. Intact cells keep their four edges. Check cells counts complete cells and reports the double stroke offset.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26,6 +26,10 @@ export default {
     { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.05, def: 0.25 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
+    { key: "fracture", label: "Fracture %", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "preserve", label: "Intact cells %", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "doubleGap", label: "Double spacing mm", type: "slider", def: 0.55, min: 0.1, max: 3, step: 0.05, showIf: p => p.doubles>0 },
+    { key: "check", label: "Check cells", type: "check", def: false },
   ],
 
   overlay(p, ctx, ins, node) {
@@ -101,7 +105,7 @@ export default {
         }
       };
       emit(0);
-      if (hash2(id, 5, kSeed + 23) < p.doubles) emit(0.55);
+      if (hash2(id, 5, kSeed + 23) < p.doubles) emit(p.doubleGap ?? 0.55);
     };
 
     /* pass 1: every edge decision into a lattice
@@ -182,16 +186,29 @@ export default {
       }
     }
 
+    // Resolve shared edges once. Neighbouring intact cells never double a line.
+    const keepCell=(i,j)=>i>=0 && j>=0 && i<nx && j<ny &&
+      hash2(i,j,kSeed+41)<p.preserve/100;
+    const unbroken=(x,y)=>(p.fracture<100 && p.fracture/100<=
+      0.7*(x-ox)/(nx*cell)+0.3*noise2(x/(cell*4),y/(cell*4),kSeed+33));
+    const vertical=(i,j)=>j<ny && (keepCell(i,j)||keepCell(i-1,j)||unbroken(ox+i*cell,oy+(j+.5)*cell));
+    const horizontal=(i,j)=>i<nx && (keepCell(i,j)||keepCell(i,j-1)||unbroken(ox+(i+.5)*cell,oy+j*cell));
+    let intact=0;
     /* pass 3: render */
     for (let i = 0; i <= nx; i++) {
       for (let j = 0; j <= ny; j++) {
         const x = ox + i * cell, y = oy + j * cell;
-        if (gV(i, j)) dash(x, y, x, y + cell, i * 4096 + j * 2 + 0);
-        if (gH(i, j)) dash(x, y, x + cell, y, i * 4096 + j * 2 + 1);
+        const v=vertical(i,j), h=horizontal(i,j);
+        if(p.check && v && h && vertical(i+1,j) && horizontal(i,j+1)) intact++;
+        if (v) push([[x,y],[x,y+cell]]);
+        else if (gV(i, j)) dash(x, y, x, y + cell, i * 4096 + j * 2 + 0);
+        if(h) push([[x,y],[x+cell,y]]);
+        else if (gH(i, j)) dash(x, y, x + cell, y, i * 4096 + j * 2 + 1);
         if (used > BUDGET) break;
       }
       if (used > BUDGET) break;
     }
+    if(p.check) ctx.report?.(intact+" intact cells of "+(nx*ny)+(p.doubles>0?" · double spacing "+p.doubleGap+" mm":""));
     return applyStyle({ paths }, ins[0]);
   },
 };
