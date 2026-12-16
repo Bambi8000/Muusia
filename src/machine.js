@@ -42,16 +42,16 @@ export const DEFAULT_MACHINE_B = {
   zMode: "bed", rotOn: true,
 };
 /* Gentle: fragile tips (0.35 mm technical pens). Slow feeds, long settles,
-   and the Viivain Klipper macros (klipper/printer.cfg): GENTLE_ON caps accel +
-   corner velocity for the job, PLOT_GO leaves the fixed Z block pen-up and slow
-   before lowering to plot height (it replaces a bare PLOT_HEIGHT in startG),
-   GENTLE_OFF restores the limits (CANCEL_PRINT runs it too). MECH-HANDOFF 9.3. */
+   and the Viivain Klipper macros (klipper/printer.cfg): _GENTLE_JOB_ON caps
+   motion for this job without changing the operator's persistent Gentle lock.
+   PLOT_GO sets measured paper zero after homing and pen attachment. GENTLE_OFF
+   restores normal limits only when the operator has not locked Gentle on. */
 export const DEFAULT_MACHINE_C = {
   ...DEFAULT_MACHINE,
   name: "C — Gentle (technical pen)",
   feedDraw: 1200, feedTravel: 3000, zFeed: 300, penDelayDown: 300, penDelayUp: 350,
-  startG: "G21 ; mm\nG90 ; absolute\nCLEAR_PAUSE\nGENTLE_ON ; 50 mm/s, 250 mm/s2, SCV 2 for fragile tips\nPLOT_GO ; leave the Z block pen-up and slow, then plot height",
-  endG: "GENTLE_OFF ; restore printer.cfg motion limits\nG0 X0 Y0 F3000",
+  startG: "G21 ; mm\nG90 ; absolute\nCLEAR_PAUSE\n_GENTLE_JOB_ON ; 50 mm/s, 250 mm/s2, SCV 2 for fragile tips\nPLOT_GO ; set measured paper zero after manual pen 1 attachment, then enter page",
+  endG: "GENTLE_OFF ; restore normal limits only when Gentle is not locked\nG0 X0 Y0 F3000",
 };
 
 // Stamping uses the node's explicit, validated bed-Z sequence.

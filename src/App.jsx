@@ -4240,7 +4240,7 @@ export default function App() {
                     style={{ flex: 1, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 6px", fontSize: 11, fontFamily: mono }} />
                 </div>
                 <div style={{ fontSize: 10, color: T.dim, lineHeight: 1.5, margin: "2px 0 8px" }}>
-                  Pen changes use the pause command above. With the supplied Viivain / Klipper configuration, M0 already homes all axes through PLOT_START before you seat the next pen on the block. Resume leaves the block through PLOT_GO. Homing behaviour on other machines depends on their own pause command.
+                  Pen changes use the pause command above. On Viivain, start with the dock and rack empty for automatic homing, attach pen 1 at the rear park, then select a file and Print. The Gentle profile calls PLOT_GO, which sets the measured paper zero and enters the page. M0 pauses in place until more racks are configured; it does not home with a pen attached. Other machines depend on their own pause command.
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
                   <div style={{ fontSize: 10, color: T.dim, flex: 1 }}>Announce pen colour (Telegram tgalarm)</div>

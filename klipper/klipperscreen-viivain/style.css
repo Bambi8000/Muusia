@@ -118,6 +118,25 @@ textview .time, .printing-status-label { color: @muted; }
 .viivain-sensor-name { color: @muted; font-size: 1.1em; }
 .viivain-sensor-value { color: @text; font-size: 2.2em; font-weight: bold; }
 
+/* Pen Setup shares the Pens page's dark cards and gold selection state. */
+.viivain-pen-heading { color: @gold; font-size: 1.2em; font-weight: bold; }
+.viivain-pen-note { color: @muted; font-size: .85em; }
+.viivain-pen-error { color: #ffbcae; }
+button.viivain-pen-rack {
+    background-color: @card;
+    border: .05em solid @lines;
+    border-radius: .55em;
+    padding: .45em;
+    min-height: 4.2em;
+}
+button.viivain-pen-rack label { font-size: .9em; }
+button.viivain-pen-selected { background-color: @active; border-color: @gold; }
+button.viivain-pen-disabled { opacity: .65; }
+button.viivain-pen-primary { background-color: @gold; color: @text-inv; }
+button.viivain-pen-primary label { color: @text-inv; }
+
+.viivain-macro-heading { color: @gold; font-size: 1.2em; font-weight: bold; }
+
 .horizontal_togglebuttons { border-color: @lines; background-color: @card; }
 .horizontal_togglebuttons_active {
     background-color: @active;

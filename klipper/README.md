@@ -1,5 +1,14 @@
 # klipper/ — machine-side configs
 
+The opt-in rigid-needle mode and its commissioning steps are documented in
+[Needle setup](../docs/needle/README.md). Paper surface is work Z0; Muusia's
+Needle Z preset limits exported plunges to 2 mm and lifts to Z3 for travel.
+The needle configuration was installed on viivain on 2026-10-17 after a
+backup and validation with its installed Jinja2/Mainsail. Klipper restarted
+successfully and reports ready; needle mode remains off and uncalibrated.
+No axis motion commands or physical needle tests were run; the needle holder
+has not yet been built.
+
 Klipper / Moonraker / KlipperScreen configuration for the X-Carve + BTT Kraken
 plotter build. Parts written **before the Kraken is physically wired** carry
 TODO markers (placeholder serial ID, unverified directions/travels). Do not
@@ -26,9 +35,22 @@ The machine dock holds one pen holder. A holder rests in a numbered rack.
 Five seconds after Klipper becomes ready, `PREPARE` homes and parks at machine
 **X0 Y450 Z75** with the servo at `PEN_DOWN`. Homing is now physically safe
 with a holder attached. Put the first holder in the dock, leave rack 1 empty,
-select a G-code file and press **Print**. The job's `PLOT_GO` uses paper zero
-at machine **X7 Y100 Z8.5**. No calibration block or separate Print Start
-button is used.
+then either use the default paper origin at machine **X7 Y100** or jog the
+lifted pen to a new paper corner and run `PAPER_ZERO`. Select a G-code file
+and press **Print**. The file's `PLOT_GO` runs `PLOT_START` automatically;
+there is no separate Print Start button. Manual `PAPER_ZERO` keeps the selected
+XY origin and uses the attached pen without an unmeasured rack correction.
+The paper Z reference remains machine **Z8.5** and comes from
+`_PEN1_GEOMETRY`; no calibration block is used. Set `PAPER_ZERO` while Z is
+at or above the rack clearance height **Z71**.
+
+Drawing height is a separate persistent machine coordinate. It is currently
+**machine Z7.0 mm**, saved as `draw_z_machine` in Klipper's `save_variables`.
+`PLOT_HEIGHT` converts it to the active paper work coordinates, so changing
+paper XY or restoring its Z offset does not change the physical drawing
+height. To adjust it later, run `SET_DRAW_Z Z=...` from the macro menu; this
+saves the new value without moving the machine. `DRAW_Z_STATUS` reports it.
+The value applies on the next `PLOT_HEIGHT` / `PLOT_GO` and survives restarts.
 
 Only rack 1 is measured and physically tested: machine **X124 Y54 Z18**,
 entry/release **Y74**, clear height **Z71** and exit **Y100**. The standalone
@@ -42,8 +64,13 @@ sets **Manual** or **Automatic**, rack assignments, holder sizes, pen names,
 and normal/large XY offsets. Each rack has an independent **Enabled** switch.
 Rack 1 starts enabled; racks 2–10 start disabled. A disabled rack cannot be
 used for an automatic change, even when its pen and position are configured.
-The old nested KlipperScreen setup prompts were removed after they froze the
-screen; KlipperScreen keeps a read-only Pen status action.
+KlipperScreen's home screen has a **Pen Setup** button. Its native
+`viivain_pen_setup.py` panel shows the reported dock state and all ten racks.
+Selecting a rack opens its full-width, scrollable settings page. The panel
+configures Manual/Automatic mode, rack enablement and assignments, pen names,
+and separate normal/large XY offsets through the existing Klipper macros. It
+does not move the machine. The older nested setup prompts were removed after
+they froze the screen.
 All racks start unassigned, including rack 1. The pen library has IDs 1–10;
 pen type 1 is the Rotring Isograph reference. Its **normal** holder offset is
 X0 Y0. A large holder requires its own calibration, even for the same pen.
@@ -108,9 +135,14 @@ cannot start capture. The webcam and ordinary Telegram notifications remain.
 Viivain's home screen uses `klipperscreen-viivain/main_menu.py`, a full-width
 menu without the stock temperature sidebar. The read-only Status page is
 `klipperscreen-viivain/viivain_status.py`; it lists all configured Klipper
-temperature devices and updates their current readings. Keep both sources in
+temperature devices and updates their current readings. Pen Setup is
+`klipperscreen-viivain/viivain_pen_setup.py`. Keep these sources in
 `~/viivain-ui/klipperscreen/`. Install `viivain_status.py` as a symlink in
-`~/KlipperScreen/panels/` and exclude it in that checkout's `.git/info/exclude`.
+`~/KlipperScreen/panels/`, and do the same for `viivain_pen_setup.py`;
+exclude both in that checkout's `.git/info/exclude`. The Macros button opens
+`klipperscreen-viivain/viivain_macros.py`, which groups every available public
+macro into full-width menu-style cards and opens a separate run page with any
+parameters. Install it as another symlink and exclude it in the same way.
 Install `viivain-home.service.conf` as a KlipperScreen systemd drop-in. It
 bind-mounts the custom home panel only for the running service, leaving the
 upstream tracked `main_menu.py` untouched for updates. Restart KlipperScreen
@@ -121,6 +153,30 @@ a Manual pause, regardless of the mode setting. Future Muusia exports must
 emit `PEN_CHANGE SLOT=n` (or `M0 SLOT=n`) to select a numbered rack. Until
 then, automatic file-driven multi-pen changes are not available. Rigid
 needle mode retains its separate workflow.
+
+`printer.cfg` includes the version-controlled `viivain-client.cfg` instead of
+the Mainsail updater's `mainsail.cfg` symlink. The local copy preserves the
+plotter's Pause, Resume and Cancel behavior but omits the unused
+`SET_PAUSE_AT_LAYER`, `SET_PAUSE_NEXT_LAYER` and layer-tracking
+`SET_PRINT_STATS_INFO` wrapper. Mainsail's updater-owned file is unchanged.
+
+### Gentle protection for technical pens
+
+`GENTLE_ON` locks the 50 mm/s velocity, 250 mm/s² acceleration and 2 mm/s
+square-corner limits across jobs and Klipper restarts. A file's ordinary
+`GENTLE_OFF`, including the one used when a job is cancelled, reapplies those
+limits while the lock is active. `GENTLE_STATUS` reports both the lock and the
+actual current limits. To restore normal `[printer]` limits, deliberately run
+`GENTLE_UNLOCK CONFIRM=YES`. The KlipperScreen Macros page includes all three
+operator actions; the unlock entry asks for `YES`.
+
+New Muusia Gentle exports call `_GENTLE_JOB_ON` at the start and `GENTLE_OFF`
+at the end, so a job uses gentle limits without changing the operator lock.
+Older files that call `GENTLE_ON` instead turn the lock on and stay protected
+until explicitly unlocked. File feedrates are capped by Klipper's active
+velocity limit. An arbitrary file can still replace these limits by sending
+`M204` or `SET_VELOCITY_LIMIT` later; this lock handles Muusia's current
+G-code and its `GENTLE_OFF`, not those direct limit-changing commands.
 
 ## Firmware build (Kraken v1.1)
 
@@ -167,3 +223,17 @@ before first flash. After flashing, fill in the real serial ID in
 - The Muusia DRO (`src/dro.jsx`) is read-only and LAN/local only by design:
   the GitHub Pages build shows a red/failed DRO because browsers block
   insecure `ws://` from an `https://` page — correct behavior, not a bug.
+
+### Installed manual / needle baseline — 12 November 2026
+
+The rigid needle is the current tool. Startup enables needle mode with calibration
+invalid; the existing automatic PREPARE skips movement in this mode. Home and set
+paper XY and needle surface zero before a job. NEEDLE_ZERO_HERE checks 3 mm below /
+5 mm above the surface; NEEDLE_LIFT uses work Z5 F300 (5 mm/s).
+Pen changes use manual mode; PEN_MODE rejects AUTOMATIC, while pen selection and
+pen/holder XY offset storage remain. The touchscreen keeps Pen Setup, with the
+Automatic choice removed. Stored pen offsets were preserved byte-for-byte.
+Macros is the third home button. The macro run button is above the parameter
+scroll area with a 72 px minimum height, and macro grids align at the top.
+Only the actual-machine config was narrowly patched and backed up before restart.
+Klipper and KlipperScreen returned ready; no motion was issued by this update.

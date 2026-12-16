@@ -40,8 +40,8 @@
  *   --hops     hops per row (6)
  *   --drawcap  cap on stage draw speed mm/s (none: draws at the stage velocity)
  *   --pause    1 = PAUSE after every stage so the crosses can be inspected (0)
- *   --z        plotting height, work Z mm (0 = paper surface set by Z_PAPER_BLOCK /
- *              PLOT_START; slightly negative = felt-tip preload). Emitted after
+ *   --z        plotting height, work Z mm (0 = paper surface set by the
+ *              current measured paper offset; slightly negative = felt-tip preload). Emitted after
  *              PLOT_HEIGHT, which refuses to run without a paper-Z offset.
  *   --out      output path (speed-ladder.gcode)
  *
@@ -142,7 +142,7 @@ out(`G90`);
 out(`G28 X Y`);
 out(`CLEAR_PAUSE`);
 out(`PEN_UP`);
-out(`PLOT_HEIGHT ; work Z0 = paper (PLOT_START leaves Z on the 8 mm block)`);
+out(`PLOT_HEIGHT ; work Z0 = paper`);
 if (ZPLOT !== 0) out(`G1 Z${f2(ZPLOT)} F300 ; plotting height override`);
 limits(BASE_V, BASE_A, "base limits");
 out(`M117 Speed ladder: ${N} stages`);

@@ -5,9 +5,8 @@ flashed and connected, X/Y endstops wired (NC), all four steppers wired and
 verified (directions, rotation_distance, travel X=793 Y=813, first homing OK).
 Workflow commissioning DONE (2026-08-12): the full Muusia → Mainsail → plot
 chain is proven in an air run (canvas check frames the job, pauses with a
-Continue/Abort prompt, then plots), the paper-setup macros (PAPER_ZERO /
-Z_PAPER_BLOCK) are in printer.cfg, and per-print timelapse video lands in
-Telegram automatically. Z endstop + servo DONE (2026-08-24): a real NC switch
+Continue/Abort prompt, then plots). The current paper setup uses measured
+machine coordinates. Z endstop + servo DONE (2026-08-24): a real NC switch
 sits on MIN3 (`^PF1`) at the top of Z travel (machine Z 0..75; homing order is
 Z first, then X, then Y; the current magnetic module requires an empty dock
 and empty rack before homing),
@@ -312,7 +311,42 @@ magnet-jig and pen-cal workflows above.
 
 ---
 
-### 5.3 Bed alignment marks (drawn 2026-09-22)
+### 5.3 Bed alignment marks
+
+**New drawing, plotted 2026-11-16.** Measured machine
+maxima are now **X783 Y813**, with a fixed paper origin at **machine X20
+Y20**. Reachable positive paper coordinates are therefore **763 × 793 mm**.
+`tools/bed-marks.mjs` defaults to these measurements. A4–A2 fit in both
+orientations; the A1 overhang is 48 mm in portrait and 78 mm in landscape.
+The 15 mm outside corner brackets fit on both origin sides, leaving 5 mm
+between their endpoints and machine zero.
+Each ruler number has an inward L-shaped leader from its exact scale tick,
+ending 3 mm before the numeral so the strokes remain distinct.
+A 45-degree leader runs from paper (0,0) to (70,70), with `X20Y20` at its
+end identifying the fixed machine coordinates of the paper origin.
+
+Review the drawing at `output/bed-marks-2026-11-16/viivain-bed-marks.svg`.
+Regenerate a true-size SVG without producing a machine program:
+
+```sh
+node tools/bed-marks.mjs --svg output/bed-marks-2026-11-16/viivain-bed-marks.svg
+```
+
+The approved drawing was uploaded as `viivain-bed-marks.gcode` and completed
+without a reported Klipper error (file duration 17 min 11 s). XYZ homing was
+performed first, needle mode was disabled for the refitted marker, and
+`PAPER_ZERO` was set at machine X20 Y20. The user confirmed using the usual
+drawing height, saved machine Z7. After the final return, the marker was
+raised to machine Z75; the verified stationary end position is X20 Y20 Z75.
+The run log and final machine state are in the drawing's output directory.
+
+The fixed origin is active for the current session. Persistent Klipper
+configuration still has X travel 793 and default paper origin X7 Y100, so a
+restart/default reset does not preserve the new XY origin. Before rerunning,
+establish X20 Y20 with `PAPER_ZERO` and verify the saved drawing height for
+the fitted marker. G-code generation uses `PLOT_GO` and does not home again.
+
+#### Previous marks (drawn 2026-09-22)
 
 The steel bed carries permanent paper-alignment marks, drawn by the machine
 itself with a Texmark 500 marker from `tools/bed-marks.mjs` (living tool,
@@ -382,7 +416,7 @@ Constraints to respect:
 
 ## 7. Job workflow (proven 2026-08-12, air run end to end)
 
-This section records the older fixed-block workflow. For the current magnetic
+This section records the older workflow. For the current magnetic
 pen-module startup, use section 7.2. Muusia's machine profile keeps **Origin X/Y at 0** —
 paper placement is entirely a machine-side operation now.
 
@@ -391,18 +425,10 @@ paper placement is entirely a machine-side operation now.
    that is the job's (0,0) → **PAPER_ZERO** (KlipperScreen/Mainsail macro
    button; `SET_GCODE_OFFSET` from the jogged position — survives `G28 X Y`,
    cleared by **PAPER_ZERO_CLEAR** or FIRMWARE_RESTART).
-3. Pen in → 8 mm setup block ON the paper → jog Z down (pen-down pose) until
-   the tip touches the block top → **Z_PAPER_BLOCK** (a `SET_GCODE_OFFSET` for
-   Z, the same primitive PAPER_ZERO uses for XY: that height becomes work Z=8
-   so work Z0 = the paper surface, with no marks on the paper; machine
-   coordinates and the Z switch stay untouched, block height lives in
-   `variable_block_h`) → **REMOVE THE BLOCK** → lower Z to plotting height:
-   `G90` + `G1 Z0 F300` puts the tip exactly at paper level in the pen-down
-   pose. If lines come out faint or broken, step down 0.1–0.5 mm — work Z
-   goes slightly negative, which is fine because machine Z stays positive
-   (this is the felt-tip preload finding). Z then stays put for the whole
-   job; the servo does every lift. `PAPER_ZERO_CLEAR` now clears the Z offset
-   too.
+3. Pen in → establish paper Z0 from the measured machine height. The current
+   machine uses the `paper_z` value in `_PEN1_GEOMETRY`; `PLOT_GO` applies the
+   paper frame before lowering to plotting height. `PAPER_ZERO_CLEAR` clears
+   XY and Z offsets.
 4. Upload the exported file to Mainsail → print. The file's `G28 X Y` re-homes
    XY only, which remains the exporter default. Since the real Z switch was
    added a bare `G28` is no longer destructive — it homes Z upward against the
@@ -443,9 +469,13 @@ KlipperScreen's own auto-generated section in that file survives edits.
 `[main] use_default_menu: False` replaces the default menu; `auto_open_extrude:
 False` stops the Extrude panel popping up when a job pauses for a pen change.
 
-- **Current idle menu**: Pen Up, Pen Down, Prepare, Print (file browser), Move (jog + homing),
+- **Current idle menu**: Pen Up, Pen Down, Prepare, Pen Setup, Print (file browser), Move (jog + homing),
   Macros (every macro without a leading underscore), Console, More (Motors Off,
   Pen Release, Restart Klipper, Settings, Network, Update).
+- **Pen Setup** on the idle home screen opens a native two-column panel with
+  reported dock/rack status, Manual/Automatic mode, rack assignment and enable
+  controls, pen names, and normal/large XY offsets. It calls the existing
+  non-motion Klipper setup macros and is disabled for edits during a job.
 - There is no separate Print Start button or `PRINT_START` macro. The selected
   file's `PLOT_GO` start command initializes the measured paper frame after
   manual pen attachment. `PLOT_START` remains an internal job-setup macro and
@@ -466,6 +496,22 @@ False` stops the Extrude panel popping up when a job pauses for a pen change.
   them from pen-cal.cfg before ever including it (§5.1).
 
 ### 7.2 Magnetic pen modules: one-rack proof and ten-rack plan (2026-10-30)
+
+**Live drawing-height update (2026-11-03):** the persistent global drawing
+height is machine **Z7.0 mm**, stored as `draw_z_machine` in Klipper's saved
+variables. `PLOT_HEIGHT` converts that machine height through the active
+paper-Z offset. With the current paper reference at machine Z8.5, the command
+is work Z−1.5. `SET_DRAW_Z Z=...` changes the saved height without moving the
+machine; `DRAW_Z_STATUS` reports it. The new value applies on the next
+`PLOT_HEIGHT` and remains in effect across restarts until changed again.
+The same day's start-flow fix makes `PAPER_ZERO` a supported step between
+`PREPARE` and selecting a file. Move the lifted, attached pen to the chosen
+paper XY corner at machine Z71 or higher, run `PAPER_ZERO`, then select the
+file and press Print. Its `PLOT_GO` calls `PLOT_START` automatically and keeps
+that XY zero; no separate Plot Start button is needed. A Klipper restart clears
+the chosen paper XY zero, so repeat `PAPER_ZERO` afterward. Gentle protection
+does not block a job; its ignored `GENTLE_OFF` message means the operator speed
+lock remains active.
 
 **Proven mechanically:** the carriage dock engages a pen module by entering
 from the Y direction into its cross and magnets. The first module was picked
@@ -694,8 +740,7 @@ node tools/speed-ladder.mjs --v 60,80,100,120,150 --a 500 --out ~/Desktop/ladder
 node tools/speed-ladder.mjs --v 150 --a 500,800,1200,1800,2500 --out ~/Desktop/ladder-a.gcode
 ```
 
-Header: `G28 X Y`, `CLEAR_PAUSE`, `PEN_UP`, `PLOT_HEIGHT` (PLOT_START leaves Z
-on the 8 mm block — remove the block first, as for any job), optional `--z`
+Header: `G28 X Y`, `CLEAR_PAUSE`, `PEN_UP`, `PLOT_HEIGHT`, optional `--z`
 for felt-tip preload. Each row: a `+` anchor at base limits → stage limits →
 hop comb (6 pen-up hops to far sheet corners/edges, a tick after each; uneven
 pitch = lost steps on long travels) → nested squares (corner ringing, closure
@@ -798,15 +843,18 @@ Fix, all four parts shipped together:
   (`user_resume_macro`) so a pen change restores with a flat move at plot
   height rather than a diagonal from the block top. Idempotent when already
   off the block.
-- **`GENTLE_ON` / `GENTLE_OFF`** (printer.cfg): SET_VELOCITY_LIMIT 50 mm/s,
-  250 mm/s2, SCV 2 for the job; OFF restores `[printer]` values and also runs
-  from CANCEL_PRINT (`user_cancel_macro`), because SET_VELOCITY_LIMIT persists
-  until restart.
+- **Gentle speed limits** (printer.cfg): SET_VELOCITY_LIMIT 50 mm/s,
+  250 mm/s2, SCV 2. As of 2026-11-02, `GENTLE_ON` locks these limits across
+  jobs and Klipper restarts. A file's `GENTLE_OFF`, including cancellation,
+  cannot remove the lock; `GENTLE_UNLOCK CONFIRM=YES` explicitly restores
+  normal limits. New Muusia exports use `_GENTLE_JOB_ON` for job-only limits.
 - **Muusia** exporter: a settle dwell (`penDelayUp`) after the very first
   pen-up, before the first travel; new preset **C - Gentle (technical pen)**
-  (F1200 / F3000, settle 300 / 350, GENTLE_ON + PLOT_GO in startG, GENTLE_OFF
-  in endG). Existing saved profiles must swap PLOT_HEIGHT -> PLOT_GO by hand
-  (profiles live in the patch file, not in the app).
+  (F1200 / F3000, settle 300 / 350, `_GENTLE_JOB_ON` + PLOT_GO in current
+  startG, GENTLE_OFF in endG). Existing saved profiles with `GENTLE_ON`
+  activate the persistent lock, which is safe but requires an explicit unlock
+  for later normal-speed work. Existing saved profiles must swap PLOT_HEIGHT
+  -> PLOT_GO by hand (profiles live in the patch file, not in the app).
 - Block edges stripped of over-the-edge tape: a smooth surface costs a dragged
   tip its coating, a step costs the needle.
 

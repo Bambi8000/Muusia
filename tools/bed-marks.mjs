@@ -3,16 +3,18 @@
  * bed-marks.mjs — permanent paper-alignment marks for the Viivain steel bed.
  *
  * Writes a G-code file in the Viivain dialect (PEN_UP / PEN_DOWN macros,
- * G28 X Y + CLEAR_PAUSE + PLOT_HEIGHT header, coordinates in the PAPER frame
- * that PLOT_START sets up). Run it after the normal PLOT_START ritual with NO
- * paper on the bed: the fixed Z block stands on the steel, so work Z0 is the
- * steel surface. Use a permanent / paint marker in the pen holder.
+ * PLOT_GO header, coordinates in the PAPER frame). Before running, establish
+ * the requested paper origin with PAPER_ZERO and calibrate the saved drawing
+ * height for the bare steel surface. Use a permanent / paint marker.
+ * --svg without --out writes only a review drawing and no machine program.
  *
  * Every sheet shares the paper origin corner, so the drawing is:
  *   - two baselines along x=0 and y=0 over the whole reachable area, with
  *     outward ticks every 50 mm and numbers every 100 mm (a ruler; numbers sit
- *     just inside the baselines and are skipped where they would touch a
- *     format edge)
+ *     just inside the baselines, connected to their tick by an inward leader,
+ *     and are skipped where they would touch a format edge)
+ *   - a 45-degree inward leader from paper (0,0), labelled with its machine
+ *     coordinates (X20Y20 by default)
  *   - for each format and orientation, the two far edges (x=W, y=H) as DASHED
  *     lines over their full length, overlapping spans between formats merged
  *     so no stretch is inked twice; plus L-brackets at the three non-origin
@@ -21,7 +23,7 @@
  *     "A3 P" / "A3 L" beside the far corner.
  *   Sized for a thick marker (~2-3 mm line): labels 18 mm, numbers 12 mm,
  *   ticks 10 mm, dashes 15/15 mm.
- *   - A1 (594x841) exceeds the reachable area (751x793) in both orientations:
+ *   - A1 (594x841) exceeds the reachable area (763x793) in both orientations:
  *     partial marks only — the reachable edge gets a guide segment near the
  *     far end and a label noting the overhang. Skip with --a1 0.
  *   - the reachable-area corner (MAX) with an inward L and its size.
@@ -34,8 +36,8 @@
  * Usage:
  *   node tools/bed-marks.mjs --out ~/Desktop/bed-marks.gcode
  * Options (defaults):
- *   --origin   paper origin in machine mm, from PLOT_START (42,20)
- *   --travel   position_max X,Y from printer.cfg (793,813)
+ *   --origin   paper origin in machine mm (20,20)
+ *   --travel   measured maximum machine X,Y (783,813)
  *   --clear    origin exclusion square for negative coordinates, mm (0 = off)
  *   --leg      bracket leg length outside the corner, mm (15)
  *   --dash     dash length = gap length for the edge lines, mm (15)
@@ -44,8 +46,9 @@
  *   --passes   how many times each line is drawn (1; 2 for a weak marker)
  *   --draw     draw speed mm/s (30 — slow for a marker on steel)
  *   --travelv  travel speed mm/s (150)
- *   --z        plotting height, work Z (0)
+ *   --z        work Z override (0 = use the saved drawing height)
  *   --out      output path (bed-marks.gcode)
+ *   --svg      optional 1:1 SVG path; without --out, creates only the SVG
  */
 import { writeFileSync } from "node:fs";
 import { fontStrokes } from "../src/defs/helpers.js";
@@ -54,8 +57,8 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf("--" + k); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const pair = (s) => String(s).split(",").map(parseFloat);
 
-const [OX, OY] = pair(opt("origin", "42,20"));
-const [TX, TY] = pair(opt("travel", "793,813"));
+const [OX, OY] = pair(opt("origin", "20,20"));
+const [TX, TY] = pair(opt("travel", "783,813"));
 const CLEAR = parseFloat(opt("clear", "0"));
 const LEG = parseFloat(opt("leg", "15"));
 const DASH = parseFloat(opt("dash", "15"));
@@ -68,7 +71,13 @@ const VDRAW = parseFloat(opt("draw", "30"));
 const VTRAV = parseFloat(opt("travelv", "150"));
 const ZPLOT = parseFloat(opt("z", "0"));
 const OUT = opt("out", "bed-marks.gcode");
-for (const v of [OX, OY, TX, TY, CLEAR, LEG, DASH, TEXT, VDRAW, VTRAV, ZPLOT]) if (!isFinite(v)) { console.error("bed-marks: bad arguments"); process.exit(1); }
+const SVG = opt("svg", null);
+const WRITE_GCODE = !SVG || argv.includes("--out");
+for (const v of [OX, OY, TX, TY, CLEAR, LEG, DASH, TEXT, PASSES, VDRAW, VTRAV, ZPLOT]) if (!isFinite(v)) { console.error("bed-marks: bad arguments"); process.exit(1); }
+if (OX < 0 || OY < 0 || TX <= OX || TY <= OY || CLEAR < 0 || [LEG, DASH, TEXT, VDRAW, VTRAV].some(v => v <= 0)) {
+  console.error("bed-marks: origin must be inside travel; sizes and speeds must be positive");
+  process.exit(1);
+}
 
 const WMAX = TX - OX;            /* reachable paper area */
 const HMAX = TY - OY;
@@ -77,6 +86,7 @@ const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
 
 /* ---------- emitter ---------- */
 const lines = [];
+const previewPaths = [];
 const out = (s) => lines.push(s);
 let penDown = false, dropped = 0, dupes = 0, segs = 0;
 const PEN_UP = () => { if (penDown) { out("PEN_UP"); penDown = false; } };
@@ -91,6 +101,7 @@ const poly = (pts) => {
   const rkey = [...pts].reverse().map(([x, y]) => `${f2(x)},${f2(y)}`).join("|");
   if (seen.has(key) || seen.has(rkey)) { dupes++; return; }   /* shared corners (A2 L / A1 P) inked once */
   seen.add(key);
+  previewPaths.push(pts);
   for (let pass = 0; pass < PASSES; pass++) {
     const p = pass % 2 === 0 ? pts : [...pts].reverse();
     if (pass === 0) out(`G0 X${f2(p[0][0])} Y${f2(p[0][1])} F${Math.round(VTRAV * 60)}`);
@@ -119,13 +130,14 @@ for (const k of ["A4", "A3", "A2"]) {
 out(`; Viivain bed alignment marks - tools/bed-marks.mjs`);
 out(`; paper frame: origin machine (${OX},${OY}), reachable ${WMAX}x${HMAX} mm (travel ${TX}x${TY})`);
 out(CLEAR > 0 ? `; block zone: no marks at x<0 or y<0 when x<${CLEAR} and y<${CLEAR}` : `; block zone: off (all ruler ticks drawn)`);
-out(`; run after PLOT_START with NO paper on the bed; marker pen; passes ${PASSES}`);
+out(`; Requires PAPER_ZERO at machine X${OX} Y${OY}, no paper, and drawing Z calibrated for steel.`);
+out(`; Do not use the printer's default paper origin unless it matches the origin above.`);
+out(`; marker pen; passes ${PASSES}`);
 out(`G21`);
 out(`G90`);
-out(`G28 X Y`);
 out(`CLEAR_PAUSE`);
 out(`PEN_UP`);
-out(`PLOT_HEIGHT ; work Z0 = steel (block stands on the bed)`);
+out(`PLOT_GO ; enter safely without homing an attached pen; use saved drawing height`);
 if (ZPLOT !== 0) out(`G1 Z${f2(ZPLOT)} F300`);
 out(`M117 Bed marks: ${sheets.length} formats${A1 ? " + A1 partial" : ""}`);
 
@@ -151,22 +163,37 @@ const dashed = (fixed, a, b, vertical) => {
 out(`; ---- baselines`);
 seg(0, 0, WMAX, 0);
 seg(0, 0, 0, HMAX);
+out(`; ---- paper origin: machine X${OX}Y${OY}`);
+seg(0, 0, 70, 70);
+label(74, 70 - NUM / 2, `X${OX}Y${OY}`, NUM);
 for (let x = 50; x <= WMAX; x += 50) seg(x, 0, x, -TICK);        /* outward = below y=0 */
 for (let y = 50; y <= HMAX; y += 50) seg(0, y, -TICK, y);        /* outward = left of x=0 */
 const clearOf = (lo, hi, edges) => edges.every((e) => e < lo - 4 || e > hi + 4);
 for (let x = 100; x <= WMAX - 20; x += 100) {                    /* numbers inside, left of the tick */
-  const w = fontStrokes(String(x), NUM, 1).width, x0 = x - 6 - w;
-  if (x0 > 0 && clearOf(x0, x - 6, edgeX)) label(x0, 4, String(x), NUM);
+  const { width: w, strokes } = fontStrokes(String(x), NUM, 1), x0 = x - 6 - w;
+  if (x0 > 0 && clearOf(x0, x - 6, edgeX)) {
+    const right = x0 + Math.max(...strokes.flat().map(([gx]) => gx));
+    poly([[x, 0], [x, 4 + NUM / 2], [right + 3, 4 + NUM / 2]]);
+    label(x0, 4, String(x), NUM);
+  }
 }
 for (let y = 100; y <= HMAX - 10; y += 100) {                    /* numbers inside, below the tick */
   const y0 = y - 8 - NUM;
-  if (clearOf(y0, y - 8, edgeY)) label(4, y0, String(y), NUM);
+  if (clearOf(y0, y - 8, edgeY)) {
+    const { strokes } = fontStrokes(String(y), NUM, 1);
+    const cx = 4 + Math.max(...strokes.flat().map(([gx]) => gx)) / 2;
+    poly([[0, y], [cx, y], [cx, y0 + NUM + 3]]);
+    label(4, y0, String(y), NUM);
+  }
 }
 
 /* ---------- corner brackets ---------- */
 const bracket = (x, y, dx, dy) => {           /* legs continue the sheet edges past the corner */
-  seg(x, y, x + dx * LEG, y);
-  seg(x, y, x, y + dy * LEG);
+  if (!inReach(x, y)) return;
+  const ex = Math.max(XMIN, Math.min(WMAX, x + dx * LEG));
+  const ey = Math.max(YMIN, Math.min(HMAX, y + dy * LEG));
+  if (ex !== x) seg(x, y, ex, y);
+  if (ey !== y) seg(x, y, x, ey);
 };
 out(`; ---- dashed edges (merged spans)`);
 for (const [x, spans] of vert) for (const [a, b] of merge(spans)) dashed(x, a, b, true);
@@ -206,7 +233,20 @@ PEN_UP();
 out(`G0 X0 Y0 F${Math.round(VTRAV * 60)}`);
 out(`M117 Bed marks done`);
 
-writeFileSync(OUT, lines.join("\n") + "\n");
-console.log(`bed-marks: ${segs} polylines, ${dropped} dropped by reach/block-zone rule, ${dupes} shared duplicates skipped -> ${OUT}`);
+if (WRITE_GCODE) writeFileSync(OUT, lines.join("\n") + "\n");
+if (SVG) {
+  const paths = previewPaths.map(pts => `  <polyline points="${pts.map(([x, y]) => `${f2(x + OX)},${f2(TY - y - OY)}`).join(" ")}"/>`);
+  writeFileSync(SVG, [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TX}mm" height="${TY}mm" viewBox="0 0 ${TX} ${TY}">`,
+    `  <title>Viivain — paper zero X${OX} Y${OY}; reachable ${WMAX} × ${HMAX} mm</title>`,
+    `  <desc>Machine maxima X${TX} Y${TY}. Viewed from the front; positive Y points up. All strokes match the plot geometry.</desc>`,
+    `  <rect width="${TX}" height="${TY}" fill="white"/>`,
+    `  <g fill="none" stroke="#18232e" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">`,
+    ...paths,
+    `  </g>`,
+    `</svg>`,
+  ].join("\n") + "\n");
+}
+console.log(`bed-marks: ${segs} polylines, ${dropped} dropped by reach/block-zone rule, ${dupes} shared duplicates skipped -> ${[WRITE_GCODE && OUT, SVG].filter(Boolean).join(", ")}`);
 console.log(`  reachable ${WMAX}x${HMAX} mm from origin (${OX},${OY}); formats: ${sheets.map((s) => s.name).join(", ")}${A1 ? ", A1 P/L partial" : ""}`);
 console.log(`  ${lines.length} lines, passes ${PASSES}, draw ${VDRAW} mm/s, travel ${VTRAV} mm/s`);
