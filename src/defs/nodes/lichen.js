@@ -5,9 +5,9 @@ export default {
     name: "Lichen",
     cat: "gen",
     group: "textimg",
-    desc: "Map-lichen and crustose growth after the real thing: Map builds polygon patches split by continuous wandering cracks, each patch grain clipped to its own cell; Rosettes grows ringed circular thalli with dark centers and pale rims (target-lichen); Colony scatters mixed-age patches across bare rock. Pens splits species across the palette; fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural small-to-large distribution.",
+    desc: "Map-lichen and crustose growth after the real thing: Map builds polygon patches split by continuous wandering cracks, each patch grain clipped to its own cell; Rosettes grows ringed circular thalli with dark centers and pale rims (target-lichen); Colony scatters mixed-age patches across bare rock. Pens splits species across the palette; fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural small-to-large distribution. In Map, join neighbouring patches by distance. Merged patches share ink and lose their internal seams. Cracks isolates the remaining boundaries.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Cracks")],
     params: [
       { key: "style", label: "Style", type: "select", options: ["Map", "Rosettes", "Colony"], def: "Map" },
       { key: "density", label: "Density", type: "slider", min: 0.2, max: 1, step: 0.05, def: 0.6 },
@@ -17,13 +17,15 @@ export default {
       { key: "pens", label: "Pens (species split)", type: "slider", min: 1, max: 6, step: 1, def: 3 },
       { key: "crackPen", label: "Crack / center pen", type: "pen", def: 0 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "seed", label: "Seed", type: "seed", def: 12 }
+      { key: "seed", label: "Seed", type: "seed", def: 12 },
+      { key: "merge", label: "Join patches (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.style === "Map" },
+      { key: "check", label: "Count patches", type: "check", def: false, showIf: p => p.style === "Map" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
-      if (x1 - x0 < 15 || y1 - y0 < 15) return applyStyle({ paths: [] }, ins[0]);
+      if (x1 - x0 < 15 || y1 - y0 < 15) return [{paths:[]},{paths:[]}];
       const rng = mulberry32(p.seed * 2749 + 13);
       const S = Math.max(2, p.scale);
       const NPENS = Math.max(1, Math.min(6, Math.round(p.pens)));
@@ -142,7 +144,7 @@ export default {
           }
           if (total > BUDGET) break;
         }
-        return applyStyle({ paths }, ins[0]);
+        return [applyStyle({ paths }, ins[0]),{paths:[]}];
       }
 
       /* ---------- Map lichen ---------- */
@@ -174,8 +176,37 @@ export default {
         }
         return bi;
       };
-      const owner = new Int16Array(cols * rows);
+      const owner = new Int32Array(cols * rows);
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) owner[r * cols + c] = idAt(gx(c), gy(r));
+
+      // Merge only actual neighbours. The original owner grid still clips the
+      // grain, keeping all texture samples stable when a seam disappears.
+      const group = sites.map((_,i)=>i);
+      if (p.merge>0 || p.check) {
+        const pairs=new Map(), active=new Set(owner);
+        const neighbour=(a,b)=>{
+          if (a===b) return;
+          const key=Math.min(a,b)*nSites+Math.max(a,b);
+          if (!pairs.has(key)) pairs.set(key,{a,b,d:Math.hypot(sites[a][0]-sites[b][0],sites[a][1]-sites[b][1])});
+        };
+        for (let i=0;i<owner.length;i++) {
+          if (i%cols) neighbour(owner[i-1],owner[i]);
+          if (i>=cols) neighbour(owner[i-cols],owner[i]);
+        }
+        const root = i => {
+          while (group[i]!==i) { group[i]=group[group[i]]; i=group[i]; }
+          return i;
+        };
+        const target=Math.max(1,active.size-Math.floor((active.size-1)*(p.merge||0)/100));
+        let remaining=active.size;
+        for (const edge of [...pairs.values()].sort((a,b)=>a.d-b.d)) {
+          if (remaining<=target) break;
+          const a=root(edge.a), b=root(edge.b);
+          if (a!==b) { group[Math.max(a,b)]=Math.min(a,b); remaining--; }
+        }
+        for (const i of active) group[i]=root(i);
+        if (p.check) ctx.report?.(remaining+(remaining===1 ? " patch from " : " patches from ")+active.size+" sites");
+      }
 
       /* borders as a set of edge segments, then chained into continuous cracks */
       const segKey = new Map(); /* "x,y" -> list of {to:"x,y"} adjacency for border edges */
@@ -192,12 +223,12 @@ export default {
       /* a border runs between two cells that differ: emit the shared edge (a grid crossing) */
       for (let r = 0; r < rows - 1; r++) {
         for (let c = 0; c < cols - 1; c++) {
-          const id = owner[r * cols + c];
-          if (owner[r * cols + c + 1] !== id) {
+          const id = group[owner[r * cols + c]];
+          if (group[owner[r * cols + c + 1]] !== id) {
             const x = (gx(c) + gx(c + 1)) / 2;
             addEdge(x, gy(r), x, gy(r + 1));
           }
-          if (owner[(r + 1) * cols + c] !== id) {
+          if (group[owner[(r + 1) * cols + c]] !== id) {
             const y = (gy(r) + gy(r + 1)) / 2;
             addEdge(gx(c), y, gx(c + 1), y);
           }
@@ -235,6 +266,7 @@ export default {
         }
       }
 
+      const cracks=paths.slice();
       /* fills: each site clipped to its OWN cell via the owner grid */
       const insideCell = (i) => (px, py) => {
         if (px < x0 || px > x1 || py < y0 || py > y1) return false;
@@ -245,10 +277,10 @@ export default {
       };
       for (let i = 0; i < sites.length; i++) {
         if (sites[i][3] > p.density) continue; /* bare rock */
-        fillRegion(sites[i][0], sites[i][1], S * 0.85, sites[i][2], sites[i][4], insideCell(i));
+        fillRegion(sites[i][0], sites[i][1], S * 0.85, sites[group[i]][2], sites[i][4], insideCell(i));
         if (total > BUDGET) break;
       }
-      return applyStyle({ paths }, ins[0]);
+      return [applyStyle({paths},ins[0]),applyStyle({paths:cracks},ins[0])];
     }
   
 };
