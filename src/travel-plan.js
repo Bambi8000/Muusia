@@ -63,3 +63,101 @@ export function travelDistance(paths) {
   }
   return sum;
 }
+
+// G-code changes pens in ascending layer order. Sort a copy, never the graph.
+// When grouping is disabled Travel Sort deliberately works across pens.
+export function orderPaths(paths, p, ctx) {
+  const locked = paths.some(pa=>pa.__locked || pa.__stop || pa.pts.length < 2);
+  const source = p.bypen && !p.lock && !locked ? paths.slice().sort((a,b)=>a.layer-b.layer) : paths;
+  const groups = [];
+  let byLayer = new Map();
+  for (const pa of source) {
+    if (p.lock || pa.__stop || pa.__locked || pa.pts.length < 2) {
+      groups.push([{ ...pa, __locked: true }]);
+      byLayer = new Map();
+      continue;
+    }
+    const key = p.bypen ? pa.layer : 0;
+    if (!byLayer.has(key)) { byLayer.set(key, []); groups.push(byLayer.get(key)); }
+    byLayer.get(key).push(pa);
+  }
+  const out = [];
+  let cur = [0, 0];
+  for (const group of groups) {
+    if (group[0].__locked) {
+      const pa = group[0];
+      out.push(pa);
+      if (pa.pts.length) cur = pa.closed ? pa.pts[0] : pa.pts.at(-1);
+      continue;
+    }
+    const items = group.map((pa) => ({
+      pa,
+      start: pa.pts[0],
+      end: pa.pts[pa.pts.length - 1],
+      used: false
+    }));
+    const HARD = 3000; /* O(n^2) guard: beyond this, pass through unsorted */
+    if (items.length > HARD) {
+      ctx?.report?.(items.length + " paths exceed 3000 per block. Order retained.");
+      for (const it of items) out.push(it.pa);
+      cur = out.at(-1).closed ? out.at(-1).pts[0] : out.at(-1).pts.at(-1);
+      continue;
+    }
+    for (let n = 0; n < items.length; n++) {
+      let best = -1, bestD = Infinity, bestRev = false;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.used) continue;
+        const d1 = Math.hypot(cur[0] - it.start[0], cur[1] - it.start[1]);
+        if (d1 < bestD) { bestD = d1; best = i; bestRev = false; }
+        if (p.reverse && !it.pa.closed) {
+          const d2 = Math.hypot(cur[0] - it.end[0], cur[1] - it.end[1]);
+          if (d2 < bestD) { bestD = d2; best = i; bestRev = true; }
+        }
+      }
+      const it = items[best];
+      it.used = true;
+      let pts = it.pa.pts;
+      if (it.pa.closed && p.rotate) {
+        /* enter a closed loop at its vertex nearest the pen */
+        let bi = 0, bd = Infinity;
+        for (let k = 0; k < pts.length; k++) {
+          const d = Math.hypot(cur[0] - pts[k][0], cur[1] - pts[k][1]);
+          if (d < bd) { bd = d; bi = k; }
+        }
+        if (bi > 0) pts = pts.slice(bi).concat(pts.slice(0, bi));
+      } else if (bestRev) {
+        pts = pts.slice().reverse();
+      }
+      out.push({ ...it.pa, pts });
+      cur = it.pa.closed ? pts[0] : pts[pts.length - 1];
+    }
+  }
+  return out;
+}
+
+export function printMetrics(ps, prof, pens) {
+  const rows = new Map();
+  let prev = [0,0];
+  const ordered = ps.paths.slice().sort((a,b)=>a.layer-b.layer);
+  const planned = ordered.some(pa=>pa.__service) ? planStops(ordered) : ordered;
+  for (const pa of planned) {
+    if (pa.pts.length < 2) continue;
+    const pen = pens[pa.layer % pens.length];
+    const mm = pathLength(pa.pts,pa.closed);
+    const gap = Math.hypot(pa.pts[0][0]-prev[0],pa.pts[0][1]-prev[1]);
+    prev = pa.closed ? pa.pts[0] : pa.pts.at(-1);
+    const threshold = pen?.measurement?.gap ?? .3;
+    const row = rows.get(pa.layer) || { layer:pa.layer, draw:0, travel:0, lifts:0, short:0, stops:0, longest:0, seconds:0, threshold };
+    row.draw += mm;
+    row.travel += gap;
+    row.lifts++;
+    if (mm < threshold) row.short++;
+    if (pa.__stop) row.stops++;
+    row.longest = Math.max(row.longest,mm);
+    row.seconds += 60*(mm/Math.max(1,prof.feedDraw||1)+gap/Math.max(1,prof.feedTravel||1)) +
+      ((prof.penDelayDown||0)+(prof.penDelayUp||0))/1000;
+    rows.set(pa.layer,row);
+  }
+  return [...rows.values()];
+}

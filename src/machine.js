@@ -249,5 +249,5 @@ export function convertWorkflow(prof, wf) {
 /* What a node sees as ctx.machine. svg-external has no origin / flip / laser offset. */
 export function machineCtx(prof) {
   if (!isGcodeWorkflow(prof)) return { originX: 0, originY: 0, flipY: false, laserOffX: 0, laserOffY: 0, workW: prof.workW || 0, workH: prof.workH || 0, workflow: "svg-external" };
-  return { originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, laserOffX: prof.laserOffX || 0, laserOffY: prof.laserOffY || 0, workW: prof.workW || 0, workH: prof.workH || 0, workflow: "gcode" };
+  return { feedDraw:prof.feedDraw, feedTravel:prof.feedTravel, penDelayUp:prof.penDelayUp, penDelayDown:prof.penDelayDown, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, laserOffX: prof.laserOffX || 0, laserOffY: prof.laserOffY || 0, workW: prof.workW || 0, workH: prof.workH || 0, workflow: "gcode" };
 }

@@ -1,4 +1,4 @@
-import { Pin } from "../helpers.js";
+import { Pin, pathLength } from "../helpers.js";
 
 export default {
   /* Frame Split — chops ONE drawing into animation frames: a single paths
@@ -77,6 +77,30 @@ export default {
 
     const outs = [];
 
+    if (p.by === "Plot time") {
+      const m=ctx.machine||{}, cumulative=[0];
+      let prev=[0,0];
+      for(const path of works) {
+        const first=path.pts[0];
+        let seconds=0;
+        if(first) {
+          seconds=60*pathLength(path.pts,path.closed)/Math.max(1,m.feedDraw||1200)
+            +60*Math.hypot(first[0]-prev[0],first[1]-prev[1])/Math.max(1,m.feedTravel||3000)
+            +((m.penDelayDown||0)+(m.penDelayUp||0))/1000;
+          prev=path.closed?first:path.pts.at(-1);
+        }
+        cumulative.push(cumulative.at(-1)+seconds);
+      }
+      let start=0,end=0;
+      for(let k=1;k<=n;k++){
+        const target=cumulative.at(-1)*bounds[k];
+        while(end<works.length && (k===n || (cumulative[end]+cumulative[end+1])/2<=target))end++;
+        outs.push({paths:works.slice(start,end)});
+        if(p.mode==="Windows")start=end;
+      }
+      ctx.report?.("Source order · lifts per frame "+outs.map(o=>o.paths.length).join(", "));
+      return outs;
+    }
     if (p.by === "Path count") {
       const P = works.length;
       const idx = bounds.map((u) => Math.max(0, Math.min(P, Math.round(u * P))));

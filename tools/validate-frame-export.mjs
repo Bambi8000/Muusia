@@ -1,3 +1,4 @@
+import {orderPaths} from "../src/travel-plan.js";
 import assert from 'node:assert/strict';
 import { splitFramePens, penFrameName, finishPenPasses } from '../src/frame-export.js';
 import { PENS } from '../src/defs/helpers.js';
@@ -49,7 +50,7 @@ if(process.argv.includes('--browser-captures')) {
  const app=await fs.readFile(new URL('../src/App.jsx',import.meta.url),'utf8');
  const ast=parseAst(app,{lang:'jsx'});
  const fn=name=>{const n=ast.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert.ok(n);return app.slice(n.start,n.end);};
- const route=new Function(fn('routeOptimize')+';return routeOptimize')();
+ const route=new Function('orderPaths',fn('routeOptimize')+';return routeOptimize')(orderPaths);
  const engine=app.slice(app.indexOf('function defIns(node)'),app.indexOf('/* ============================================================\n   G-CODE'));
  const evaluate=new Function('DEFS','EMPTY','SOLID_STYLE',engine+';return evalLevel;')(defs,helpers.EMPTY,{kind:'style',mode:'Solid'});
  const svg=new Function('PENS',fn('toSVG')+';return toSVG;')(PENS);

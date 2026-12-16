@@ -4,7 +4,7 @@ import { parseAst } from "rolldown/parseAst";
 import { NODE_RECENCY } from "../src/defs/node-recency-data.js";
 import { withParameterVisibility } from "../src/defs/parameter-visibility.js";
 import { Pin, EMPTY, PENS, pathLength, applyStyle } from "../src/defs/helpers.js";
-import { planStops } from "../src/travel-plan.js";
+import { planStops, orderPaths } from "../src/travel-plan.js";
 import { DEFAULT_MACHINE, machineCtx, needleExportError } from "../src/machine.js";
 import { cropTestPiece } from "../src/preview-crop.js";
 
@@ -34,7 +34,7 @@ assert.deepEqual(Object.keys(DEFS).sort(),Object.keys(NODE_RECENCY).sort());
 assert.deepEqual(Object.keys(DEFS).filter(k=>DEFS[k].hidden).sort(),["mask","traceimg"]);
 assert.equal(visible.length,Object.keys(NODE_RECENCY).length-2);
 assert.deepEqual(visible.filter(d=>groups[d.cat] && !groups[d.cat].includes(d.group)).map(d=>d.key),[]);
-const env={DEFS,EMPTY,Pin,SOLID_STYLE:{kind:"style",mode:"Solid"},PENS,pathLength,planStops,needleExportError,APP_VERSION:"test"};
+const env={DEFS,EMPTY,Pin,SOLID_STYLE:{kind:"style",mode:"Solid"},PENS,pathLength,planStops,orderPaths,needleExportError,APP_VERSION:"test"};
 const {evalLevel,toGcode,routeOptimize}=Function(...Object.keys(env),code+"\nreturn {evalLevel,toGcode,routeOptimize}")( ...Object.values(env));
 const ctx={W:297,H:210,frameIdx:0,frameCount:12,machine:machineCtx(DEFAULT_MACHINE)};
 const node=(id,type,params={})=>({id,type,params:{...Object.fromEntries(DEFS[type].params.map(d=>[d.key,d.def])),...params}});

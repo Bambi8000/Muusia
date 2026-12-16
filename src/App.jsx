@@ -1,4 +1,4 @@
-import { planStops } from "./travel-plan.js";
+import { planStops, orderPaths } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import TileEditor from "./tile-editor.jsx";
 import DrawnPathEditor from "./drawn-path-editor.jsx";
@@ -111,35 +111,7 @@ function routeOptimize(ps, preserve) {
   if (ps.brushInk || ps.brushInkInvalid || ps.paths.some(p => p.__brushInk)) return ps;
   if (ps.inkDecay || ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return ps;
   if (ps.routed || ps.needleJob || ps.paths.some(pa => pa.__stop || pa.__locked)) return ps;
-  const groups = new Map();
-  for (const pa of ps.paths) {
-    if (!groups.has(pa.layer)) groups.set(pa.layer, []);
-    groups.get(pa.layer).push(pa);
-  }
-  if (groups.size > 1) return { ...ps, paths: [...groups.keys()].sort((a,b) => a-b)
-    .flatMap(layer => routeOptimize({ paths: groups.get(layer) }, preserve).paths) };
-  if (ps.paths.length > 3000 || ps.paths.some(pa=>pa.pts.length<2)) return ps;
-  const rem = ps.paths.slice();
-  const out = [];
-  let cx = 0, cy = 0;
-  while (rem.length) {
-    let bi = 0, bflip = false, bd = Infinity;
-    for (let i = 0; i < rem.length; i++) {
-      const s = rem[i].pts[0], e = rem[i].pts[rem[i].pts.length - 1];
-      const ds = Math.hypot(s[0] - cx, s[1] - cy);
-      if (ds < bd) { bd = ds; bi = i; bflip = false; }
-      if (!preserve && !rem[i].closed) {
-        const de = Math.hypot(e[0] - cx, e[1] - cy);
-        if (de < bd) { bd = de; bi = i; bflip = true; }
-      }
-    }
-    const pick = rem.splice(bi, 1)[0];
-    const path = bflip ? { ...pick, pts: [...pick.pts].reverse() } : pick;
-    out.push(path);
-    const last = path.closed ? path.pts[0] : path.pts[path.pts.length - 1];
-    cx = last[0]; cy = last[1];
-  }
-  return { ...ps, paths: out };
+  return { ...ps, paths:orderPaths(ps.paths, { bypen:true, reverse:!preserve, rotate:false }) };
 }
 
 
@@ -1000,7 +972,7 @@ function toGcode(ps, ctx, prof) {
   /* piirtoajan arvio */
   {
     let draw = 0, travel = 0, lx = 0, ly = 0;
-    for (const pa of ps.paths) {
+    for (const pa of ps.paths.slice().sort((a,b)=>a.layer-b.layer)) {
       if (pa.pts.length < 2) continue;
       travel += Math.hypot(pa.pts[0][0] - lx, pa.pts[0][1] - ly);
       draw += pathLength(pa.pts, pa.closed);
@@ -4420,7 +4392,7 @@ export default function App() {
             {needleProblem && <div role="alert" style={{color:T.accent}}>{needleProblem}</div>}
             {outsidePaper && <div style={{color:T.accent}}>Drawing extends beyond the paper. Check placement or crop.</div>}
             {routeOpt && primaryPS.routed && <div>Already routed. Export keeps this order.</div>}
-            {routeOpt && primaryPS.paths.length > 3000 && <div style={{color:T.dim}}>Pen groups over 3,000 paths retain their order.</div>}
+
             {testCropControls}
             {directionPassControls}
           </div>
