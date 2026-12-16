@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Validate the built Learn site, including publication below a repository prefix. */
+import { validateGeometry } from "./geometry/validate.mjs";
 import { validateGlitch } from "./glitch/validate.mjs";
 import { validateOrganic } from "./organic/validate.mjs";
 import assert from 'node:assert/strict';
@@ -138,7 +139,8 @@ for (const n of manifest.nodes) {
 
 validateOrganic(SITE);
 validateGlitch(SITE);
-const expected = new Set(['index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
+validateGeometry(SITE);
+const expected = new Set(['index.html', 'geometry/index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
   ...tutorials.map(t => `tutorials/${t.id}/index.html`), ...PILOT_KEYS.map(key => `nodes/${key}/index.html`)]);
 let builtFiles = [];
 try { builtFiles = await walk(SITE); } catch { failures.push('dist/learn is missing. Build the app and run node learn/build.mjs before validation.'); }
