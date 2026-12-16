@@ -1,5 +1,10 @@
 # First pen module pickup and return
 
+> **Historical measurements only.** Do not run `02-pickup.gcode` or
+> `03-return.gcode` on the current rack. Both files contain absolute
+> coordinates for the previous rack. See the [current dock documentation](../README.md#magnetic-pen-dock-and-pen-changes)
+> and [rack configuration](../pen-change.cfg) for the updated geometry.
+
 The first physical pickup and return succeeded on 2026-10-30 using the
 Mainsail console, with the operator inspecting the module between stages.
 A second run started with pen 1 attached and its rack empty: return to the

@@ -29,6 +29,7 @@ const sources = [
   ["docs/MUUSIA-PLOTTER-MECH-HANDOFF.md", "MUUSIA-PLOTTER-MECH-HANDOFF.md"],
   ["klipper/printer.cfg", "printer.cfg"],
   ["klipper/prepare.cfg", "prepare.cfg"],
+  ["klipper/pen-change.cfg", "pen-change.cfg"],
   ["klipper/viivain-screen.conf", "viivain-screen.conf"],
   ["tools/validate-prepare-klipper.py", "validate-prepare-klipper.py"],
   ["klipper/canvas-check.cfg", "canvas-check.cfg"],

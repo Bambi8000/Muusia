@@ -16,6 +16,7 @@ args.add_argument('--klipper-source', type=Path)
 args = args.parse_args()
 cfg = configparser.RawConfigParser(strict=True)
 assert cfg.read(args.config_dir / 'prepare.cfg')
+assert cfg.read(args.config_dir / 'pen-change.cfg')
 screen = configparser.RawConfigParser(strict=True)
 assert screen.read(args.config_dir / 'viivain-screen.conf')
 env = Environment(variable_start_string='{', variable_end_string='}', undefined=StrictUndefined)
@@ -27,12 +28,18 @@ def error(message):
     raise ValueError(message)
 
 
-def state():
+def state(*, loaded=False, slot=0):
+    pen = NS(**{key: float(cfg.get('gcode_macro _PEN1_GEOMETRY', 'variable_' + key).split('#')[0])
+                for key in ('paper_x', 'paper_y', 'paper_z', 'default_paper_x',
+                            'default_paper_y', 'default_exit_y')})
     return {
         'gcode_macro PREPARE': NS(park_x=0., park_y=450., travel_f=3600.),
         'gcode_macro _NEEDLE_MODE': NS(active=False),
-        'gcode_macro _PEN1_STATE': NS(loaded=False),
-        'toolhead': NS(homed_axes='', axis_minimum=NS(x=0., y=0., z=0.), axis_maximum=NS(x=793., y=813., z=75.)),
+        'gcode_macro _PEN1_STATE': NS(loaded=loaded),
+        'gcode_macro _PEN1_GEOMETRY': pen,
+        'gcode_macro _PEN_MANAGER': NS(current_slot=slot),
+        'toolhead': NS(homed_axes='', position=NS(x=100., y=200., z=19.),
+                       axis_minimum=NS(x=0., y=0., z=0.), axis_maximum=NS(x=793., y=813., z=75.)),
         'gcode_move': NS(position=NS(x=100., y=200., z=19.)),
         'print_stats': NS(state='standby'),
         'pause_resume': NS(is_paused=False),
@@ -70,6 +77,7 @@ for offset in [(0., 0., 0.), (42., 20., 10.5), (-200., 60., -5.)]:
                 if cmd == 'G28':
                     position[:] = [0., 0., 75.]
                     p['gcode_move'].position = NS(x=0., y=0., z=75.)
+                    p['toolhead'].position = NS(x=0., y=0., z=75.)
                     p['toolhead'].homed_axes = 'xyz'
                 elif cmd == '_PREPARE_PARK':
                     execute('gcode_macro _PREPARE_PARK')
@@ -93,7 +101,12 @@ for offset in [(0., 0., 0.), (42., 20., 10.5), (-200., 60., -5.)]:
         assert homing == base == [0., 0., 0.]
         assert trace.index('PEN_UP') < trace.index('G28') < trace.index('_PREPARE_PARK')
         assert 'G92 X0.0 Y0.0 Z75.0' in trace
-        assert trace[-1] == 'M117 Attach pen 1 to dock, rack 1 empty; select a file and Print'
+        pen = p['gcode_macro _PEN1_GEOMETRY']
+        for key in ('paper_x', 'paper_y', 'exit_y'):
+            value = getattr(pen, 'default_' + key)
+            assert f'SET_GCODE_VARIABLE MACRO=_PEN1_GEOMETRY VARIABLE={key} VALUE={value}' in trace
+        assert 'SET_GCODE_VARIABLE MACRO=_PEN1_GEOMETRY VARIABLE=manual_paper_zero VALUE=False' in trace
+        assert trace[-1] == 'M117 Attach pen 1 to dock if needed; select a file and Print'
         assert trace.index('G1 X0.0 Y450.0 F3600.0') < trace.index('PEN_DOWN')
         assert not any(line.split()[0] in ['PLOT_START', 'PRINT_START', 'M0', 'PAUSE', 'RESUME', 'SDCARD_PRINT_FILE'] for line in trace)
         checks += 1
@@ -105,8 +118,23 @@ p = state(); p['pause_resume'].is_paused = True
 rejected('gcode_macro PREPARE', p); checks += 1
 p = state(); p['gcode_macro _NEEDLE_MODE'].active = True
 rejected('gcode_macro PREPARE', p); checks += 1
-p = state(); p['gcode_macro _PEN1_STATE'].loaded = True
-rejected('gcode_macro PREPARE', p); checks += 1
+# An attached holder keeps its paper zero. Restore the selected slot only
+# after parking, or preserve the operator's custom origin when no slot is set.
+for slot in (0, 1):
+    p = state(loaded=True, slot=slot)
+    pen = p['gcode_macro _PEN1_GEOMETRY']
+    pen.paper_x, pen.paper_y = 32., 120.
+    commands = render('gcode_macro PREPARE', p)
+    assert commands.index('PEN_UP') < commands.index('G28') < commands.index('_PREPARE_PARK')
+    p['toolhead'].homed_axes = 'xyz'
+    p['toolhead'].position = NS(x=0., y=0., z=75.)
+    park = render('gcode_macro _PREPARE_PARK', p)
+    restore = (f'_PEN_APPLY_SLOT SLOT={slot}' if slot else
+               f'SET_GCODE_OFFSET X=32.0 Y=120.0 Z={pen.paper_z} MOVE=0')
+    assert park.count(restore) == 1, (restore, park)
+    assert park.index('G1 X0.0 Y450.0 F3600.0') < park.index('PEN_DOWN') < park.index(restore)
+    assert not any(line.startswith(('SET_GCODE_VARIABLE', 'PICK_UP_', 'LEAVE_')) for line in park)
+    checks += 1
 for axes in ['', 'xy', 'xz', 'yz']:
     p = state(); p['toolhead'].homed_axes = axes
     rejected('gcode_macro _PREPARE_PARK', p); checks += 1

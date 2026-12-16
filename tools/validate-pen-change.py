@@ -27,11 +27,14 @@ def ordered(lines, tokens):
 v = {key: float(cfg.get('gcode_macro _PEN1_GEOMETRY', 'variable_' + key).split('#')[0]) for key in
      ('paper_x', 'paper_y', 'paper_z', 'rack_x', 'rack_y', 'rack_z',
       'entry_y', 'clear_z', 'exit_y')}
-assert (v['paper_x'], v['paper_y'], v['paper_z']) == (42., 29., 8.5)
-assert (v['rack_x'], v['rack_y'], v['rack_z']) == (41.5, 2.5, 18.)
-assert (v['entry_y'], v['clear_z'], v['exit_y']) == (17.5, 62.5, 36.5)
-assert v['entry_y'] - v['rack_y'] == 15.
-assert v['exit_y'] - v['paper_y'] == 7.5
+# Independent reference for the measured rack in klipper/README.md.
+assert (v['paper_x'], v['paper_y'], v['paper_z']) == (7., 100., 8.5), v
+assert (v['rack_x'], v['rack_y'], v['rack_z']) == (124., 54., 18.), v
+assert (v['entry_y'], v['clear_z'], v['exit_y']) == (74., 71., 100.), v
+assert v['entry_y'] - v['rack_y'] == 20.
+assert v['exit_y'] == v['paper_y']
+for key in ('paper_x', 'paper_y', 'exit_y'):
+    assert cfg.getfloat('gcode_macro _PEN1_GEOMETRY', 'variable_default_' + key) == v[key]
 for axis, values, limit in (
     ('X', (v['paper_x'], v['rack_x']), 793.),
     ('Y', (v['paper_y'], v['rack_y'], v['entry_y'], v['exit_y'], 450.), 813.),
@@ -39,19 +42,24 @@ for axis, values, limit in (
 ):
     assert all(0 <= value <= limit for value in values), axis
 
-pick = body(cfg, 'gcode_macro PICK_UP_1')
-leave = body(cfg, 'gcode_macro LEAVE_1')
+pick = body(cfg, 'gcode_macro _PICK_ONE_READY')
+leave = body(cfg, 'gcode_macro _LEAVE_ONE_READY')
 ordered(pick, ('G1 Z{(v.clear_z', 'PEN_DOWN', 'G1 X{(v.rack_x',
                'G1 Z{(v.rack_z', 'G1 Y{(v.rack_y',
-               'G1 Z{(v.clear_z', 'G1 Y{(v.exit_y', 'loaded VALUE=True'))
+               'G1 Z{(v.clear_z', 'G1 Y{(v.exit_y', 'loaded VALUE=True', '_PEN_APPLY_SLOT SLOT=1'))
 ordered(leave, ('G1 Z{(v.clear_z', 'PEN_DOWN', 'G1 X{(v.rack_x',
                 'G1 Z{(v.rack_z', 'G1 Y{(v.entry_y',
-                'G1 Z{(v.clear_z', 'loaded VALUE=False'))
-for commands in (pick, leave):
+                'G1 Z{(v.clear_z', 'SET_GCODE_OFFSET', 'loaded VALUE=False', 'current_slot VALUE=0'))
+for name, helper in [('PICK_UP_1', '_PICK_ONE_READY'), ('LEAVE_1', '_LEAVE_ONE_READY')]:
+    commands = body(cfg, 'gcode_macro ' + name)
+    assert commands[-1] == helper and commands.count(helper) == 1
+    assert not any(line.startswith('G1 ') for line in commands)
     joined = '\n'.join(commands)
-    assert 'G28' not in joined and 'PLOT_START' not in joined
+    assert 'G28' not in joined and ('PLOT_START' in commands) == (name == 'LEAVE_1')
     assert 'homing_origin' in joined and '_PEN1_STATE' in joined
     assert 'NEEDLE_MODE' in joined and 'homed_axes' in joined
+for commands in (pick, leave):
+    assert 'G28' not in commands and 'PLOT_START' not in commands
 
 start = body(printer, 'gcode_macro PLOT_START')
 go = body(printer, 'gcode_macro PLOT_GO')
