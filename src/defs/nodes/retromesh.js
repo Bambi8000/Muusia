@@ -1,3 +1,5 @@
+import { sideRuns } from "../deformation.js";
+import { pathLength } from "../helpers.js";
 import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +7,7 @@ export default {
   name: "Retro Mesh",
   cat: "gen",
   group: "geometric",
-  desc: "80s diagram wireframes in true perspective. Hourglass is the wormhole double funnel (rings + meridian spokes flaring from a shared throat), Funnel and Horn are its single-ended siblings — Flare bends the profile, Throat sets the neck-to-mouth ratio, Height stretches it. Laser floor is the synthwave grid plane receding to a vanishing point, with Terrain raising noise mountains that leave a flat corridor down the middle and an optional Horizon line. Perspective goes from near-orthographic to wide-angle drama, Rot X tilts, Rot Y spins. Everything is drawn transparent (no hidden-line removal), matching the retro print look — pair with Solids for a planet disc in the throat.",
+  desc: "80s diagram wireframes in true perspective. Hourglass is the wormhole double funnel (rings + meridian spokes flaring from a shared throat), Funnel and Horn are its single-ended siblings — Flare bends the profile, Throat sets the neck-to-mouth ratio, Height stretches it. Laser floor is the synthwave grid plane receding to a vanishing point, with Terrain raising noise mountains that leave a flat corridor down the middle and an optional Horizon line. Perspective goes from near-orthographic to wide-angle drama, Rot X tilts, Rot Y spins. Everything is drawn transparent (no hidden-line removal), matching the retro print look — pair with Solids for a planet disc in the throat. Sweep a horizontal cutting plane down the projected drawing. The percentage hidden measures line length before styling. The fit remains fixed.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -23,6 +25,8 @@ export default {
     { key: "ry", label: "Rot Y", type: "slider", min: -180, max: 180, step: 1, def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 6 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "cut", label: "Horizon cut %", type: "slider", def: 0, min: 0, max: 100, step: 0.5 },
+    { key: "measure", label: "Check hidden length", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -148,6 +152,17 @@ export default {
       pts: r.pts.map(([x, y]) => [clampP(x * s + ox, W), clampP(y * s + oy, H)]),
       closed: !!r.closed, layer,
     })).filter((pp) => pp.pts.length >= 2);
+    if(p.cut>0 || p.measure){
+      const y=H/2+(y1-y0)*s*(p.cut/100-.5);
+      const visible=p.cut>=100 ? [] : p.cut>0 ? sideRuns(paths,q=>q[1]-y)[1].paths : paths;
+      if(p.measure){
+        const length=items=>items.reduce((sum,q)=>sum+pathLength(q.pts,q.closed),0);
+        const ratio=1-length(visible)/Math.max(1e-8,length(paths));
+        ctx.guide?.([[0,y],[W,y]]);
+        ctx.report?.((100*Math.max(0,ratio)).toFixed(1)+"% of projected line length hidden");
+      }
+      return applyStyle({paths:visible},ins[0]);
+    }
     return applyStyle({ paths }, ins[0]);
   },
 };
