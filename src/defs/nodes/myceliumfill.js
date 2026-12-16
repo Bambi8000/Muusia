@@ -1,3 +1,4 @@
+import { readField, fieldMix } from "../organic-field.js";
 import { Pin, EMPTY, noise2, resample } from "../helpers.js";
 
 export default {
@@ -5,8 +6,8 @@ export default {
   name: "Mycelium Fill",
   cat: "mod",
   group: "fillstyle",
-  desc: "Grows organic flesh along a line network: parallel strands follow each input line, and the width swells near junctions (places where 3+ path ends meet, or where different paths cross) so joints read thicker - a slime-mould / mycelium look on a Voronoi or Network input. Strands that would invade a neighbouring strut's territory are cut, except near junctions where they merge. Waviness adds hyphal wobble; Taper thins the open ends.",
-  ins: [Pin("paths", "Network")],
+  desc: "Grows organic flesh along a line network: parallel strands follow each input line, and the width swells near junctions (places where 3+ path ends meet, or where different paths cross) so joints read thicker - a slime-mould / mycelium look on a Voronoi or Network input. Strands that would invade a neighbouring strut's territory are cut, except near junctions where they merge. Waviness adds hyphal wobble; Taper thins the open ends. Field pulls strands in the guide direction without moving the centre line. Connect a drawing to Nutrients to swell strands near its strokes. Growth reveals the network from the start of each path, keeping its final shape.",
+  ins: [Pin("paths", "Network"), Pin("paths", "Nutrients"), Pin("paths", "Field")],
   outs: [Pin("paths")],
   params: [
     { key: "strands", label: "Strands per side", type: "slider", min: 1, max: 8, step: 1, def: 2 },
@@ -17,12 +18,18 @@ export default {
     { key: "keep", label: "Keep source", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 21 },
     { key: "layer", label: "Strand pen", type: "pen", def: 0 },
+    fieldMix(),
+    { key: "feed", label: "Nutrient boost %", type: "slider", min: 0, max: 200, step: 1, def: 80 },
+    { key: "radius", label: "Feed radius mm", type: "slider", min: 2, max: 80, step: 1, def: 20, showIf: p => p.feed > 0 },
+    { key: "growth", label: "Growth %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
   ],
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
     if (!src.paths.length) return EMPTY;
     const L = Math.round(p.layer);
     const out = p.keep ? src.paths.map((pa) => ({ ...pa, pts: pa.pts.map((q) => q.slice()) })) : [];
+    const field = p.fieldMix > 0 && readField(ins[2],ctx);
+    const map = p.feed > 0 && readField(ins[1],ctx,p.radius);
     const BUDGET = 120000;
     let total = out.reduce((s, pa) => s + pa.pts.length, 0);
 
@@ -41,7 +48,7 @@ export default {
         segs.push([a[0], a[1], b[0], b[1], id]);
       }
     });
-    if (!spines.length) return { paths: out };
+    if (!spines.length && p.growth >= 100) return { paths: out };
     const CELL = 6;
     const grid = new Map();
     const gk = (x, y) => x + "," + y;
@@ -61,18 +68,17 @@ export default {
       t = Math.max(0, Math.min(1, t));
       return Math.hypot(x - (s[0] + dx * t), y - (s[1] + dy * t));
     };
-    const nearestOther = (x, y, owner, maxR) => {
+    const overlapsOther = (x, y, owner, maxR) => {
+      if (spines.length === 1) return false;
       const r = Math.max(1, Math.ceil(maxR / CELL));
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      let best = Infinity;
       for (let gx = cx - r; gx <= cx + r; gx++) for (let gy = cy - r; gy <= cy + r; gy++) {
         for (const i of grid.get(gk(gx, gy)) || []) {
           if (segs[i][4] === owner) continue;
-          const d = segDist(x, y, segs[i]);
-          if (d < best) best = d;
+          if (segDist(x, y, segs[i]) < maxR) return true;
         }
       }
-      return best;
+      return false;
     };
 
     /* ---- junctions: endpoint clusters (deg >= 3) + cross-owner intersections ---- */
@@ -141,6 +147,14 @@ export default {
         return [-ty / tl, tx / tl];
       });
       const Jcache = pts.map((q) => Jat(q[0], q[1]));
+      // Project the wind onto the local normal. The outer strands
+      // bend further without reversing which side of the spine they occupy.
+      const drift = field && pts.map(([x,y],i) => {
+        const { angle, strength } = field(x,y);
+        const [nx,ny] = normals[i];
+        return (nx*Math.cos(angle)+ny*Math.sin(angle))*strength*Math.min(1,p.fieldMix/100);
+      });
+      const nutrient = map && pts.map(([x,y])=>map(x,y).density*p.feed/100);
       for (const side of [-1, 1]) {
         for (let k = 1; k <= K; k++) {
           if (total > BUDGET) break;
@@ -151,6 +165,7 @@ export default {
           for (let i = 0; i < N; i++) {
             const J = Jcache[i];
             let w = p.width * (1 + p.boost * J);
+            if (nutrient) w *= 1 + nutrient[i];
             if (!sp.closed && p.taper > 0.5) {
               const edge = Math.min(dArr[i], totalLen - dArr[i]);
               let tE = Math.min(1, edge / p.taper);
@@ -158,12 +173,13 @@ export default {
               w *= tE;
             }
             const wob = (noise2(dArr[i] * 0.08, k * 3.1, sd) - 0.5) * p.wav * p.width * 0.8 * frac;
-            const off = side * frac * (w / 2) + wob;
+            const shift = drift ? drift[i]*frac*frac*w*0.36 : 0;
+            const off = side * frac * (w / 2) + wob + shift;
             const q = [pts[i][0] + normals[i][0] * off, pts[i][1] + normals[i][1] * off];
             qpts[i] = q;
             const oAbs = Math.abs(off);
             if (J >= 0.15 || oAbs < 0.3) vis[i] = true;
-            else vis[i] = !(nearestOther(q[0], q[1], sp.id, oAbs + 1.5) < oAbs * 0.95);
+            else vis[i] = !overlapsOther(q[0], q[1], sp.id, oAbs * 0.95);
           }
           /* emit runs, wrap-aware for closed spines */
           const cutIdx = vis.findIndex((v) => !v);
@@ -186,6 +202,19 @@ export default {
           flush();
         }
       }
+    }
+    if (p.growth < 100) {
+      const growing = [];
+      for (const path of out) {
+        const points = path.closed ? [...path.pts,path.pts[0]] : path.pts;
+        const u = (points.length-1)*p.growth/100;
+        if (!(u>0)) continue;
+        const i = Math.floor(u), f = u-i;
+        const pts = points.slice(0,i+1);
+        if (f>0) pts.push(points[i].map((v,k)=>v+f*((points[i+1][k]??v)-v)));
+        growing.push({...path,pts,closed:false});
+      }
+      return { paths:growing };
     }
     return { paths: out };
   },

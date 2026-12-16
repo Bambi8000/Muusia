@@ -1001,9 +1001,9 @@ export const NODE_RECENCY = {
     "sha256": "eec0ac61736384167de70dd60c695f3329aae8b123c18b80db58765d34102179"
   },
   "myceliumfill": {
-    "date": "2026-07-22",
-    "order": 4,
-    "sha256": "94ee852e9f43df27f282d3ce47ee334921cbcc381edc64b2504cffb154e687ff"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "c7cf7c918e15d4ea3daf05abc37354eab49f76886332dc0117efa75714e1dcca"
   },
   "myco_net": {
     "date": "2026-12-16",

@@ -3394,7 +3394,7 @@ spacing stays accurate.
 gap) and deals the pieces across 1–6 pens, cycling or randomly. Multi-colour within
 a single stroke.
 
-**Mycelium Fill** — grows organic flesh along a line network: parallel strands follow each input line and the width swells near junctions (3+ path ends meeting, or crossings between paths), so joints read thicker — a slime-mould look on a Voronoi or Network input. Strands invading a neighbouring strut's territory are cut, except near junctions where they merge; *Waviness* adds hyphal wobble, *Taper* thins open ends.
+**Mycelium Fill** — Field bends strands independently of the network. Nutrients takes a second drawing that swells nearby strands. Growth reveals each path progressively. Grows organic flesh along a line network: parallel strands follow each input line and the width swells near junctions (3+ path ends meeting, or crossings between paths), so joints read thicker — a slime-mould look on a Voronoi or Network input. Strands invading a neighbouring strut's territory are cut, except near junctions where they merge; *Waviness* adds hyphal wobble, *Taper* thins open ends.
 
 **Line Shadows** — fill wired closed regions with parallel pen lines and fan
 1–12 projected copies around their shared bounding-box Bottom/Top/Left/Right
