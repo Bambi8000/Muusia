@@ -1,3 +1,4 @@
+import { cutThread, weavePlane } from "../pattern-geometry.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -10,7 +11,7 @@ export default {
   name: "Plaid Grids 3D",
   cat: "gen",
   group: "geometric",
-  desc: "Overlapping hand-drawn grids as planes in a fully rotatable 3D world. Each grid gets a seeded character: cell size, band structure (every line is a bundle of 1..Bands parallel strokes - the tartan look), extent, wobble and dropout. Arrangement Stack floats parallel panes in depth like sheets of glass (orbiting makes them slide past each other in parallax), Box aligns planes to the three axis orientations, Random tumbles them freely; Depth spread scatters the panes. Yaw and Pitch orbit the camera by hand and Perspective bends the view from flat orthographic to a deep pinhole lens. Phase adds a full 360-degree orbit turn from 0 to 1 - wire ANIMATE Steps into it and the loop closes seamlessly, with Bob adding a pitch sway that also loops. Dropout and wobble are hashed per line, never from phase, so frames never flicker. Pen per grid cycles pens by plane for instant multicolour plaid.",
+  desc: "Overlapping hand-drawn grids as planes in a fully rotatable 3D world. Each grid gets a seeded character: cell size, band structure (every line is a bundle of 1..Bands parallel strokes - the tartan look), extent, wobble and dropout. Arrangement Stack floats parallel panes in depth like sheets of glass (orbiting makes them slide past each other in parallax), Box aligns planes to the three axis orientations, Random tumbles them freely; Depth spread scatters the panes. Yaw and Pitch orbit the camera by hand and Perspective bends the view from flat orthographic to a deep pinhole lens. Phase adds a full 360-degree orbit turn from 0 to 1 - wire ANIMATE Steps into it and the loop closes seamlessly, with Bob adding a pitch sway that also loops. Dropout and wobble are hashed per line, never from phase, so frames never flicker. Pen per grid cycles pens by plane for instant multicolour plaid. Weave alternates over and under on each projected plane. Set warp and weft gaps in paper millimetres. Check density locates the nearest consecutive underpasses.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -33,6 +34,10 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
     { key: "penper", label: "Pen per grid", type: "check", def: false },
+    { key: "weave", label: "Weave", type: "check", def: false },
+    { key: "warpGap", label: "Warp gap mm", type: "slider", def: 1, min: 0, max: 6, step: 0.1, showIf: p => p.weave },
+    { key: "weftGap", label: "Weft gap mm", type: "slider", def: 1.8, min: 0, max: 6, step: 0.1, showIf: p => p.weave },
+    { key: "densityGuide", label: "Check density", type: "check", def: false, showIf: p => p.weave },
   ],
 
   /* per-grid planes, shared by compute and overlay */
@@ -153,8 +158,11 @@ export default {
       const q = projAt(P, cy0, sy0, cph, sph);
       return [W / 2 + q[0] * S, H / 2 + q[1] * S];
     };
+    let closest=Infinity;
     const bg = Math.max(0.2, p.bandgap) / S;
     for (const pl of L.planes) {
+      const threads=[];
+      let samples=0;
       const layer = p.penper ? (Math.round(p.pen) + pl.gi) % 12 : Math.max(0, Math.min(11, Math.round(p.pen)));
       const kSeed = (p.seed >>> 0) * 101 + pl.gi * 37 + 11;
       /* two families of band lines on the plane */
@@ -171,7 +179,7 @@ export default {
             if (pl.nb > 1 && hash2(li * 11 + bi, pl.gi * 5 + fam, kSeed + 3) < drop * 0.6) continue;
             const boff = off + (bi - (pl.nb - 1) / 2) * bg;
             if (boff < -half - 1e-9 || boff > half + 1e-9) continue;
-            const P0 = [], seg = [];
+            const seg = [];
             const wobAmp = (wob * 0.8) / S;
             const nS = wob > 0.01 ? Math.max(2, Math.ceil((2 * lineHalf * S) / 2.5)) : 1;
             for (let si = 0; si <= nS; si++) {
@@ -186,15 +194,29 @@ export default {
                 pl.center[2] + pl.u[2] * (fam === 0 ? o : t) + pl.v[2] * (fam === 0 ? t : o),
               ]);
             }
-            push(seg.map(proj), layer);
+            if(p.weave){
+              samples+=seg.length;
+              if(samples>110000) throw Error("Too many weave samples. Increase Cell min.");
+              // Quantise below plotter precision before testing shared endpoints.
+              const pts=seg.map(P=>proj(P).map(v=>Math.round(v*1e8)/1e8));
+              threads.push({pts,fam,li});
+            } else push(seg.map(proj), layer);
             if (used > BUDGET) break;
           }
           if (used > BUDGET) break;
         }
         if (used > BUDGET) break;
       }
+      if (p.weave) {
+        closest=Math.min(closest,weavePlane(threads,p,ctx));
+        for(const t of threads) for(const pts of cutThread(t.pts,t.cuts)) {
+          if(used+pts.length>BUDGET) throw Error("Weave exceeds 110,000 points. Reduce Bands or Grids.");
+          push(pts,layer);
+        }
+      }
       if (used > BUDGET) break;
     }
+    if(p.weave && p.densityGuide) ctx.report?.(Number.isFinite(closest) ? "Closest underpasses · "+closest.toFixed(2)+" mm" : "No adjacent underpasses");
     return applyStyle({ paths }, ins[0]);
   },
 };
