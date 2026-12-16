@@ -7,7 +7,11 @@ export default {
   ins: [Pin("style", "Style"), Pin("paths", "Motif (07 only)")],
   outs: [Pin("paths")],
   params: typeStudioParams,
-  compute(ins,p,ctx) { return computeTypeStudio(ins,p,ctx); },
+  compute(ins,p,ctx,node) {
+    const result=computeTypeStudio(ins,p,ctx,node?.studioStage);
+    if(node?.studioStage)ctx.report?.(node.studioStage+" · "+result.paths.reduce((n,q)=>n+q.pts.length,0)+" points");
+    return result;
+  },
   overlay(p,ctx) {
     const f=studioFrame(studioParameters(p),ctx);
     return f?[{kind:"rect",x:f.x,y:f.y,w:f.w,h:f.h}]:[];

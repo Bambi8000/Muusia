@@ -168,18 +168,18 @@ function falling(p,ctx) {
   }
   return {paths};
 }
-export function studioRecipe(p,ctx,motif) {
+export function studioRecipe(p,ctx,motif,letters) {
   const seed=p.seed,layer=p.layer;
   switch(p.mode) {
     case TYPE_STUDIO_STYLES[0]: {
       const padding=p.contourStart+p.contourStep*(p.contourCount-1)+p.contourCell*2;
-      const source=letterSource(p,ctx,padding);
+      const source=letters ?? letterSource(p,ctx,padding);
       return run('contours',{start:p.contourStart,step:p.contourStep,count:p.contourCount,cell:p.contourCell,keep:p.contourKeep,layer},[source],ctx);
     }
-    case TYPE_STUDIO_STYLES[1]: return run('roots',{strands:p.rootStrands,width:p.rootWidth,boost:p.rootBoost,wav:p.rootWave,taper:p.rootTaper,keep:p.rootKeep,seed,layer},[letterSource(p,ctx,p.rootWidth*2)],ctx);
-    case TYPE_STUDIO_STYLES[2]: return run('pattern',{pattern:p.pattern,spacing:p.patternSpacing,angle:p.patternAngle,inset:p.patternInset,hand:p.patternWobble,vary:0,outlines:p.patternOutline,seed,layer},[faceSource(p,ctx)],ctx);
-    case TYPE_STUDIO_STYLES[3]: return run('image',{source:'Drawing (wired)',drawingFill:true,drawingWidth:.2,mode:'Square weave',cell:p.squareCell,jitter:p.squareJitter,squarefill:p.squareFill,squarelayout:p.squareLayout,pitch:p.squarePitch,strength:1,margin:p.margin,seed,layer},[undefined,faceSource(p,ctx)],ctx);
-    case TYPE_STUDIO_STYLES[4]: return run('coil',{mode:p.coilMode,amp:p.coilAmp,wl:p.coilWave,phase:p.coilPhase,varyamp:p.coilVary,varywl:p.coilVary,fade:p.coilFade,seed},[letterSource(p,ctx,p.coilAmp*2)],ctx);
+    case TYPE_STUDIO_STYLES[1]: return run('roots',{strands:p.rootStrands,width:p.rootWidth,boost:p.rootBoost,wav:p.rootWave,taper:p.rootTaper,keep:p.rootKeep,seed,layer},[letters ?? letterSource(p,ctx,p.rootWidth*2)],ctx);
+    case TYPE_STUDIO_STYLES[2]: return run('pattern',{pattern:p.pattern,spacing:p.patternSpacing,angle:p.patternAngle,inset:p.patternInset,hand:p.patternWobble,vary:0,outlines:p.patternOutline,seed,layer},[letters ?? faceSource(p,ctx)],ctx);
+    case TYPE_STUDIO_STYLES[3]: return run('image',{source:'Drawing (wired)',drawingFill:true,drawingWidth:.2,mode:'Square weave',cell:p.squareCell,jitter:p.squareJitter,squarefill:p.squareFill,squarelayout:p.squareLayout,pitch:p.squarePitch,strength:1,margin:p.margin,seed,layer},[undefined,letters ?? faceSource(p,ctx)],ctx);
+    case TYPE_STUDIO_STYLES[4]: return run('coil',{mode:p.coilMode,amp:p.coilAmp,wl:p.coilWave,phase:p.coilPhase,varyamp:p.coilVary,varywl:p.coilVary,fade:p.coilFade,seed},[letters ?? letterSource(p,ctx,p.coilAmp*2)],ctx);
     case TYPE_STUDIO_STYLES[5]: {
       const mono=p.stitchColours==='One pen';
       return run('stitches',{text:p.text,font:p.stitchFont,cell:p.size/((p.stitchFont==='Tiny 3x5'?5:7)*p.stitchPixels),px:p.stitchPixels,gap:Math.round(3*p.tracking),preset:p.stitchPreset,margin:p.margin,seed,motifCells:p.motifCells,motifSize:p.motifSize,motifAngle:p.motifAngle,motifTurn:p.motifTurn,motifVary:p.motifVary,motifPens:p.stitchColours==='Source pens'?'Source pens':'Region pens',...(mono?{penCore:layer,penEdge:layer,penHalo:layer,penAura:layer,penPins:layer}:{})},[undefined,motif],ctx);
@@ -197,12 +197,12 @@ export function studioRecipe(p,ctx,motif) {
       return {paths};
     }
     case TYPE_STUDIO_STYLES[7]: {
-      const face=faceSource(p,ctx);if(!face.paths.length)return EMPTY;
+      const face=letters ?? faceSource(p,ctx);if(!face.paths.length)return EMPTY;
       return run('poetry',{text:p.smallText.trim()?p.smallText:p.text,size:p.smallSize,track:p.smallTracking,lineh:p.smallLine,mode:'Fill region',motion:'Off',margin:p.margin,seed,layer},[face],ctx);
     }
     case TYPE_STUDIO_STYLES[8]: return falling(p,ctx);
     case TYPE_STUDIO_STYLES[9]: {
-      const face=faceSource(p,ctx,{fill:'Hatch',hatch:.4});if(!face.paths.length)return EMPTY;
+      const face=letters ?? faceSource(p,ctx,{fill:'Hatch',hatch:.4});if(!face.paths.length)return EMPTY;
       return run('ascii',{cols:p.asciiCols,aspect:p.asciiAspect,ramp:'Custom',rampCustom:p.asciiRamp,gamma:p.asciiGamma,thresh:p.asciiThreshold,charSize:p.asciiSize,margin:p.margin,layer},[face],ctx);
     }
     default: return EMPTY;
@@ -218,7 +218,47 @@ export function studioBudget(result,budget=112000) {
   const share=(budget-minimum)/Math.max(1,total-minimum);
   return {paths:paths.map(q=>{const min=q.closed?3:2,n=min+Math.floor((q.pts.length-min)*share);return {...q,pts:Array.from({length:n},(_,j)=>q.pts[Math.floor(j*(q.closed?q.pts.length/n:(q.pts.length-1)/(n-1)))])};})};
 }
-export function computeTypeStudio(ins,p,ctx) {
+const separateLetters = new Set([0,1,2,3,4,7,9].map(i=>TYPE_STUDIO_STYLES[i]));
+export function stageParameter(stage, key, mode) {
+  if (!stage) return true;
+  if (stage === "Placement") return ["align","scale","margin"].includes(key);
+  if (["mode","align","scale"].includes(key)) return false;
+  if (!separateLetters.has(mode)) return true;
+  const shape = ["text","size","tracking","weight"].includes(key);
+  if (stage === "Letters") return shape || ["layer","margin"].includes(key) ||
+    (mode===TYPE_STUDIO_STYLES[0] && ["contourStart","contourStep","contourCount","contourCell"].includes(key)) ||
+    (mode===TYPE_STUDIO_STYLES[1] && key==="rootWidth") || (mode===TYPE_STUDIO_STYLES[4] && key==="coilAmp");
+  return !shape || (mode===TYPE_STUDIO_STYLES[7] && key==="text");
+}
+
+// Create a non-destructive, editable copy. Copy external parameter wires
+// only to the stages that consume them. Leave original outgoing wires alone.
+export function openStudioRecipe(node, level, next, resolved) {
+  const params={...node.params,...resolved};
+  const mode=studioParameters(params).mode;
+  params.mode=mode;
+  const stages=separateLetters.has(mode)?["Letters","Treatment","Placement"]:["Treatment","Placement"];
+  const nodes=stages.map((studioStage,i)=>({type:"type_studio",id:next(),x:node.x+340*(i+1),y:node.y,
+    studioStage,params:{...params}}));
+  const edges=[], bindings=[];
+  const accepts=(port,n)=>typeof port==="string" ? stageParameter(n.studioStage,port.slice(2),mode) :
+    port===0 ? n.studioStage==="Placement" : n===nodes[0] && mode===TYPE_STUDIO_STYLES[5];
+  nodes.forEach((stage,i)=>{
+    if(i)edges.push({from:nodes[i-1].id,fromPort:0,to:stage.id,toPort:1,id:"e"+next()});
+    for(const e of level.edges)if(e.to===node.id && accepts(e.toPort,stage))edges.push({...e,to:stage.id,id:"e"+next()});
+    for(const b of level.bindings || [])if(b.nodeId===node.id && accepts(b.port,stage))bindings.push(b.port);
+  });
+  if(bindings.length)throw Error("Open this recipe before grouping it, or remove its external group bindings.");
+  return {nodes,edges};
+}
+function studioLetters(p,ctx) {
+  const mode=TYPE_STUDIO_STYLES.indexOf(p.mode);
+  if(mode===0)return letterSource(p,ctx,p.contourStart+p.contourStep*(p.contourCount-1)+p.contourCell*2);
+  if(mode===1)return letterSource(p,ctx,p.rootWidth*2);
+  if(mode===4)return letterSource(p,ctx,p.coilAmp*2);
+  return faceSource(p,ctx,mode===9?{fill:"Hatch",hatch:.4}:{});
+}
+export function computeTypeStudio(ins,p,ctx,stage) {
   p=studioParameters(p);const frame=studioFrame(p,ctx);
   if(!frame||!p.text.replace(/[\s|]/g,''))return EMPTY;
   // Bound the working surface for field algorithms; a large physical page scales
@@ -232,7 +272,12 @@ export function computeTypeStudio(ins,p,ctx) {
     if(count(limited)<count(result)) ctx.report?.(label+" · "+count(limited)+"/"+count(result)+" points · "+limited.paths.length+"/"+result.paths.length+" paths");
     return limited;
   };
-  const raw=bound(studioRecipe(wp,work,ins?.[1]),"Layout");
+  if(stage==="Letters")return studioLetters(wp,work);
+  const input=ins?.[1];
+  if ((stage==="Placement" || (stage==="Treatment" && separateLetters.has(p.mode))) && !input?.paths)
+    throw Error("Connect the preceding Type Studio stage to the paths input.");
+  const raw=stage==="Placement"?input:bound(studioRecipe(wp,work,input,stage==="Treatment" && separateLetters.has(p.mode)?input:undefined),"Layout");
+  if(stage==="Treatment")return raw;
   const page={paths:raw.paths.map(q=>({...q,pts:q.pts.map(([x,y])=>[x/k,y/k])}))};
   const placed=fitStudioPaths(page,frame,p.scale/100,p.align);
   return bound(applyStyle(placed,ins?.[0]),"Style");

@@ -1,3 +1,4 @@
+import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import TileEditor from "./tile-editor.jsx";
@@ -270,6 +271,7 @@ function bindingType(gnode, b) {
 function defIns(node) {
   const def = DEFS[node.type];
   if (!def) return [];
+  if (node.type==="type_studio" && node.studioStage) return [def.ins[0],{type:"paths",label:node.studioStage==="Placement"?"Treatment":"Letters / motif"}];
   return typeof def.ins === "function" ? def.ins(node) : def.ins || [];
 }
 function defOuts(node) {
@@ -3976,7 +3978,7 @@ export default function App() {
                       }}>
                       <div style={{ width: 8, height: 8, borderRadius: isGroup ? "50%" : 2, background: meta.color, flexShrink: 0 }} />
                       <div style={{ fontFamily: disp, fontWeight: 700, fontSize: 12, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {isGroup ? `Group ${node.id} (${node.data.nodes.length})` : (nodeNicks[node.type] || def.name)}
+                        {isGroup ? `Group ${node.id} (${node.data.nodes.length})` : (node.studioStage || nodeNicks[node.type] || def.name)}
                         {isOut && <span style={{ color: T.group, marginLeft: 5 }}>OUT</span>}
                       </div>
                       {!isGroup && (
@@ -4149,7 +4151,7 @@ export default function App() {
                               </div>
                             </div>
                           ) : (
-                            def.params.filter((pd) => parameterPresentation(pd, pvals[node.id] || node.params, wiredParams.has(pd.key) || (pd.type === "multi" && pd.options.some((_, i) => wiredParams.has(`${pd.key}[${i}]`)))) !== "hidden").map((pd) => {
+                            def.params.filter((pd) => stageParameter(node.studioStage,pd.key,node.params.mode) && parameterPresentation(pd, pvals[node.id] || node.params, wiredParams.has(pd.key) || (pd.type === "multi" && pd.options.some((_, i) => wiredParams.has(`${pd.key}[${i}]`)))) !== "hidden").map((pd) => {
                               const structural = pd.key === "count" && dynamicPorts;
                               const locked = structural && (lvl.edges.some(e => e.to === node.id || e.from === node.id) || lvl.bindings?.some(b => b.nodeId === node.id));
                               const isNum = structural ? wiredParams.has(pd.key) : pd.type === "slider" || pd.type === "number" || pd.type === "seed" || pd.type === "check";
@@ -4425,6 +4427,13 @@ export default function App() {
                 setNodesL(ns=>ns.map(n=>n.id===primary ? {...n,exportPort} : n));
               }}>{defOuts(primaryNode).map((o,i)=><option key={i} value={i}>{i+1} · {o.label || o.type}</option>)}</select>
             </label>}
+            {primaryNode?.type==="type_studio" && !primaryNode.studioStage && <button onClick={()=>{
+              try {
+                const copy=openStudioRecipe(primaryNode,lvl,()=>NEXT_ID++,pvals[primary]);
+                setLevel(l=>({nodes:[...l.nodes,...copy.nodes],edges:[...l.edges,...copy.edges]}));
+                setSelIds([copy.nodes.at(-1).id]);
+              } catch(e) { alert(e.message); }
+            }}>Open editable recipe</button>}
             {primaryNode?.type==="group" && groupPorts(primaryNode.data).map((o,i)=><label key={i}>Output {i+1}
               <input aria-label={"Group output "+(i+1)} value={o.name || ""} maxLength={40} onChange={e=>{
                 const name=e.target.value;
