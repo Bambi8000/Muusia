@@ -6,7 +6,7 @@ export default {
   name: "Volcano",
   cat: "gen",
   group: "geometric",
-  desc: "A 3D volcano rendered with hidden-line removal: the flank climbs to a crater rim peak, then dips inward into a bowl. Render picks the drawing style \u2014 Rows (horizontal terrain scanlines, Joy Division look), Rings (contour circles around the cone), Spokes (radial profile curves) or Mesh (rings + spokes). Tilt is the viewing elevation: low angles hide the crater floor behind the near rim, steep angles look down into the bowl. Steepness curves the flank (higher = sharper peak), Dip sets crater depth, Roughness adds seeded fBm rock noise and Flutes carve radial erosion gullies into the flank (Flute depth sets how deep). Spacing controls row/ring pitch, Spokes their count. Yaw spins the volcano around its axis (flutes, rock noise, spokes and dots turn with it — rows stay screen-aligned). Dots render draws the surface as individual repeating rings on a polar grid; Dot grow scales them by altitude toward the Peak or the Base (None keeps them equal), Dot jitter adds seeded random size variation per dot, and Dot size sets the maximum. Tip: animate Tilt or Yaw with the frame clock for a fly-over.",
+  desc: "A 3D volcano rendered with hidden-line removal: the flank climbs to a crater rim peak, then dips inward into a bowl. Render picks the drawing style \u2014 Rows (horizontal terrain scanlines, Joy Division look), Rings (contour circles around the cone), Spokes (radial profile curves) or Mesh (rings + spokes). Tilt is the viewing elevation: low angles hide the crater floor behind the near rim, steep angles look down into the bowl. Steepness curves the flank (higher = sharper peak), Dip sets crater depth, Roughness adds seeded fBm rock noise and Flutes carve radial erosion gullies into the flank (Flute depth sets how deep). Spacing controls row/ring pitch, Spokes their count. Yaw spins the volcano around its axis (flutes, rock noise, spokes and dots turn with it — rows stay screen-aligned). Dots render draws the surface as individual repeating rings on a polar grid; Dot grow scales them by altitude toward the Peak or the Base (None keeps them equal), Dot jitter adds seeded random size variation per dot, and Dot size sets the maximum. Tip: animate Tilt or Yaw with the frame clock for a fly-over. Offset the crater along the local X axis and rotate it with Yaw. Check contours flags samples on separate visible strokes that lie closer than the chosen distance after fitting.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -32,6 +32,8 @@ export default {
     { key: "cx", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 55 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "ecc", label: "Crater offset %", type: "slider", def: 0, min: -90, max: 90, step: 1 },
+    { key: "near", label: "Check contours mm", type: "slider", def: 0, min: 0, max: 2, step: 0.05 },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -39,11 +41,13 @@ export default {
     const R = Math.max(5, p.size);
     const Rc = Math.min(Math.max(1, p.crater), R * 0.85);
     const h = Math.max(1, p.height);
+    const yaw=p.yaw*Math.PI/180;
     const ell = (r, z) => {
+      const shift=z?(p.ecc||0)*(R-Rc)/100:0;
       const pts = [];
       for (let k = 0; k < 48; k++) {
         const a = (k / 48) * Math.PI * 2;
-        pts.push([X + Math.cos(a) * r, Y - (Math.sin(a) * r * se + z * ce)]);
+        pts.push([X + shift*Math.cos(yaw) + Math.cos(a) * r, Y - ((Math.sin(a) * r+shift*Math.sin(yaw)) * se + z * ce)]);
       }
       return { kind: "poly", pts };
     };
@@ -74,20 +78,25 @@ export default {
       noise2(x * ns * 4, y * ns * 4, seed + 13) * 0.15;
 
     // heightfield: local coords, volcano centered at (0,0)
+    const offset=(p.ecc||0)*(R-Rc)/100;
     const zAt = (x, y) => {
-      const r = Math.hypot(x, y);
-      if (r >= R) return 0;
+      const base = Math.hypot(x,y);
+      // Samples generated on the base can differ by a few ulps between
+      // JS engines. Keep rim samples on the ground during the offset sweep.
+      if (base>=R-(offset?1e-8:0)) return 0;
+      const r = offset ? Math.hypot(x-offset,y) : base;
       let z;
       let flank = 0; // 0..1 position on flank for flute mask
       if (r >= Rc) {
-        const t = (R - r) / (R - Rc);
+        // Interpolate between distance to the offset rim and the fixed base.
+        const t = offset ? (R-base)/(R-base+r-Rc) : (R-r)/(R-Rc);
         flank = t;
         z = h * Math.pow(t, steep);
       } else {
         z = h - dip * (1 - (r / Rc) * (r / Rc));
       }
       if (flutes > 0 && flDepth > 0 && r >= Rc) {
-        const a = Math.atan2(y, x);
+        const a = Math.atan2(y, x-offset);
         z *= 1 + flDepth * 0.4 * Math.cos(a * flutes) * Math.sin(Math.PI * flank);
       }
       if (rough > 0) {
@@ -231,6 +240,33 @@ export default {
       budget -= n;
       paths.push({ pts, closed: true, layer });
     }
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const fitted=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.near>0){
+      const buckets=new Map(), d=p.near;
+      let count=0;
+      for(const path of fitted){
+        for(const [x,y] of path.pts){
+          const i=Math.floor(x/d), j=Math.floor(y/d);
+          let found=false;
+          for(let a=i-1;a<=i+1 && !found;a++) for(let b=j-1;b<=j+1 && !found;b++){
+            const others=buckets.get(a+","+b);
+            found=others?.some(q=>Math.hypot(x-q[0],y-q[1])<d);
+          }
+          if(found){
+            count++;
+            ctx.guide?.([[x-.6,y],[x+.6,y]]);
+            break;
+          }
+        }
+        // Insert only after checking, so neighbours on the same line do not count.
+        for(const q of path.pts){
+          const key=Math.floor(q[0]/d)+","+Math.floor(q[1]/d);
+          if(!buckets.has(key)) buckets.set(key,[]);
+          buckets.get(key).push(q);
+        }
+      }
+      ctx.report?.(count+" strokes near another contour");
+    }
+    return applyStyle({paths:fitted},ins[0]);
   },
 };
