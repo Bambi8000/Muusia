@@ -908,9 +908,11 @@ const MULTICOLOUR_GRID_EXAMPLES = [
   }
 ];
 
+import { glitchExamples } from "./glitch-examples.js";
 import { organicExamples } from "./organic-examples.js";
 
 export const EXAMPLES = [
+  ...glitchExamples,
   ...organicExamples,
   ...[
     ["Single gradient", "Single", 100, "Off"],
