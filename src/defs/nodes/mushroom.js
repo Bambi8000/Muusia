@@ -11,7 +11,7 @@ export default {
   name: "Mushroom",
   cat: "gen",
   group: "nature",
-  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths.",
+  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths. Follow rim spaces gills by distance along the sculpted 3D cap rather than by equal angles. The mesh remains unchanged.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Out"), Pin("mesh", "Mesh")],
   params: [
@@ -32,6 +32,7 @@ export default {
     { key: "outlines", label: "Outlines", type: "check", def: true },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
+    { key: "arc", label: "Follow rim %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => !["Bolete","Sheep polypore"].includes(p.species) },
   ],
 
   /* Placement + per-copy pose, shared by compute and overlay. */
@@ -286,12 +287,35 @@ export default {
         if (gspan.length > 3) {
           const rq = gspan[gspan.length - 1];
           const edgeR = rq[0] * S;
-          const NG = Math.max(6, Math.round((TAU * edgeR) / (gillsp * M.gillMul)));
+          // Arc-length table measured on the same surface as the drawn gills.
+          const arc = [0], follow = Math.min(1,(p.arc || 0)/100);
+          if (follow > 0) {
+            let prev = surf(rq,0);
+            for (let i=1; i<=256; i++) {
+              const point = surf(rq,TAU*i/256);
+              arc.push(arc[i-1]+S*Math.hypot(...point.map((v,k)=>v-prev[k])));
+              prev = point;
+            }
+          }
+          const perimeter = TAU*edgeR + (follow ? (arc[256]-TAU*edgeR)*follow : 0);
+          const NG = Math.min(2400,Math.max(6, Math.round(perimeter / (gillsp * M.gillMul))));
+          const along = a => {
+            if (!follow) return a;
+            const u = (a/TAU%1+1)%1, target = u*arc[256];
+            let lo=0, hi=256;
+            while (hi-lo>1) {
+              const mid=(hi+lo)>>1;
+              if (arc[mid] < target) lo=mid;
+              else hi=mid;
+            }
+            const f = (target-arc[lo])/Math.max(1e-10,arc[hi]-arc[lo]);
+            return a + ((lo+f)/256-u)*TAU*follow;
+          };
           const baseA = rng() * TAU;
           const gillBias = M.funnel ? -0.04 - Math.min(0.4, sph * 0.55) : -0.04;
           const gillsOn = M.funnel || cph > 0.45;
           for (let g = 0; g < NG && gillsOn; g++) {
-            const alpha0 = baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU;
+            const alpha0 = along(baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU);
             /* fork level: how deep toward the stem this gill reaches */
             let lvl = 0, gg = g;
             while (M.gillFork && gg % 2 === 1 && lvl < 4) { lvl++; gg = (gg - 1) / 2; }

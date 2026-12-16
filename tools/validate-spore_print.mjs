@@ -24,7 +24,7 @@ if (fs.existsSync(baked)) {
 
 const ctx = { W: 210, H: 297 };
 const defaults = () => { const p = {}; for (const pr of N.params) p[pr.key] = pr.def; return p; };
-const run = (over = {}) => N.compute([undefined], { ...defaults(), ...over }, ctx, {});
+const run = (over = {}) => N.compute([undefined], { ...defaults(), ...over }, ctx, {})[0];
 const pts = (r) => r.paths.reduce((a, q) => a + q.pts.length, 0);
 const sig = (r) => JSON.stringify(r.paths.map((q) => [q.closed, q.layer,
   q.pts.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])]));

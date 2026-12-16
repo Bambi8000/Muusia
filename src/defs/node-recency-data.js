@@ -996,9 +996,9 @@ export const NODE_RECENCY = {
     "sha256": "17231aeeaabe6c99c47834fbfb0f4938c4399c664a608770aa6d0bdee30898c3"
   },
   "mushroom": {
-    "date": "2026-09-14",
-    "order": 44,
-    "sha256": "eec0ac61736384167de70dd60c695f3329aae8b123c18b80db58765d34102179"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "a2eca18406d0cc0ca1ddc00d790733b1e426e43cc5d35ae082880644e2b90a29"
   },
   "myceliumfill": {
     "date": "2026-12-16",
@@ -1526,9 +1526,9 @@ export const NODE_RECENCY = {
     "sha256": "e8015e3499e60d3c2b8d00ab49636f65a7928ad8a037f7d73ada943f03d2ee8c"
   },
   "spore_print": {
-    "date": "2026-07-31",
-    "order": 11,
-    "sha256": "b50adef0190d2809fdb7a359407faa4a7df1f87896cb134fbe24b1855d078c04"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "348322e54306547d902debadd586ff8c1a9ae9460f441946ef2a9ec500e0258b"
   },
   "squiggle": {
     "date": "2026-07-23",

@@ -5,9 +5,9 @@ export default {
   name: "Spore Print",
   cat: "gen",
   group: "nature",
-  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop.",
+  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop. Set Deposit to reveal dust clockwise from Start angle. The Dust output isolates the settled specks, including when both pens are identical.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths", "Print"), Pin("paths", "Dust")],
   params: [
     { key: "count", label: "Prints", type: "slider", min: 1, max: 6, step: 1, def: 1 },
     { key: "size", label: "Cap radius", type: "slider", min: 15, max: 90, step: 1, def: 55 },
@@ -26,6 +26,8 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "dustPen", label: "Dust pen", type: "pen", def: 0 },
+    { key: "deposit", label: "Deposit %", type: "slider", min: 0, max: 100, step: 0.5, def: 100, showIf: p => p.dust > 0.02 },
+    { key: "start", label: "Start angle °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.dust > 0.02 && p.deposit < 100 },
   ],
   overlay(p, ctx) {
     const { W, H } = ctx;
@@ -47,10 +49,10 @@ export default {
     const nP = Math.max(1, Math.round(p.count));
     const m = Math.max(0, p.margin);
     const lox = m, loy = m, hix = W - m, hiy = H - m;
-    if (hix - lox < 10 || hiy - loy < 10) return EMPTY;
+    if (hix - lox < 10 || hiy - loy < 10) return [EMPTY, EMPTY];
     const pen = Math.round(p.layer) % PENS.length;
     const dustPen = Math.round(p.dustPen) % PENS.length;
-    const paths = [];
+    const paths = [], dust = [];
     let budget = 112000;
     const push = (pts, closed, layer) => {
       if (pts.length < 2 || budget <= 0) return;
@@ -176,15 +178,18 @@ export default {
           if (r < hole + 0.8) continue;
           const dx = P.x + Math.cos(a) * r, dy = P.y + Math.sin(a) * r;
           const dr = 0.12 + rngD() * 0.22;
+          // Consume the same sequence even for unrevealed sectors.
+          if ((a/(2*Math.PI) - p.start/360 + 1) % 1 >= p.deposit/100) continue;
           const pts = [];
           for (let k2 = 0; k2 < 6; k2++) {
             const aa = (k2 / 6) * Math.PI * 2;
             pts.push([dx + Math.cos(aa) * dr, dy + Math.sin(aa) * dr]);
           }
           push(pts, true, dustPen);
+          dust.push(paths.at(-1));
         }
       }
     }
-    return applyStyle({ paths }, ins[0]);
+    return [applyStyle({ paths }, ins[0]), applyStyle({paths:dust}, ins[0])];
   },
 };

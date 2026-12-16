@@ -2190,7 +2190,7 @@ sheet into convex patches; each patch gets hatching at a quantized clashing angl
 (never repeating its neighbor), with blank, cross-hatch and wavy patch styles, and
 optional bold outlines. Serpentine stripe order.
 
-**Mushroom** — seven Finnish forest species as true 3D revolution models
+**Mushroom** — Follow rim redistributes gills by distance along the sculpted cap without changing the mesh. Seven Finnish forest species as true 3D revolution models
 drawn from any camera angle: *Yaw* spins, *Pitch* tilts from side profile (0)
 to straight overhead (90). Chanterelle and Funnel chanterelle are wavy
 funnels with forking decurrent false gills that run down the stem; Black
@@ -2514,7 +2514,7 @@ draws rivers and lake outlines, Buildings their footprints — each family on it
 own pen. Fit Contain/Cover (Cover crops exactly at the frame), Rotate, and
 Simplify decimates dense OSM vertices in mm. Full guide: docs/MUUSIA-MAP.md.
 
-**Spore Print** — mushroom spore prints with real gill anatomy: primaries run
+**Spore Print** — Deposit reveals an angular sector of dust. The Dust output isolates specks even with the same pen as the gills. Mushroom spore prints with real gill anatomy: primaries run
 from the blank stem disc to the rim and shorter lamellula tiers spawn in the
 widening gaps (closed-form binary hierarchy), keeping line spacing even across
 the whole cap. Wobble bends the gills at constant mm amplitude, Swirl twists the
