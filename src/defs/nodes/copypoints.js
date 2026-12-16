@@ -25,7 +25,7 @@ export default {
         if (x < mx0) mx0 = x; if (x > mx1) mx1 = x;
         if (y < my0) my0 = y; if (y > my1) my1 = y;
       }
-      const mcx = (mx0 + mx1) / 2, mcy = (my0 + my1) / 2;
+      const mcx = (mx0 + mx1) / 2 + (p._anchorX||0), mcy = (my0 + my1) / 2 + (p._anchorY||0);
       const paths = [];
       const BUDGET = 100000;
       let total = 0, idx = 0;

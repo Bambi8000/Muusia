@@ -36,7 +36,7 @@ export default {
       const paths = [];
       const SP = Math.round(p.starPen), LP = Math.round(p.linePen);
       /* yhdysviivat */
-      const seg = (a, b) => paths.push({ pts: [[stars[a][0], stars[a][1]], [stars[b][0], stars[b][1]]], closed: false, layer: LP });
+      const seg = (a, b) => Math.min(stars[a][2],stars[b][2]) >= (p._brightness??0) && paths.push({ pts: [[stars[a][0], stars[a][1]], [stars[b][0], stars[b][1]]], closed: false, layer: LP });
       const d2 = (a, b) => {
         const dx = stars[a][0] - stars[b][0], dy = stars[a][1] - stars[b][1];
         return dx * dx + dy * dy;

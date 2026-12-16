@@ -46,7 +46,7 @@ export default {
     };
     const inside = (x, y) => {
       const dx = x - cx, dy = y - cy;
-      const keep = Math.hypot(dx, dy) <= rimR(Math.atan2(dy, dx)) - gap;
+      const keep = Math.hypot(dx,dy)>=(p._inner||0) && Math.hypot(dx, dy) <= rimR(Math.atan2(dy, dx)) - gap;
       return p.invert ? !keep : keep;
     };
 
@@ -55,7 +55,7 @@ export default {
       const P = pa.closed ? [...pa.pts, pa.pts[0]] : pa.pts;
       if (P.length < 2) continue;
       /* fully-inside closed paths stay closed */
-      if (pa.closed) {
+      if (pa.closed && !p._inner) {
         let all = true;
         for (const [x, y] of pa.pts) if (!inside(x, y)) { all = false; break; }
         if (all) { out.push({ ...pa, pts: pa.pts.map((q) => q.slice()) }); continue; }

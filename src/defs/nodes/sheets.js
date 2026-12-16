@@ -21,6 +21,7 @@ export default {
    */
 
   key: "sheets",
+  desc: "Select a connected sheet by frame or manual number. Empty inputs produce blank sheets, so connect the drawing to the numbered socket you want.",
   name: "Sheets", cat: "duo",
   ins: (node) => Array.from(
     { length: Math.max(2, Math.min(12, Math.round(node?.params?.count ?? 4) || 2)) },

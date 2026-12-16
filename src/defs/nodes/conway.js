@@ -33,7 +33,19 @@ export default {
       const gens = Math.max(0, Math.min(400, Math.floor(p.gens)));
       const wrap = !!p.wrap;
       let next = new Uint8Array(cols * rows);
+      const history = [];
       for (let g = 0; g < gens; g++) {
+        if(p._rule) {
+          const period=history.findIndex(state=>state.every((v,i)=>grid[i]===v))+1;
+          if(period) {
+            ctx.report?.("Grid period "+period+" at generation "+g);
+            const skip=Math.floor((gens-g)/period)*period;
+            g+=skip;
+            if(g===gens)break;
+          }
+          history.unshift(grid.slice());
+          if(history.length>8)history.pop();
+        }
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
             let n = 0;
@@ -47,7 +59,7 @@ export default {
               }
             }
             const alive = grid[y * cols + x];
-            next[y * cols + x] = (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
+            next[y * cols + x] = p._rule ? Number((alive ? p._rule.survive : p._rule.birth).includes(String(n))) : (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
           }
         }
         const t = grid; grid = next; next = t;

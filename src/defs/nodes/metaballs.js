@@ -36,6 +36,10 @@ export default {
           r: blobSize * (0.55 + rng() * 0.9)
         });
       }
+      if (p._orbit) blobs.forEach((b,i)=>{
+        const angle=p._phase+i*2.399963;
+        b.x+=p._orbit*Math.cos(angle);b.y+=p._orbit*Math.sin(angle);
+      });
       const field = (x, y) => {
         let v = 0;
         for (const b of blobs) {

@@ -68,6 +68,7 @@ export default {
     const st = { x: 0, y: 0, ang: (p.startAng - 90) * Math.PI / 180, pen: true };
     const stack = [];
     let steps = 0;
+    const budget = p._steps ?? 40001;
     const endPath = () => { if (cur && cur.length > 1) paths.push({ pts: cur, closed: false, layer: L }); cur = null; };
     const moveTo = (nx, ny, draw) => {
       if (draw && st.pen) {
@@ -78,8 +79,9 @@ export default {
     };
     const run = (ops) => {
       for (const o of ops) {
-        if (steps++ > 40000) return;
-        if (o.rep !== undefined) { for (let i = 0; i < o.rep; i++) { run(o.body); if (steps > 40000) return; } }
+        if (steps>=budget) return;
+        steps++;
+        if (o.rep !== undefined) { for (let i = 0; i < o.rep; i++) { run(o.body); if (steps>=budget) return; } }
         else if (o.branch) {
           stack.push({ ...st });
           endPath();
@@ -98,6 +100,7 @@ export default {
       }
     };
     run(tree);
+    if(p._steps)ctx.report?.(steps+" commands executed");
     endPath();
     if (!paths.length) return applyStyle({ paths: [] }, ins[0]);
     /* place: fit to margin box or center as-is */

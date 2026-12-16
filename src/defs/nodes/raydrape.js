@@ -39,7 +39,7 @@ export default {
           const qx = s[0] - px, qy = s[1] - py;
           const t = (qx * ey - qy * ex) / den;
           const u = (qx * dy - qy * dx) / den;
-          if (t >= 0 && t <= maxd && u >= 0 && u <= 1 && t < best) best = t;
+          if (t >= 0 && t <= maxd && u >= 0 && u <= 1 && (p._lastHit ? best === Infinity || t > best : t < best)) best = t;
         }
         return best;
       };

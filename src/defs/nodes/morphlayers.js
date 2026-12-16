@@ -36,6 +36,7 @@ export default {
    * seed. A pair is closed only when both sources are closed.
    */
   key: "morphlayers",
+  desc: "Interpolate matched paths between two drawings. Use Sheets to step through layers on the timeline, or Pens to draw all layers together.",
   name: "Morph Layers", cat: "duo",
   ins: [Pin("paths", "first"), Pin("paths", "last")],
   outs: [Pin("paths")],

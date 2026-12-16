@@ -1,3 +1,4 @@
+import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
@@ -456,7 +457,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
           ? Math.max(0, Math.min(64, Math.round(ff(node, merged) || 0)))
           : outSpec.length;
         if (!nF) {
-          const r = DEFS[node.type].compute(ins, merged, local, node);
+          const r = node.study?.enabled ? runStudy(def,ins,merged,local,node) : def.compute(ins, merged, local, node);
           outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
         } else {
           const eF = incoming.get(id + "|0");
@@ -489,7 +490,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
           }
         }
       } else {
-        const r = DEFS[node.type].compute(ins, merged, local, node);
+        const r = node.study?.enabled ? runStudy(def,ins,merged,local,node) : def.compute(ins, merged, local, node);
         outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
       }
       if (outs.length !== outSpec.length) throw new Error("Output count does not match ports.");

@@ -305,6 +305,7 @@ export default {
           eseen.add(ek);
           if (total + 2 > BUDGET) break;
           const A = scr[i], B = scr[j];
+          if(p._window && (A[2]<p._window[0]||A[2]>p._window[1]||B[2]<p._window[0]||B[2]>p._window[1]))continue;
           paths.push({ pts: [[A[0], A[1]], [B[0], B[1]]], closed: false, layer: penOf(Math.min(A[2], B[2])) });
           total += 2;
         }
@@ -314,6 +315,7 @@ export default {
       const r = Math.max(0.15, p.dot / 2);
       const segs = p.dot >= 1 ? 8 : 5;
       for (const [x, y, dn] of scr) {
+        if(p._window && (dn<p._window[0]||dn>p._window[1]))continue;
         if (total + segs > BUDGET) break;
         const ring = [];
         for (let k2 = 0; k2 < segs; k2++) {

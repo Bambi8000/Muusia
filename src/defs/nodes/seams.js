@@ -37,6 +37,7 @@ export default {
       if (p.mode === "Random") frac = hash2(k, 9, (p.seed >>> 0) * 17 + 3);
       else if (p.mode === "Fixed step") frac = (((k * p.step) / 360) % 1 + 1) % 1;
       else frac = (k * 0.3819660113) % 1;
+      if(p._avoid) frac=p._avoid/360+(1-p._avoid/360)*frac;
       k++;
       const target = Math.min(L - 1e-9, frac * L);
       let si = 0;

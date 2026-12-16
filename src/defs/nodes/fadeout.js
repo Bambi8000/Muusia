@@ -21,7 +21,8 @@ export default {
   ],
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
-    const ramp = (u) => {
+    const ramp = (u,start=false) => {
+      if(p._shape)return Math.pow(Math.max(0,Math.min(1,u)),p._shape[start?0:1]);
       u = Math.max(0, Math.min(1, u));
       if (p.shape === "Soft") return u * u * (3 - 2 * u);
       if (p.shape === "Long") return u * u;
@@ -90,7 +91,7 @@ export default {
         for (let k = nSt; k >= 1; k--) {
           const d = (k / nSt) * extF;
           const u = (startFadeEnd + d) / dom; /* farther out = more lift */
-          push(ax - ux * d, ay - uy * d, -liftF * ramp(u));
+          push(ax - ux * d, ay - uy * d, -liftF * ramp(u,true));
         }
       }
       /* start fade inside the stroke */
@@ -98,7 +99,7 @@ export default {
         for (let s = 0; s < startFadeEnd - 1e-6; s += step) {
           const [x, y, bz] = atArc(s);
           const u = (startFadeEnd - s) / dom;
-          push(x, y, -liftF * ramp(u));
+          push(x, y, -liftF * ramp(u,true));
         }
       }
       /* untouched middle: original points strictly inside (startFadeEnd, endFadeStart) */

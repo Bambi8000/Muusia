@@ -17,7 +17,7 @@ export default {
         });
       const n = src.paths.length || 1;
       const paths = src.paths.map((path, i) => {
-        const f = p.grad ? i / n : 1;
+        const f = p._includeEnd ? (n===1 ? 1 : i/(n-1)) : p.grad ? i / n : 1;
         const rad = ((p.deg * Math.PI) / 180) * f;
         let cx = ctx.W / 2, cy = ctx.H / 2;
         if (p.per) {
