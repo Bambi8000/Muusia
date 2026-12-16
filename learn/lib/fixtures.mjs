@@ -1,3 +1,4 @@
+import {legacyGeometryParams} from "./legacy-geometry.mjs";
 /** Reproducible Muusia Learn examples. Geometry is evaluated by the real nodes. */
 import grid from '../../src/defs/nodes/grid.js';
 import aaltoilu from '../../src/defs/nodes/aaltoilu.js';
@@ -29,7 +30,7 @@ export const ports = (node, kind) => typeof DEFINITIONS[node.type][kind] === 'fu
   ? DEFINITIONS[node.type][kind](node) : DEFINITIONS[node.type][kind] || [];
 
 const node = (id, type, params = {}, x = 30, y = 30, data) => ({
-  id, type, x, y, params: { ...defaults(type), ...params }, ...(data ? { data } : {}),
+  id, type, x, y, params: { ...Object.fromEntries(legacyGeometryParams(DEFINITIONS[type]).map(q=>[q.key,q.def])), ...params }, ...(data ? { data } : {}),
 });
 const edge = (from, to, toPort = 0, fromPort = 0) => ({ id: `e${from}${to}${String(toPort).replace(':', '')}`, from, fromPort, to, toPort });
 const example = (title, nodes, edges, outputId, extra = {}) => ({

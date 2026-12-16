@@ -26,7 +26,7 @@
     "src/defs/nodes/svgimport.js": "cf9b3c4432815753e8fc9ad51f87d9bfd5f1be6fe40ef3d6f4c133c77ac26758",
     "src/defs/nodes/lettering.js": "f39c1aeea1085bfa86176a3c2c289cf1221452e282747c141dcf07f7c571925b",
     "src/defs/nodes/type_studio.js": "0bf37eb382e0d19312fbcff0b47003cd37f6f3a1ec27303c928d5be94d6172b9",
-    "src/defs/nodes/potato.js": "f800a578995ec9c861e6b24493bd5299ec442aac346497a3b3f96a200c90252a",
+    "src/defs/nodes/potato.js": "e0f19c20a60936d7df09ba8d0cccb5fd85da69246ca3bcc9b64708bf294a0c0c",
     "src/defs/nodes/move_scale.js": "e2a4e0ff166d646d99a792e99cb53436dcf443c271454f6cd861c9fb8ddd72d2",
     "src/defs/nodes/moire_disc.js": "0866cdfbc5bdc45936eb6f03612da12faad0990e1dcd0aa1945e077ba685b9b1",
     "src/defs/plotter-utilities.js": "13f0ed2aa4f485bd4958ab2b4ae5450956f14bb3f75057130c7f321c6b8907cd",
@@ -372,6 +372,13 @@
     "downloads": {
       "disarray-field.svg": "dbea3336d783caa3c2f4b3f761badeed98d7fc2ef9da9d6d2f4c9d7723e0c71c",
       "maurer-rose.svg": "c1677b40e048413969f51451521d6814e2317b1cc791ab551ba3784d160b0eaf"
+    }
+  },
+  "natureRecapture": {
+    "version": "2.224",
+    "method": "Local Chrome, route optimisation off. Compared every SVG byte with the original pattern-silhouette download.",
+    "downloads": {
+      "pattern-silhouette.svg": "97dc3d8c8f5911c1e4fad697c9254343d92a6b42f88635ff5ebc21c7088d370d"
     }
   }
 }

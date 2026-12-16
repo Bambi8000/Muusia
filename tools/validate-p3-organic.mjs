@@ -1,3 +1,4 @@
+import {legacyGeometryParams} from "../learn/lib/legacy-geometry.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {defs, organicExamples, patch} from "../learn/organic/fixtures.mjs";
@@ -31,7 +32,7 @@ for (const lesson of organicExamples) {
   const old = run(key,{},d.ins.map(p=>p.type==="paths" && !["Field","Nutrients"].includes(p.label) ? source : undefined),
     {W:297,H:210,frameIdx:6,frameCount:12});
   assert.equal(hash(Array.isArray(old)?old[0]:old),original[key],key+" default drawing changed");
-  assert.deepEqual(EXAMPLES.find(ex=>ex.name===lesson.name).make(defaults),patch(lesson).root);
+  assert.deepEqual(EXAMPLES.find(ex=>ex.name===lesson.name).make(k=>Object.fromEntries(legacyGeometryParams(defs[k]).map(p=>[p.key,p.def]))),patch(lesson).root);
 }
 
 const field = run("vector_field",{mode:"Wind",angle:90});

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "2.223",
-  "sourceCommit": "1bf6273f9858b53a24adc4bac8ce7db587f76d86",
+  "version": "2.224",
+  "sourceCommit": "988ade94a1b0ff76beb832e81eff1caad8942077",
   "canvas": {
     "W": 297,
     "H": 210
@@ -70,7 +70,7 @@
       },
       {
         "path": "learn/lib/fixtures.mjs",
-        "sha256": "facd5a7578a9bc4dfb69aa787dbd28959b5fc0f99fb4fa78eab774c1fa0fd418"
+        "sha256": "98d31849ff0e4e2ca8307a3f3211e96c3502a7861323f4dacf17348628b9dceb"
       },
       {
         "path": "src/defs/helpers.js",
@@ -162,7 +162,7 @@
       },
       {
         "path": "src/defs/nodes/microbes.js",
-        "sha256": "5c5a07b5d7ae0058c7eab3095a23a5ac5660d4ae7ca6c03b0f02880a0e8f4728"
+        "sha256": "af056869e5d06a906890efd05c878b034725bb8d49abc0d98697e53b9e3d7efa"
       }
     ],
     "artifacts": [
@@ -6046,6 +6046,27 @@
           "conditional": true,
           "visibilityNote": "Shown when Colours is at least 6.",
           "visibleByDefault": false
+        },
+        {
+          "key": "divide",
+          "label": "Division (%)",
+          "type": "slider",
+          "def": 0,
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 0,
+          "conditional": false,
+          "visibleByDefault": true
+        },
+        {
+          "key": "check",
+          "label": "Inspect membrane",
+          "type": "check",
+          "def": false,
+          "default": false,
+          "conditional": false,
+          "visibleByDefault": true
         }
       ],
       "inputs": [

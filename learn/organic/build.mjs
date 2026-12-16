@@ -1,4 +1,4 @@
-import {organicExamples} from "./fixtures.mjs";
+import {organicExamples,patch} from "./fixtures.mjs";
 import {buildStudyPage} from "../lib/study-page.mjs";
 
 const steps = {
@@ -70,7 +70,7 @@ export const organicIndex = base => `<section class="section"><div class="index-
 
 export function buildOrganic(site,document) {
   return buildStudyPage(site,document,{
-    slug:"organic", series:"Organic", examples:organicExamples, steps,
+    slug:"organic", series:"Organic", examples:organicExamples, patch, steps,
     title:"Organic motion",
     intro:"Let a wave comb a sheet of strokes. Follow a growing root or separate the dust from a spore print.",
     summary:"Twelve editable studies in fields, growth and pen drawing."

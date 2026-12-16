@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Validate the built Learn site, including publication below a repository prefix. */
+import {legacyGeometryParams} from "./lib/legacy-geometry.mjs";
 import { validateGeometry } from "./geometry/validate.mjs";
 import { validateGlitch } from "./glitch/validate.mjs";
 import { validateOrganic } from "./organic/validate.mjs";
@@ -634,7 +635,7 @@ try {
 // The embedded microscope and its downloads must stay in step with the real Help examples.
 try {
   const def = DEFINITIONS.microbes;
-  const defaults = () => Object.fromEntries(def.params.map(p => [p.key, p.def]));
+  const defaults = () => Object.fromEntries(legacyGeometryParams(def).map(p => [p.key, p.def]));
   const sourceExamples = EXAMPLES.filter(e => e.name.startsWith('Microbes ·'));
   assert.equal(sourceExamples.length, MICROBES_STUDIES.length);
   for (const [i, id] of MICROBES_STUDIES.entries()) {
