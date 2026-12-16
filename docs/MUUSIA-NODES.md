@@ -511,6 +511,7 @@ assignment remain stable throughout each loop; there is no simulation history.
 The selected margin guide is not plotted. All actual marks are polylines or
 closed outlines, with Style applied last. Four Help examples cover a mixed field,
 single cell, swimming bacteria and six-specimen collection.
+Division produces two smaller copies of each cell on its local axis without reseeding its interior. Inspect membrane estimates clearance using sampled vertices on the innermost membrane and interior strokes.
 
 **Shan Shui Landscape** — mountains, trees, pagodas and fishing boats using
 adapted [shan-shui-inf](https://github.com/LingDong-/shan-shui-inf) geometry by
@@ -743,6 +744,7 @@ extreme settings coarsen sampling and feature spacing evenly, retaining all
 stems and their tips. Help: **Kaisla · One metre reeds** (80 × 1000 mm) and
 **Kaisla · Three metre cattails** (80 × 3000 mm). The toolbar's **Receipt 80 mm ×
 1 m** size preset sets an 80 × 1000 mm canvas.
+Wind adds a shared gust, delayed by Height lag in proportion to the length of each reed. Multi-pass joints highlights joints across stalks drawn with several strokes.
 
 **Reeds in Snow** — a charcoal sketch of winter reeds on blank paper. *Stalks*
 rise from a shallow ground band (*Ground*, *Ground depth*) to heights
@@ -757,6 +759,7 @@ never clipped). On the *Light pen*: *Wind marks*, faint near-horizontal
 strokes across the snow surface; *Tangles*, small scribbled knots at stalk
 tips or on the ground; *Wisps*, long faint sweeps. The snow itself stays
 empty. Overlay shows the ground band.
+Set Snow bend to load the stalks. Hinge measures the bend point from the base. Thaw releases the load at a different time for each stalk.
 
 **Ribbon Type** — brush lettering as parallel hairlines, after the
 ribbon-lettering paintings where a wide flat brush is dragged through
@@ -829,6 +832,7 @@ lying on its side) on whole fruit, on *Sticker pen*; interior details on
 *Detail pen*. *Specimens*, *Size* (body height), *Size variation*, *Placement*
 No overlap / Loose, *Rotation* Upright / Tilt / Random (lemons and kiwis lie
 on their side), *Margin*.
+In Section mode the slider sweeps a cut across each fruit. Seeds carries just the visible pits, pips and arils. Lemon segments contain no separate seeds. Shortest fill reports the shortest visible peel stroke.
 
 **Scaffolding** — tube-and-coupler scaffolding as a 3-D wireframe: standards,
 ledgers, transoms, a kick lift at the base, facade and end braces, deck
@@ -870,6 +874,7 @@ Tilt (± *Tilt °*) / Random; *Placement* No overlap keeps whole specimens (tops
 and roots included) apart by bounding box — a rejection sampler like Potato's,
 so oversized requests fit fewer — Loose lets bodies touch. Pens: body,
 *Accent*, *Tops*, *Roots*.
+Body growth and Tops growth reserve the full specimen’s space. Min root skips short hairs after scaling. Body texture, leaves and hairs remain separate even with the same pen.
 
 **Typewriter Rain** — typewriter art as rain: the sheet becomes a fixed
 character grid (*Size* sets the cap height, *Pitch X* / *Pitch Y* the cell in
@@ -1239,6 +1244,7 @@ centre plate, *Width* turns centre lines into closed rods tapering to the
 tips, *Rime* dots frost along the arms. *Layout* Rows fills a *Count* x *Rows*
 grid with *Jitter*; Scatter drops a flurry of different sizes (*Size vary*)
 and turns (*Spin vary*). Fit is shrink-only.
+Branches grows successive branch generations. Check nib reports the shortest open stroke in millimetres and pen widths. Use a zero branch width to inspect the centre lines.
 
 **Whale** — line-drawn whales in two hands, with an octopus hiding in the
 *Species* list. Simple is a child's whale: a fat blob body, heart-shaped
@@ -1261,6 +1267,7 @@ Mixed rolls style and species per creature. *Layout*, *Facing*, *Heading*,
 *Spine mount*, shrink-only fit and the point-budget order work exactly as in
 Fish. *Bodies* carries the closed silhouettes: one per whale, mantle plus each
 of the eight arms for an octopus.
+Breathing scales the fountain around the blowhole. Check envelope includes the full drawing and marks the waterline. The third port, Surface, clips Lines above the waterline without drawing a closing stroke.
 
 **Fish** — line-drawn fish in two hands. *Style* Simple is a child's fish: a
 lens body and a triangle tail as one closed path, one big eye (sometimes in the
@@ -1285,6 +1292,7 @@ to its cell or the *Margin*, never enlarged, so *Size* stays a size. The
 *Bodies* output carries each fish's closed body-and-tail silhouette, identical
 to the one in *Lines*, for fill and hatch nodes. Decoration is emitted last,
 so a point-budget cut removes scales before it removes fish.
+Swim cycle moves the head and bends the body with a delayed tail beat. Check body boxes highlights possible overlaps using axis-aligned bounds. Verify actual silhouettes in Bodies.
 
 **Hands** — anatomically proportioned arms and hands, each drawn as one
 closed silhouette. The construction is a skeleton walk rather than a morph of
@@ -1310,6 +1318,7 @@ the hand at the far end, or sprouts hands perpendicular at *Spacing mm*
 intervals — Left, Right, Both (alternate) or Both (random). Left and Right
 follow the path's travel direction, the Fur convention, not the screen: a spine
 drawn left to right puts Left above it.
+Pose strip cycles through starting poses in Rows. Close curls the four fingers in sequence while the thumb retains its pose. Check fingertips marks close tip centres in the projected skeleton.
 
 **TV Antennas** — the analog-era rooftop antenna forest planted along a wired
 *Roofline* path (a Base Y baseline when unwired; the node only ADDS ink, so
@@ -1515,11 +1524,13 @@ center chosen by the *Single mark* dropdown (Tombo corner and Crop marks place
 four oriented corner marks instead).
 
 **Clouds** — old-etching cumulus: each cloud is a row of overlapping lobe circles plus a few stacked on top, drawn as scalloped visible arcs. *Inner creases* lets each arc continue a little way behind its neighbour, like an engraver's line; *Hatch shading* adds horizontal rows that thin upward plus a dashed drop shadow under the flat base.
+Drift moves clouds with a depth-dependent phase. Light controls the direction opposite the shadow offset. Check crossings marks intersections of each cloud’s horizontal shading with its own outline.
 
 **Stone** — faceted rocks/boulders: irregular polygon outline with interior facet
 lines from a highlight point (3-D chunk look) and optional hatch shadow (own pen).
 Layouts: Scatter, Pile (gravity-stacked), Wall (grid — dry-stone look). Angularity
 from smooth pebble to sharp shard.
+Merge below removes shallow turns from the outline before the internal spokes are attached. Inspect hatching lists lengths in clockwise order, grouped by the sectors between spokes.
 
 **Asteroids** — vector-game asteroids: irregular polygons with in/out spikes (the
 classic silhouette), plus an optional player ship (triangle) and stray bullets.
@@ -1919,10 +1930,12 @@ radial; curl with random handedness; gravity droop. Optional **Region input**: w
 closed shapes (Text outlines, silhouettes) and hairs grow only inside (even-odd).
 
 **Potato** — asymmetric blobs (low-frequency harmonics + random squash) with optional "eyes" texture as dots or curved arcs. Placement: *No overlap* keeps every potato fully separated using its true extent (fewer may fit on a tight sheet); *Loose* allows touching and light overlap.
+Choose Dots or Arcs to enable Sprouts. Size delay gives larger potatoes a head start. Check eyes flags eye strokes that cross the skin.
 
 **Trunks** — birch trunks only, no branches: two wandering edge lines per trunk.
 Smoothness (edge waver), lean, upward taper, and *Artifacts*: horizontal bark
 dashes (some doubled), on their own pen if desired.
+Season strength changes the length and sag of bark marks across one year. Check crown highlights nearby strokes with overlapping horizontal spans near the top.
 
 **Water** — lake/sea surface: ripple rows compressed toward a horizon
 (perspective), wave + slower swell + noise, and *Choppiness* that breaks lines into
@@ -1932,6 +1945,7 @@ glinting dashes via a noise gate.
 conifer-spike tops and optional trunk texture; *City*: stepped building skyline with
 height distribution, antennas and window dashes (some dark). Shares its Horizon Y
 convention with Water.
+City and Texture enable the Window cycle. Night animates a wave of lit windows. Roofs sends just the horizontal roof segments to another node and is empty in Forest mode.
 
 **Tiles** — Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input. Tutorial: Weave, build and prepare.
 Enable Paint cells and drag in Shape map to substitute the Painted shape in individual cells. The map repeats. Shift it in whole columns. Show overhangs marks a tip outside each affected cell before Clip to own cell is applied.
@@ -1995,10 +2009,12 @@ One-sided or both; multiple generated wave bands, or wire any curve as the Spine
 by slow noise, shared angular wobble (rings never cross), eccentric reaction-wood
 stretch, radial drying cracks, rough bark, pith. *Grain* mode instead renders the
 split-face cathedral flame arches with vertical checks.
+Drought compresses a run of growth years in either cut. In cross-section Show narrow year identifies the tightest nominal growth interval before texture and canvas fitting.
 
 **Worm** — worm or centipede: an inertia-walk spine dressed in flattened cross-hoops
 with a tapered width profile (round head, pointed tail). *Centipede* adds two-joint
 leg pairs with alternating gait; optional antennae.
+Leg swing animates opposite steps on a centipede. Pair lag delays successive leg pairs. Foot gap marks tips close to an earlier footfall.
 
 **Origami** — crease-pattern style folded-paper facets.
 
@@ -2213,6 +2229,7 @@ dashes. *Count* scatters seeded copies with spin, lean and size jitter —
 instant shirt-print sheets — and *Cap texture* Stipple dusts the cap top with
 dots for the classic top-view print. The **Mesh** output carries the FIRST
 mushroom as a watertight normalized mesh for Mesh Slice.
+Profile section traces a pair of opposed meridians. Rotate Section to sample the same cap and stem from a different direction. The camera, placement and Mesh remain fixed.
 
 **Root Web** — Field steers tips, Join radius fuses tips to older branches and Colour new branches selects a second pen for late forks. Hyphal growth: queued tips step through noise-steered incremental
 turns and split into binary branches at a seeded rate; edge and point budgets end
@@ -2390,6 +2407,7 @@ bends only) routed between round pads, IC footprints as twin rows of pads
 feeding tracks outward, and via dots along the runs.
 
 **Moon Craters** — cratered lunar terrain from a heightfield of bowl-and-rim craters. Top view (default) draws rim/floor outlines or a relief-displaced mesh; 3D view looks across the plain to a horizon — rotate with Yaw, raise the camera with Pitch. 3D Mesh uses classic silhouette occlusion; 3D Outlines drapes the crater rings over the terrain.
+In Outlines, Shadow arcs rotate with Light. In 3D, Check rim bounds highlights clipped rings and projections less than a quarter as high as they are wide.
 
 **Contour Field** — early-computer-art contour plot: a random height field
 sampled on a COARSE grid and contoured with straight-line interpolation, so
@@ -2404,6 +2422,7 @@ cycles levels across the palette.
 and a fan of curved tail streamlines; Minimal is just a dot and a single line.
 Body and tail on separate pens; tails point away from the sun direction. Unlike
 Pins' order-to-chaos needle field, Comets is a few scene comets sharing one sun.
+Orbit radius moves the head and turns the tail about a fixed centre. Check sheet edge marks the first point on each open stroke that needs clamping.
 
 **Pins** — sewing pins: straight shafts with a ball head at the tip. Chaos runs
 from a neat grid where every pin points at Angle (0) to a fully scattered jumble
@@ -2420,6 +2439,7 @@ a wandering main stem with sharp little kinks, sparse side branches, berries as
 small circles on stalk tips (sometimes clustered), and loose open cup flowers.
 Tip mix balances berries against cups; Leaves adds pointed ovals; a light ink
 wobble is baked in — chain into Hand Drawn for more.
+Bud opening grows one tip at a time from the lowest branch to the terminal bud. Show joints marks branch and leaf origins in the preview.
 
 **Leaf Field** — a page of separate botanical leaves. *Leaves*, Length, Size
 variation, Width / length and Shape control the silhouettes: Lance, Oval,
@@ -2463,6 +2483,7 @@ moiré net; Rot Y spins the drawing, Rot X tilts it flat. *Mesh* renders the sam
 rock as a 3D wireframe (Surface: Solid or Transparent). Round–Angular morphs
 from smooth pebble to faceted chunk in both modes; Facets, Irregular and Detail
 shape it. Distinct from Stone (flat facet illustration).
+In Spiral shells, Place eyes opens a point editor for up to three centres. Positions are local to the shell before rotation. Check gap compares samples one turn apart, so a tight local crossing may still need closer inspection.
 
 **Organic Rings** — concentric organic rings from mixed strands — solid wavy
 lines, beaded dot rings, dashes, doubled lines — around a clean hollow center,
@@ -2533,6 +2554,7 @@ the whole cap. Wobble bends the gills at constant mm amplitude, Swirl twists the
 print, Edge roughens the cap rim, Fade breaks lines into a dusty falloff that
 strengthens toward the rim, Dust scatters spore specks (own pen), Rim band adds
 a dense edge ring. Count drops up to six varied caps on one sheet.
+Inspect gill bases measures the closest pair of visible gill starts within each print after dropout.
 
 **Double Pendulum** — two modes. **Gravity** retains the real coupled RK4
 simulation: two arms fall and swing under gravity; Trace selects Bob 2, Bob 1,
@@ -2593,6 +2615,7 @@ pod, Speckle gaps, Wobble), lobes layer so internal seams read like pressed
 pods, and short bristle spikes radiate from every visible edge — silhouette
 and seams — with jittered angles and crossing X pairs. Blots splatters small
 filled ink dots.
+Spike sector limits the direction of visible bristles. Rotate Direction to move the sector around each lobe. Check seams flags doubled spikes along internal edges.
 
 **Stipple** — organic adaptive stippling (the Kusama look): image darkness sets each
 dot's SIZE and seeded dart-throwing packs dots until they almost touch, so dark areas
@@ -2712,6 +2735,7 @@ bird. Every print is unique — Variation jitters toe angles, lengths, curvature
 and the web attach points per print (0 = identical stamps). Web sag pulls the
 webbing toward the heel; Hind toe adds the tiny rear hallux mark. Several nodes
 at different Foot sizes reads like a whole flock came through.
+Walk reveals footprints along a fixed route. Pause adds resting beats after each group. Alternate feet assigns every second print to another pen.
 
 **Ink Burst** — Direction bias gathers filaments and droplets around a rotating direction. A decalcomania squash print: dense radial filaments around a
 blank core void, bent together into suction channels by a coherent noise field
