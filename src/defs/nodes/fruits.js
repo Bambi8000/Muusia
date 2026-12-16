@@ -1,3 +1,5 @@
+import { sideRuns } from "../deformation.js";
+import { lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle, fontStrokes } from "../helpers.js";
 
 export default {
@@ -13,12 +15,12 @@ export default {
   name: "Fruits",
   cat: "gen",
   group: "nature",
-  desc: "A fruit bowl for the Kosmos Botanika plates: Lemon, Apple, Pear, Kiwi, Avocado, Fig, Starfruit, Dragon fruit and Pomegranate, or Mix for a seeded medley. Cut draws them Whole, Halved or a Mix - a halved kiwi shows its seed ring and pale core, an avocado its pit, a lemon its segments, a starfruit its five-point star, a pomegranate its honeycomb of arils, a dragon fruit its speckled flesh, apple and pear their core and seeds. Every specimen is an outline from a kind-specific profile roughened by Irregularity (apple dimple, lemon nipples, pear neck, fig teardrop), Fill hatches, contours or stipples the peel (only the peel band on halved fruit, never under the sticker) at Fill density, and Details adds what belongs to the kind: lemon pores, kiwi fuzz, avocado bumps, fig meridians, starfruit ridges, dragon-fruit scales, the pomegranate crown, seeds and membranes inside. Stems draws stems and leaves on the Leaf pen; Sticker puts a small produce sticker with Label text on whole fruit. Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random (lemons and kiwis lie on their side); Placement No overlap keeps specimens apart by bounding box, Loose lets them touch. Pens: body, Detail (flesh, seeds), Leaf, Sticker.",
+  desc: "A fruit bowl for the Kosmos Botanika plates: Lemon, Apple, Pear, Kiwi, Avocado, Fig, Starfruit, Dragon fruit and Pomegranate, or Mix for a seeded medley. Cut draws them Whole, Halved or a Mix - a halved kiwi shows its seed ring and pale core, an avocado its pit, a lemon its segments, a starfruit its five-point star, a pomegranate its honeycomb of arils, a dragon fruit its speckled flesh, apple and pear their core and seeds. Every specimen is an outline from a kind-specific profile roughened by Irregularity (apple dimple, lemon nipples, pear neck, fig teardrop), Fill hatches, contours or stipples the peel (only the peel band on halved fruit, never under the sticker) at Fill density, and Details adds what belongs to the kind: lemon pores, kiwi fuzz, avocado bumps, fig meridians, starfruit ridges, dragon-fruit scales, the pomegranate crown, seeds and membranes inside. Stems draws stems and leaves on the Leaf pen; Sticker puts a small produce sticker with Label text on whole fruit. Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random (lemons and kiwis lie on their side); Placement No overlap keeps specimens apart by bounding box, Loose lets them touch. Pens: body, Detail (flesh, seeds), Leaf, Sticker. Section sweeps across fixed specimens. Seeds isolates pips, pits and arils. Inspect the shortest visible peel fill.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Out"), Pin("paths","Seeds")],
   params: [
     { key: "kind", label: "Kind", type: "select", options: ["Mix", "Lemon", "Apple", "Pear", "Kiwi", "Avocado", "Fig", "Starfruit", "Dragon fruit", "Pomegranate"], def: "Mix" },
-    { key: "cut", label: "Cut", type: "select", options: ["Whole", "Halved", "Mix"], def: "Mix" },
+    { key: "cut", label: "Cut", type: "select", options: ["Whole", "Halved", "Mix", "Section"], def: "Mix" },
     { key: "count", label: "Specimens", type: "slider", min: 1, max: 40, step: 1, def: 8 },
     { key: "size", label: "Size mm (body height)", type: "slider", min: 10, max: 150, step: 1, def: 48 },
     { key: "sizeVar", label: "Size variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.3 },
@@ -38,6 +40,8 @@ export default {
     { key: "penDetail", label: "Detail pen", type: "pen", def: 8 },
     { key: "penLeaf", label: "Leaf pen", type: "pen", def: 3 },
     { key: "penSticker", label: "Sticker pen", type: "pen", def: 1 },
+    { key: "slice", label: "Section (%)", type: "slider", def: 50, min: 0, max: 100, step: 1, showIf: p => p.cut === "Section" },
+    { key: "check", label: "Shortest fill", type: "check", def: false },
   ],
 
   overlay(p, ctx) {
@@ -60,7 +64,8 @@ export default {
     const det = cl(p.details, 0, 1);
     const dens = cl(p.fillDens, 0.05, 1);
     const TWO_PI = Math.PI * 2;
-    const paths = [];
+    const paths = [], seeds = [];
+    let shortest = Infinity, guide;
     const BUDGET = 110000;
     let pts = 0;
 
@@ -129,6 +134,12 @@ export default {
     };
     const ellipse = (cx, cy, rx, ry, n, rot) => { const C = []; const ca = Math.cos(rot || 0), sa = Math.sin(rot || 0); for (let i = 0; i < n; i++) { const a = (i / n) * TWO_PI; const x = Math.cos(a) * rx, y = Math.sin(a) * ry; C.push([cx + x * ca - y * sa, cy + x * sa + y * ca]); } return C; };
     const dot = (out, x, y, r, pen) => push(out, [[x + r, y], [x, y + r], [x - r, y], [x, y - r]], pen, true);
+    // Tag primitives before clipping so visible seed fragments keep their identity.
+    const seedStroke = (out, pts, layer, closed) => out.push({pts,closed,layer,seed:true});
+    const seedDot = (out,x,y,r,layer) => {
+      dot(out,x,y,r,layer);
+      out.at(-1).seed = true;
+    };
     /* leaf blade: closed outline along a curved centreline + midrib */
     const blade = (out, base, ang, len, wid, bend, pen, midrib, tipSharp) => {
       const N = 12, L = [], R = [], C = [];
@@ -232,6 +243,7 @@ export default {
         }
       }
 
+      const fillAt = out.length;
       /* ---- fill of the peel ---- */
       if (p.fill !== "None") {
         const keep = halved ? (x, y) => inBody(x, y) && !inFlesh(x, y) : (x, y) => inBody(x, y) && !inSticker(x, y);
@@ -250,6 +262,7 @@ export default {
         }
       }
 
+      for (let i=fillAt; p.check && i<out.length; i++) out[i].fill = true;
       /* ---- details: whole fruit skin ---- */
       if (!halved && det > 0) {
         if (kind === "Lemon") { const n = Math.round(det * 45); for (let i = 0; i < n; i++) { const t = 0.08 + r() * 0.84; const x = (r() * 2 - 1) * hwAt(t, 0) * 0.85, y = yAt(t); if (!inSticker(x, y)) dot(out, x, y, h * 0.004, penB); } }
@@ -295,7 +308,7 @@ export default {
           const cy = kind === "Pear" ? h * 0.18 : h * 0.02, lh = h * 0.2, lw = w2 * 0.2;
           const lens = []; for (let i = 0; i <= 14; i++) { const u = i / 14; lens.push([lw * Math.sin(Math.PI * u), cy - lh + 2 * lh * u]); } for (let i = 14; i >= 0; i--) { const u = i / 14; lens.push([-lw * Math.sin(Math.PI * u), cy - lh + 2 * lh * u]); }
           push(out, lens.filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1e-6), penD, true);
-          for (const s of [-1, 1]) { const sx = s * lw * 0.35, sy = cy + lh * 0.1; const sd = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * TWO_PI; const rr = h * 0.03 * (a < Math.PI ? 1 : 0.55); sd.push([sx + Math.sin(a) * rr * 0.5 * s * -1, sy + Math.cos(a) * rr]); } push(out, sd, penD, true); }
+          for (const s of [-1, 1]) { const sx = s * lw * 0.35, sy = cy + lh * 0.1; const sd = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * TWO_PI; const rr = h * 0.03 * (a < Math.PI ? 1 : 0.55); sd.push([sx + Math.sin(a) * rr * 0.5 * s * -1, sy + Math.cos(a) * rr]); } seedStroke(out, sd, penD, true); }
           push(out, [[0, cy - lh], [0, topY + h * 0.02]], penD, false);
           push(out, [[0, cy + lh], [0, h / 2 - h * 0.03]], penD, false);
           if (det > 0.4) push(out, [[-w2 * 0.06, h / 2 - h * 0.05], [0, h / 2 - h * 0.02], [w2 * 0.06, h / 2 - h * 0.05]], penD, false);
@@ -308,25 +321,25 @@ export default {
             const nv = Math.round(det * 5); if (nv > 0) for (let i = 0; i < ns; i++) for (let k = 0; k < nv; k++) { const a = a0 + ((i + 0.12 + 0.76 * r()) / ns) * TWO_PI; const R = fOf(a); const u0 = 0.35 + r() * 0.3, u1 = Math.min(0.93, u0 + 0.15 + r() * 0.25); push(out, [[Math.cos(a) * R * u0, Math.sin(a) * R * u0], [Math.cos(a) * R * u1, Math.sin(a) * R * u1]], penD, false); }
           } else if (kind === "Kiwi") {
             push(out, ellipse(0, 0, w2 * 0.16, h * 0.15, 20), penD, true);
-            const ns = Math.round(14 + det * 26); for (let i = 0; i < ns; i++) { const a = (i / ns) * TWO_PI + (r() - 0.5) * 0.2; const R = fOf(a) * (0.33 + r() * 0.16); const x = Math.cos(a) * R, y = Math.sin(a) * R; const l = h * 0.012; push(out, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], penD, false); }
+            const ns = Math.round(14 + det * 26); for (let i = 0; i < ns; i++) { const a = (i / ns) * TWO_PI + (r() - 0.5) * 0.2; const R = fOf(a) * (0.33 + r() * 0.16); const x = Math.cos(a) * R, y = Math.sin(a) * R; const l = h * 0.012; seedStroke(out, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], penD, false); }
             const nr = Math.round(det * 22); for (let i = 0; i < nr; i++) { const a = (i / nr) * TWO_PI + r() * 0.1; const R = fOf(a); push(out, [[Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5], [Math.cos(a) * R * 0.94, Math.sin(a) * R * 0.94]], penD, false); }
           } else if (kind === "Avocado") {
             const pr = w2 * 0.62, pcy = h * 0.17;
-            push(out, ellipse(0, pcy, pr, pr * 1.05, 32), penD, true);
+            seedStroke(out, ellipse(0, pcy, pr, pr * 1.05, 32), penD, true);
             if (det > 0) { for (const k of [0.82, 0.62]) { if (k < 0.7 && det < 0.5) break; const C = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.7 + (i / 14) * Math.PI * 1.1; C.push([Math.cos(a) * pr * k, pcy + Math.sin(a) * pr * 1.05 * k]); } push(out, C, penD, false); } }
           } else if (kind === "Fig") {
             const cav = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * TWO_PI; const rr = h * 0.13 * (1 + 0.15 * noiseAt(i * 0.5, 3)); cav.push([Math.cos(a) * rr * 0.9, h * 0.08 + Math.sin(a) * rr]); } push(out, cav, penD, true);
-            const n = Math.round(det * 60); for (let i = 0; i < n; i++) { const a = r() * TWO_PI; const R1 = fOf(a) * 0.95; const R0 = h * 0.14; const c = [0, h * 0.08]; const u0 = 0.15 + r() * 0.55; const x0 = c[0] + Math.cos(a) * (R0 + (R1 - R0) * u0) * 0.95, y0 = c[1] + Math.sin(a) * (R0 + (R1 - R0) * u0); const l = h * 0.03; push(out, [[x0, y0], [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]], penD, false); dot(out, x0 + Math.cos(a) * l * 1.15, y0 + Math.sin(a) * l * 1.15, h * 0.005, penD); }
+            const n = Math.round(det * 60); for (let i = 0; i < n; i++) { const a = r() * TWO_PI; const R1 = fOf(a) * 0.95; const R0 = h * 0.14; const c = [0, h * 0.08]; const u0 = 0.15 + r() * 0.55; const x0 = c[0] + Math.cos(a) * (R0 + (R1 - R0) * u0) * 0.95, y0 = c[1] + Math.sin(a) * (R0 + (R1 - R0) * u0); const l = h * 0.03; seedStroke(out, [[x0, y0], [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]], penD, false); seedDot(out, x0 + Math.cos(a) * l * 1.15, y0 + Math.sin(a) * l * 1.15, h * 0.005, penD); }
           } else if (kind === "Starfruit") {
             const R = h * 0.5;
             push(out, ellipse(0, 0, R * 0.09, R * 0.09, 8), penD, true);
-            for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + Math.PI / 5 + (i / 5) * TWO_PI; push(out, ellipse(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3, R * 0.05, R * 0.1, 10, a + Math.PI / 2), penD, true); }
+            for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + Math.PI / 5 + (i / 5) * TWO_PI; seedStroke(out, ellipse(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3, R * 0.05, R * 0.1, 10, a + Math.PI / 2), penD, true); }
             if (det > 0.3) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * TWO_PI; const R1 = fOf(a); push(out, [[Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12], [Math.cos(a) * R1 * 0.9, Math.sin(a) * R1 * 0.9]], penD, false); }
           } else if (kind === "Dragon fruit") {
             const nb = Math.round(3 + det * 5), Lb = body.length;
             for (let i = 0; i < nb; i++) { const j = Math.floor(((i + 0.3 + r() * 0.4) / nb) * Lb) % Lb; const q = body[j]; const a = Math.atan2(q[1], q[0]) + (q[1] < 0 ? (q[0] < 0 ? 0.5 : -0.5) : (q[0] < 0 ? 1 : -1) * 1.1); blade(out, [q[0] * 0.92, q[1] * 0.92], a, h * (0.1 + r() * 0.05), h * 0.025, (q[0] < 0 ? -1 : 1) * 0.5, penB, false, true); }
             const n = Math.min(500, Math.round(det * (bb[2] - bb[0]) * (bb[3] - bb[1]) * 0.06));
-            for (let i = 0; i < n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), y = bb[1] + r() * (bb[3] - bb[1]); if (inFlesh(x, y) && Math.hypot(x, y) < fOf(Math.atan2(y, x)) * 0.94) dot(out, x, y, h * 0.005, penD); }
+            for (let i = 0; i < n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), y = bb[1] + r() * (bb[3] - bb[1]); if (inFlesh(x, y) && Math.hypot(x, y) < fOf(Math.atan2(y, x)) * 0.94) seedDot(out, x, y, h * 0.005, penD); }
           } else if (kind === "Pomegranate") {
             const nm = 5, a0 = r() * TWO_PI, mem = [];
             for (let i = 0; i < nm; i++) { const a = a0 + (i / nm) * TWO_PI + (r() - 0.5) * 0.3; mem.push(a); const R = fOf(a) * 0.97; const C = []; for (let j = 0; j <= 8; j++) { const u = j / 8; const aa = a + 0.25 * Math.sin(Math.PI * u) * (r() > 0.5 ? 1 : -1) * 0.5; C.push([Math.cos(aa) * R * u, Math.sin(aa) * R * u]); } push(out, C, penD, false); }
@@ -338,7 +351,7 @@ export default {
                 if (rr > fOf(th) * 0.9 || rr < h * 0.05) continue;
                 let near = false; for (const a of mem) { let d = Math.abs(Math.atan2(Math.sin(th - a), Math.cos(th - a))); if (d * rr < cell * 0.45) { near = true; break; } }
                 if (near || r() > 0.2 + det * 0.8) continue;
-                const A = []; const rot = r() * TWO_PI; for (let k = 0; k < 6; k++) { const a = rot + (k / 6) * TWO_PI; A.push([x + Math.cos(a) * ar * (0.85 + r() * 0.3), y + Math.sin(a) * ar * (0.85 + r() * 0.3)]); } push(out, A, penD, true);
+                const A = []; const rot = r() * TWO_PI; for (let k = 0; k < 6; k++) { const a = rot + (k / 6) * TWO_PI; A.push([x + Math.cos(a) * ar * (0.85 + r() * 0.3), y + Math.sin(a) * ar * (0.85 + r() * 0.3)]); } seedStroke(out, A, penD, true);
               } }
             }
           }
@@ -359,7 +372,8 @@ export default {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
     while (made < target && guard++ < target * 12 && pts < BUDGET) {
       const kind = p.kind === "Mix" ? order[made % order.length] : (PROF[p.kind] ? p.kind : "Lemon");
-      const halved = p.cut === "Halved" ? true : p.cut === "Whole" ? false : rng() < 0.5;
+      const section = p.cut === "Section";
+      const halved = section || p.cut === "Halved" ? true : p.cut === "Whole" ? false : rng() < 0.5;
       const h = Math.max(4, (+p.size || 10) * (1 - cl(p.sizeVar, 0, 1) * rng()));
       if (h > diag) continue;
       const PP = halved && HALF[kind] ? { ...PROF[kind], ...HALF[kind] } : PROF[kind];
@@ -370,9 +384,13 @@ export default {
       /* body-only rotated bbox: skip a specimen that cannot fit before building its details */
       const bw0 = (h / PP.aspect) * Math.abs(ca) + h * Math.abs(sa), bh0 = (h / PP.aspect) * Math.abs(sa) + h * Math.abs(ca);
       if (bw0 * 0.95 > W - 2 * m || bh0 * 0.95 > H - 2 * m) continue;
-      const spec = specimen(kind, h, halved, rng);
+      // Replay both views from the same seed. Reserve their union before moving the cut.
+      const id = seed*4937+guard;
+      const spec = specimen(kind, h, halved, section ? mulberry32(id) : rng);
+      const whole = section ? specimen(kind,h,false,mulberry32(id)) : null;
+      const skin = section ? rot([...whole.body,...whole.parts],ca,sa) : [];
       const body = rot(spec.body, ca, sa), parts = rot(spec.parts, ca, sa);
-      const bb = noOv ? bboxOf([...body, ...parts]) : bboxOf(body);
+      const bb = noOv || section ? bboxOf([...body,...parts,...skin]) : bboxOf(body);
       const bw = bb[2] - bb[0], bh = bb[3] - bb[1];
       if (bw > W - 2 * m || bh > H - 2 * m) continue;
       let cx = 0, cy = 0, box = null, ok = false;
@@ -384,10 +402,29 @@ export default {
       }
       if (!ok) continue;
       placed.push(box);
-      for (const q of [...body, ...parts]) { paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
+      let visible = [...body,...parts];
+      if (section) {
+        const cut = bb[0]-.01 + (bw+.02)*p.slice/100;
+        const distance = ([x]) => x-cut;
+        visible = [...sideRuns(visible,distance)[0].paths,...sideRuns(skin,distance)[1].paths];
+      }
+      for (const q of visible) {
+        const item = {pts:q.pts.map(([x,y])=>[x+cx,y+cy]),closed:q.closed,layer:q.layer};
+        paths.push(item);
+        if (q.seed) seeds.push(item);
+        if (q.fill) {
+          const len = lengthMM(item.closed ? [...item.pts,item.pts[0]] : item.pts);
+          if (len < shortest) { shortest = len; guide = item.pts; }
+        }
+        pts += item.pts.length;
+      }
       made++;
     }
     for (const q of paths) q.pts = q.pts.map(([x, y]) => [Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, y))]);
-    return applyStyle({ paths }, ins && ins[0]);
+    if (guide) {
+      ctx.guide?.(guide);
+      ctx.report?.("Shortest fill · "+shortest.toFixed(2)+" mm");
+    }
+    return [applyStyle({paths},ins?.[0]),applyStyle({paths:seeds},ins?.[0])];
   },
 };

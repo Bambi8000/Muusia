@@ -28,7 +28,7 @@ let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "OK   " : "FAIL ") + msg); if (!cond) fails++; };
 
 const defaults = () => { const p = {}; for (const pr of def.params) p[pr.key] = pr.def; return p; };
-const run = (p, ctx, node) => def.compute([undefined], p, ctx || { W: 297, H: 210 }, node || {});
+const run = (p, ctx, node) => def.compute([undefined], p, ctx || { W: 297, H: 210 }, node || {})[0];
 const npts = (r) => r.paths.reduce((a, q) => a + q.pts.length, 0);
 const finiteAll = (r) => r.paths.every((q) => q.pts.every((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1])));
 const KINDS = def.params.find((q) => q.key === "kind").options.filter((k) => k !== "Mix");

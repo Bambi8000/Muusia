@@ -1,3 +1,4 @@
+import { lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -12,7 +13,7 @@ export default {
   name: "Root Vegetables",
   cat: "gen",
   group: "nature",
-  desc: "A root-cellar harvest for the Kosmos Botanika plates: Carrot, Turnip, Swede, Sugar beet, Onion, Garlic, Leek, Cauliflower and Cabbage, or Mix for a seeded medley. Every specimen is drawn as a botanical-plate outline — a kind-specific silhouette (carrot cone with rounded shoulder, flat turnip, necked swede, wedge beet with its two grooves, onion and garlic with a cut neck, leek shaft, curd dome, leaf ball) roughened by Irregularity with different harmonics on each side — with Texture lines that belong to the kind: carrot ring scars, onion skin meridians, garlic clove ridges, beet grooves and wrinkles, leek shaft lines, cauliflower curds, cabbage leaf edges and veins, and the purple shoulder of turnip and swede on Accent pen. Tops adds Leaves (feathery carrot tops, spoon leaves on turnip / swede / beet, hollow onion tubes, flat garlic and leek blades, wrapping cauliflower and cabbage leaves, each with a midrib) or Cut stubs, scaled by Top length; Roots hangs fine wandering root hairs from the right places — an onion, garlic or leek tuft at the base, a carrot taproot tail with lateral hairs, beet rootlets — that never re-enter the body, scaled by Root length (cabbage and cauliflower are cut, no roots). Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random; Placement No overlap keeps whole specimens (tops and roots included) apart by bounding box, Loose lets bodies touch. Pens: body, Accent, Tops, Roots.",
+  desc: "A root-cellar harvest for the Kosmos Botanika plates: Carrot, Turnip, Swede, Sugar beet, Onion, Garlic, Leek, Cauliflower and Cabbage, or Mix for a seeded medley. Every specimen is drawn as a botanical-plate outline — a kind-specific silhouette (carrot cone with rounded shoulder, flat turnip, necked swede, wedge beet with its two grooves, onion and garlic with a cut neck, leek shaft, curd dome, leaf ball) roughened by Irregularity with different harmonics on each side — with Texture lines that belong to the kind: carrot ring scars, onion skin meridians, garlic clove ridges, beet grooves and wrinkles, leek shaft lines, cauliflower curds, cabbage leaf edges and veins, and the purple shoulder of turnip and swede on Accent pen. Tops adds Leaves (feathery carrot tops, spoon leaves on turnip / swede / beet, hollow onion tubes, flat garlic and leek blades, wrapping cauliflower and cabbage leaves, each with a midrib) or Cut stubs, scaled by Top length; Roots hangs fine wandering root hairs from the right places — an onion, garlic or leek tuft at the base, a carrot taproot tail with lateral hairs, beet rootlets — that never re-enter the body, scaled by Root length (cabbage and cauliflower are cut, no roots). Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random; Placement No overlap keeps whole specimens (tops and roots included) apart by bounding box, Loose lets bodies touch. Pens: body, Accent, Tops, Roots. Grow the root and crown independently inside a fixed planting area. Filter short root hairs in millimetres.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -35,6 +36,9 @@ export default {
     { key: "penAccent", label: "Accent pen", type: "pen", def: 7 },
     { key: "penTops", label: "Tops pen", type: "pen", def: 4 },
     { key: "penRoots", label: "Roots pen", type: "pen", def: 9 },
+    { key: "bulb", label: "Body growth (%)", type: "slider", def: 100, min: 5, max: 100, step: 1 },
+    { key: "foliage", label: "Tops growth (%)", type: "slider", def: 100, min: 0, max: 100, step: 1, showIf: p => p.tops !== "None" },
+    { key: "minHair", label: "Min root (mm)", type: "slider", def: 0, min: 0, max: 15, step: 0.1, showIf: p => p.roots > 0 },
   ],
 
   overlay(p, ctx) {
@@ -189,6 +193,7 @@ export default {
         }
       }
 
+      const topsAt = out.length;
       /* ---- tops ---- */
       const L = h * topLen;
       if (p.tops === "Cut stubs") {
@@ -232,6 +237,7 @@ export default {
         }
       }
 
+      const rootsAt = out.length;
       /* ---- roots ---- */
       if (rootsD > 0 && kind !== "Cabbage" && kind !== "Cauliflower") {
         const RL = h * rootLen;
@@ -248,7 +254,7 @@ export default {
           for (let i = 0; i < n; i++) { const t = 0.8 + r() * 0.17; const side = r() < 0.5 ? -1 : 1; const bx = side * hwAt(t, side > 0 ? 0 : 1); hair(out, inside, [bx, yAt(t)], side > 0 ? 0.9 : Math.PI - 0.9, RL * (0.1 + r() * 0.25), 1.2, penR, r); }
         }
       }
-      return { body: bodyOut, parts: out };
+      return { body: bodyOut, parts: out, topsAt, rootsAt, top };
     };
 
     /* ---------------- placement ---------------- */
@@ -283,7 +289,15 @@ export default {
       }
       if (!ok) continue;
       placed.push(box);
-      for (const q of [...body, ...parts]) { paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
+      // Reserve the full-grown box before scaling. Part ranges survive even when pens coincide.
+      const [ax,ay] = [spec.top[0]*ca-spec.top[1]*sa, spec.top[0]*sa+spec.top[1]*ca];
+      for (const [i,q] of [...body,...parts].entries()) {
+        const part = i-body.length;
+        const leaves = part >= spec.topsAt && part < spec.rootsAt;
+        const scale = (leaves ? p.foliage ?? 100 : p.bulb ?? 100)/100;
+        if (!scale || (part >= spec.rootsAt && p.minHair > 0 && lengthMM(q.pts)*scale < p.minHair)) continue;
+        if (scale !== 1) q.pts = q.pts.map(([x,y]) => [ax+(x-ax)*scale,ay+(y-ay)*scale]);
+        paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
       made++;
     }
     /* clamp to sheet (Loose placement measures the body only, tops may poke out) */

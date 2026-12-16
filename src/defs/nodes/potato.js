@@ -1,10 +1,11 @@
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { mark, unit } from "../nature.js";
+import { pointInMask, Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "potato",
       name: "Potato",
     cat: "gen", group: "nature",
-    desc: "Asymmetric blobs (low-frequency harmonics + random squash) with optional eye texture as dots or curved arcs. Placement: No overlap keeps every potato fully separated using its true extent (fewer may fit on a tight sheet); Loose allows touching and light overlap.",
+    desc: "Asymmetric blobs (low-frequency harmonics + random squash) with optional eye texture as dots or curved arcs. Placement: No overlap keeps every potato fully separated using its true extent (fewer may fit on a tight sheet); Loose allows touching and light overlap. Stagger sprouting from large tubers to small. Inspect eyes extending past the skin.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -18,6 +19,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 73 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "growth", label: "Sprouts (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.eyes !== "None" },
+      { key: "stagger", label: "Size delay (%)", type: "slider", def: 55, min: 0, max: 100, step: 1, showIf: p => p.eyes !== "None" && p.growth > 0 },
+      { key: "check", label: "Check eyes", type: "check", def: false, showIf: p => p.eyes !== "None" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -70,6 +74,9 @@ export default {
         if (!ok && (noOv || guard < target * 40)) continue;
         placed.push([cx, cy, rMax, R]);
         paths.push({ pts: shape.map(([x, y]) => [cx + x, cy + y]), closed: true, layer: L });
+        const skin = {paths:[paths.at(-1)]};
+        const delay = (p.stagger ?? 55)/100 * (1-2*R/p.size);
+        const sprout = R*0.38*unit(((p.growth || 0)/100-delay)/Math.max(.01,1-delay));
         /* silmat */
         if (p.eyes !== "None") {
           for (let e = 0; e < Math.round(p.eyeCount); e++) {
@@ -94,6 +101,11 @@ export default {
                 pts: arc.map(([ax, ay]) => [ex + ax * eca - ay * esa, ey + ax * esa + ay * eca]),
                 closed: false, layer: L,
               });
+            }
+            if (p.check && paths.at(-1).pts.some(([x,y]) => !pointInMask(skin,x,y))) mark(ctx,[ex,ey]);
+            if (sprout > 0) {
+              const dx = Math.cos(th)*sprout, dy = Math.sin(th)*sprout;
+              paths.push({ pts:[[ex,ey],[ex+dx*.6,ey+dy*.6],[ex+dx-dy*.2,ey+dy+dx*.2]], closed:false, layer:L });
             }
           }
         }
