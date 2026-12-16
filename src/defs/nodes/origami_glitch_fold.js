@@ -1,5 +1,17 @@
 import { Pin, EMPTY, resample } from "../helpers.js";
 
+function stages(p) {
+  const count=Math.max(1,Math.min(8,Math.round(p.passes||1)));
+  return Array.from({length:count},(_,i)=>{
+    const reverse=p.alternate && i%2===1;
+    return {
+      ...p, passes:1, keep:false,
+      angle:p.angle+i*p.turn+(reverse?180:0),
+      offset:reverse?-p.offset:p.offset,
+    };
+  });
+}
+
 export default {
   key: "origami_glitch_fold",
   name: "Origami Glitch Fold",
@@ -7,6 +19,7 @@ export default {
   group: "deform",
   ins: [Pin("paths", "Source")],
   outs: [Pin("paths")],
+  desc: "Repeat a fold around the pivot. Turn changes the angle between folds. Reverse every other side alternates the moving half. History keeps each stage as a drawing. Arrows point toward the moving side.",
   params: [
     { key: "angle", label: "Fold Angle (deg)", type: "slider", min: 0, max: 360, step: 1, def: 45 },
     { key: "useCenter", label: "Pivot at center", type: "check", def: true },
@@ -14,9 +27,14 @@ export default {
     { key: "py", label: "Pivot Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
     { key: "offset", label: "Axis Position", type: "slider", min: -100, max: 100, step: 1, def: 0 },
     { key: "distortion", label: "Crease Warp", type: "slider", min: -0.5, max: 0.5, step: 0.01, def: 0.15 },
-    { key: "keep", label: "Keep Original", type: "check", def: false }
+    { key: "keep", label: "Keep Original", type: "check", def: false },
+    { key: "passes", label: "Fold count", type: "slider", min: 1, max: 8, step: 1, def: 1 },
+    { key: "turn", label: "Turn per fold °", type: "slider", min: -180, max: 180, step: 1, def: 60, showIf: p => p.passes>1 },
+    { key: "alternate", label: "Reverse every other side", type: "check", def: false, showIf: p => p.passes>1 },
+    { key: "history", label: "Print intermediate folds", type: "check", def: false, showIf: p => p.passes>1 },
   ],
   overlay(p, ctx) {
+    if (p.passes>1) return stages(p).flatMap(stage=>this.overlay(stage,ctx));
     /* fold line + pivot + mirrored-side arrow; same math as compute */
     const { W, H } = ctx;
     const rad = (p.angle * Math.PI) / 180;
@@ -52,6 +70,22 @@ export default {
   },
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
+    if (p.passes>1) {
+      const plan=stages(p);
+      const paths=p.keep ? [...src.paths] : [];
+      let current=src, used=paths.reduce((sum,line)=>sum+line.pts.length,0);
+      for (const [i,stage] of plan.entries()) {
+        current=this.compute([current],stage,ctx);
+        const size=current.paths.reduce((sum,line)=>sum+line.pts.length,0);
+        if (used+size>160000) throw Error("Fold sequence exceeds 160,000 points. Disable intermediate folds or simplify the source.");
+        if (p.history || i===plan.length-1) {
+          used+=size;
+          for(const line of current.paths) paths.push(line);
+        }
+      }
+      ctx.report?.("Moving side normals · "+plan.map(stage=>((stage.angle%360+360)%360).toFixed(1)+"°").join(" → "));
+      return {paths};
+    }
     const { W, H } = ctx;
     const rad = (p.angle * Math.PI) / 180;
     const nx = Math.cos(rad);
