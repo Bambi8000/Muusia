@@ -5,7 +5,7 @@ export default {
   name: "Ink Burst",
   cat: "gen",
   group: "organic",
-  desc: "A decalcomania squash print - the radial ink burst you get pressing paint between two surfaces and pulling them apart. A dense striated core radiates fine wavy filaments around a blank center void; a coherent noise field bends neighboring filaments together into the classic suction channels, and Breakup tears them into lens-shaped gaps. Beyond the body, Tendrils launch outward with a long-tail length distribution (Reach), curling as they go (Curl), and every one ends in an ink droplet drawn as the SAME continuous stroke - the stem flows straight into an inward spiral fill, one pen-down per tendril. Beads sprinkles small droplets along the stems, and stray blobs spatter the mid ring. Aspect squeezes the burst into an oval, Edge roughens the outline. Everything is seeded and every filament, tendril and droplet is unique. Tip: this loves a thick pen; run two seeds on the same sheet with Transparent-style layering for a double-pull monotype look.",
+  desc: "A decalcomania squash print - the radial ink burst you get pressing paint between two surfaces and pulling them apart. A dense striated core radiates fine wavy filaments around a blank center void; a coherent noise field bends neighboring filaments together into the classic suction channels, and Breakup tears them into lens-shaped gaps. Beyond the body, Tendrils launch outward with a long-tail length distribution (Reach), curling as they go (Curl), and every one ends in an ink droplet drawn as the SAME continuous stroke - the stem flows straight into an inward spiral fill, one pen-down per tendril. Beads sprinkles small droplets along the stems, and stray blobs spatter the mid ring. Aspect squeezes the burst into an oval, Edge roughens the outline. Everything is seeded and every filament, tendril and droplet is unique. Tip: this loves a thick pen; run two seeds on the same sheet with Transparent-style layering for a double-pull monotype look. Set Direction bias to concentrate tendrils, droplets and filaments in a chosen direction. Zero degrees points right, positive angles turn clockwise.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -25,6 +25,8 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 1 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
+    { key: "bias", label: "Direction bias %", type: "slider", min: 0, max: 95, step: 1, def: 0 },
+    { key: "direction", label: "Direction °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.bias > 0 },
   ],
   _geom(p, ctx) {
     const { W, H } = ctx;
@@ -84,6 +86,9 @@ export default {
     };
     const P = (th, r) => [cx + Math.cos(th) * r * ax, cy + Math.sin(th) * r * ay];
     /* seamless outline roughness sampled on a circle */
+    const direction = (p.direction % 360) * Math.PI/180;
+    // A monotonic angular warp preserves the order of the body filaments.
+    const aim = a => p.bias > 0 ? a - p.bias/100*Math.sin(a-direction) : a;
     const eAt = (th) => 1 + edge * 0.3 * (noise2(Math.cos(th) * 1.8 + 7, Math.sin(th) * 1.8 + 7, seed + 13) - 0.5) * 2;
     /* inward spiral droplet: continues an existing stroke from entry point pE toward center C */
     const spiral = (out, C, rb, dirx, diry) => {
@@ -103,7 +108,7 @@ export default {
     /* ---- 1. striated body: radial filaments through a coherent bend field ---- */
     const nS = Math.round(Math.max(0, Math.min(1, p.striae)) * 440);
     for (let i = 0; i < nS; i++) {
-      const th = (i / nS) * Math.PI * 2 + (hash2(i, 7, seed + 3) - 0.5) * ((Math.PI * 2) / nS) * 0.8;
+      const th = aim((i / nS) * Math.PI * 2 + (hash2(i, 7, seed + 3) - 0.5) * ((Math.PI * 2) / nS) * 0.8);
       const e = eAt(th);
       const rC = core * R * (0.85 + 0.3 * hash2(i, 11, seed + 5));
       const rB = body * R * e * (0.9 + 0.2 * hash2(i, 17, seed + 9));
@@ -129,7 +134,7 @@ export default {
     /* ---- 2. tendrils: curling stems that flow into an inward-spiral droplet ---- */
     for (let t = 0; t < nT; t++) {
       const rng = mulberry32(seed * 7919 + t * 613 + 101);
-      const th = rng() * Math.PI * 2;
+      const th = aim(rng() * Math.PI * 2);
       const rS = body * R * eAt(th) * (0.85 + 0.25 * rng());
       const len = R * (0.08 + Math.pow(rng(), 1.6) * reach * 0.9);
       let [x, y] = P(th, rS);
@@ -164,7 +169,7 @@ export default {
     const nSp = Math.round(12 + nT * 0.18);
     for (let q = 0; q < nSp; q++) {
       const rng = mulberry32(seed * 7919 + q * 271 + 907);
-      const th = rng() * Math.PI * 2;
+      const th = aim(rng() * Math.PI * 2);
       const r = R * (core * 1.4 + rng() * body);
       const rb = blob * (0.15 + Math.pow(rng(), 1.5) * 0.45);
       const [x, y] = P(th, r);

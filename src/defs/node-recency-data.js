@@ -731,9 +731,9 @@ export const NODE_RECENCY = {
     "sha256": "8672173917d6d9b5355b1de6485cd6f200bf28fb00777243b9a41ef2fde91e10"
   },
   "ink_burst": {
-    "date": "2026-08-13",
-    "order": 27,
-    "sha256": "95d27a98523ecd1a94e54ff9fa5530ca54584af87c29c3a8ce085973a3ab42c2"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "a8532b79573787380b3bdbb5bd2af34b476aaa6f9a2c4e9809ffbba43a8d63b9"
   },
   "ink_relief": {
     "date": "2026-09-13",

@@ -2698,7 +2698,7 @@ and the web attach points per print (0 = identical stamps). Web sag pulls the
 webbing toward the heel; Hind toe adds the tiny rear hallux mark. Several nodes
 at different Foot sizes reads like a whole flock came through.
 
-**Ink Burst** — a decalcomania squash print: dense radial filaments around a
+**Ink Burst** — Direction bias gathers filaments and droplets around a rotating direction. A decalcomania squash print: dense radial filaments around a
 blank core void, bent together into suction channels by a coherent noise field
 and torn into lens gaps by Breakup; beyond the body, Tendrils launch outward
 with long-tail lengths (Reach), curl as they go, and each ends in an ink droplet
