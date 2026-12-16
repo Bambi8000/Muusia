@@ -1,3 +1,4 @@
+import { readRhythm, rhythmAt } from "../deformation.js";
 import { Pin, EMPTY, hash2, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -5,22 +6,29 @@ export default {
   name: "Squiggle",
   cat: "mod",
   group: "deform",
-  desc: "Replaces each line with a waveform travelling along it in the path's own frame. Loops draws overlapping pen coils (trochoid - loops appear when Amplitude x 2pi exceeds Period); Sine, Triangle and Square are classic waves; Seismic is seeded noise bursts between calm stretches; Glitch holds quantized offset steps that jump every period. On closed paths the period snaps so whole cycles fit and the seam stays continuous. Compare Zigzag's Spine input: that draws wave ROWS around a path, this rewrites the line itself.",
+  desc: "Replaces each line with a waveform travelling along it in the path's own frame. Loops draws overlapping pen coils (trochoid - loops appear when Amplitude x 2pi exceeds Period); Sine, Triangle and Square are classic waves; Seismic is seeded noise bursts between calm stretches; Glitch holds quantized offset steps that jump every period. On closed paths the period snaps so whole cycles fit and the seam stays continuous. Compare Zigzag's Spine input: that draws wave ROWS around a path, this rewrites the line itself. Rhythm repeats signed heights along the stroke. Lock the phase to the paper X or Y coordinate for aligned rows or columns, even when adjacent strokes reverse.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Waveform", type: "select", options: ["Loops", "Sine", "Triangle", "Square", "Seismic", "Glitch"], def: "Loops" },
+    { key: "mode", label: "Waveform", type: "select", options: ["Loops", "Sine", "Triangle", "Square", "Seismic", "Glitch", "Rhythm"], def: "Loops" },
     { key: "amp", label: "Amplitude mm", type: "slider", min: 0.3, max: 15, step: 0.1, def: 2.5 },
     { key: "period", label: "Period mm", type: "slider", min: 1.5, max: 60, step: 0.5, def: 7 },
     { key: "levels", label: "Levels (Glitch)", type: "slider", min: 2, max: 9, step: 1, def: 4 },
     { key: "seed", label: "Seed (Seismic/Glitch)", type: "seed", def: 17 },
+    { key: "rhythm", label: "Rhythm −1 … 1", type: "text", def: "1 0 -0.5 0 1 -1", showIf: p => p.mode === "Rhythm" },
+    { key: "phase", label: "Rhythm phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.mode === "Rhythm" },
+    { key: "lock", label: "Phase reference", type: "select", options: ["Path","Paper X","Paper Y"], def: "Path", showIf: p => p.mode !== "Seismic" && p.mode !== "Glitch" },
   ],
-  compute(ins, p) {
+  compute(ins, p, ctx = {}) {
     const src = ins[0] || EMPTY;
     if (!src.paths.length) return EMPTY;
     const A = Math.max(0.05, p.amp);
     const lam0 = Math.max(1, p.period);
     const TWO = Math.PI * 2;
+    const beat = p.mode==="Rhythm" && readRhythm(p.rhythm);
+    const axis = ["Paper X","Paper Y"].indexOf(p.lock);
+    const locked = axis>=0 && !["Seismic","Glitch"].includes(p.mode);
+    let shortest = Infinity;
     const out = [];
     const BUDGET = 118000;
     let total = 0;
@@ -31,7 +39,8 @@ export default {
         return;
       }
       let lam = lam0;
-      if (pa.closed) lam = L / Math.max(1, Math.round(L / lam0));
+      if (pa.closed && !locked) lam = L / Math.max(1, Math.round(L / lam0));
+      shortest=Math.min(shortest,lam);
       const step = Math.max(0.25, Math.min(1.2, lam / 14));
       const pts = resample(pa.pts, pa.closed, step);
       const N = pts.length;
@@ -48,11 +57,14 @@ export default {
         let tx = pts[nI][0] - pts[pI][0], ty = pts[nI][1] - pts[pI][1];
         const tl = Math.hypot(tx, ty) || 1;
         tx /= tl; ty /= tl;
+        if (locked && (axis===0?tx:ty)<0) { tx=-tx; ty=-ty; }
         const nx = -ty, ny = tx;
-        const s = dArr[i];
+        const s = locked ? pts[i][axis] : dArr[i];
         const ph = ((s / lam) % 1 + 1) % 1;
         let along = 0, across = 0;
-        if (p.mode === "Loops") {
+        if (beat) {
+          across=A*rhythmAt(beat,Math.floor(s/lam),p.phase);
+        } else if (p.mode === "Loops") {
           const t = ph * TWO;
           along = A * Math.sin(t);
           across = A * Math.cos(t);
@@ -79,6 +91,7 @@ export default {
       out.push({ pts: qpts, closed: pa.closed, layer: pa.layer });
       total += N;
     });
+    if ((beat || locked) && Number.isFinite(shortest)) ctx.report?.("Shortest period · "+shortest.toFixed(2)+" mm");
     return { paths: out };
   },
 };
