@@ -1,3 +1,4 @@
+import { joinBraid } from "../pattern-geometry.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,24 +6,30 @@ export default {
     name: "Girih",
     cat: "gen",
     group: "geometric",
-    desc: "Islamic star patterns by Hankin's method: a polygon tiling where two rays leave every edge midpoint at a contact angle and meet inside the tile, weaving a continuous star-and-polygon lattice. One angle slider morphs through the whole pattern family (54 deg is the classic); hexagon and square tilings.",
+    desc: "Islamic star patterns by Hankin's method: a polygon tiling where two rays leave every edge midpoint at a contact angle and meet inside the tile, weaving a continuous star-and-polygon lattice. One angle slider morphs through the whole pattern family (54 deg is the classic); hexagon and square tilings. Braid joins rays across tile boundaries. Use a gap on every underpass or set it to zero for continuous threads. Check joins marks failed cells and counts free ends.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Drawing"), Pin("paths","Braid")],
     params: [
       { key: "tiling", label: "Tiling", type: "select", options: ["Hexagons", "Squares"], def: "Hexagons" },
       { key: "cell", label: "Tile size mm", type: "slider", min: 8, max: 60, step: 1, def: 24 },
       { key: "angle", label: "Contact angle deg (wire LFO)", type: "slider", min: 15, max: 85, step: 0.5, def: 54 },
       { key: "tileLines", label: "Draw tile edges", type: "check", def: false },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "weave", label: "Draw braid", type: "check", def: false },
+    { key: "under", label: "Underpass gap mm", type: "slider", def: 0, min: 0, max: 5, step: 0.1 },
+    { key: "joins", label: "Check joins", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
-      if (x1 - x0 < 15 || y1 - y0 < 15) return applyStyle({ paths: [] }, ins[0]);
+      if (x1 - x0 < 15 || y1 - y0 < 15) return [{paths:[]},{paths:[]}];
       const s = Math.max(4, p.cell);
       const tiles = [];
+      const cells=(x1-x0)*(y1-y0)/(s*s);
+      if(cells>(p.tiling==="Squares"?30000:16000))
+        throw Error("Too many tiles for a continuous braid. Increase Tile size or reduce the sheet.");
       if (p.tiling === "Squares") {
         for (let y = y0; y + s <= y1 + 0.01; y += s) {
           for (let x = x0; x + s <= x1 + 0.01; x += s) {
@@ -50,7 +57,8 @@ export default {
         }
       }
       const th = (p.angle * Math.PI) / 180;
-      const paths = [];
+      const paths = [], rings = [], outlines = [];
+      let failed=0;
       const L = Math.round(p.layer);
       for (const poly of tiles) {
         const n = poly.length;
@@ -89,11 +97,21 @@ export default {
           }
           ring.push(mids[i].slice(), X);
         }
-        if (!ok || ring.length < 4) continue;
+        if (!ok || ring.length < 4) {
+          failed++;
+          if (p.joins) ctx.guide?.([...poly,poly[0]]);
+          continue;
+        }
         paths.push({ pts: ring, closed: true, layer: L });
-        if (p.tileLines) paths.push({ pts: poly.map((q) => q.slice()), closed: true, layer: L });
+        rings.push(paths.at(-1));
+        if (p.tileLines) {
+          paths.push({pts:poly,closed:true,layer:L});
+          outlines.push(paths.at(-1));
+        }
       }
-      return applyStyle({ paths }, ins[0]);
+      if (p.joins && failed) ctx.report?.(failed+" incomplete tiles");
+      const braid=joinBraid(rings,p.under,ctx,p.joins);
+      return [applyStyle({paths:p.weave ? [...braid.paths,...outlines] : paths},ins[0]),braid];
     }
   
 };
