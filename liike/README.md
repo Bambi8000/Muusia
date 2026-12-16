@@ -7,6 +7,40 @@ use `liike`.
 
 GitHub Pages: [Open Liike](https://bambi8000.github.io/Muusia/liike/).
 
+## Printed receipt frames
+
+Choose **Sheet → Capture mode → Printed receipt frames** for Muusia thermal
+animation receipts. The starter is 12 frames and a 72 × 100 mm crop rectangle,
+estimated from the supplied `F12/12` photo; adjust the width/height ratio if
+the four printed L marks enclose a different shape. Each receipt needs one
+photo containing all four L marks and its `F` number. New Muusia animation
+receipts include larger L marks and a machine-readable number strip above the
+image. Liike detects these automatically when the whole receipt is visible.
+Check the number and straightened crop. For older receipts or uncertain photos,
+enter the number in **Photos** and place the four inner L intersections in
+**Register**, in top-left, top-right, bottom-right, bottom-left order. Check the straightened
+preview and move any corner that clips the drawing. **Image area → Between L marks**
+exports only the marked rectangle. **Frame + surroundings** adds the same
+percentage on all four sides, keeping the L-mark rectangle centered and fixed
+in every animation frame while the photographed background can change. Start
+with 6% for the 12 supplied photos; check the full outer rectangle in Register
+because larger margins can extend beyond a photograph. **Align whole photos by L marks**
+rectifies each entire photograph from its four registered corners. It then
+finds the largest centered 3:4 or 9:16 area that every photo covers. The
+marked drawing and its surrounding paper form one image, with no inset or
+composited layer. The common crop may exclude some outer photo edges.
+**Sequence → Frame number** orders the frames even
+when photographs were added out of order. Save the `.liike` project to retain
+the source photos, corner positions and numbers.
+
+Receipt mode starts without automatic paper flattening or white balance.
+Auto adjust can estimate light paper from the brightest tiles inside the four
+L marks, rejecting ink-heavy tiles; it does not use the added surroundings as
+paper samples. Shared tone controls and optional ink threshold are also
+available. Larger crop marks and numbers
+can make future automatic detection possible, but the present workflow is
+intentionally manual so already printed frames remain usable.
+
 ## Development
 
 Use Node 22.18+ (or Node 24+) for the TypeScript tests.
