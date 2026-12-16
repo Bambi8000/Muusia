@@ -403,7 +403,7 @@ Sampling, wavelength and streak spacing adapt uniformly at extreme density;
 the last tracks are not discarded. Preview guides show the clipping margin.
 Help includes Passing streaks and Travelling waves; start with 48 frames.
 
-**Mold** — seeded animated growth with two distinct modes. *Mold* expands lobed
+**Mold** — Stagger delays the appearance of later colonies in both modes. Seeded animated growth with two distinct modes. *Mold* expands lobed
 colonies, merges their fronts and matures a stippled surface of small spore
 loops; optional *Growth rings* preserves fixed age contours behind the front.
 *Mycelium* extends branching hyphae into unoccupied space while older strokes

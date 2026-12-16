@@ -2,7 +2,7 @@ import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "mold", name: "Mold", cat: "gen", group: "organic",
-  desc: "Seeded growing colonies for plotter animation. Mold expands lobed patches, merges their fronts and matures a stippled spore surface. Mycelium grows persistent, branching hyphae into free space; older branches stay in place as new tips extend. Motion Timeline reads ANIMATE directly: the first frame is the germ, the last is mature, and playback restarts at the loop boundary (growth is not a seamless cycle). Manual ignores the timeline; wire Frame t 0→1 to Growth % through Multiply ×100, or scrub Growth % by hand. Outside animation, Timeline shows the mature drawing. Keep Seed, Colonies, Spread and structure settings fixed during playback. Spread is the maximum colony radius, capped to fit the paper; the dashed circles show its extent. Margin clips growth without rescaling between frames. Mold's rings are fixed age bands behind the moving front; Spores adds small closed plotter loops. Mycelium's Hypha spacing limits crowding, Branching sets fork probability, and Meander bends the tips. All geometry is ordinary 2D pen paths, with bounded detail; this is a visual growth model, not a biological simulation.",
+  desc: "Seeded growing colonies for plotter animation. Mold expands lobed patches, merges their fronts and matures a stippled spore surface. Mycelium grows persistent, branching hyphae into free space; older branches stay in place as new tips extend. Motion Timeline reads ANIMATE directly: the first frame is the germ, the last is mature, and playback restarts at the loop boundary (growth is not a seamless cycle). Manual ignores the timeline; wire Frame t 0→1 to Growth % through Multiply ×100, or scrub Growth % by hand. Outside animation, Timeline shows the mature drawing. Keep Seed, Colonies, Spread and structure settings fixed during playback. Spread is the maximum colony radius, capped to fit the paper; the dashed circles show its extent. Margin clips growth without rescaling between frames. Mold's rings are fixed age bands behind the moving front; Spores adds small closed plotter loops. Mycelium's Hypha spacing limits crowding, Branching sets fork probability, and Meander bends the tips. All geometry is ordinary 2D pen paths, with bounded detail; this is a visual growth model, not a biological simulation. Stagger delays each successive colony. The last frame still shows the full drawing in both modes.",
   ins: [Pin("style", "Style")], outs: [Pin("paths")],
   params: [
     { key: "mode", label: "Mode", type: "select", options: ["Mold", "Mycelium"], def: "Mold" },
@@ -23,6 +23,7 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "seed", label: "Seed", type: "seed", def: 73 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "stagger", label: "Stagger %", type: "slider", min: 0, max: 90, step: 1, def: 0, showIf: p => p.colonies > 1 },
   ],
   overlay(p, ctx) {
     const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
@@ -61,7 +62,7 @@ export default {
       const u = rng(), v = rng(), r = radius * (0.8 + rng() * 0.2);
       const x = p.placement === "Center" ? W / 2 + (u - 0.5) * radius * (n > 1 ? 0.65 : 0) : margin + r + u * (w - 2 * r);
       const y = p.placement === "Center" ? H / 2 + (v - 0.5) * radius * (n > 1 ? 0.65 : 0) : margin + r + v * (h - 2 * r);
-      sites.push({ x, y, r, a: rng() * Math.PI * 2, b: rng() * Math.PI * 2, c: rng() * Math.PI * 2 });
+      sites.push({ x, y, r, delay:(p.stagger || 0)*i/(100*Math.max(1,n-1)), a: rng() * Math.PI * 2, b: rng() * Math.PI * 2, c: rng() * Math.PI * 2 });
     }
     const paths = [], layer = Math.round(num(p.layer, 0, 0, 11));
     let budget = 95000;
@@ -77,11 +78,12 @@ export default {
         for (const s of sites) {
           const dx = x - s.x, dy = y - s.y, a = Math.atan2(dy, dx);
           const lobes = 1 - rough * (0.22 + 0.10 * Math.sin(a * 3 + s.a) + 0.07 * Math.sin(a * 7 + s.b) + 0.035 * Math.cos(a * 13 + s.c));
-          best = Math.min(best, Math.hypot(dx, dy) / (s.r * lobes));
+          best = Math.min(best, Math.hypot(dx, dy) / (s.r * lobes) + s.delay * (1-growth)/(1-s.delay));
         }
         return best;
       };
-      // March a fixed field; no frame-dependent fitting or randomized redraws.
+      // Each colony starts at its delay and reaches full size at 1.
+      // Keep the grid and sampling coordinates fixed throughout the animation.
       const nx = Math.max(8, Math.min(220, Math.ceil(w / 1.7))), ny = Math.max(8, Math.min(220, Math.ceil(h / 1.7)));
       const dx = w / nx, dy = h / ny, stride = nx + 1;
       const field = new Float64Array(stride * (ny + 1));
@@ -152,7 +154,7 @@ export default {
         return false;
       };
       const spawn = (x, y, angle, time, site, parent = -1) => {
-        const id = strokes.length; strokes.push({ pts: [[x, y]], times: [time] });
+        const id = strokes.length; strokes.push({ pts: [[x, y]], times: [time], site });
         tips.push({ id, angle, site, parent, start: [x, y] });
       };
       sites.forEach((s, site) => { for (let j = 0; j < 5; j++) spawn(s.x, s.y, s.a + j * Math.PI * 2 / 5, 0, site); });
@@ -183,12 +185,14 @@ export default {
       }
       // Reveal the same fully grown tree in birth order, including partial tips.
       for (const st of strokes) {
+        const delay = sites[st.site].delay;
+        const age = (growth-delay)/(1-delay);
         const pts = [];
         for (let i = 0; i < st.pts.length; i++) {
-          if (st.times[i] <= growth) pts.push(st.pts[i].slice());
+          if (st.times[i] <= age) pts.push(st.pts[i].slice());
           else {
-            if (i && st.times[i - 1] < growth) {
-              const f = (growth - st.times[i - 1]) / (st.times[i] - st.times[i - 1]), a = st.pts[i - 1], b = st.pts[i];
+            if (i && st.times[i - 1] < age) {
+              const f = (age - st.times[i - 1]) / (st.times[i] - st.times[i - 1]), a = st.pts[i - 1], b = st.pts[i];
               pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
             }
             break;

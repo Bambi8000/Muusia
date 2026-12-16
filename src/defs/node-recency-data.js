@@ -956,9 +956,9 @@ export const NODE_RECENCY = {
     "sha256": "0866cdfbc5bdc45936eb6f03612da12faad0990e1dcd0aa1945e077ba685b9b1"
   },
   "mold": {
-    "date": "2026-11-12",
-    "order": 132,
-    "sha256": "1b3c3c985b76b76ce9b48d8d24b6255edc2d6def37a6393e32da884e5c630dcc"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "6abc6e54249584f8d99a64a5962f25a7d7b6808402e19d796f84e7d511768f33"
   },
   "mooncraters": {
     "date": "2026-07-22",
