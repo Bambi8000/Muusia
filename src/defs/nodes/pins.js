@@ -5,7 +5,7 @@ export default {
   name: "Pins",
   cat: "gen",
   group: "geometric",
-  desc: "Sewing pins: straight shafts with a ball head at the tip. Chaos runs from a neat grid where every pin points at Angle (0) to a fully scattered jumble of random positions and directions (1). The shaft stops at the ball's edge; Head fill draws the ball as an outline, concentric rings, or one continuous spiral. Head pens cycles the balls across several pens from Head pen onward, like a real pin assortment, while shafts stay on Shaft pen. Bend curves the needles slightly. Every pin is shifted whole to fit inside the margin. Unlike Comets, whose few tails all point away from a shared sun direction, Pins is an order-to-chaos field of up to 200 needles with filled multi-pen heads.",
+  desc: "Sewing pins: straight shafts with a ball head at the tip. Chaos runs from a neat grid where every pin points at Angle (0) to a fully scattered jumble of random positions and directions (1). The shaft stops at the ball's edge; Head fill draws the ball as an outline, concentric rings, or one continuous spiral. Head pens cycles the balls across several pens from Head pen onward, like a real pin assortment, while shafts stay on Shaft pen. Bend curves the needles slightly. Every pin is shifted whole to fit inside the margin. Unlike Comets, whose few tails all point away from a shared sun direction, Pins is an order-to-chaos field of up to 200 needles with filled multi-pen heads. Order head pens by fitted length from short to long. Show overlaps flags touching head discs before plotting.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -23,6 +23,8 @@ export default {
     { key: "shaftPen", label: "Shaft pen", type: "pen", def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 42 },
+    { key: "order", label: "Order pens by length", type: "check", def: false, showIf: p => p.headPens>1 },
+    { key: "overlaps", label: "Show overlaps", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -46,7 +48,7 @@ export default {
     const cols = Math.max(1, Math.round(Math.sqrt((NPINS * bw) / bh)));
     const rows = Math.max(1, Math.ceil(NPINS / cols));
 
-    const paths = [];
+    const paths = [], heads=[];
     for (let i = 0; i < NPINS; i++) {
       const rng = mulberry32(p.seed * 7919 + i * 613 + 11);
       /* --- pose: lerp grid -> random by chaos --- */
@@ -95,6 +97,8 @@ export default {
 
       /* --- head --- */
       const HL = (HP0 + (NHP > 1 ? Math.floor(rng() * NHP) : 0)) % nPens;
+      const head={hx,hy,hr,len,from:paths.length};
+      heads.push(head);
       const circle = (r) => {
         const n = Math.max(8, Math.ceil((Math.PI * 2 * r) / 0.6));
         const pts = [];
@@ -122,6 +126,24 @@ export default {
         }
         paths.push({ pts, closed: false, layer: HL });
       }
+      head.to=paths.length;
+    }
+    if(p.order && NHP>1){
+      const sorted=heads.slice().sort((a,b)=>a.len-b.len);
+      for(const [rank,h] of sorted.entries()){
+        const pen=(HP0+Math.floor(rank*NHP/sorted.length))%nPens;
+        for(let i=h.from;i<h.to;i++) paths[i].layer=pen;
+      }
+    }
+    if(p.overlaps){
+      let count=0;
+      for(let i=0;i<heads.length;i++) for(let j=0;j<i;j++){
+        const a=heads[i], b=heads[j];
+        if(Math.hypot(a.hx-b.hx,a.hy-b.hy)>=a.hr+b.hr) continue;
+        count++;
+        ctx.guide?.([[a.hx,a.hy],[b.hx,b.hy]]);
+      }
+      ctx.report?.(count+" overlapping pairs of heads");
     }
     /* safety clamp: a no-op at sane parameters, guarantees the margin at extremes */
     for (const pa of paths) {
