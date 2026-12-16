@@ -1,0 +1,126 @@
+{
+  "version": "2.224",
+  "method": "Local Chrome, SVG frame ZIP from each loaded project, route optimization disabled. Ordered SVG contents compared to the Muusia evaluator and exporter.",
+  "studies": {
+    "bluesprig": {
+      "patch": "460ccee2f7fdc0799b3ed8c287324a2542a3fa0c2f03dafe79358c095bf9aadc",
+      "frames": 24,
+      "svgSha256": "8080ba0b657130487e916c8e6c140354473d7dd2cd78013bf0b8d37bfdcf7508"
+    },
+    "burr_cluster": {
+      "patch": "fdf0a4508c69ec33123ec7af0e03adfa8a5d17b1c2912c1702d59f3aa0cd5f88",
+      "frames": 24,
+      "svgSha256": "d0b2531f84e20616e4d46b9929f1338c1ea7c63d74ad21388c9b62e7e9a38d4c"
+    },
+    "kaisla": {
+      "patch": "7b15b33b9062f040d59ee7e2ffd6a90584fc4280073b76704332b5cf77b9f344",
+      "frames": 24,
+      "svgSha256": "932b657284f939c0f56a93ac3591be602a02de43fbbcbb032b8a116031e15b68"
+    },
+    "reedsnow": {
+      "patch": "a791a2d376da2efd3c7be5cd400fa94540ce997616a5910b62e3e642523c94b8",
+      "frames": 24,
+      "svgSha256": "86574d735bdd88e414eba23789ea4b972fcec3b7eabb67f9b9e332041f73e723"
+    },
+    "rootveg": {
+      "patch": "e188fb45aa4a05bf1b36633ec077be9e6cc439cbb6293a2a7a644c4fa257b666",
+      "frames": 24,
+      "svgSha256": "c528dcbbc0351cb52942a7bab9e5a772263e9186c8a6ee7e71c83e19e8d89ed3"
+    },
+    "potato": {
+      "patch": "ac215736c9170b9fa5c06212d3d7221ac608dd5caaaef62615f46e16beb75a92",
+      "frames": 24,
+      "svgSha256": "db8d8e2bdf0adb6d6ba7e7bb3443d4e27a31326165458567d4fa298fc3e74bf6"
+    },
+    "fruits": {
+      "patch": "8348dbe43add308bce6483f26ed9ef11f1ba2d2730d25435f085d1be7ad7f111",
+      "frames": 24,
+      "svgSha256": "096335f348d19bace46fb77f697681f688f6672a44397eb6cd381e34e6d60a26"
+    },
+    "mushroom": {
+      "patch": "5c20a219887d6aa9b1f7b9d6bea492cd4c73e269d961560330885186c027a93d",
+      "frames": 24,
+      "svgSha256": "e39156b2453dce1b0b07acc8ada66f83d70227890cae800e3d7ea19d4d0316cb"
+    },
+    "spore_print": {
+      "patch": "47a16d5f8efc0c39552fe0108917747229cfa2ad5526116aae329316ce9f8983",
+      "frames": 24,
+      "svgSha256": "5c1097efa198a195bb75a8866bcf6265f607ae0ff084d7087015ea6ca53c06bd"
+    },
+    "trunks": {
+      "patch": "5d36d66cfb3a3c7a4a29a63d5bf41d133bdbf3d1d08da61bcda90bc7ed205840",
+      "frames": 24,
+      "svgSha256": "7b4b3d585663f53e3e3da341bac7679edf90db7198848fea6d3109c2d5b7cb76"
+    },
+    "wood": {
+      "patch": "654e30b5f8fe904e7fe84695c8509a60b6d5c895e1bc29984d0b96955b30317b",
+      "frames": 24,
+      "svgSha256": "292ea8e366b6ceb00c81ae1267ee96941dd2af5c0a4768b6b6c855d8c944feda"
+    },
+    "pebble": {
+      "patch": "733718b34fbfb18ef94f448b18a3d1bcdbca197bacbcf8c53b322f7390eb5d6f",
+      "frames": 24,
+      "svgSha256": "03176dd879cd0bdb300a9e51c87924f3b7b1bf8462c26dacae580d4d7964cd5e"
+    },
+    "stone": {
+      "patch": "98c1565d000458c790a67e2bf085ee67804c7dd29ae550d0c9fcdc0812b4f4f0",
+      "frames": 24,
+      "svgSha256": "7474d430bc9f2ee748357c25188cc5688b33b7ebf867e0a3b6ce5a38807e8824"
+    },
+    "clouds": {
+      "patch": "6109e7b5d5dc5556821a1da11cfe7d80f316f3a3ea105fe3cd9f8c05d43e0f74",
+      "frames": 24,
+      "svgSha256": "68b92b5b4304e8e1f5b11c4c768cf20366256e4ac7b1ec78dd172dfb702add9c"
+    },
+    "comets": {
+      "patch": "816fc07f470ed03d576c2ca854a8c3b978b2aeadec52fe7271cdf3520e48e48c",
+      "frames": 24,
+      "svgSha256": "5cab9e412ad0285ce3eafbf301ce52a48a93c321419e2a291a45273a64eeb387"
+    },
+    "mooncraters": {
+      "patch": "d30fb5443ea078e826374912f5a01ec4798481099d7a24f645b894fd863eeafa",
+      "frames": 24,
+      "svgSha256": "d441b9846dfbf421642e2b29b53fcb40cd6f9b7e197133516faf7feada649833"
+    },
+    "skyline": {
+      "patch": "47cfe50190640f953d083ae4e7493eef31fab8fe4279d30cda0afabaf868da52",
+      "frames": 24,
+      "svgSha256": "badd7e48a26186c36d8100337a750318bc3a0e7bfbad9b171c05173f02c0ff7c"
+    },
+    "snowflake": {
+      "patch": "0e13dc153b394f5f7e8abcb6cd1264df7a2a4103306751188c4313948c0989b1",
+      "frames": 24,
+      "svgSha256": "b5f1582a76d224250c4425e8cb0459e902e70be0a7a04fbf1368617ca0adc67b"
+    },
+    "fish": {
+      "patch": "567a9f2edff8fa8d3059227ead622e55b84175ecff4d725677e2d48486b61919",
+      "frames": 24,
+      "svgSha256": "abc3fcfae058bee9aa5483ee72b336e4a49056f595bce359af5b93672da49a5b"
+    },
+    "whale": {
+      "patch": "ed48c6c29193787f9b34b65175829c91472c20ee68a23bf42c0e3a32c8877aad",
+      "frames": 24,
+      "svgSha256": "78dd4b0d557b71db11d7b933313279248bcf18b1013c891d0c3dfad7d0c9474d"
+    },
+    "gull_tracks": {
+      "patch": "fcd112effaf4cc864f04f719bfbb57c1c6298254256734cb571622aced562dc8",
+      "frames": 24,
+      "svgSha256": "38a7af1d03572b7b3f1df5b0100bf69000131efd8a1d8f8245d7b6549f43a263"
+    },
+    "worm": {
+      "patch": "7a755c6e6e7eae084b831d7bb3c7d1d9d6bfd565bc746375082279c55c40d74e",
+      "frames": 24,
+      "svgSha256": "a0f2646367b00d1a708c573e6c05924142d03dc7ad049c37496487e765d55049"
+    },
+    "hands": {
+      "patch": "8935c56934ed04b176cfe61f0ddbd7a4edee27984594dfb73260de9e03635dbf",
+      "frames": 24,
+      "svgSha256": "f3413e61da39dc10f2dab4227b72683d754bc157187783efd06a4e31650e856b"
+    },
+    "microbes": {
+      "patch": "257ea26bd21c26383040a8a194ae8f62520e2ed4ba70438693fee5c49a23fde6",
+      "frames": 24,
+      "svgSha256": "d8fe51b36d14efa3819696375447f3410c512fc930aaf6b7c5d8727fed17a1f5"
+    }
+  }
+}
