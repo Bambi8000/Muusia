@@ -2589,7 +2589,7 @@ specks. Gap is the constant white web between neighbours, Light spread adds extr
 spacing toward white, Wobble deforms circles into organic blobs (inner rings inherit
 the shape so fills never cross), Fill pitch matches your pen width for solid blacks.
 
-**Blob Rings** — bold ink blobs with nested rings: each blob is a stadium (spine
+**Blob Rings** — Breath contracts rings around fixed centres. Animate Phase with Delay for a travelling pulse. Bold ink blobs with nested rings: each blob is a stadium (spine
 segment swept by a radius) so nesting is a true EROSION — rings keep the spine and
 shrink the radius, leaving slot-like centers in elongated blobs. All rings of a blob
 sample one coherent wobble field (quasi-parallel, hand-sloppy from per-ring center

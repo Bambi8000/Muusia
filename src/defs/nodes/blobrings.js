@@ -5,7 +5,7 @@ export default {
   name: "Blob Rings",
   cat: "gen",
   group: "organic",
-  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded.",
+  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26,6 +26,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 58 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "breath", label: "Breath %", type: "slider", min: 0, max: 65, step: 1, def: 0 },
+    { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.breath > 0 },
+    { key: "lag", label: "Delay °", type: "slider", min: 0, max: 180, step: 1, def: 35, showIf: p => p.breath > 0 },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -142,7 +145,18 @@ export default {
         ri++;
       }
     };
-    blobs.forEach((b, bi) => drawBlob(b, bi, 1));
+    blobs.forEach((b, bi) => {
+      const first = paths.length;
+      drawBlob(b, bi, 1);
+      if (p.breath > 0) {
+        const a = ((p.phase % 360)-bi*p.lag)*Math.PI/180;
+        const f = 1 - p.breath/200*(1-Math.cos(a));
+        const sx = x => b.cx+(x-b.cx)*f, sy = y => b.cy+(y-b.cy)*f;
+        for (let i=first; i<paths.length; i++) paths[i].pts = paths[i].pts.map(([x,y])=>[sx(x),sy(y)]);
+        // Connector clipping follows the breathing silhouette.
+        b.silhouette = {ax:sx(b.ax),bx:sx(b.bx),ay:sy(b.ay),by:sy(b.by),r:b.r*f};
+      }
+    });
 
     /* ---- yhdyslangat: kaareva viiva lahimpaan naapuriin, leikattu blobien reunoihin ---- */
     const distToSeg = (x, y, b) => {
@@ -166,6 +180,7 @@ export default {
         done.add(key);
         if (rng() >= p.connectors) continue;
         const A = blobs[i], B = blobs[bj];
+        const a = A.silhouette || A, b = B.silhouette || B;
         const mx2 = (A.cx + B.cx) / 2, my2 = (A.cy + B.cy) / 2;
         const px2 = -(B.cy - A.cy), py2 = B.cx - A.cx;
         const pl = Math.hypot(px2, py2) || 1;
@@ -176,7 +191,7 @@ export default {
           const t = k / 28;
           const x = (1 - t) * (1 - t) * A.cx + 2 * (1 - t) * t * c1x + t * t * B.cx;
           const y = (1 - t) * (1 - t) * A.cy + 2 * (1 - t) * t * c1y + t * t * B.cy;
-          const out2 = distToSeg(x, y, A) > A.r + 0.3 && distToSeg(x, y, B) > B.r + 0.3 &&
+          const out2 = distToSeg(x, y, a) > a.r + 0.3 && distToSeg(x, y, b) > b.r + 0.3 &&
             x > m && x < W - m && y > m && y < H - m;
           if (out2) run.push([x, y]);
           else if (run.length) { if (run.length >= 3) push(run, false); run = []; }

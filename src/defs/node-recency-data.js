@@ -101,9 +101,9 @@ export const NODE_RECENCY = {
     "sha256": "95e37ef6590c9cf758aa44eaeaf5742a5d32c746edc1e434b83e307efb0aba39"
   },
   "blobrings": {
-    "date": "2026-08-02",
-    "order": 17,
-    "sha256": "6dc04f3b39a8572be36b893f5fdf2726dcf931151ce49f93dbddce16d1b377c9"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "3fea4ae74a2a88abce9875c354a74daa39b657c2d7fc43a212a0d18439e88eb2"
   },
   "block_field": {
     "date": "2026-10-19",
