@@ -64,6 +64,12 @@
   "mesh",
   "organic"
  ],
+ "barbed_wire": [
+  "decoration",
+  "deform",
+  "line",
+  "texture"
+ ],
  "barcode": [
   "scientific"
  ],
@@ -786,6 +792,15 @@
   "geometric",
   "terrain"
  ],
+ "kaisla": [
+  "nature",
+  "plants",
+  "organic",
+  "receipt",
+  "roll",
+  "reed",
+  "ruoko"
+ ],
  "kaleidoscope": [
   "clip",
   "deform",
@@ -963,6 +978,13 @@
   "hatch",
   "retro",
   "spiral"
+ ],
+ "mold": [
+  "organic",
+  "nature",
+  "growth",
+  "animation",
+  "branching"
  ],
  "mooncraters": [
   "3d",
@@ -1766,7 +1788,9 @@
   "repeat"
  ],
  "tvnoise": [
+  "animation",
   "noise",
+  "retro",
   "round",
   "scientific"
  ],
@@ -1856,6 +1880,11 @@
   "water",
   "organic"
  ],
+ "wind": [
+  "deform",
+  "line",
+  "organic"
+ ],
  "windtunnel": [
   "combine",
   "flow",
@@ -1903,12 +1932,5 @@
   "grid",
   "repeat",
   "structural"
- ],
- "mold": [
-  "organic",
-  "nature",
-  "growth",
-  "animation",
-  "branching"
  ]
 }

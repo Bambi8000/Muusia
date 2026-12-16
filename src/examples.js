@@ -81,6 +81,63 @@ export const EXAMPLES = [
     make: defaults => ({ nodes: [{ id: 9001, type: "receiptascii", x: 30, y: 20, params: { ...defaults("receiptascii"), pattern: "Stream", characters: "01:;|/<>+=.*", density: 0.78, repeat: 17.4, corruption: 0.2, seed: 3543 } }], edges: [] }),
   },
   {
+    name: "Ribbon · One metre pleats",
+    desc: "An 80 mm × 1 m receipt ribbon. Shape Long keeps bends, swells and folds in physical millimetres as the canvas gets longer. Orientation turns it sideways. Wander automatically fits the narrow paper without shortening the ribbon. Each filament is one continuous stroke. Try Long form Line or Channels, or extend Canvas height to 3000 mm.",
+    canvas: { W: 80, H: 1000 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "ribbon", x: 30, y: 20, params: { ...defaults("ribbon"), shape: "Long", longForm: "Pleated", margin: 5, width: 36, wander: 12, lines: 32, widthVar: 0.8, bendLength: 650, swellLength: 360, foldLength: 480, tailLength: 90, layer: 0 } }], edges: [] }),
+  },
+  {
+    name: "Ribbon · One metre channels",
+    desc: "An 80 mm × 1 m ribbon with repeating open pockets. Pocket repeat and Swell repeat set physical distances; changing canvas length adds more detail. Pocket fill adds real outlines or hatching. Colours changes pens without changing geometry. Width and Wander stay inside Margin.",
+    canvas: { W: 80, H: 1000 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "ribbon", x: 30, y: 20, params: { ...defaults("ribbon"), shape: "Long", longForm: "Channels", margin: 5, width: 40, wander: 9, lines: 36, widthVar: 0.45, bendLength: 700, swellLength: 300, pocketSpacing: 230, pocketSize: 0.8, pocketFill: "Outline", tailLength: 80, layer: 0 } }], edges: [] }),
+  },
+  {
+    name: "Kaisla · One metre reeds",
+    desc: "Long reeds on 80 mm × 1 m paper, with tapered stems, pointed leaves, joints and feathery seed heads. Stalk length follows the canvas; Sway, Joint spacing and Leaf spacing keep their millimetre scale when you extend it to several metres. Sway bends within the receipt width instead of shortening the stems. Seed changes the plants. All marks are real pen paths.",
+    canvas: { W: 80, H: 1000 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "kaisla", x: 30, y: 20, params: { ...defaults("kaisla"), count: 5, seed: 17, leafSpacing: 280, lengthVar: 0.22 } }], edges: [] }),
+  },
+  {
+    name: "Kaisla · Three metre cattails",
+    desc: "A three-metre reed study on an 80 mm roll. Cattail heads use seven real rails; no screen-only fill. Joint spacing and Leaf spacing repeat detail along the entire roll. Leaf veins adds a centre stroke to each pointed leaf. Reduce Stalks for a quieter drawing, or select Seed head None for bare stems.",
+    canvas: { W: 80, H: 3000 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "kaisla", x: 30, y: 20, params: { ...defaults("kaisla"), count: 4, seed: 29, head: "Cattail", headLength: 90, headWidth: 4, leafSpacing: 500, leafLength: 160, leafVeins: true, sway: 8, swayLength: 800, width: 0.8 } }], edges: [] }),
+  },
+  {
+    name: "Wind · Anchored loop",
+    desc: "A closed Superformula outline holds its windward edge while its far side bends right. Select Wind and change Wind direction and Position X/Y to move the source and anchored edge. Choose Single anchor for a point attachment or Off to pass the closed outline through unchanged. Turbulence adds seeded gusts.",
+    canvas: { W: 297, H: 210 },
+    make: (defaults) => ({
+      nodes: [
+        { id: 9001, type: "superformula", x: 30, y: 20, params: { ...defaults("superformula"), m: 4, n1: 2, n2: 2, n3: 2, margin: 30 } },
+        { id: 9002, type: "wind", x: 360, y: 20, params: { ...defaults("wind"), angle: 0, force: 28, bendability: 0.8, stiffness: 0.2 } },
+      ],
+      edges: [{ id: "e9101", from: 9001, fromPort: 0, to: 9002, toPort: 0 }],
+    }),
+  },
+  {
+    name: "Wind · Free tips",
+    desc: "Vertical Grid lines hold their top ends and release their bottom tips. Select Wind; Open line anchors is Start only. Wind direction turns the lean, Position X/Y moves the source arrow, Wind width changes its reach, and Turbulence makes the bends irregular. Choose Both ends to pin the tips again.",
+    canvas: { W: 297, H: 210 },
+    make: (defaults) => ({
+      nodes: [
+        { id: 9001, type: "grid", x: 30, y: 20, params: { ...defaults("grid"), vlines: 15, hlines: 0, margin: 50, res: 2 } },
+        { id: 9002, type: "wind", x: 360, y: 20, params: { ...defaults("wind"), angle: 0, force: 26, bendability: 0.8, stiffness: 0.25, width: 100, turbulence: 0.55, gustScale: 35, openAnchor: "Start only" } },
+      ],
+      edges: [{ id: "e9101", from: 9001, fromPort: 0, to: 9002, toPort: 0 }],
+    }),
+  },
+  {
+    name: "Barbed Wire · Four strands",
+    desc: "Four horizontal Grid lines feed Barbed Wire. Select Barbed Wire and switch Type between Twisted pair, Alternating thorns and Razor blades. Barb spacing and length set the rhythm; Barb sides, lean and Variation change the silhouette. Twisted pair adds Strand gap and Twist pitch; Razor blades adds Blade width. The source pen is inherited, and Clip to paper trims tips at the edge.",
+    canvas: { W: 297, H: 210 },
+    make: defaults => ({ nodes: [
+      { id: 9001, type: "grid", x: 20, y: 20, params: { ...defaults("grid"), vlines: 0, hlines: 4, margin: 28 } },
+      { id: 9002, type: "barbed_wire", x: 370, y: 20, params: { ...defaults("barbed_wire") } },
+    ], edges: [{ id: "e9101", from: 9001, fromPort: 0, to: 9002, toPort: 0 }] }),
+  },
+  {
     name: "Needle Test · Depth and spacing",
     desc: "Select Needle Test. Each horizontal row has one fixed depth and spacing, with at least 20 punches. All depth and spacing combinations appear on separate rows. Preview labels give the exact mm values and are never exported. Set Max depth (default 0.5 mm, at most 2 mm), then choose the Needle Z machine profile and export G-code. This node already outputs individual punches: connect directly to output without Needle Punch or modifiers. Calibrate the paper surface before running the file.",
     canvas: { W: 148, H: 148 },
@@ -492,6 +549,11 @@ export const EXAMPLES = [
     name: "Colour Scribble · Islands", desc: "Scattered islands of coloured hatching with angular threads between the dense patches. Seed rebuilds the islands, Size variation mixes small and large marks, and Loose threads controls the roaming lines. All strokes are clipped to Margin.",
     canvas: { W: 420, H: 297 },
     make: defaults => ({ nodes: [{ id: 9001, type: "colour_scribble", x: 30, y: 20, params: { ...defaults("colour_scribble"), ...{"layout": "Islands", "gesture": "Hatching", "bundles": 135, "density": 13, "length": 24, "width": 9, "spread": 0.95, "variation": 0.65, "disorder": 0.55, "curve": 0.45, "threads": 0.6, "rotation": 0, "cx": 50, "cy": 50, "margin": 10, "seed": 31, "colours": 6, "layer": 1, "pen2": 7, "pen3": 6, "pen4": 4, "pen5": 5, "pen6": 10} } }], edges: [] }),
+  },
+  {
+    name: "Portrait · String art", desc: "Choose an image on Portrait and use Mode → String art. One continuous thread runs between Nails arranged on a circle. Nails changes the number of anchors; Thread lines sets the maximum number of straight chords. The photo is centre-cropped to the circle. Start with a close portrait and a light background. No face analysis is needed. Pen width and Ink strength tune the simulated thread darkness; Gamma and White cutoff adjust the photo. Nail markers are guides, and the plain output plots without lifts between chords.",
+    canvas: { W: 297, H: 420 },
+    make: defaults => ({ nodes: [{ id: 9001, type: "portrait", x: 30, y: 20, params: { ...defaults("portrait"), mode: "String art", stringNails: 200, stringLines: 2400 } }], edges: [] }),
   },
   {
     name: "Portrait · Continuous scribble", desc: "Choose image on the Portrait node, then keep Mode → Scribble. One continuous line builds the darks with irregular loops; no Analyze face step is needed. Start with a close crop and a light, plain background. Scribble density adds ink, Loop size changes the gesture, Wander loosens it, and Feature contrast opens the light areas. Pen width should match your pen. White cutoff suppresses loops, but the connecting line can cross white areas. A3 portrait, one pen.",

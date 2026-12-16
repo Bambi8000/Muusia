@@ -660,7 +660,7 @@ const NODE_HELP = {
   trimext: "shortens or lengthens path ends.",
   truchet: "tiled quarter-circle patterns. *Tiles* mode draws arc tiles (lines/spread/gap per tile); *Loop* mode grows a spanning tree and emits **one single closed line** that fills the canvas \u2014 a maze you can plot without lifting the pen.",
   trunks: "birch trunks only, no branches: two wandering edge lines per trunk. Smoothness (edge waver), lean, upward taper, and *Artifacts*: horizontal bark dashes (some doubled), on their own pen if desired.",
-  tvnoise: "analog-TV static: cells randomly filled with square/circle pixels or horizontal *scanline dashes*; size/position jitter and rolling *interference bands* that modulate density row-wise. Budget-capped.",
+  tvnoise: "animated analog-TV snow made from square/circle pixels or horizontal *scanline dashes*. *Patent TV* mode draws a vintage CRT as a numbered patent-style line illustration and keeps the snow inside its screen. *Timeline* changes the snow with ANIMATE; Manual selects a frame and Still freezes it.",
   tyylita: "applies a Stroke style to existing paths.",
   viiva: "Wire this style into a Style input. Phase shifts the start in mm. Dot stroke sets the length of each dot.",
   voronoi: "seeded sites carved into cells by half-plane clipping, with optional Lloyd relaxation (0-3) for even cell sizes. Shared edges are emitted exactly once, so no line is drawn twice. Optional site crosses.",

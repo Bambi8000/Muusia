@@ -21,7 +21,7 @@ live wired values as well as stored settings, including in Muusia Guide.
 
 ---
 
-## Generators (204)
+## Generators (205)
 
 **Stamp / Ink Decay** — physical single-colour stamping from image darkness or
 wired points. Stamp diameter stays constant while Tone Steps selects tones from
@@ -384,6 +384,21 @@ and wedges (None / Hatch / Cross at *Fill density*), *Bar width* is the
 bar-to-slot ratio, *Markers* dots data points, *Sort* reorders categories by
 the first series. Series take one pen each from *Series pen* when *Cycle pens*
 is on; the frame draws on *Frame pen*.
+
+**Kaisla** — long reeds (ruoko / kaisla / rushes) for narrow receipt rolls.
+*Stalk length %* follows the canvas length; *Length variation* scatters the tips.
+*Sway mm* and *Lean mm* bend across the available width without shortening the
+stalks at the side edges. *Sway repeat mm*, *Joint spacing mm* and *Leaf spacing
+mm* preserve physical detail as the roll gets longer. *Stem width mm*, *Pen pitch
+mm* and *Taper* create real parallel strokes thinning toward the tips. *Leaves*
+adds pointed outlines, with optional *Leaf veins*. *Seed head* selects None,
+Feathery or Cattail; the latter uses parallel pen rails. *Leaf / head pen* changes
+only detail colour. *Orientation* rotates the growth horizontally. Every path
+stays inside *Margin*. Base geometry stays below 120k points before Style;
+extreme settings coarsen sampling and feature spacing evenly, retaining all
+stems and their tips. Help: **Kaisla · One metre reeds** (80 × 1000 mm) and
+**Kaisla · Three metre cattails** (80 × 3000 mm). The toolbar's **Receipt 80 mm ×
+1 m** size preset sets an 80 × 1000 mm canvas.
 
 **Reeds in Snow** — a charcoal sketch of winter reeds on blank paper. *Stalks*
 rise from a shallow ground band (*Ground*, *Ground depth*) to heights
@@ -1460,9 +1475,15 @@ markers sitting on exact quarter fractions of the circle (12/3/6/9 on a
 twelve-hour dial). Outlines only — hatch downstream for solid batons. Diameter
 and center are value ports, so the dial can be driven.
 
-**Noise** — analog-TV static: cells randomly filled with square/circle pixels or
-horizontal *scanline dashes*; size/position jitter and rolling *interference bands*
-that modulate density row-wise. Budget-capped.
+**Noise** — animated analog-TV snow made from square/circle pixels or horizontal
+*scanline dashes*, with size/position jitter and rolling *interference bands*.
+*Mode: Full sheet* keeps the original open field. *Patent TV* draws a plotter-ready
+line illustration of a vintage CRT set, with rabbit-ear antenna, recessed screen,
+knobs, vents, numbered leader lines and FIG. 1 caption; the snow stays within the
+curved screen. *Motion: Timeline* changes the snow on each ANIMATE frame without
+wiring; *Manual* selects a frame number, and *Still* holds the seed. Scrubbing and
+exporting a given frame produce the same geometry. The cabinet stays fixed while
+the snow changes. Output is budget-capped.
 
 **Net** — netting with selectable mesh: Diamond (fishing net), Square, Triangle,
 Hexagon (chicken wire, drawn without doubled edges). Whole net sags like it hangs;
@@ -1543,6 +1564,20 @@ recolour the geometry without moving any stroke. Dense settings reduce sampling
 and may widen pocket hatch pitch to keep base output below 110k points before
 Style. Margin shows the fitting box. Existing Line, Ring and Angular results,
 including old patches without the new fields, are unchanged.
+
+*Long* is the roll-paper mode, with *Long form* Line, Pleated or Channels and
+*Orientation* Vertical / Horizontal. *Bend repeat mm*, *Swell repeat mm*, *Fold
+repeat mm* and *Pocket repeat mm* set physical repetition, so increasing the
+canvas length adds detail rather than stretching one small picture. *Tail length
+mm* sets the end taper distance; *Fine tails* controls its strength. *Width mm*
+is capped to the drawable width; Wander and ripple use the remaining lateral
+room. The entire spine retains the canvas length between margins, without
+shrinking the whole drawing to fit. Each filament is continuous from end to end.
+Channels shares Pocket size / fill / pitch with Organic, including real hatching.
+The base budget is below 100k points before Style; extreme requests coarsen
+sampling, repetition and hatch pitch evenly along the entire roll. Existing
+Line, Ring, Angular and Organic outputs are unchanged. Help: **Ribbon · One metre
+pleats** and **Ribbon · One metre channels**, both on 80 × 1000 mm paper.
 
 Help examples: **Ribbon · Organic pleats**, **Ribbon · Open channels**,
 **Ribbon · Ink pockets**, **Ribbon · Six ink pleats**, **Ribbon · No crossings**,
@@ -2331,7 +2366,34 @@ channel; in Grain the flow also bends around wired shapes like riverbanks.
 *Line pitch* is the master density. Tip: two BG Fills on different pens with
 different modes make an instant layered backdrop.
 
-## Modifiers (78)
+## Modifiers (80)
+
+**Wind** — bends paths in the selected wind direction. *Wind direction* uses
+page angles: 0° blows right, 90° down. *Position X/Y %* places the wind source
+on the page (shown by an arrow guide); wind starts there and *Wind width mm*
+sets how far its influence reaches to either side. Move the source to the
+opposite side when reversing direction. *Turbulence* adds smooth, deterministic
+gusts; *Gust size mm* controls their scale and *Seed* changes the pattern.
+*Wind force* increases the push, *Bendability* makes paths yield more readily,
+and *Stiffness* resists the bend. Wind pushes across each path rather than
+stretching it along itself. Open lines hold *Both ends* by default; *Start only*
+releases the far end and *End only* releases the start. *Closed shapes* defaults
+to *Windward edge*: a narrow upwind strip stays anchored while the leeward side
+bulges with the wind. *Single anchor* holds one windward point instead, and
+*Off* passes closed paths through unchanged. Loops stay closed without a doubled
+seam point. Pens and path metadata are preserved. Help includes Wind · Anchored loop
+and Wind · Free tips.
+
+**Barbed Wire** — turns every incoming line into plotter paths shaped like
+barbed wire. *Twisted pair* draws two crossing strands and paired hooks;
+*Alternating thorns* uses one strand with sharp hooks; *Razor blades* adds
+pointed closed blades. *Barb spacing*, *Barb length*, *Barb lean* and *Barb sides*
+set the pattern. Twisted pair exposes *Strand gap* and *Twist pitch*; Razor
+blades exposes *Blade width*. *Variation* and *Seed* loosen the regularity.
+The source pen is inherited unless *Inherit source pens* is off. Open and
+closed input paths work; twists wrap around closed loops without a seam.
+*Clip to paper* cuts barbs at the selected margin. Very dense input is evenly
+thinned to keep the drawing bounded. Help includes Barbed Wire · Four strands.
 
 **2D to 3D** — five ways to turn paths or an image into a real 3D surface.
 Connect vector geometry to *2D paths*. Mode *Inflate* swells closed outlines
@@ -3120,7 +3182,16 @@ frame; use Triangle for seamless loops.
 release as fractions of the loop. Starts and ends at zero, ideal for animations
 that appear, hold, and fade.
 
-**Portrait** (gen / textimg) draws a photo the way a portraitist works. New mode
+**Portrait** (gen / textimg) draws a photo the way a portraitist works. **String art** turns the photo into one continuous thread of straight chords
+between equally spaced nails around a circle. **Nails (24–400)** adjusts the
+anchors; **Thread lines (100–6000)** caps the route, which can stop early when
+no next chord improves the tonal fit. The photo is centre-cropped to the circle.
+No face analysis is needed. Pen width / Ink strength tune simulated thread
+darkness, Detail sets fitting resolution, and Gamma, White cutoff, Focus and
+Seed apply. Nail markers are guides only. The plain path has no lifts between
+chords in SVG or G-code; dashed Styles and cutting modifiers can split it.
+Help includes **Portrait · String art** as an A3 starter.
+
 Scribble turns a photo into one continuous wandering line without face analysis:
 irregular loops build the shadows and local gradients tighten facial details.
 Scribble density, Loop size mm, Wander and Feature contrast control its

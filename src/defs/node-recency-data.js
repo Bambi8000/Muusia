@@ -60,6 +60,11 @@ export const NODE_RECENCY = {
     "order": 87,
     "sha256": "e6089ec34ba7513c488a558539c839205ee2c31745e87993ed2d8924c34d567b"
   },
+  "barbed_wire": {
+    "date": "2026-11-05",
+    "order": 87,
+    "sha256": "fa6ee3c40c86cb1357c43e89ef60d8f05a767e1ad5a45db5ab1891b217de873f"
+  },
   "barcode": {
     "date": "2026-07-22",
     "order": 1,
@@ -665,6 +670,11 @@ export const NODE_RECENCY = {
     "order": 1,
     "sha256": "f8443b203aa6d6d76909719372c5b87cf5955026fd450db81c03c54663a14069"
   },
+  "kaisla": {
+    "date": "2026-11-13",
+    "order": 87,
+    "sha256": "015e9d80ac9eb2bdf6f3e8f394615e68752bef3b78a9fcb234c6e571f3b8901c"
+  },
   "kaleidoscope": {
     "date": "2026-07-22",
     "order": 1,
@@ -1031,9 +1041,9 @@ export const NODE_RECENCY = {
     "sha256": "2700a406ff06d701add97269582e080c44399b45060133e805c7be6acaa05080"
   },
   "portrait": {
-    "date": "2026-10-05",
-    "order": 71,
-    "sha256": "ef8a97ae98d199b5f520c665b04381d0a3fc3748a424d630a60c13cc6b158cc8"
+    "date": "2026-11-23",
+    "order": 87,
+    "sha256": "18784277114aad32492c6cecc901dd3aa4c23eae7d761dfc89eaf1926e437377"
   },
   "potato": {
     "date": "2026-09-13",
@@ -1106,9 +1116,9 @@ export const NODE_RECENCY = {
     "sha256": "a47d9d939e1a954688bbd2264b553892035c1549dcaa28775df2365ae3df283b"
   },
   "ribbon": {
-    "date": "2026-10-07",
-    "order": 72,
-    "sha256": "62289d9ffd6417651b1c2b5b73188798173cb99d598093a25d4f9d3a764f8005"
+    "date": "2026-11-13",
+    "order": 87,
+    "sha256": "2fa36988d30e7fee663e2a5b3c949d273f969151c588e7360b7a98dfffd49dc9"
   },
   "ribbontype": {
     "date": "2026-09-29",
@@ -1486,9 +1496,9 @@ export const NODE_RECENCY = {
     "sha256": "26deedb405fb5166b82acff1f6bd3601e4e3307cbb838ea5271a62bb10aa2751"
   },
   "tvnoise": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "610854dea06b4101367e31711e742066787b9ecd2bbe7000f4896828d557eb3f"
+    "date": "2026-11-12",
+    "order": 87,
+    "sha256": "f3ba90e8a71b7a4bbc2391a3f00b0637e67f91f2f963ff1895ff5b309e518999"
   },
   "type_studio": {
     "date": "2026-10-11",
@@ -1559,6 +1569,11 @@ export const NODE_RECENCY = {
     "date": "2026-09-17",
     "order": 49,
     "sha256": "6ec67465ff36fd40a6a90c65f88a34162a9c2de7fb63b10bfe6b7ba15bb76c95"
+  },
+  "wind": {
+    "date": "2026-11-05",
+    "order": 87,
+    "sha256": "15be91f75292fe2808dd019de31f5b9e3627714d8a36d6b57f384ecff24c4b0f"
   },
   "windtunnel": {
     "date": "2026-08-01",
