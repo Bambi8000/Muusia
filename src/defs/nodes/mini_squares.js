@@ -5,7 +5,7 @@ export default {
   name: "Mini Squares",
   cat: "gen",
   group: "geometric",
-  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth.",
+  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth. In Squares mode reveal one nested generation at a time. Stop before a new inset falls below the pen clearance. Coverage measures occupied grid cells.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26,6 +26,9 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "generation", label: "Generations", type: "slider", def: 3, min: 0, max: 3, step: 0.01, showIf: p => p.packing==="Squares" },
+    { key: "clearance", label: "Pen clearance mm", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.packing==="Squares" },
+    { key: "coverage", label: "Check coverage", type: "check", def: false, showIf: p => p.packing==="Squares" },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -92,7 +95,13 @@ export default {
     };
     const nestDepth = Math.max(0, Math.min(4, Math.round(p.nest)));
     const nestP = Math.max(0, Math.min(1, p.nestp));
+    let stopped=0;
     const addNest = (x, y, side, depth, r) => {
+      // A separate hash reveals a fraction of each generation without
+      // consuming the random stream that decides packing and nest shape.
+      const level=nestDepth-depth;
+      const reveal=(p.generation??3)-level;
+      if(reveal<=0 || (reveal<1 && mulberry32(Math.floor(17*x+311*y)+seed)()>=reveal)) return;
       if (depth <= 0 || side < 2.0) return;
       if (r() >= nestP) return;
       let style = p.neststyle;
@@ -101,12 +110,14 @@ export default {
         const in0 = Math.max(0.35, side * 0.16);
         const s2 = side - 2 * in0;
         if (s2 < 0.6) return;
+        if(in0<p.clearance){stopped++;return;}
         rect(x + in0, y + in0, s2);
         addNest(x + in0, y + in0, s2, depth - 1, r);
       } else {
         const s2 = side * 0.42;
         const in0 = Math.max(0.3, side * 0.09);
         if (s2 < 0.6 || s2 + 2 * in0 > side) return;
+        if(in0<p.clearance){stopped++;return;}
         const c = Math.floor(r() * 4);
         const nx = (c === 1 || c === 2) ? x + side - in0 - s2 : x + in0;
         const ny = c >= 2 ? y + side - in0 - s2 : y + in0;
@@ -139,6 +150,7 @@ export default {
         }
       }
     }
+    if(p.coverage) ctx.report?.((100*occ.reduce((a,b)=>a+b,0)/Math.max(occ.length,1)).toFixed(1)+"% cells occupied · "+stopped+" nests stopped");
     return applyStyle({ paths }, ins[0]);
   },
 };
