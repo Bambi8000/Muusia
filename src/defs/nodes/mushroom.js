@@ -1,3 +1,4 @@
+import { radians } from "../nature.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -11,7 +12,7 @@ export default {
   name: "Mushroom",
   cat: "gen",
   group: "nature",
-  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths. Follow rim spaces gills by distance along the sculpted 3D cap rather than by equal angles. The mesh remains unchanged.",
+  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths. Follow rim spaces gills by distance along the sculpted 3D cap rather than by equal angles. The mesh remains unchanged. Rotate a meridian through the stem and cap without changing the pose or Mesh output.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Out"), Pin("mesh", "Mesh")],
   params: [
@@ -33,6 +34,8 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
     { key: "arc", label: "Follow rim %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => !["Bolete","Sheep polypore"].includes(p.species) },
+    { key: "section", label: "Profile section", type: "check", def: false },
+    { key: "phase", label: "Section (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.section },
   ],
 
   /* Placement + per-copy pose, shared by compute and overlay. */
@@ -229,306 +232,294 @@ export default {
       };
       const depthN = (alpha, nr, nz) => Math.sin(alpha + c.yaw) * nr * cph + nz * sph;
 
-      /* --- silhouette profiles at screen-extreme angles --- */
-      if (p.outlines !== false) {
-        /* profile curves are silhouettes only where the surface normal is
-           near-perpendicular to the view: |nz|*sin(pitch) small; without
-           this the profile draws a chord across the cap from above */
-        for (const aScr of [0, Math.PI]) {
-          const alpha = aScr - c.yaw;
-          let seg = [];
-          for (const q of dprof) {
-            if (Math.abs(q[5]) * sph < 0.42) seg.push(proj(surf(q, alpha)));
-            else if (seg.length) { if (seg.length > 1) push(seg, false); seg = []; }
-          }
-          if (seg.length > 1) push(seg, false);
-        }
-        /* rim sweep: a funnel rim is an open bowl edge - nothing ever
-           occludes it, so draw the full closed loop; a domed cap hides
-           its far rim behind the dome, so cull by the edge normal */
-        const rimQ = dprof.filter((q) => Math.abs(q[3] - M.rim) < 0.02);
-        const rq = rimQ.length ? rimQ[0] : dprof[dprof.length - 1];
-        const NA = Math.max(48, Math.ceil((rq[0] * S * TAU) / 1));
-        if (M.funnel) {
-          const loop = [];
-          for (let k = 0; k < NA; k++) loop.push(proj(surf(rq, (k / NA) * TAU)));
-          push(loop, true);
-        } else {
-          let seg = [];
-          for (let k = 0; k <= NA; k++) {
-            const alpha = (k / NA) * TAU;
-            if (depthN(alpha, 0.88, 0.48) > -0.06) seg.push(proj(surf(rq, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-        }
-        /* inner cavity of funnels: 1-2 throat rings when looking in */
-        if (M.inner && sph > 0.3) {
-          for (let ri = 0; ri < Math.min(2, M.inner.length); ri++) {
-            const q = M.inner[ri];
-            if (q[0] < 0.03) continue;
-            const iq = [q[0], q[1], 0.25, 0, -0.8, 0.6];
-            let seg2 = [];
-            const NA2 = Math.max(24, Math.ceil((q[0] * S * TAU) / 1.2));
-            for (let k = 0; k <= NA2; k++) {
-              const alpha = (k / NA2) * TAU;
-              if (depthN(alpha, -0.8, 0.6) > 0.03) seg2.push(proj(surf(iq, alpha)));
-              else if (seg2.length) { if (seg2.length > 1) push(seg2, false); seg2 = []; }
+      if (p.section) {
+        // A funnel returns down the inner cap before the two sides meet on
+        // the stem axis. A domed profile already ends on that axis.
+        const section = M.inner
+          ? densify([...M.prof,...M.inner.map(([r,z])=>[r,z,r ? .25 : 0])])
+          : dprof;
+        const meridian = angle => section.map(q=>proj(surf(q,angle)));
+        const angle = radians(p.phase);
+        const left = meridian(angle), right = meridian(angle+Math.PI);
+        // Share the apex even when the surface has angle-dependent noise.
+        push(left.concat(right.slice(0,-1).reverse()),true);
+      } else {
+        /* --- silhouette profiles at screen-extreme angles --- */
+        if (p.outlines !== false) {
+          /* profile curves are silhouettes only where the surface normal is
+             near-perpendicular to the view: |nz|*sin(pitch) small; without
+             this the profile draws a chord across the cap from above */
+          for (const aScr of [0, Math.PI]) {
+            const alpha = aScr - c.yaw;
+            let seg = [];
+            for (const q of dprof) {
+              if (Math.abs(q[5]) * sph < 0.42) seg.push(proj(surf(q, alpha)));
+              else if (seg.length) { if (seg.length > 1) push(seg, false); seg = []; }
             }
-            if (seg2.length > 1) push(seg2, false);
+            if (seg.length > 1) push(seg, false);
           }
-        }
-      }
-
-      /* --- gills on the actual wall, arc-length forking --- */
-      if (M.gillT) {
-        const [g0i, g1i] = M.gillT;
-        const gspan = dprof.filter((q) => q[3] >= g0i && q[3] <= g1i);
-        if (gspan.length > 3) {
-          const rq = gspan[gspan.length - 1];
-          const edgeR = rq[0] * S;
-          // Arc-length table measured on the same surface as the drawn gills.
-          const arc = [0], follow = Math.min(1,(p.arc || 0)/100);
-          if (follow > 0) {
-            let prev = surf(rq,0);
-            for (let i=1; i<=256; i++) {
-              const point = surf(rq,TAU*i/256);
-              arc.push(arc[i-1]+S*Math.hypot(...point.map((v,k)=>v-prev[k])));
-              prev = point;
+          /* rim sweep: a funnel rim is an open bowl edge - nothing ever
+             occludes it, so draw the full closed loop; a domed cap hides
+             its far rim behind the dome, so cull by the edge normal */
+          const rimQ = dprof.filter((q) => Math.abs(q[3] - M.rim) < 0.02);
+          const rq = rimQ.length ? rimQ[0] : dprof[dprof.length - 1];
+          const NA = Math.max(48, Math.ceil((rq[0] * S * TAU) / 1));
+          if (M.funnel) {
+            const loop = [];
+            for (let k = 0; k < NA; k++) loop.push(proj(surf(rq, (k / NA) * TAU)));
+            push(loop, true);
+          } else {
+            let seg = [];
+            for (let k = 0; k <= NA; k++) {
+              const alpha = (k / NA) * TAU;
+              if (depthN(alpha, 0.88, 0.48) > -0.06) seg.push(proj(surf(rq, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
             }
+            if (seg.length) push(seg, false);
           }
-          const perimeter = TAU*edgeR + (follow ? (arc[256]-TAU*edgeR)*follow : 0);
-          const NG = Math.min(2400,Math.max(6, Math.round(perimeter / (gillsp * M.gillMul))));
-          const along = a => {
-            if (!follow) return a;
-            const u = (a/TAU%1+1)%1, target = u*arc[256];
-            let lo=0, hi=256;
-            while (hi-lo>1) {
-              const mid=(hi+lo)>>1;
-              if (arc[mid] < target) lo=mid;
-              else hi=mid;
-            }
-            const f = (target-arc[lo])/Math.max(1e-10,arc[hi]-arc[lo]);
-            return a + ((lo+f)/256-u)*TAU*follow;
-          };
-          const baseA = rng() * TAU;
-          const gillBias = M.funnel ? -0.04 - Math.min(0.4, sph * 0.55) : -0.04;
-          const gillsOn = M.funnel || cph > 0.45;
-          for (let g = 0; g < NG && gillsOn; g++) {
-            const alpha0 = along(baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU);
-            /* fork level: how deep toward the stem this gill reaches */
-            let lvl = 0, gg = g;
-            while (M.gillFork && gg % 2 === 1 && lvl < 4) { lvl++; gg = (gg - 1) / 2; }
-            let reach = M.gillFork ? Math.min(1, 0.26 + lvl * 0.26) : 1;
-            reach *= 1 - chaos * 0.3 * hash2(g, 5, kSeed + 61);
-            const i0 = Math.round((gspan.length - 1) * (1 - reach));
-            const pts = [];
-            let gapUntil = -1;
-            for (let i = i0; i < gspan.length; i++) {
-              const q = gspan[i];
-              const tt = (i - i0) / Math.max(1, gspan.length - 1 - i0);
-              const dsc = M.gillFork ? 1 : 0.35;
-              const drift = ((noise2(tt * 2.2 + g * 0.7, g * 1.3, kSeed + 29) - 0.5) * 0.12 * (1 + chaos * 1.5) * (1 - tt * 0.4)
-                + chaos * (noise2(tt * 7.5 + g * 1.9, g * 0.4, kSeed + 31) - 0.5) * 0.045) * dsc;
-              const alpha = alpha0 + drift;
-              /* stochastic breaks: worn hand-drawn gill texture */
-              if (i > gapUntil && chaos > 0 && hash2(g, i, kSeed + 67) < chaos * 0.02) {
-                gapUntil = i + 2 + Math.floor(hash2(g, i, kSeed + 71) * 4);
+          /* inner cavity of funnels: 1-2 throat rings when looking in */
+          if (M.inner && sph > 0.3) {
+            for (let ri = 0; ri < Math.min(2, M.inner.length); ri++) {
+              const q = M.inner[ri];
+              if (q[0] < 0.03) continue;
+              const iq = [q[0], q[1], 0.25, 0, -0.8, 0.6];
+              let seg2 = [];
+              const NA2 = Math.max(24, Math.ceil((q[0] * S * TAU) / 1.2));
+              for (let k = 0; k <= NA2; k++) {
+                const alpha = (k / NA2) * TAU;
+                if (depthN(alpha, -0.8, 0.6) > 0.03) seg2.push(proj(surf(iq, alpha)));
+                else if (seg2.length) { if (seg2.length > 1) push(seg2, false); seg2 = []; }
               }
-              const d = depthN(alpha, q[4], q[5]);
-              if (d > gillBias && i > gapUntil) pts.push(proj(surf(q, alpha)));
-              else { if (pts.length > 1) push(pts.splice(0), false); else pts.length = 0; }
-              if (used > BUDGET) break;
+              if (seg2.length > 1) push(seg2, false);
             }
-            if (pts.length > 1) push(pts, false);
-            if (used > BUDGET) break;
           }
-          /* interstitial dashes between gills - the loose tick marks of a
-             hand-drawn hymenium */
-          if (gillsOn && chaos > 0.05) {
-            const ND = Math.round(NG * chaos * 0.55);
-            for (let k2 = 0; k2 < ND; k2++) {
-              const alpha0 = rng() * TAU;
-              const t0 = 0.25 + rng() * 0.65;
-              const i0 = Math.round((gspan.length - 1) * t0);
-              const len = 2 + Math.floor(rng() * Math.min(8, gspan.length - i0 - 1));
+        }
+
+        /* --- gills on the actual wall, arc-length forking --- */
+        if (M.gillT) {
+          const [g0i, g1i] = M.gillT;
+          const gspan = dprof.filter((q) => q[3] >= g0i && q[3] <= g1i);
+          if (gspan.length > 3) {
+            const rq = gspan[gspan.length - 1];
+            const edgeR = rq[0] * S;
+            // Arc-length table measured on the same surface as the drawn gills.
+            const arc = [0], follow = Math.min(1,(p.arc || 0)/100);
+            if (follow > 0) {
+              let prev = surf(rq,0);
+              for (let i=1; i<=256; i++) {
+                const point = surf(rq,TAU*i/256);
+                arc.push(arc[i-1]+S*Math.hypot(...point.map((v,k)=>v-prev[k])));
+                prev = point;
+              }
+            }
+            const perimeter = TAU*edgeR + (follow ? (arc[256]-TAU*edgeR)*follow : 0);
+            const NG = Math.min(2400,Math.max(6, Math.round(perimeter / (gillsp * M.gillMul))));
+            const along = a => {
+              if (!follow) return a;
+              const u = (a/TAU%1+1)%1, target = u*arc[256];
+              let lo=0, hi=256;
+              while (hi-lo>1) {
+                const mid=(hi+lo)>>1;
+                if (arc[mid] < target) lo=mid;
+                else hi=mid;
+              }
+              const f = (target-arc[lo])/Math.max(1e-10,arc[hi]-arc[lo]);
+              return a + ((lo+f)/256-u)*TAU*follow;
+            };
+            const baseA = rng() * TAU;
+            const gillBias = M.funnel ? -0.04 - Math.min(0.4, sph * 0.55) : -0.04;
+            const gillsOn = M.funnel || cph > 0.45;
+            for (let g = 0; g < NG && gillsOn; g++) {
+              const alpha0 = along(baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU);
+              /* fork level: how deep toward the stem this gill reaches */
+              let lvl = 0, gg = g;
+              while (M.gillFork && gg % 2 === 1 && lvl < 4) { lvl++; gg = (gg - 1) / 2; }
+              let reach = M.gillFork ? Math.min(1, 0.26 + lvl * 0.26) : 1;
+              reach *= 1 - chaos * 0.3 * hash2(g, 5, kSeed + 61);
+              const i0 = Math.round((gspan.length - 1) * (1 - reach));
               const pts = [];
-              for (let i = i0; i < Math.min(gspan.length, i0 + len); i++) {
+              let gapUntil = -1;
+              for (let i = i0; i < gspan.length; i++) {
                 const q = gspan[i];
-                if (depthN(alpha0, q[4], q[5]) > gillBias) pts.push(proj(surf(q, alpha0)));
+                const tt = (i - i0) / Math.max(1, gspan.length - 1 - i0);
+                const dsc = M.gillFork ? 1 : 0.35;
+                const drift = ((noise2(tt * 2.2 + g * 0.7, g * 1.3, kSeed + 29) - 0.5) * 0.12 * (1 + chaos * 1.5) * (1 - tt * 0.4)
+                  + chaos * (noise2(tt * 7.5 + g * 1.9, g * 0.4, kSeed + 31) - 0.5) * 0.045) * dsc;
+                const alpha = alpha0 + drift;
+                /* stochastic breaks: worn hand-drawn gill texture */
+                if (i > gapUntil && chaos > 0 && hash2(g, i, kSeed + 67) < chaos * 0.02) {
+                  gapUntil = i + 2 + Math.floor(hash2(g, i, kSeed + 71) * 4);
+                }
+                const d = depthN(alpha, q[4], q[5]);
+                if (d > gillBias && i > gapUntil) pts.push(proj(surf(q, alpha)));
+                else { if (pts.length > 1) push(pts.splice(0), false); else pts.length = 0; }
+                if (used > BUDGET) break;
               }
               if (pts.length > 1) push(pts, false);
               if (used > BUDGET) break;
             }
+            /* interstitial dashes between gills - the loose tick marks of a
+               hand-drawn hymenium */
+            if (gillsOn && chaos > 0.05) {
+              const ND = Math.round(NG * chaos * 0.55);
+              for (let k2 = 0; k2 < ND; k2++) {
+                const alpha0 = rng() * TAU;
+                const t0 = 0.25 + rng() * 0.65;
+                const i0 = Math.round((gspan.length - 1) * t0);
+                const len = 2 + Math.floor(rng() * Math.min(8, gspan.length - i0 - 1));
+                const pts = [];
+                for (let i = i0; i < Math.min(gspan.length, i0 + len); i++) {
+                  const q = gspan[i];
+                  if (depthN(alpha0, q[4], q[5]) > gillBias) pts.push(proj(surf(q, alpha0)));
+                }
+                if (pts.length > 1) push(pts, false);
+                if (used > BUDGET) break;
+              }
+            }
           }
         }
-      }
 
-      /* --- funnel inner wall: ridge lines from the rim down the throat,
-         culled by the inner-surface normal so the back side reads when
-         looking into the funnel --- */
-      if (M.funnel && M.inner && sph > 0.28 && M.gillT) {
-        /* densified inner polyline from rim to throat with 2d normals */
-        const rimP = M.prof[M.rim];
-        const chainI = [[rimP[0], rimP[1], rimP[2]]].concat(M.inner.map((q) => [q[0], q[1], 0.25]));
-        const di = [];
-        for (let i = 0; i < chainI.length - 1; i++) {
-          const a = chainI[i], b = chainI[i + 1];
-          const nseg = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03));
-          for (let k = (i === 0 ? 0 : 1); k <= nseg; k++) {
-            const t = k / nseg;
-            di.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+        /* --- funnel inner wall: ridge lines from the rim down the throat,
+           culled by the inner-surface normal so the back side reads when
+           looking into the funnel --- */
+        if (M.funnel && M.inner && sph > 0.28 && M.gillT) {
+          /* densified inner polyline from rim to throat with 2d normals */
+          const rimP = M.prof[M.rim];
+          const chainI = [[rimP[0], rimP[1], rimP[2]]].concat(M.inner.map((q) => [q[0], q[1], 0.25]));
+          const di = [];
+          for (let i = 0; i < chainI.length - 1; i++) {
+            const a = chainI[i], b = chainI[i + 1];
+            const nseg = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03));
+            for (let k = (i === 0 ? 0 : 1); k <= nseg; k++) {
+              const t = k / nseg;
+              di.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+            }
           }
-        }
-        for (let i = 0; i < di.length; i++) {
-          const a = di[Math.max(0, i - 1)], b = di[Math.min(di.length - 1, i + 1)];
-          const dr = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dr, dz) || 1;
-          let nr = dz / l, nz = -dr / l;
-          if (nr > 0) { nr = -nr; nz = -nz; } /* inner surface faces the axis */
-          di[i].push(0, nr, nz);
-        }
-        const rimR = rimP[0] * S;
-        const NI = Math.max(7, Math.round((TAU * rimR) / (gillsp * M.gillMul * 3.4)));
-        const baseA2 = mulberry32(kSeed + 57)() * TAU;
-        for (let g = 0; g < NI; g++) {
-          const alpha0 = baseA2 + (g / NI) * TAU;
-          const pts = [];
-          const skip = Math.floor(di.length * 0.14);
-          let gapU = -1;
-          for (let i = skip; i < di.length; i++) {
-            const q = di[i];
-            if (q[0] < 0.06) break;
-            const drift = (noise2(i * 0.08 + g * 0.9, g * 0.6, kSeed + 43) - 0.5) * 0.1 * (1 + chaos * 1.5);
-            const alpha = alpha0 + drift;
-            if (i > gapU && hash2(g, i, kSeed + 83) < chaos * 0.015) gapU = i + 2 + Math.floor(hash2(g, i, kSeed + 87) * 5);
-            if (depthN(alpha, q[4], q[5]) > 0.18 && i > gapU) pts.push(proj(surf(q, alpha)));
-            else { if (pts.length > 3) push(pts.splice(0), false); else pts.length = 0; }
+          for (let i = 0; i < di.length; i++) {
+            const a = di[Math.max(0, i - 1)], b = di[Math.min(di.length - 1, i + 1)];
+            const dr = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dr, dz) || 1;
+            let nr = dz / l, nz = -dr / l;
+            if (nr > 0) { nr = -nr; nz = -nz; } /* inner surface faces the axis */
+            di[i].push(0, nr, nz);
+          }
+          const rimR = rimP[0] * S;
+          const NI = Math.max(7, Math.round((TAU * rimR) / (gillsp * M.gillMul * 3.4)));
+          const baseA2 = mulberry32(kSeed + 57)() * TAU;
+          for (let g = 0; g < NI; g++) {
+            const alpha0 = baseA2 + (g / NI) * TAU;
+            const pts = [];
+            const skip = Math.floor(di.length * 0.14);
+            let gapU = -1;
+            for (let i = skip; i < di.length; i++) {
+              const q = di[i];
+              if (q[0] < 0.06) break;
+              const drift = (noise2(i * 0.08 + g * 0.9, g * 0.6, kSeed + 43) - 0.5) * 0.1 * (1 + chaos * 1.5);
+              const alpha = alpha0 + drift;
+              if (i > gapU && hash2(g, i, kSeed + 83) < chaos * 0.015) gapU = i + 2 + Math.floor(hash2(g, i, kSeed + 87) * 5);
+              if (depthN(alpha, q[4], q[5]) > 0.18 && i > gapU) pts.push(proj(surf(q, alpha)));
+              else { if (pts.length > 3) push(pts.splice(0), false); else pts.length = 0; }
+              if (used > BUDGET) break;
+            }
+            if (pts.length > 3) push(pts, false);
             if (used > BUDGET) break;
           }
-          if (pts.length > 3) push(pts, false);
-          if (used > BUDGET) break;
         }
-      }
 
-      /* --- cap contours (bolete, polypore) --- */
-      if (M.contours) {
-        for (const zc of M.contours) {
-          /* find profile sample nearest this z on the cap top side */
-          let best = dprof[M.rim ? Math.min(dprof.length - 1, 0) : 0], bd = Infinity;
-          for (const q of dprof) {
-            if (q[3] < M.rim) continue;
-            const d = Math.abs(q[1] - zc);
-            if (d < bd) { bd = d; best = q; }
-          }
-          let seg = [];
-          const NA = Math.max(40, Math.ceil((best[0] * S * TAU) / 1.2));
-          for (let k = 0; k <= NA; k++) {
-            const alpha = (k / NA) * TAU;
-            if (depthN(alpha, best[4], best[5]) > 0.03) seg.push(proj(surf(best, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-          if (used > BUDGET) break;
-        }
-      }
-
-      /* --- fly agaric: warts + ring + bulb --- */
-      if (M.warts) {
-        const NW = 26;
-        for (let w = 0; w < NW; w++) {
-          const ti = M.rim + 0.15 + rng() * (dprof[dprof.length - 1][3] - M.rim - 0.35);
-          let best = dprof[dprof.length - 2], bd = Infinity;
-          for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
-          const alpha = rng() * TAU;
-          if (depthN(alpha, best[4], best[5]) < 0.08) continue;
-          const cw = surf(best, alpha);
-          const pw = proj(cw);
-          const wr = S * (0.012 + rng() * 0.014);
-          const dots = [];
-          for (let k = 0; k < 7; k++) {
-            const a = (k / 7) * TAU;
-            dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr * (0.55 + 0.45 * sph)]);
-          }
-          push(dots, true);
-        }
-      }
-      if (M.ring > 0 && p.outlines !== false && cph > 0.45) {
-        const zr = M.ring;
-        let best = dprof[0], bd = Infinity;
-        for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - zr); if (d < bd) { bd = d; best = q; } }
-        for (const [mul, dz] of [[2.6, 0], [2.1, -0.045]]) {
-          const ringQ = [best[0] * mul, best[1] + dz, 0.05, best[3], 0.5, -0.85];
-          let seg = [];
-          for (let k = 0; k <= 48; k++) {
-            const alpha = (k / 48) * TAU;
-            if (depthN(alpha, 0.5, -0.55) > -0.05) seg.push(proj(surf(ringQ, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-        }
-      }
-
-      /* --- bolete stem reticulation --- */
-      if (M.net && cph > 0.45) {
-        const [z0, z1] = M.net;
-        for (let fam = -1; fam <= 1; fam += 2) {
-          for (let k = 0; k < 8; k++) {
-            const pts = [];
-            let a0 = (k / 8) * TAU;
-            for (let t = 0; t <= 12; t++) {
-              const z = z0 + ((z1 - z0) * t) / 12;
-              let best = dprof[0], bd = Infinity;
-              for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - z); if (d < bd) { bd = d; best = q; } }
-              const alpha = a0 + fam * (t / 12) * 1.6;
-              if (depthN(alpha, 1, 0) > 0.05) pts.push(proj(surf(best, alpha)));
-              else if (pts.length > 1) { push(pts.splice(0), false); }
-              else pts.length = 0;
+        /* --- cap contours (bolete, polypore) --- */
+        if (M.contours) {
+          for (const zc of M.contours) {
+            /* find profile sample nearest this z on the cap top side */
+            let best = dprof[M.rim ? Math.min(dprof.length - 1, 0) : 0], bd = Infinity;
+            for (const q of dprof) {
+              if (q[3] < M.rim) continue;
+              const d = Math.abs(q[1] - zc);
+              if (d < bd) { bd = d; best = q; }
             }
-            if (pts.length > 1) push(pts, false);
+            let seg = [];
+            const NA = Math.max(40, Math.ceil((best[0] * S * TAU) / 1.2));
+            for (let k = 0; k <= NA; k++) {
+              const alpha = (k / NA) * TAU;
+              if (depthN(alpha, best[4], best[5]) > 0.03) seg.push(proj(surf(best, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
+            }
+            if (seg.length) push(seg, false);
+            if (used > BUDGET) break;
           }
         }
-      }
 
-      /* --- stipple cap texture --- */
-      if (p.captex === "Stipple") {
-        const NP = Math.min(900, Math.round((S * S) / 14));
-        const tEnd = dprof[dprof.length - 1][3];
-        const tLo = M.funnel ? Math.max(0, M.rim - 1.6) : M.rim;
-        const tHi = M.funnel ? M.rim : tEnd;
-        for (let k = 0; k < NP; k++) {
-          const ti = tLo + rng() * Math.max(0.01, tHi - tLo);
-          let best = dprof[dprof.length - 2], bd = Infinity;
-          for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
-          const alpha = rng() * TAU;
-          const bias = M.funnel ? -0.05 - sph * 0.5 : 0.05;
-          if (depthN(alpha, best[4], best[5]) < bias) continue;
-          if (rng() > 0.35 + best[0]) continue; /* area weighting */
-          const pw = proj(surf(best, alpha));
-          const wr = S * 0.004 * (0.6 + rng());
-          const dots = [];
-          for (let d2 = 0; d2 < 5; d2++) {
-            const a = (d2 / 5) * TAU;
-            dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr]);
-          }
-          push(dots, true);
-          if (used > BUDGET) break;
-        }
-        /* funnels: stipple the inner cap too - the dense center ring of
-           the classic top-view print */
-        if (M.funnel && M.inner && sph > 0.25) {
-          const NI = Math.min(700, Math.round((S * S) / 16));
-          for (let k = 0; k < NI; k++) {
-            const seg = Math.min(M.inner.length - 2, Math.floor(rng() * (M.inner.length - 1)));
-            const t = rng();
-            const a2 = M.inner[seg], b2 = M.inner[seg + 1];
-            const rr = a2[0] + (b2[0] - a2[0]) * t;
-            const zz = a2[1] + (b2[1] - a2[1]) * t;
-            if (rr < 0.02) continue;
-            if (rng() > 0.25 + rr * 2) continue;
+        /* --- fly agaric: warts + ring + bulb --- */
+        if (M.warts) {
+          const NW = 26;
+          for (let w = 0; w < NW; w++) {
+            const ti = M.rim + 0.15 + rng() * (dprof[dprof.length - 1][3] - M.rim - 0.35);
+            let best = dprof[dprof.length - 2], bd = Infinity;
+            for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
             const alpha = rng() * TAU;
-            if (depthN(alpha, -0.5, 0.85) < 0.05) continue;
-            const pw = proj(surf([rr, zz, 0.15], alpha));
-            const wr = S * 0.0038 * (0.6 + rng());
+            if (depthN(alpha, best[4], best[5]) < 0.08) continue;
+            const cw = surf(best, alpha);
+            const pw = proj(cw);
+            const wr = S * (0.012 + rng() * 0.014);
+            const dots = [];
+            for (let k = 0; k < 7; k++) {
+              const a = (k / 7) * TAU;
+              dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr * (0.55 + 0.45 * sph)]);
+            }
+            push(dots, true);
+          }
+        }
+        if (M.ring > 0 && p.outlines !== false && cph > 0.45) {
+          const zr = M.ring;
+          let best = dprof[0], bd = Infinity;
+          for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - zr); if (d < bd) { bd = d; best = q; } }
+          for (const [mul, dz] of [[2.6, 0], [2.1, -0.045]]) {
+            const ringQ = [best[0] * mul, best[1] + dz, 0.05, best[3], 0.5, -0.85];
+            let seg = [];
+            for (let k = 0; k <= 48; k++) {
+              const alpha = (k / 48) * TAU;
+              if (depthN(alpha, 0.5, -0.55) > -0.05) seg.push(proj(surf(ringQ, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
+            }
+            if (seg.length) push(seg, false);
+          }
+        }
+
+        /* --- bolete stem reticulation --- */
+        if (M.net && cph > 0.45) {
+          const [z0, z1] = M.net;
+          for (let fam = -1; fam <= 1; fam += 2) {
+            for (let k = 0; k < 8; k++) {
+              const pts = [];
+              let a0 = (k / 8) * TAU;
+              for (let t = 0; t <= 12; t++) {
+                const z = z0 + ((z1 - z0) * t) / 12;
+                let best = dprof[0], bd = Infinity;
+                for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - z); if (d < bd) { bd = d; best = q; } }
+                const alpha = a0 + fam * (t / 12) * 1.6;
+                if (depthN(alpha, 1, 0) > 0.05) pts.push(proj(surf(best, alpha)));
+                else if (pts.length > 1) { push(pts.splice(0), false); }
+                else pts.length = 0;
+              }
+              if (pts.length > 1) push(pts, false);
+            }
+          }
+        }
+
+        /* --- stipple cap texture --- */
+        if (p.captex === "Stipple") {
+          const NP = Math.min(900, Math.round((S * S) / 14));
+          const tEnd = dprof[dprof.length - 1][3];
+          const tLo = M.funnel ? Math.max(0, M.rim - 1.6) : M.rim;
+          const tHi = M.funnel ? M.rim : tEnd;
+          for (let k = 0; k < NP; k++) {
+            const ti = tLo + rng() * Math.max(0.01, tHi - tLo);
+            let best = dprof[dprof.length - 2], bd = Infinity;
+            for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
+            const alpha = rng() * TAU;
+            const bias = M.funnel ? -0.05 - sph * 0.5 : 0.05;
+            if (depthN(alpha, best[4], best[5]) < bias) continue;
+            if (rng() > 0.35 + best[0]) continue; /* area weighting */
+            const pw = proj(surf(best, alpha));
+            const wr = S * 0.004 * (0.6 + rng());
             const dots = [];
             for (let d2 = 0; d2 < 5; d2++) {
               const a = (d2 / 5) * TAU;
@@ -536,6 +527,31 @@ export default {
             }
             push(dots, true);
             if (used > BUDGET) break;
+          }
+          /* funnels: stipple the inner cap too - the dense center ring of
+             the classic top-view print */
+          if (M.funnel && M.inner && sph > 0.25) {
+            const NI = Math.min(700, Math.round((S * S) / 16));
+            for (let k = 0; k < NI; k++) {
+              const seg = Math.min(M.inner.length - 2, Math.floor(rng() * (M.inner.length - 1)));
+              const t = rng();
+              const a2 = M.inner[seg], b2 = M.inner[seg + 1];
+              const rr = a2[0] + (b2[0] - a2[0]) * t;
+              const zz = a2[1] + (b2[1] - a2[1]) * t;
+              if (rr < 0.02) continue;
+              if (rng() > 0.25 + rr * 2) continue;
+              const alpha = rng() * TAU;
+              if (depthN(alpha, -0.5, 0.85) < 0.05) continue;
+              const pw = proj(surf([rr, zz, 0.15], alpha));
+              const wr = S * 0.0038 * (0.6 + rng());
+              const dots = [];
+              for (let d2 = 0; d2 < 5; d2++) {
+                const a = (d2 / 5) * TAU;
+                dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr]);
+              }
+              push(dots, true);
+              if (used > BUDGET) break;
+            }
           }
         }
       }

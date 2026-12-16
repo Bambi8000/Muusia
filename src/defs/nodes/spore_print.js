@@ -1,3 +1,4 @@
+import { mark } from "../nature.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Spore Print",
   cat: "gen",
   group: "nature",
-  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop. Set Deposit to reveal dust clockwise from Start angle. The Dust output isolates the settled specks, including when both pens are identical.",
+  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop. Set Deposit to reveal dust clockwise from Start angle. The Dust output isolates the settled specks, including when both pens are identical. Check the closest pair of visible gill starts and compare their spacing with a pen stroke.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Print"), Pin("paths", "Dust")],
   params: [
@@ -28,6 +29,7 @@ export default {
     { key: "dustPen", label: "Dust pen", type: "pen", def: 0 },
     { key: "deposit", label: "Deposit %", type: "slider", min: 0, max: 100, step: 0.5, def: 100, showIf: p => p.dust > 0.02 },
     { key: "start", label: "Start angle °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.dust > 0.02 && p.deposit < 100 },
+    { key: "check", label: "Inspect gill bases", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const { W, H } = ctx;
@@ -119,6 +121,7 @@ export default {
         gen++;
       }
 
+      const bases = [];
       const latAmp = p.wobble * 1.3; // lateral waviness in mm
       for (const g of gills) {
         if (budget <= 0) break;
@@ -127,8 +130,13 @@ export default {
         if (rEnd - g.r0 < 1.5) continue;
         // walk outward in dropout chunks (fade strengthens toward the rim)
         let run = [];
+        let started = false;
         const flush = () => {
-          if (run.length >= 2 && pathLength(run, false) > 0.9) push(run, false, pen);
+          if (run.length >= 2 && pathLength(run, false) > 0.9) {
+            if (p.check && !started) bases.push(run[0]);
+            started = true;
+            push(run, false, pen);
+          }
           run = [];
         };
         let cPos = 0, cLen = 0, cKeep = true;
@@ -150,6 +158,19 @@ export default {
           run.push([P.x + Math.cos(th) * r, P.y + Math.sin(th) * r]);
         }
         flush();
+      }
+      if (bases.length > 1) {
+        bases.sort((a,b)=>a[0]-b[0]);
+        let gap = Infinity, pair;
+        for (let i=0; i<bases.length; i++) {
+          const [x,y] = bases[i];
+          for (let j=i+1; j<bases.length && bases[j][0]-x<gap; j++) {
+            const d = Math.hypot(bases[j][0]-x,bases[j][1]-y);
+            if (d < gap) { gap = d; pair = [bases[i],bases[j]]; }
+          }
+        }
+        for (const pt of pair) mark(ctx,pt);
+        ctx.report?.("Closest gill starts · "+gap.toFixed(2)+" mm");
       }
 
       /* rim band: dense short ticks hugging the irregular edge */
