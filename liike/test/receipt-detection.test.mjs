@@ -6,7 +6,12 @@ import { detectReceipt, readReceiptNumber } from '../src/receipt-detection.ts';
 function receipt(frame) {
   const previous = globalThis.document;
   globalThis.document = { createElement: () => ({
-    getContext: () => ({ fillRect() {}, scale() {}, getImageData: () => ({ data: new Uint8ClampedArray(512 * 711 * 4).fill(255) }) }),
+    // The artwork is blank. The real receipt encoder adds the marks and frame ID.
+    getContext: () => ({
+      fillRect() {},
+      setTransform() {},
+      getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }),
+    }),
   }) };
   try { return renderAnimationReceipt([], 72, 100, frame, 12); }
   finally { globalThis.document = previous; }
