@@ -5,18 +5,19 @@ export default {
   name: "Dice Pips",
   cat: "gen",
   group: "geometric",
-  desc: "Draws classic dice-pip numbers. Single makes one face; Sequence accepts values such as 1-6, 0 2 4 6 8, or 987 and lays them out as a centered grid that shrinks to fit the sheet. Values 1-6 use standard die faces; 0 and 7-9 use conventional domino-style extensions on the same 3×3 grid. Choose pips only or add a square, rounded-square, or circular frame. Rings and Spiral fill modes make solid-looking plotter dots; set Fill pitch to suit the pen.",
+  desc: "Draws classic dice-pip numbers. Single makes one face; Sequence accepts values such as 1-6, 0 2 4 6 8, or 987 and lays them out as a centered grid that shrinks to fit the sheet. Values 1-6 use standard die faces; 0 and 7-9 use conventional domino-style extensions on the same 3×3 grid. Choose pips only or add a square, rounded-square, or circular frame. Rings and Spiral fill modes make solid-looking plotter dots; set Fill pitch to suit the pen. Custom mode lets you position pips by dragging them. Check fill compares the actual diameter with the requested pitch.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Mode", type: "select", options: ["Single", "Sequence"], def: "Sequence" },
+    { key: "mode", label: "Mode", type: "select", options: ["Single", "Sequence", "Custom"], def: "Sequence" },
+    { key: "points", label: "Pip layout", type: "drawpath", pointsOnly:true, def: [[.15,.15],[.85,.15],[.5,.5],[.15,.85],[.85,.85]], showIf:p=>p.mode==="Custom" },
     { key: "value", label: "Value", type: "slider", min: 0, max: 9, step: 1, def: 5, showIf: (p) => p.mode === "Single" },
     { key: "values", label: "Values", type: "text", def: "1-6", showIf: (p) => p.mode === "Sequence" },
     { key: "columns", label: "Columns", type: "slider", min: 1, max: 9, step: 1, def: 3, showIf: (p) => p.mode === "Sequence" },
     { key: "size", label: "Face size mm", type: "slider", min: 5, max: 180, step: 1, def: 38 },
     { key: "gap", label: "Grid gap mm", type: "slider", min: 0, max: 50, step: 1, def: 8, showIf: (p) => p.mode === "Sequence" },
-    { key: "centerX", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode === "Single" },
-    { key: "centerY", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode === "Single" },
+    { key: "centerX", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode !== "Sequence" },
+    { key: "centerY", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode !== "Sequence" },
     { key: "frame", label: "Frame", type: "select", options: ["None", "Square", "Rounded square", "Circle"], def: "Rounded square" },
     { key: "roundness", label: "Corner radius %", type: "slider", min: 0, max: 45, step: 1, def: 18, showIf: (p) => p.frame === "Rounded square" },
     { key: "pipSize", label: "Pip diameter %", type: "slider", min: 4, max: 28, step: 1, def: 16 },
@@ -25,6 +26,7 @@ export default {
     { key: "pen", label: "Pip pen", type: "pen", def: 0 },
     { key: "framePen", label: "Frame pen", type: "pen", def: 0, showIf: (p) => p.frame !== "None" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "checkFill", label: "Check fill", type: "check", def: false, showIf: p => p.fill!=="Outline" },
   ],
   compute(ins, p, ctx) {
     const W=Math.max(1,Number(ctx.W)||210),H=Math.max(1,Number(ctx.H)||297);
@@ -55,6 +57,19 @@ export default {
       else if(frame==="Rounded square")roundedRect(cx,cy,s,s*Math.max(0,Math.min(45,Number(p.roundness)||0))/100,framePen);
       else if(frame==="Circle")circle(cx,cy,s/2,framePen);
       const positions=[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]],off=s*.27,r=s*Math.max(4,Math.min(28,Number(p.pipSize)||16))/200;
+      if(p.checkFill && p.fill!=="Outline"){
+        ctx.report?.("Pip Ø "+(2*r).toFixed(2)+" mm · "+(2*r/p.fillPitch).toFixed(1)+" pitches across"+(r<p.fillPitch?" · reduce fill pitch":""));
+      }
+      if(p.mode==="Custom"){
+        const half=Math.max(0,s/2-r);
+        const limit=frame==="Circle" ? half/Math.SQRT2 : half;
+        for(const q of (Array.isArray(p.points)?p.points:[]).slice(0,128)){
+          if(!Array.isArray(q) || !q.slice(0,2).every(Number.isFinite) || q.length<2) continue;
+          const coord=v=>Math.max(-1,Math.min(1,2*v-1))*limit;
+          pip(cx+coord(q[0]),cy+coord(q[1]),r);
+        }
+        return;
+      }
       for(const index of PATTERNS[value]||[]){const q=positions[index];pip(cx+q[0]*off,cy+q[1]*off,r);}
     };
     const parseValues=(raw)=>{
@@ -62,7 +77,7 @@ export default {
       while((m=re.exec(src))&&out.length<81){if(m[3]!==undefined)out.push(Number(m[3]));else{const a=Number(m[1]),b=Number(m[2]),step=a<=b?1:-1;for(let v=a;;v+=step){out.push(v);if(v===b||out.length>=81)break;}}}
       return out.length?out:[1,2,3,4,5,6];
     };
-    if(p.mode==="Single"){
+    if(p.mode==="Single" || p.mode==="Custom"){
       const maxS=Math.max(1,Math.min(W-2*margin,H-2*margin)),s=Math.max(1,Math.min(Number(p.size)||38,maxS));
       const half=s/2,xMin=margin+half,xMax=W-margin-half,yMin=margin+half,yMax=H-margin-half;
       const rawX=W*Math.max(0,Math.min(100,Number(p.centerX)||0))/100,rawY=H*Math.max(0,Math.min(100,Number(p.centerY)||0))/100;
@@ -80,7 +95,7 @@ export default {
   overlay(p,ctx){
     try{
       const W=Math.max(1,Number(ctx.W)||210),H=Math.max(1,Number(ctx.H)||297),margin=Math.max(0,Number(p.margin)||0);
-      if(p.mode==="Single"){
+      if(p.mode==="Single" || p.mode==="Custom"){
         const s=Math.max(1,Math.min(Number(p.size)||38,W-2*margin,H-2*margin)),half=s/2,xMin=margin+half,xMax=W-margin-half,yMin=margin+half,yMax=H-margin-half;
         const rawX=W*Math.max(0,Math.min(100,Number(p.centerX)||0))/100,rawY=H*Math.max(0,Math.min(100,Number(p.centerY)||0))/100,cx=xMax>=xMin?Math.max(xMin,Math.min(xMax,rawX)):W/2,cy=yMax>=yMin?Math.max(yMin,Math.min(yMax,rawY)):H/2;
         return[{kind:"rect",x:cx-half,y:cy-half,w:s,h:s}];

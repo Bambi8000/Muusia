@@ -22,7 +22,8 @@ function PercentField({ value, label, onCommit, control, labelColor }) {
     style={{ ...control, width: 43 }} /></label>;
 }
 
-export default function DrawnPathEditor({ value, onChange, label, closed, smoothness = 70, paperW = 300, paperH = 200, margin = 12, theme: T }) {
+export default function DrawnPathEditor({ pointsOnly=false, value, onChange, label, closed, smoothness = 70, paperW = 300, paperH = 200, margin = 12, theme: T }) {
+  const width=pointsOnly ? HEIGHT : WIDTH;
   const points = cleanPoints(value);
   const latest = useRef(points);
   latest.current = points;
@@ -34,10 +35,10 @@ export default function DrawnPathEditor({ value, onChange, label, closed, smooth
   const control = { background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 6px", font: "inherit", fontSize: 10 };
   const pick = e => {
     const r = svg.current.getBoundingClientRect();
-    return [clamp(((e.clientX - r.left) / r.width * WIDTH - PAD) / (WIDTH - 2 * PAD)),
+    return [clamp(((e.clientX - r.left) / r.width * width - PAD) / (width - 2 * PAD)),
       clamp(((e.clientY - r.top) / r.height * HEIGHT - PAD) / (HEIGHT - 2 * PAD))];
   };
-  const screen = p => [PAD + p[0] * (WIDTH - 2 * PAD), PAD + p[1] * (HEIGHT - 2 * PAD)];
+  const screen = p => [PAD + p[0] * (width - 2 * PAD), PAD + p[1] * (HEIGHT - 2 * PAD)];
   const commit = next => { latest.current = next; onChange(next); };
   const capture = e => { try { svg.current.setPointerCapture(e.pointerId); } catch (_) {} };
   const movePoint = (i, point) => {
@@ -48,7 +49,7 @@ export default function DrawnPathEditor({ value, onChange, label, closed, smooth
   };
   const appendFreehand = point => {
     const prev = latest.current, last = prev.at(-1);
-    if (last && Math.hypot((last[0] - point[0]) * (WIDTH - 2 * PAD), (last[1] - point[1]) * (HEIGHT - 2 * PAD)) < 2.2) return;
+    if (last && Math.hypot((last[0] - point[0]) * (width - 2 * PAD), (last[1] - point[1]) * (HEIGHT - 2 * PAD)) < 2.2) return;
     const next = prev.length >= MAX_POINTS ? prev.filter((_, i) => i % 2 === 0) : prev.slice();
     next.push(point);
     commit(next);
@@ -100,18 +101,18 @@ export default function DrawnPathEditor({ value, onChange, label, closed, smooth
     movePoint(index, q);
   };
   return <div style={{ marginBottom: 8 }} onPointerDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-    <div style={{ fontSize: 10, color: T.dim, marginBottom: 4 }}>{label} · click to add, drag to edit; Freehand replaces this stroke</div>
-    <div style={{ display: "flex", gap: 5, marginBottom: 5 }}>
+    <div style={{ fontSize: 10, color: T.dim, marginBottom: 4 }}>{label} · click to add, drag to edit{pointsOnly ? "" : ". Freehand replaces this stroke"}</div>
+    {!pointsOnly && <div style={{ display: "flex", gap: 5, marginBottom: 5 }}>
       {["Points", "Freehand"].map(option => <button key={option} type="button" aria-pressed={mode === option}
         onClick={() => { drag.current = null; setMode(option); }}
         style={{ ...control, color: mode === option ? T.accent : T.text }}>{option}</button>)}
-    </div>
-    <svg ref={svg} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`${label} drawing area`}
+    </div>}
+    <svg ref={svg} viewBox={`0 0 ${width} ${HEIGHT}`} role="group" aria-label={`${label} drawing area`}
       style={{ width: "100%", height: "auto", display: "block", background: T.paper, touchAction: "none", border: `1px solid ${T.line}`, borderRadius: 3, cursor: "crosshair" }}
       onPointerDown={downPaper} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
-      <rect x={PAD} y={PAD} width={WIDTH - 2 * PAD} height={HEIGHT - 2 * PAD} fill="none" stroke={T.paperLine} />
-      {mode === "Points" && drawn.length >= 2 && <polyline points={poly} fill="none" stroke={T.dim} strokeWidth=".7" strokeDasharray="3 3" />}
-      {curve && <path d={curve} fill="none" stroke={T.accent} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
+      <rect x={PAD} y={PAD} width={width - 2 * PAD} height={HEIGHT - 2 * PAD} fill="none" stroke={T.paperLine} />
+      {!pointsOnly && mode === "Points" && drawn.length >= 2 && <polyline points={poly} fill="none" stroke={T.dim} strokeWidth=".7" strokeDasharray="3 3" />}
+      {!pointsOnly && curve && <path d={curve} fill="none" stroke={T.accent} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
       {mode === "Points" && controlPoints.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="9" fill="transparent"
         aria-label={`Point ${i + 1}`} onPointerDown={e => {
           e.stopPropagation(); e.preventDefault();
