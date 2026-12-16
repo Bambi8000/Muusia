@@ -1,3 +1,4 @@
+import { marker, tailContact, writeStrokes } from "../letterforms.js";
 import { Pin, EMPTY, mulberry32, noise2, resample, applyStyle, SFONT } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Scribble Type",
   cat: "gen",
   group: "textimg",
-  desc: "The medical alphabet as real pen strokes: every character collapses into its own seeded scribble tangle — elliptical loops with drifting centers and noisy radii, one continuous pen stroke per character, optional stray tail flicks. Scribble mode None traces the glyph clean (hand tremor only), Sine runs a perpendicular wave along the strokes (Loops = cycles), Seismic lays a calm baseline with seeded quake bursts, Coil advances small dense loops ALONG the strokes like a coiled spring, so the glyph stays readable however messy the ink; Glitch orbit swings character-sized loops that swallow the form into the classic illegible scrawl. Legibility sets the loop radius (1 = near-clean tracing with hand tremor, 0 = full scribble). The Alphabet select swaps the skeleton itself: Latin, Runes (the real 24-rune Elder Futhark with standard Latin transliteration), Hieroglyphs (invented Egyptian-flavored pictograms), Cuneiform (cuneiform-STYLE invented wedge signs - authentic mechanics, not real Sumerian/Akkadian, which is syllabic and has no faithful letter mapping), Alchemy (circles-and-crosses symbols), or Asemic — a procedurally invented script where the Seed generates a whole new coherent alphabet and the same letter always maps to the same glyph, so the text is a substitution cipher you could learn to read. At Legibility 1 and low Messiness the node doubles as a clean ancient-script renderer. Tracking goes negative for piled, overlapping scrawl. Multi-line text with |, auto-fit to the margin box.",
+  desc: "The medical alphabet as real pen strokes: every character collapses into its own seeded scribble tangle — elliptical loops with drifting centers and noisy radii, one continuous pen stroke per character, optional stray tail flicks. Scribble mode None traces the glyph clean (hand tremor only), Sine runs a perpendicular wave along the strokes (Loops = cycles), Seismic lays a calm baseline with seeded quake bursts, Coil advances small dense loops ALONG the strokes like a coiled spring, so the glyph stays readable however messy the ink; Glitch orbit swings character-sized loops that swallow the form into the classic illegible scrawl. Legibility sets the loop radius (1 = near-clean tracing with hand tremor, 0 = full scribble). The Alphabet select swaps the skeleton itself: Latin, Runes (the real 24-rune Elder Futhark with standard Latin transliteration), Hieroglyphs (invented Egyptian-flavored pictograms), Cuneiform (cuneiform-STYLE invented wedge signs - authentic mechanics, not real Sumerian/Akkadian, which is syllabic and has no faithful letter mapping), Alchemy (circles-and-crosses symbols), or Asemic — a procedurally invented script where the Seed generates a whole new coherent alphabet and the same letter always maps to the same glyph, so the text is a substitution cipher you could learn to read. At Legibility 1 and low Messiness the node doubles as a clean ancient-script renderer. Tracking goes negative for piled, overlapping scrawl. Multi-line text with |, auto-fit to the margin box. Repeat a stroke signature by letter, build it by ink length and mark close consecutive tails.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -23,6 +24,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 84 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "repeat", label: "Repeat by letter", type: "check", def: false },
+    { key: "character", label: "Letter variation (%)", type: "slider", def: 65, min: 0, max: 100, step: 1, showIf: p => p.repeat },
+    { key: "clearance", label: "Tail clearance (mm)", type: "slider", def: 0, min: 0, max: 8, step: 0.1, showIf: p => p.tails > 0 },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
   overlay(p, ctx) {
     /* likimaarainen lohko-guide: leveys arvioidaan Latin-metriikalla (glyyfileveydet 5-9 kaikissa seteissa) */
@@ -209,7 +214,7 @@ export default {
     const lineH = size * 1.5;
     const bh = lines.length * size + (lines.length - 1) * size * 0.5;
     const sc0 = size / 10;
-    const mess = Math.max(0, Math.min(1, p.mess));
+    const baseMess = Math.max(0, Math.min(1, p.mess));
     const leg = Math.max(0, Math.min(1, p.legibility));
 
     let charIdx = 0;
@@ -218,13 +223,16 @@ export default {
       const ox = cx - fsw / 2;
       const oy = cy - bh / 2 + k * lineH;
       const yMid = oy + size / 2;
-      let xcur = 0;
+      let xcur = 0, previousTail = null;
       for (const ch of String(ln).toUpperCase()) {
         const g = glyphOf(ch);
+        if (!g.s.length) previousTail = null;
         if (g.s.length) {
           const cw = g.w * sc0;
           const ccx = ox + xcur + cw / 2;
-          const sd = seed * 101 + charIdx * 37 + ch.charCodeAt(0);
+          const sd = seed * 101 + (p.repeat ? 0 : charIdx * 37) + ch.charCodeAt(0);
+          const variation = p.repeat ? (p.character ?? 65)/100 : 0;
+          const mess = baseMess*(1-variation*mulberry32(sd+773)());
           const sr = mulberry32(sd);
           const R = Math.max(cw, size * 0.55) * 0.45;
 
@@ -306,6 +314,7 @@ export default {
               rp[i][1] + dy0 + hy + (rotate ? exo * Math.sin(rot) + eyo * Math.cos(rot) : eyo),
             ]);
           }
+          const tailAt = pts.length-1;
           if (sr() < p.tails) {
             const last = pts[pts.length - 1];
             let ang = Math.atan2(last[1] - (oy + size / 2), last[0] - ccx) + (sr() - 0.5) * 0.8;
@@ -321,6 +330,14 @@ export default {
           }
           const clip = pts.map(([x, y]) => [Math.max(m, Math.min(W - m, x)), Math.max(m, Math.min(H - m, y))]);
           if (clip.length >= 2 && budget > 0) {
+            if (p.clearance > 0) {
+              const tail = clip.slice(tailAt);
+              if (previousTail && tail.length>1) {
+                const hit = tailContact(previousTail,tail,p.clearance);
+                if (hit) marker(ctx,hit);
+              }
+              previousTail = tail.length>1 ? tail : null;
+            }
             budget -= clip.length;
             paths.push({ pts: clip, closed: false, layer: L });
           }
@@ -329,6 +346,6 @@ export default {
         charIdx++;
       }
     });
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({paths:writeStrokes(paths,p.write)}, ins[0]);
   },
 };
