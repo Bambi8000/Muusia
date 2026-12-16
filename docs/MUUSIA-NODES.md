@@ -562,7 +562,7 @@ the full drawing's spacing to keep animation stable. All image processing stays
 local. Help includes a geometric portrait template and a six-ink mosaic template;
 choose your own photo in either. The existing Image node is unchanged.
 
-**Grid Hairs** — a grid of small pen-stroke groups. *Cell width mm* and
+**Grid Hairs** — The optional Field input steers each hair across cell boundaries while clipping it inside its original cell. A grid of small pen-stroke groups. *Cell width mm* and
 *Cell height mm* independently size the cells; complete cells are centred inside
 *Margin mm*. **Tufts** shares a direction within each cell, **Crosshatch** mixes
 two perpendicular directions, **Scatter** turns strokes freely, and **Flow**
@@ -1912,7 +1912,7 @@ or seeded noise. Connect Vectors to Field on Fur, Hairs, Grid Hairs, Root Web,
 Mycelium Fill or Smoke. Animate Phase through one turn. Field influence mixes guide direction
 with the local stroke. A drawing can also supply guides by stroke direction.
 
-**Hairs** — area fill of short curved hairs. Direction: noise flow / fixed angle /
+**Hairs** — Field samples a Vector Field or drawn guide. Check tips marks clustered ends without plotting the guides. Area fill of short curved hairs. Direction: noise flow / fixed angle /
 radial; curl with random handedness; gravity droop. Optional **Region input**: wire
 closed shapes (Text outlines, silhouettes) and hairs grow only inside (even-odd).
 
@@ -3616,7 +3616,7 @@ shapes: Outline → Hatch Fill = fat filled lines.
 (cursive eee / phone cord), stretched waves otherwise; constant loop density thanks
 to arc-length sampling.
 
-**Fur** — short hairs along the path edge: spacing, length ± jitter, angle jitter,
+**Fur** — Brush tilts the tips along the host. Soft tip delays the bend. Feed a drawing to Field to comb the ends locally. Short hairs along the path edge: spacing, length ± jitter, angle jitter,
 side (left/right/both alternating or random).
 
 **End Caps** — arrows, dots, circles or ticks at open-path ends (start/end/both),

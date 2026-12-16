@@ -1,3 +1,4 @@
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,8 +6,8 @@ export default {
   name: "Grid Hairs",
   cat: "gen",
   group: "organic",
-  desc: "Small fields of pen strokes, one inside every grid cell. Cell width and Cell height set the grid in millimetres; full cells are centred inside Margin. Tufts shares a direction within each cell, Crosshatch crosses two directions, Scatter turns each stroke freely, and Flow lets neighbouring cells follow a common field. Lines per cell sets the maximum count; Density variation thins selected cells. Length is a percentage of the smaller cell dimension, shortened where necessary to stay inside the cell. Angle turns the strokes, Direction scatter loosens them, and Bend curves them. Cell gap leaves white space between groups. Draw grid adds the actual cell borders with a separate Grid pen; the dashed selected-node guides never export. Colours 1–6 assigns a pen to each cell without changing its geometry. Seed reproduces the drawing. Very fine grids are limited to 4096 cells, and dense settings reduce strokes or curve samples across the entire sheet to keep the base drawing under 110,000 points before Style.",
-  ins: [Pin("style", "Style")],
+  desc: "Small fields of pen strokes, one inside every grid cell. Cell width and Cell height set the grid in millimetres; full cells are centred inside Margin. Tufts shares a direction within each cell, Crosshatch crosses two directions, Scatter turns each stroke freely, and Flow lets neighbouring cells follow a common field. Lines per cell sets the maximum count; Density variation thins selected cells. Length is a percentage of the smaller cell dimension, shortened where necessary to stay inside the cell. Angle turns the strokes, Direction scatter loosens them, and Bend curves them. Cell gap leaves white space between groups. Draw grid adds the actual cell borders with a separate Grid pen; the dashed selected-node guides never export. Colours 1–6 assigns a pen to each cell without changing its geometry. Seed reproduces the drawing. Very fine grids are limited to 4096 cells, and dense settings reduce strokes or curve samples across the entire sheet to keep the base drawing under 110,000 points before Style. Feed Vector Field into Field for a continuous comb direction across cells. Cell gap still protects the borders.",
+  ins: [Pin("style", "Style"), Pin("paths", "Field")],
   outs: [Pin("paths")],
   params: [
     { key: "cellW", label: "Cell width mm", type: "slider", min: 2, max: 60, step: 0.5, def: 10 },
@@ -32,6 +33,7 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 5, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 7, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    fieldMix(),
   ],
   _num(v, d, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d)); },
   _grid(p, ctx) {
@@ -57,7 +59,9 @@ export default {
     return guides;
   },
   compute(ins, p, ctx) {
+    const steer = comb(ins[1], p, ctx);
     const g = this._grid(p, ctx); if (!g) return EMPTY;
+    let clearance = Infinity;
     const paths = [], cells = g.cols*g.rows, gridPoints = p.drawGrid ? 2*(g.cols+g.rows+2) : 0;
     const gap = g.gap/2, iw = g.cw-g.gap, ih = g.ch-g.gap;
     const seed = Math.round(this._num(p.seed,28,-2147483648,2147483647));
@@ -85,6 +89,7 @@ export default {
         let a=base+jitter*scatter;
         if (p.pattern === "Crosshatch") a+=(i%2)*Math.PI/2;
         if (p.pattern === "Scatter") a=angle+jitter*Math.PI;
+        if (steer) a=steer(x,y,a);
         const len=length*(1-lenVar*shortening), dx=Math.cos(a), dy=Math.sin(a);
         // Clip the line through its interior centre against its own cell.
         let t0=-len/2, t1=len/2;
@@ -93,6 +98,7 @@ export default {
         }
         if (t1-t0<1e-6) continue;
         const ax=x+dx*t0, ay=y+dy*t0, bx=x+dx*t1, by=y+dy*t1;
+        if (steer) clearance = Math.min(clearance,bx-x0,x1-bx,by-y0,y1-by);
         const off=bend*curve*(t1-t0)*0.6;
         const qx=Math.max(x0,Math.min(x1,(ax+bx)/2-dy*off)), qy=Math.max(y0,Math.min(y1,(ay+by)/2+dx*off));
         const pts=[];
@@ -106,6 +112,7 @@ export default {
       for(let c=0;c<=g.cols;c++) paths.push({pts:[[g.x+c*g.cw,g.y],[g.x+c*g.cw,g.y+g.h]],closed:false,layer});
       for(let r=0;r<=g.rows;r++) paths.push({pts:[[g.x,g.y+r*g.ch],[g.x+g.w,g.y+r*g.ch]],closed:false,layer});
     }
+    if (Number.isFinite(clearance)) ctx.report?.("Closest end to cell border · "+(gap+clearance).toFixed(2)+" mm");
     return applyStyle({paths},ins[0]);
   },
 };

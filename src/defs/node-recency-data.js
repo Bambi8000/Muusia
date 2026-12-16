@@ -551,9 +551,9 @@ export const NODE_RECENCY = {
     "sha256": "d5350ff8526385ffb1adc2d9f952f593d18d9de3bb702a0e1360ccb61c53ea01"
   },
   "fur": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "70fdd537ec288d721385c8b7d4abd7da2b08666b692e76f26e367b2c577c26bd"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "7b969fe5b6e0e051c45b816d588c40d07f2d9180b1218b0e19888acfa8877ef2"
   },
   "galaxy": {
     "date": "2026-09-10",
@@ -621,9 +621,9 @@ export const NODE_RECENCY = {
     "sha256": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3"
   },
   "grid_hairs": {
-    "date": "2026-10-07",
-    "order": 72,
-    "sha256": "2d687dd332b147f67054eaca3dc07f372ae078a07fa58436fdf5b5646c54bddc"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "1aff9cc5fe6302f5b743c1cb8b7150e443c1c5c080a6e60abd94926412f70f45"
   },
   "growth": {
     "date": "2026-11-12",
@@ -646,9 +646,9 @@ export const NODE_RECENCY = {
     "sha256": "ed7d6674e0566d9f092107dae89358eda45e9f0dcf06c65daa6060dbe42a2bf4"
   },
   "hairs": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "c0a27c093e7aee23deed5b46e7317fc3ec33700dea9ee96dc655dd26352e3c54"
+    "date": "2026-12-16",
+    "order": 184,
+    "sha256": "5d8e367753921eadcdd88b81f83875d1827b909858eae318b29fdd4150572336"
   },
   "hairweb": {
     "date": "2026-10-01",

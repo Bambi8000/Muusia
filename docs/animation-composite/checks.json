@@ -7,7 +7,7 @@
   "sourceHashes": {
     "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
-    "src/defs/nodes/grid_hairs.js": "2d687dd332b147f67054eaca3dc07f372ae078a07fa58436fdf5b5646c54bddc",
+    "src/defs/nodes/grid_hairs.js": "1aff9cc5fe6302f5b743c1cb8b7150e443c1c5c080a6e60abd94926412f70f45",
     "src/defs/nodes/crop.js": "54a83ac44349f29b64a745764bacf265bfd8d63ee2347dfcaa2e7770ec64400e",
     "src/defs/nodes/array.js": "e409c2c2c56f191e1c953e0d32eba851df4be985a89dafa9e6cbc3e167bcada4",
     "src/defs/nodes/move_scale.js": "e2a4e0ff166d646d99a792e99cb53436dcf443c271454f6cd861c9fb8ddd72d2",
@@ -15,7 +15,8 @@
     "src/defs/nodes/solids.js": "4fa661f37785bd2ea6de9a45795f4fec3361ad0d104d2567228a97c34085a507",
     "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
-    "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1"
+    "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1",
+    "src/defs/organic-field.js": "ca03844672f187d80714f7cb15e1dcb216ee665925188f3dc3524b66ecad8811"
   },
   "runs": [
     {
@@ -144,5 +145,11 @@
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
-  ]
+  ],
+  "organicRecapture": {
+    "version": "2.221",
+    "method": "Exported 36 SVG frames in local Chrome. Entire ZIP byte-identical to the P2 browser download.",
+    "file": "grid-hairs-solids.zip",
+    "zipSha256": "549bdeab869a15c9087c1a6c6a1796c10f7257a64fc0ed3d767088426009937a"
+  }
 }
