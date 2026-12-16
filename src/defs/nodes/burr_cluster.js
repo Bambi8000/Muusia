@@ -1,3 +1,4 @@
+import { mark, radians } from "../nature.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Burr Cluster",
   cat: "gen",
   group: "nature",
-  desc: "A clustered mass of overlapping seed pods \u2014 burrs \u2014 grown by chaining noise-edged lobes onto each other. Every lobe fills with stitched-panel rows that follow the pod's own outline — the top rows bow with the upper edge, the bottom rows with the lower, squeezing together at the tips like quilted seams (Angle jitter turns each pod's grain, Speckle skips short ink gaps along the rows, Wobble bends them); lobes layer over one another and Seam gap erodes a clean white channel between the panels so every pod reads as its own stitched piece; Spread runs from a deeply merged mass to pods sitting side by side. The signature bristle: short spikes radiate from every visible edge \u2014 outer silhouette and internal seams alike \u2014 with jittered angles and crossing X pairs (Spikes sets density, Spike length their reach). Blots splatters small filled ink dots across the mass. Lobes and Lobe size grow the colony from a sprig to a full sheet; the cluster chains from the Center point. Tip: two clusters on separate pens, slightly overlapping, make the classic double-pod composition.",
+  desc: "A clustered mass of overlapping seed pods \u2014 burrs \u2014 grown by chaining noise-edged lobes onto each other. Every lobe fills with stitched-panel rows that follow the pod's own outline — the top rows bow with the upper edge, the bottom rows with the lower, squeezing together at the tips like quilted seams (Angle jitter turns each pod's grain, Speckle skips short ink gaps along the rows, Wobble bends them); lobes layer over one another and Seam gap erodes a clean white channel between the panels so every pod reads as its own stitched piece; Spread runs from a deeply merged mass to pods sitting side by side. The signature bristle: short spikes radiate from every visible edge \u2014 outer silhouette and internal seams alike \u2014 with jittered angles and crossing X pairs (Spikes sets density, Spike length their reach). Blots splatters small filled ink dots across the mass. Lobes and Lobe size grow the colony from a sprig to a full sheet; the cluster chains from the Center point. Tip: two clusters on separate pens, slightly overlapping, make the classic double-pod composition. Keep spikes within a rotating fan. Diamonds show doubled bristles along internal seams.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -25,6 +26,9 @@ export default {
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 10 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "fan", label: "Spike sector (°)", type: "slider", def: 360, min: 10, max: 360, step: 1 },
+    { key: "phase", label: "Direction (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.fan < 360 },
+    { key: "check", label: "Check seams", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -206,7 +210,9 @@ export default {
                                 L.y + Math.sin(ang) * (R - 1.2));
           if (inTop !== L.i || outTop === L.i) continue;
           if (outTop > L.i) continue; // seam hidden under a higher lobe
+          if (p.fan < 360 && Math.cos(ang-radians(p.phase)) < Math.cos(radians(p.fan/2))) continue;
           const nCross = 1 + (hash2(s2, L.i + 40, seed) < 0.45 ? 1 : 0);
+          if (p.check && outTop >= 0 && nCross > 1) mark(ctx, [bx,by], .75);
           for (let c2 = 0; c2 < nCross; c2++) {
             const tilt = (hash2(s2 * 3 + c2, L.i, seed + 21) - 0.5) *
               (c2 === 0 ? 0.7 : 1.6);

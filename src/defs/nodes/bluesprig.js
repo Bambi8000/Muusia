@@ -1,3 +1,4 @@
+import { grow, mark } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
     name: "Blueberry Sprig",
     cat: "gen",
     group: "nature",
-    desc: "Hand-drawn blueberry sprigs after an embroidered original: a wandering main stem with sharp little kinks, sparse side branches, berries as small circles on stalk tips (sometimes clustered), and loose open cup flowers. Tip mix balances berries against cups; Leaves adds pointed ovals along the branches. A light ink wobble is baked in - chain into Hand Drawn for more.",
+    desc: "Hand-drawn blueberry sprigs after an embroidered original: a wandering main stem with sharp little kinks, sparse side branches, berries as small circles on stalk tips (sometimes clustered), and loose open cup flowers. Tip mix balances berries against cups; Leaves adds pointed ovals along the branches. A light ink wobble is baked in - chain into Hand Drawn for more. Open buds from the lowest branch to the tip. Diamonds show branch and leaf joints.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -17,7 +18,9 @@ export default {
       { key: "wobble", label: "Ink wobble", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 14 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "bloom", label: "Bud opening (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+      { key: "check", label: "Show joints", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -68,7 +71,9 @@ export default {
         const fine = resample(stem, false, 1.6);
         push(jig(fine), false);
         /* --- tips: stem top + branch ends carry berries or cups --- */
-        const tipAt = (tx, ty, dirAng) => {
+        const NB = Math.round(p.branches);
+        const tipAt = (tx, ty, dirAng, order = NB) => {
+          const first = paths.length;
           const roll = rng();
           if (roll < 1 - p.tipMix) {
             /* berry cluster: 1-3 circles on short fanning stalklets */
@@ -109,13 +114,13 @@ export default {
             }
             push(jig(cup), false);
           }
+          grow(paths, first, [tx, ty], (p.bloom ?? 100) * (NB+1) / 100 - order);
         };
         /* stem top tip */
         const tip = fine[fine.length - 1];
         const tipPrev = fine[Math.max(0, fine.length - 4)];
         tipAt(tip[0], tip[1], Math.atan2(tip[1] - tipPrev[1], tip[0] - tipPrev[0]));
         /* --- branches --- */
-        const NB = Math.round(p.branches);
         for (let b = 0; b < NB; b++) {
           const t = 0.25 + (b / Math.max(1, NB - 1)) * 0.6 + (rng() - 0.5) * 0.06;
           const idx = Math.min(fine.length - 2, Math.max(1, Math.round(t * fine.length)));
@@ -136,7 +141,8 @@ export default {
           }
           const bf = resample(br, false, 1.6);
           push(jig(bf), false);
-          tipAt(bx2, by2, ba);
+          if (p.check) mark(ctx, bp);
+          tipAt(bx2, by2, ba, b);
           /* leaves along the branch */
           if (rng() < p.leaves * 1.6) {
             const li = Math.max(1, Math.round(bf.length * (0.3 + rng() * 0.4)));
@@ -159,6 +165,7 @@ export default {
                          lp[1] + Math.sin(la) * along + Math.cos(la) * w2]);
             }
             push(jig(leaf), true);
+            if (p.check) mark(ctx, lp);
           }
         }
       }
