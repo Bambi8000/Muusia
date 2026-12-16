@@ -1,6 +1,9 @@
-// Historical patch downloads omit the controls introduced in 2.223 and 2.224.
+// Historical patch downloads omit the controls introduced in 2.223–2.225.
 // The graph engine supplies the defaults at evaluation time.
 const added={
+  typegrating:["phase","scatter","check"],
+  scribbletype:["repeat","character","clearance","write"],
+  typerain:["fall","rates","phase","check"],
   mushroom:["section","phase"],
   spore_print:["check"],
   potato:["growth","stagger","check"],

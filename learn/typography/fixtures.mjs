@@ -1,3 +1,4 @@
+import {legacyGeometryParams} from "../lib/legacy-geometry.mjs";
 import fs from 'node:fs/promises';
 import {EXAMPLES} from '../../src/examples.js';
 import {PENS} from '../../src/defs/helpers.js';
@@ -5,7 +6,7 @@ export const TEXT_KEYS=['type_studio','hersheytext','lettering','concrete','ribb
 export const definitions={};
 for(const key of [...TEXT_KEYS,'radat','microbes','grid_hairs'])definitions[key]=(await import(`../../src/defs/nodes/${key}.js`)).default;
 export const defaults=key=>Object.fromEntries(definitions[key].params.map(p=>[p.key,p.def]));
-const node=(type,params={},id=9001)=>({id,type,x:30+(id-9001)*340,y:30,params:{...defaults(type),...params}});
+const node=(type,params={},id=9001)=>({id,type,x:30+(id-9001)*340,y:30,params:{...Object.fromEntries(legacyGeometryParams(definitions[type]).map(p=>[p.key,p.def])),...params}});
 export function single(key,params={}){return {app:'muusia',v:1,name:definitions[key].name,canvas:{W:200,H:140},root:{nodes:[node(key,params)],edges:[],outputId:9001}};}
 export async function fixtures(){
  const read=id=>fs.readFile(new URL(`../../docs/typography-audit/patches/${id}.muusia.json`,import.meta.url),'utf8').then(JSON.parse);
