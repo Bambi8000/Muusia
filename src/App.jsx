@@ -1186,8 +1186,9 @@ function toSVG(ps, ctx) {
       .map((p) => {
         if (p.pts.length < 2) return "";
         const dd = "M" + p.pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join("L") + (p.closed ? "Z" : "");
+        const width = Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? ` stroke-width="${Math.min(30, +p.strokeWidth)}"` : "";
         const stamp = p.__stamp;
-        return stamp ? `    <path d="${dd}" fill="${pen.c}" stroke="none" opacity="${stamp.density}"/>` : `    <path d="${dd}"/>`;
+        return stamp ? `    <path d="${dd}" fill="${pen.c}" stroke="none" opacity="${stamp.density}"/>` : `    <path d="${dd}"${width}/>`;
       })
       .filter(Boolean)
       .join("\n");
@@ -1473,7 +1474,7 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
     const d = "M" + p.pts.map(([x, y]) => `${(ox + x * s).toFixed(1)},${(oy + y * s).toFixed(1)}`).join("L") + (p.closed ? "Z" : "");
     els.push(
       <path key={i} d={d} fill="none" stroke={PENS[p.layer % PENS.length].c}
-        strokeWidth={Math.max(0.7, s * 0.35)} strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
+        strokeWidth={Math.max(0.7, s * (Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? Math.min(30, +p.strokeWidth) : 0.35))} strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
     );
     if (arrows && p.pts.length > 4) {
       const mid = Math.floor(p.pts.length / 2);
@@ -2319,6 +2320,10 @@ export default function App() {
     setSelIds([]);
     setRoot({ nodes: data.nodes, edges: data.edges });
     if (ex.canvas) { setCanvasW(ex.canvas.W || 300); setCanvasH(ex.canvas.H || 200); }
+    if (ex.animation?.frames) {
+      setAnimPlay(false); setFrameIdx(0);
+      setFrameCount(Math.max(1, Math.min(999, Math.round(ex.animation.frames))));
+    }
     setTestCrop({ active: false, paper: "a4-portrait", margin: DEFAULT_TEST_MARGIN });
     setTestCropError("");
     setGcode(null);

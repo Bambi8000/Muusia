@@ -55,6 +55,11 @@ export const NODE_RECENCY = {
     "order": 87,
     "sha256": "2cf101a98519228e27377c1c1f51aa7c6dbfe98fdd47bd1c8bd1eae062af536c"
   },
+  "avatar3d": {
+    "date": "2026-11-23",
+    "order": 87,
+    "sha256": "e6089ec34ba7513c488a558539c839205ee2c31745e87993ed2d8924c34d567b"
+  },
   "barcode": {
     "date": "2026-07-22",
     "order": 1,
