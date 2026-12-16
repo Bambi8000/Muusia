@@ -1,4 +1,1369 @@
 {
   "schemaVersion": 1,
-  "active": []
+  "active": [
+    {
+      "id": "viivain-multimaterial-roadmap-20261203",
+      "owner": "Astra",
+      "role": "roadmap documentation",
+      "baseCommit": "6f5c0dff60c65765b2ae340446eafabe339c3250",
+      "files": [
+        "README.md",
+        "docs/VIIVAIN-ROADMAP.md",
+        "docs/MUUSIA-HANDOFF.md",
+        "docs/MUUSIA-WORKSTATE.json"
+      ],
+      "status": "ready",
+      "outcome": "Ready locally: added docs/VIIVAIN-ROADMAP.md with all original concepts and five phases, linked README and HANDOFF, and distinguished released Brush software from physical commissioning. Original-content coverage, prior roadmap preservation, local links/anchors, JSON and diff whitespace checks passed; no commit or publication."
+    },
+    {
+      "id": "qwen-38-project-handoff-20261121",
+      "owner": "Astra",
+      "role": "documentation and local handoff packaging",
+      "baseCommit": "6f5c0dff60c65765b2ae340446eafabe339c3250",
+      "files": [
+        "docs/MUUSIA-QWEN-HANDOFF.md",
+        "docs/MUUSIA-HANDOFF.md",
+        "docs/MUUSIA-WORKSTATE.json"
+      ],
+      "status": "ready",
+      "outcome": "Finnish handoff and local source package prepared; public 2.208 verified; documentation remains local/uncommitted, no app publication or hardware action."
+    }
+  ],
+  "lastPublished": {
+    "version": "2.219",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
+    "date": "2026-12-03",
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "checks": "docs/brush-path-release-checks.json"
+  },
+  "lastIntegration": {
+    "version": "2.219",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
+    "date": "2026-12-03",
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "checks": "docs/brush-path-release-checks.json"
+  },
+  "lastArtifact": {
+    "id": "multicolour-cell-warp-patches",
+    "date": "2026-10-21",
+    "baseCommit": "67c78d3a6beed699cd909961c7ed16956998d5b4",
+    "directory": "/Users/daniel/.codex/visualizations/2026/10/12/01a12f65-627a-7b73-a1f8-0b1dbf4558f7/multicolour-cell-warp",
+    "outcome": "Three built-in-node A3 multicolour examples with actual public-app SVG exports and screenshots. Shared Warp with Array and optional same-seed separate-branch registration drift. No source change or release.",
+    "checks": "All three patches loaded and final output selected in public Muusia 2.134; actual SVG exports checked for 3/4 pen groups, path counts and A3 dimensions; deterministic shared-Warp geometry and paper bounds checked."
+  },
+  "lastNeedleIntegration": {
+    "version": "2.177",
+    "branch": "codex/needle-profile-3mm",
+    "checkout": "/private/tmp/muusia-needle-profile.yvJTgn",
+    "commit": "aec4b7432e756fbc5ad8450cf814351794f4a071",
+    "published": true,
+    "note": "Primary checkout still contains older uncommitted needle and other user work; do not publish its old App version or apply wholesale. Integration is on current origin/main. Existing user Chrome project was inspected and used to export 56-hole potato; original tab was not reloaded/replaced. Public release verified in separate IAB. Hardware macros NOT installed or restarted."
+  },
+  "lastHardwareUpdate": {
+    "date": "2026-11-12",
+    "installed": true,
+    "needleDepthMm": 3,
+    "needleLiftMm": 5,
+    "needleLiftFeedMmMin": 300,
+    "startupNeedleMode": true,
+    "calibrated": false,
+    "manualPens": true,
+    "storedOffsetsPreserved": true,
+    "macroButtons": "Macros third on home; run button above parameters, 72 px minimum; groups top aligned",
+    "backup": "output/needle-test/viivain-baseline-backup-20261112",
+    "pending": "Hardware source/UI changes remain in primary checkout; installed and verified on Viivain. App release published separately."
+  },
+  "lastAppsRelease": {
+    "commit": "73118d335153e76fb051fc75f99eee44866c2ac7",
+    "pagesRunId": 43294386022,
+    "date": "2026-11-12",
+    "status": "published; public Liike byte-identical to tested build; Latu and Print pending local copies already superseded publicly",
+    "validation": "Liike 170, Latu 75, Print 7, machine 62, Learn 37914; standalone builds and receipt selectors in actual browser"
+  },
+  "lastSurfaceComposer": {
+    "date": "2026-11-13",
+    "branch": "codex/surface-composer",
+    "worktree": "/private/tmp/muusia-surface-composer-20261112",
+    "baseCommit": "73118d335153e76fb051fc75f99eee44866c2ac7",
+    "status": "public Muusia 2.188 deployed and verified",
+    "validation": "94 focused JS tests, lint, catalog, production build and 37914 Learn checks passed. Actual UI and saved project verified 17 mm extra feed; user photo supplies 23/2/18 mm measurements. No new print.",
+    "nextStep": "Freeform animation batches and magnet-jig files remain optional follow-ups.",
+    "calibration": {
+      "jobId": "6b696c5b77ab4fc8afef7c54495dde8f",
+      "widthDots": 512,
+      "heightDots": 660,
+      "spanDotsX": 400,
+      "spanDotsY": 400,
+      "serverStatus": "done",
+      "physicalResult": "User confirmed X=56.6 mm and Y=56.6 mm for 400-dot spans; printed calibration measured successfully.",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-calibration",
+      "measurement": {
+        "date": "2026-11-12",
+        "source": "user measured printed cross centres",
+        "spanDotsX": 400,
+        "spanDotsY": 400,
+        "measuredHorizontalMm": 56.6,
+        "measuredVerticalMm": 56.6,
+        "dotsPerMmX": 7.067137809187279,
+        "dotsPerMmY": 7.067137809187279,
+        "derivedDpiX": 179.50530035335686,
+        "derivedDpiY": 179.50530035335686,
+        "printableWidthDots": 512,
+        "derivedPrintableWidthMm": 72.44800000000001,
+        "physicalWidthMm": null,
+        "printableOffsetMm": null,
+        "status": "XY scale measured; physical paper width and printable offset not yet measured; generic defaults unchanged"
+      },
+      "edgeCalibration": {
+        "userMeasuredLeftLineMarginMm": 4.6,
+        "userMeasuredRightLineMarginMm": 3,
+        "sourceLeftDotIndex": 1,
+        "sourceRightDotIndex": 510,
+        "estimatedPrintableOffsetMm": 4.38775,
+        "estimatedPaperWidthMm": 79.62349999999999,
+        "minimumLeftLineCentreMm": 4.4585,
+        "status": "User physically confirmed 4.6 mm on both sides. Paper width remains estimated; generic material defaults unchanged.",
+        "symmetricMarginsVerified": true,
+        "verifiedSymmetricMarginMm": 4.6,
+        "verifiedRasterColumns": {
+          "first": 1,
+          "last": 499
+        },
+        "verificationJobId": "a8af9b342a3f4de0ba8c72b995aca72c"
+      }
+    },
+    "marginTest": {
+      "targetLengthMm": 100,
+      "targetSideMarginMm": 4,
+      "assumedPaperWidthMm": 80,
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-margin-test",
+      "note": "Measured line margins are asymmetric. Original 80 mm / centred-area assumption is superseded by recorded edge-calibration estimates.",
+      "jobId": "76fcd23055e64e73b9e4f983e994e2d1",
+      "serverStatus": "done",
+      "userMeasuredLeftMm": 4.6,
+      "userMeasuredRightMm": 3
+    },
+    "balancedMarginTest": {
+      "targetLengthMm": 100,
+      "targetSideMarginMm": 4.6,
+      "jobId": "a8af9b342a3f4de0ba8c72b995aca72c",
+      "serverStatus": "done",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-margin-balanced",
+      "physicalResult": "User confirmed both side margins as 4.6 mm; symmetric placement verified.",
+      "userMeasuredLeftMm": 4.6,
+      "userMeasuredRightMm": 4.6,
+      "symmetricMarginsVerified": true
+    },
+    "contentMapping": {
+      "baseCommit": "4c908101ac963260a8c819ff6c521bba9eae14b9",
+      "module": "src/surface-render.js",
+      "validator": "tools/validate-surface-render.mjs",
+      "tests": 16,
+      "proof": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-mapping-proof",
+      "proofKind": "actual raster fixture output; not an editor screenshot",
+      "maxBlockPixels": 1048576,
+      "maxWidthPixels": 16384,
+      "longStripTest": "2000 mm at 400/56.6 dots per mm = 512 x 14135 pixels, rendered in bounded blocks"
+    },
+    "editor": {
+      "version": "2.178",
+      "baseCommit": "557745f4de8a65ab8b69f65b9c0022817b1a1743",
+      "url": "http://127.0.0.1:5192/",
+      "screenshot": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-editor/editor.jpg",
+      "demo": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-editor/surface-composer-demo.muusia.json",
+      "browserValidation": "Graph source, image upload, generate diagonal, drag/zoom/rotate/resize, undo, visibility, duplicate/remove, invalid dimensions, legacy Roll, old project reset, exact 34-strip Save/Load/Save; original PNG and background graph byte-preserved. No warnings/errors.",
+      "publication": "local only"
+    },
+    "production": {
+      "version": "2.179",
+      "baseCommit": "68348718c05d7058ba23b259d41e790722dc36e9",
+      "modules": [
+        "src/surface-production.js",
+        "src/surface-print.js"
+      ],
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-production",
+      "url": "http://127.0.0.1:5192/",
+      "default": "one selected strip/range; manual cooling before next; explicit transient opt-in consecutive",
+      "rollAccounting": "total visible strips plus editable allowance; used paper manually entered",
+      "liveService": {
+        "backup": "/home/print/muusia-print/server.py.before-surface-20261113-001303",
+        "caps": {
+          "width": 512,
+          "maxHeight": 65535,
+          "singleStripJob": true,
+          "requiresIdle": true
+        },
+        "health": {
+          "ready": true,
+          "queued": 0,
+          "mode": "USB",
+          "device": "/dev/usb/lp0"
+        },
+        "printed": false
+      },
+      "physicalLongStripTest": {
+        "nominalTotalMm": 3000,
+        "parts": 3,
+        "partLengthMm": 1000,
+        "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-3m-test",
+        "jobIds": [
+          "f139efc8a83847cfa10d363930c439ae",
+          "9a5e19ef16f645329f23f66918c7b52f",
+          "698a979715664e4abfd13e362b29514f"
+        ],
+        "serverStatus": "all done, USB",
+        "mode": "three manual sends; user cooling readiness between parts",
+        "physicalQuality": "awaiting user measurement/inspection"
+      },
+      "publication": "local app only; Print service updated; no push"
+    },
+    "pngExport": {
+      "version": "2.180",
+      "baseCommit": "eca08e316660b32b796a93c8de46e11ec87725d3",
+      "module": "src/surface-export.js",
+      "validator": "tools/validate-surface-export.mjs",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-png-export",
+      "selected": "one complete visible strip, independent of physical print cursor",
+      "all": "visible strips in print order, ZIP plus physical geometry/density manifest",
+      "browserLongTest": "10000 mm -> 566 x 70672 PNG, no physical print",
+      "publication": "local only"
+    },
+    "unifiedLayouts": {
+      "version": "2.181",
+      "baseCommit": "5b8a8d2bcdbb29258ebcc14ec751f3aae6feb768",
+      "modules": [
+        "src/surface-layouts.js",
+        "src/surface-vector-export.js"
+      ],
+      "validator": "tools/validate-surface-layouts.mjs",
+      "families": [
+        "Sheets",
+        "Roll",
+        "Strips"
+      ],
+      "projectField": "surfaceLayouts version 1, independent Sheets and Roll sessions; original surface retained",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-mega-roll",
+      "regularCompatibility": "actual four browser sheet SVGs byte-identical; actual legacy slicer geometry tests; existing export source provenance records unchanged",
+      "freeformRoll": "continuous physical paper; local machine pieces, short last piece; one physical strip at a time for Epson",
+      "limitations": [
+        "freeform animation batch export",
+        "freeform magnet-jig files",
+        "assembly map still pending"
+      ],
+      "publication": "local only; no new physical print/plot"
+    },
+    "arrangements": {
+      "version": "2.182",
+      "baseCommit": "db7af97bea78531b9234feaccd6a92f461aac003",
+      "module": "src/surface-arrangements.js",
+      "validator": "tools/validate-surface-arrangements.mjs",
+      "patterns": [
+        "Fan",
+        "Radial",
+        "Progressive Rotation",
+        "seeded Random"
+      ],
+      "families": [
+        "Sheets",
+        "Roll",
+        "Strips"
+      ],
+      "behaviour": "arranges visible existing papers in print order; preserves identity, widths, margins, source and hidden paper poses; optional absolute Random length variation",
+      "random": "existing mulberry32 with stable per-ID uint32 seed; repeated application does not accumulate length changes",
+      "persistence": "optional arrangement settings in each independent session; actual poses remain authoritative",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-arrangements",
+      "publication": "local only; no physical print/plot"
+    },
+    "independentAssembly": {
+      "version": "2.183",
+      "baseCommit": "6f1d448238ff01c884e9212f37274784de316813",
+      "modules": [
+        "src/surface-content.js",
+        "src/surface-assembly.js",
+        "src/surface-assembly-pdf.js",
+        "src/defs/nodes/surface-context.js"
+      ],
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-assembly",
+      "pdf": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-assembly/assembly.pdf",
+      "example": "docs/examples/surface-context-assembly.muusia.json",
+      "options": "per-paper mapping/independent; PDF numbers/registration/dimensions/relations/artwork; end label off/attached/tear; separate SVG cut guide",
+      "nativeCut": "one atomic strip job; optional tearAtRow internal GS V 66 0 partial cut; fixed-left hardware bridge; one-strip manual-cooling default retained",
+      "serviceUpdate": {
+        "backup": "/home/print/muusia-print/server.py.before-end-label-20261113-015304",
+        "sha256": "bab43255b82d13b40046f492d5f6313897dc51275866da58cc135d8430b12248",
+        "caps": {
+          "width": 512,
+          "maxHeight": 65535,
+          "singleStripJob": true,
+          "requiresIdle": true,
+          "partialCutEndLabel": true,
+          "endLabelBridge": "fixed-left"
+        },
+        "health": {
+          "ready": true,
+          "queued": 0,
+          "mode": "USB",
+          "device": "/dev/usb/lp0"
+        }
+      },
+      "physicalTest": {
+        "jobId": "34ce718bdd2740b8b2c6395bfdc9f558",
+        "status": "done",
+        "transport": "USB",
+        "bodyMm": 100,
+        "labelMm": 32,
+        "bodyRows": 707,
+        "rasterHeight": 934,
+        "width": 512,
+        "tearAtRow": 707,
+        "singleStrip": true,
+        "physicalBridge": "User confirmed the label remained attached at the left edge.",
+        "physicalBridgeVerified": true,
+        "confirmationDate": "2026-11-13",
+        "confirmationSource": "User inspection of the printed test",
+        "userResponse": "Lappu jäi vasemmalta kiinni",
+        "cutterFeedMeasuredMm": 18,
+        "cutterFeedStatus": "User supplied annotated photo: 18 mm cut-to-text minus 3 mm text inset, plus 2 mm raster-to-cut tail, yields about 17 mm extra material per internal cut.",
+        "secondJobSent": false,
+        "measurementDate": "2026-11-13",
+        "measurementsMm": {
+          "paperStartToArtworkLineStart": 23,
+          "artworkLineEndToPartialCut": 2,
+          "partialCutToLabelTextTop": 18
+        },
+        "cutterFeedMeasurementMeaning": "Partial cut to first label text top, including 3 mm label text inset.",
+        "derivedBlankBeforeLabelMm": 15,
+        "internalCutAllowanceMm": 17,
+        "measurementPhoto": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-end-label-measurement/measurement.jpeg"
+      },
+      "publication": "local only; no push"
+    },
+    "commit": "5f4ec588289641971973aa070750ecfa4be74309",
+    "physicalConfirmationCommit": "38fb61b9c3812cf29b390432f5447579e41c34cc",
+    "visualEdgeAngles": {
+      "version": "2.184",
+      "baseCommit": "38fb61b9c3812cf29b390432f5447579e41c34cc",
+      "tests": 93,
+      "newAngleTests": 6,
+      "lint": "passed",
+      "catalog": "359 modules / 361 registered nodes; passed",
+      "build": "passed",
+      "learnChecks": 37914,
+      "trackedExportSources": "svg-workflow and physical-plot unchanged",
+      "actualBrowser": [
+        "6 degree-labelled edge arcs",
+        "off removes all preview marks and PDF angle section",
+        "rotation changes angles; Undo restores",
+        "Save/Load/Save exact equality with edgeAngles option"
+      ],
+      "pdf": {
+        "path": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-angles/assembly-angles.pdf",
+        "pages": 7,
+        "renderedAndInspected": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "labelledJunctions": 6,
+        "degreeValues": [
+          87.4,
+          97.1,
+          28.9,
+          92.6,
+          61.1,
+          144
+        ],
+        "units": "degrees; visible opening between the indicated physical edges"
+      },
+      "physicalOutput": "none",
+      "publication": "local only",
+      "module": "src/surface-angles.js",
+      "validator": "tools/validate-surface-angles.mjs",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-angles",
+      "commit": "5097233b1aa88af4c0df08dd79d28dfe6b89db74"
+    },
+    "endLabelFeedMeasurement": {
+      "version": "2.185",
+      "baseCommit": "5097233b1aa88af4c0df08dd79d28dfe6b89db74",
+      "record": {
+        "date": "2026-11-13",
+        "printer": "Epson TM-T88V / user-tested device",
+        "jobId": "34ce718bdd2740b8b2c6395bfdc9f558",
+        "source": "User annotated photo IMG_3525.jpeg and explicit green-gap measurement",
+        "observedMm": {
+          "paperStartToArtworkLineStart": 23,
+          "artworkLineEndToPartialCut": 2,
+          "partialCutToLabelTextTop": 18
+        },
+        "knownLayoutMm": {
+          "artworkLineStart": 8,
+          "labelFirstTextTop": 3
+        },
+        "derivedMm": {
+          "leadingBlank": 15,
+          "labelLeadingBlank": 15,
+          "extraPerInternalCut": 17
+        },
+        "derivation": [
+          "23 - 8 = 15 mm leading blank before the image",
+          "18 - 3 = 15 mm blank before label raster",
+          "2 + 15 = 17 mm additional material for the internal body/label cut"
+        ],
+        "precision": "Approximate, based on user millimetre measurements; stroke width and dot rounding are not a new scale calibration.",
+        "appliesTo": "Additional material budget for a tear-off end label on the tested Epson; does not include label length or the existing per-strip start/final-cut allowance.",
+        "notMeasured": [
+          "exact bridge width",
+          "total physical paper length",
+          "new X/Y dot scale"
+        ],
+        "explicitSavedAllowancePreserved": true
+      },
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-end-label-measurement",
+      "profileDefaultMm": 17,
+      "explicitSavedSettingsPreserved": true,
+      "physicalOutput": "none",
+      "commit": "4f7b2cf80c0d2554b9bfd19d017ec3e147346159"
+    },
+    "publishedRelease": {
+      "version": "2.188",
+      "commit": "200a150ef4c2bec948860a9c887b66ad0ccd8193",
+      "pagesRunId": 43408064698,
+      "url": "https://bambi8000.github.io/Muusia/",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-bezels",
+      "publicAppMatchesLocal": true,
+      "physicalPrintSentDuringVerification": false
+    },
+    "printTransfer": {
+      "version": "2.186",
+      "baseCommit": "5f4ec588289641971973aa070750ecfa4be74309",
+      "status": "published and verified; Print service installed",
+      "tests": "98 Surface JS, 15 Python Print, focused lint, catalog, build, 37914 Learn checks",
+      "browser": "3 x 1 m Print ZIP, import no auto-send, one manual dry job, one direct dry job; exact ESC/POS equality; selected 500–1000 mm retains geometry; live import USB ready/empty queue",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-print-transfer",
+      "serviceBackup": "/home/print/muusia-print/before-print-package-20261113-113049",
+      "physicalPrintSent": false,
+      "commit": "98326ea68c3ae88f9c8c2ce867056121c43cb691",
+      "pagesRunId": 43402236176
+    },
+    "trimMarks": {
+      "version": "2.187",
+      "baseCommit": "2a8e01f6e08699d8d452a4aa39facb9869ad0677",
+      "status": "published and verified; live Print installed",
+      "tests": "101 Surface JS; 16 Python Print; lint; catalog; build; 37914 Learn checks",
+      "defaultOn": true,
+      "guardRowsPerEnd": 22,
+      "bodyRowsInActualTest": 707,
+      "actualHeight": 978,
+      "tearAtRow": 751,
+      "bodyAndLabelBytesIdentical": true,
+      "directMatchesExport": true,
+      "manualCoolingDefault": true,
+      "physicalPrintSent": false,
+      "serviceBackup": "/home/print/muusia-print/before-trim-marks-20261113-115657",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-trim-marks",
+      "commit": "6829e20356ed0be785d8ce7b4b52ea54aeec3980",
+      "pagesRunId": 43405608667
+    },
+    "paperBezels": {
+      "version": "2.188",
+      "baseCommit": "d14c5133f52d18a8dc5063d789a56c9b987b65d5",
+      "status": "published and verified",
+      "defaultOn": true,
+      "perLayout": true,
+      "tests": "106 JS, focused lint, catalog, build, 37914 Learn checks",
+      "actualBrowser": [
+        "legacy default On",
+        "saved Off reload",
+        "Mega/Roll default On and independent retention",
+        "Undo/Redo",
+        "graph and image PNG/native analytic positions",
+        "direct FILE equals exported packet",
+        "On native bytes match published 2.187",
+        "six-page PDFs with reviewed overview and On/Off legend"
+      ],
+      "physicalPrintSent": false,
+      "serviceUpdateRequired": false,
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-bezels",
+      "commit": "200a150ef4c2bec948860a9c887b66ad0ccd8193",
+      "pagesRunId": 43408064698
+    }
+  },
+  "lastPrintLongReceiptUpdate": {
+    "date": "2026-11-13",
+    "installed": true,
+    "host": "print.local",
+    "sourceCommit": "73d7cef153bf61362b6fa233553bf3681b03f048",
+    "sourceWorktree": "/private/tmp/muusia-long-rolls-release-20261113",
+    "backup": "/home/print/muusia-print/before-long-receipts-20261113-125854",
+    "installedHashes": {
+      "server.py": "ad40c2572f18d210b12133a770dc9c12816b080a5aef7e0304d4aa0674b65ee5",
+      "dashboard.js": "b80d51a3e1c6c318975bb0bd73e9486858df66399e5c3dcb15d2ebab0f3edac9"
+    },
+    "maxHeight": 65535,
+    "maxBody": 6000000,
+    "validation": {
+      "verifiedReceipts": [
+        {
+          "height": 19200,
+          "requestBytes": 1638499,
+          "normalEndpointBodyLimitPassed": true,
+          "inspectAccepted": true,
+          "pixelsUnchanged": true
+        },
+        {
+          "height": 65535,
+          "requestBytes": 5592419,
+          "normalEndpointBodyLimitPassed": true,
+          "inspectAccepted": true,
+          "pixelsUnchanged": true
+        }
+      ],
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0"
+      },
+      "jobsCreated": 0,
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      },
+      "physicalPrintSent": false
+    },
+    "artifact": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/print-long-runtime-fix/runtime.json"
+  },
+  "validation": {
+    "receipt50m": {
+      "baseCommit": "578ce192b8249eddb1e2661874ea9ff76b0ea2e5",
+      "status": "complete: 50 m software limit published; continuous 10 m physical seam test passed",
+      "rasterMaxRows": 353357,
+      "maxLengthMm": 50000,
+      "pythonTests": 25,
+      "first10mJob": "09c079ecee9f446fb10b181122cfed39",
+      "first10mPhysicalResult": "Failed after R9216; garbage characters; service stopped and printer power-cycled by user",
+      "recoveryJob": "7093f36e855048db90a1638186dcc3b0",
+      "recoveryConfirmedRows": 14135,
+      "recoveryDurationSeconds": 57.14,
+      "recoveryPhysicalResult": "Image/data remains intact beyond R9216; user subsequently reported horizontal banding",
+      "piUndervoltage": "active 0x50005; causal connection unproven",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/receipt-50m-seam-test",
+      "publication": "Muusia 2.190 published and verified; live Print updated",
+      "commit": "730e6c26abf9eb8baf483fb3a90d8c45c8b05c17",
+      "pagesRunId": 43422962847,
+      "publicAppMatchesLocal": true,
+      "piReady": true,
+      "queuedJobs": 0,
+      "snapshot": "/private/tmp/muusia-receipt-50m-snapshot-20261113",
+      "retry10mJob": "13f48f8bdb3d40c6aa32c1734bf17cfd",
+      "retry10mLastConfirmedRows": 34720,
+      "retry10mLastConfirmedMm": 4912.88,
+      "retry10mPhysicalResult": "Horizontal banding; user requested stop before completion",
+      "service": "running",
+      "former65535RowLimitCrossed": true,
+      "nextStep": "No required work remains. A full 50 m physical endurance test has not been performed.",
+      "measuredStripeSpacingMm": 4.53,
+      "stripeSource": "User caliper measurement and IMG_3539.jpeg",
+      "seamCause": "32-row completion waits; interval 4.528 mm matches measured 4.53 mm",
+      "continuousTransport": {
+        "bandsAhead": 16,
+        "rowsPerBand": 32,
+        "maxAheadRows": 512,
+        "perBandBlockingWait": false,
+        "coalescedIdSupport": true,
+        "sha256": "eae6631653e0ea33c93dffd39790002b87da4d4656e2f68cae4126bf8462ff57",
+        "backup": "/home/print/muusia-print/before-continuous-usb-20261113-213705",
+        "physicalTest": "500 mm and full 10 m seam-free, confirmed by user",
+        "service": "stopped"
+      },
+      "continuousShortTest": {
+        "jobId": "3d5e972b938844a29c96426ee7fdd2fe",
+        "height": 3534,
+        "durationSeconds": 4.786,
+        "serverStatus": "done",
+        "physicalResult": "User confirmed continuous Ribbon and reference lines without 4.53 mm gaps"
+      },
+      "continuousLongTest": {
+        "jobId": "de9b6dcdfde24aa5b32f11b39f3bbbad",
+        "height": 70672,
+        "serverStatus": "done",
+        "confirmedRows": 70672,
+        "durationSeconds": 86.308,
+        "former65535RowLimitCrossed": true,
+        "physicalResult": "User confirmed entire 10 m Ribbon and reference lines intact and continuous, past OLD 65535 to END 10M"
+      },
+      "continuousCommit": "4b179d4413f13fc76ca4f5688b7686ebe05ced0a",
+      "continuousPagesRunId": 43495038418,
+      "continuousPublication": "pushed; successful Pages build/deploy"
+    },
+    "receipt50mEndurance": {
+      "requestId": "8066c3f264b64fa198b39f315d0fe7b8",
+      "state": "interrupted-paper-out",
+      "lengthMm": 50000,
+      "width": 512,
+      "height": 353357,
+      "bytes": 30153682,
+      "rasterSha256": "61533124e21cbe3cf3fe0801d9ba832958b7d338246db219444abab41a27bd4b",
+      "referenceLines": [
+        {
+          "xMm": 9,
+          "missingRows": 0
+        },
+        {
+          "xMm": 71,
+          "missingRows": 0
+        }
+      ],
+      "cutOnlyAtEnd": true,
+      "physicalPrintsRequested": 1,
+      "userApproved": true,
+      "preparedAt": 1794599484.4938204,
+      "preflight": {
+        "health": {
+          "ready": true,
+          "queued": 0,
+          "mode": "USB",
+          "device": "/dev/usb/lp0",
+          "error": null
+        },
+        "capabilities": {
+          "width": 512,
+          "maxHeight": 353357,
+          "maxLengthMm": 50000,
+          "singleStripJob": true,
+          "requiresIdle": true,
+          "partialCutEndLabel": true,
+          "endLabelBridge": "fixed-left",
+          "printPackageVersion": 1,
+          "trimMarksVersion": 1
+        }
+      },
+      "accepted": {
+        "id": "8066c3f264b64fa198b39f315d0fe7b8",
+        "status": "queued"
+      },
+      "submittedAt": 1794599489.3813217,
+      "status": "test recorded: good physical quality through ~44.71 m; roll ended before full 50 m",
+      "generatorCompatibility": "Default 10 m SVG, drawing, session and range byte/exact-equal",
+      "renderer": "Real browser renderSurfaceReceipt, full 353357 rows, 30153682-byte packet",
+      "physicalResult": "User confirmed print quality stayed good through paper end; final visible R315392; full 50 m not completed",
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/receipt-50m-seam-test/endurance-50m",
+      "lastConfirmedRows": 315968,
+      "lastConfirmedMm": 44709.472,
+      "remainingRows": 37389,
+      "remainingMm": 5290.5435,
+      "service": "stopped",
+      "nextStep": "No automatic continuation or further test queued. Any full 50 m retry needs sufficient paper, printer power cycle and a new user instruction.",
+      "lastVisibleMarker": "R315392",
+      "lastVisibleMarkerMm": 44627.968,
+      "jobDurationSeconds": 406.512,
+      "resultCommit": "50be76e2d8ad8c6bd3d4b9e311d141acd49c5e11",
+      "pagesRunId": 43498173473,
+      "publication": "success, exact Pages run and public source/assets verified",
+      "snapshot": "/private/tmp/muusia-receipt-50m-snapshot-20261113"
+    }
+  },
+  "lastReceiptAscii": {
+    "version": "2.191",
+    "date": "2026-11-14",
+    "baseCommit": "50be76e2d8ad8c6bd3d4b9e311d141acd49c5e11",
+    "branch": "codex/receipt-ascii-release",
+    "worktree": "/private/tmp/muusia-receipt-ascii-20261114",
+    "status": "published and verified; Pi Print updated and active",
+    "validation": "Native ASCII patterns/bounds/client-server parity/send flow; 28 Python Print/USB tests; 62 long-roll cases; 184 Help examples; focused lint; catalog/build/37914 Learn checks; real browser preview and native download.",
+    "service": {
+      "host": "print.local",
+      "status": "active, USB ready, queue empty, Clock off",
+      "backup": "/home/print/muusia-print/before-ascii-20261114",
+      "usbTransportPreserved": true,
+      "physicalPrintSent": false
+    },
+    "commit": "b3a2eccc347e13779355f589aa987ddb530f481f",
+    "pagesRunId": 43585758077,
+    "publicAppSha256": "946de74647c663f8988f6b284428725ffdbe7eabfe83414819a91343f5e7c137",
+    "matchesTestedBuild": true,
+    "physicalPrintSent": false,
+    "liveValidation": {
+      "preview": {
+        "rows": 106,
+        "height": 1908,
+        "bytes": 6085,
+        "font": "B"
+      },
+      "binarySha256": "1605980dfe61ac0e6bbfb9c13c3e8c5e30eb36b225031b92b6e913d285e48c5b",
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0",
+        "error": null,
+        "formats": [
+          "image",
+          "text"
+        ]
+      },
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      }
+    },
+    "snapshot": "/private/tmp/muusia-receipt-ascii-snapshot-20261114"
+  },
+  "lastReceiptAsciiSize": {
+    "version": "2.192",
+    "date": "2026-11-16",
+    "baseCommit": "993b54d8e4e7ed96c20e7cfd3e81ce68ca37a82e",
+    "status": "published and verified; live Print updated",
+    "validation": "Both ROM fonts at all 1–8× sizes; native byte parity; 1× exact old program; missing-size legacy defaults; width/row bounds; old-server rejection; actual browser 3× control/18 columns/36 rows and exact ESC/POS download; 29 Python Print tests; 184 Help graphs; lint/catalog/build/37914 Learn checks.",
+    "serviceBackup": "/home/print/muusia-print/before-ascii-size-20261116",
+    "physicalPrintSent": false,
+    "commit": "020bf4d6bab44f841550cbe6c2b14012f603c6a8",
+    "pagesRunId": 43841313575,
+    "publicAppSha256": "0e9adbbe71437dbf7b6ecdea5c4d3777e849fd31b8c376e87be1c9da60546712",
+    "matchesTestedBuild": true,
+    "liveValidation": {
+      "preview": {
+        "rows": 36,
+        "height": 1872,
+        "bytes": 871,
+        "font": "B"
+      },
+      "binarySha256": "bf4f59883477f93c888ff104632b29d2265b0359a5340a829380339811251fa4",
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0",
+        "error": null,
+        "formats": [
+          "image",
+          "text"
+        ],
+        "asciiSizeVersion": 1
+      },
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      }
+    },
+    "snapshot": "/private/tmp/muusia-ascii-size-snapshot-20261116"
+  },
+  "lastReceiptAsciiMerge": {
+    "version": "2.193",
+    "date": "2026-11-16",
+    "baseCommit": "3d2d50a6eaa2994fa2ca06c1123440d70e93b27f",
+    "status": "published and live-verified; original Chrome graph restored",
+    "userPatchBackup": "/Users/daniel/Downloads/patch.muusia (6).json",
+    "validation": "Actual user graph at 72x250 mm: 148 original rows/2 font sizes overlap across 3 native pages; browser download equals Python/JS programs; nested Merge and legacy vector behavior;30 Python tests;185 Help graphs;focused lint;actual byte-identical 5 static SVGs/per-pen ZIP;72 actual animation frames match evaluation;catalog/build/37914 Learn checks.",
+    "serviceBackup": "/home/print/muusia-print/before-ascii-overlay-20261116",
+    "physicalPrintSent": false,
+    "commit": "62dc77341db03102e7682f5b95342bb71c409aa9",
+    "pagesRunId": 43844402556,
+    "publicAppSha256": "08dc4f1e805ad0f4b8eaee247207814026e990f5cd7e9efcdf737fe4540dd9a3",
+    "live": {
+      "preview": {
+        "rows": 148,
+        "layers": 2,
+        "height": 1764,
+        "bytes": 8525,
+        "font": "B"
+      },
+      "binarySha256": "9564fc6b2c45ebc87adebe39a8059166e59e28cfc7fdf0e675fa696857245d3b",
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0",
+        "error": null,
+        "formats": [
+          "image",
+          "text"
+        ],
+        "asciiSizeVersion": 1,
+        "asciiOverlayVersion": 1
+      },
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      }
+    },
+    "browser": {
+      "version": "2.193",
+      "restoredOriginalGraph": true,
+      "selected": "Merge102",
+      "layers": 2,
+      "rows": 148,
+      "printAsciiEnabled": true,
+      "downloadEscposEnabled": true
+    },
+    "snapshot": "/private/tmp/muusia-ascii-merge-snapshot-20261116 (refresh after documentation commit; local only)",
+    "physicalOutcome": "User IMG_3556.jpeg on2026-11-16 shows2.193 native overlay glyph clipping. Superseded by2.194 baseline correction; do not cite2.193 as paper-verified."
+  },
+  "lastReceiptAsciiBaseline": {
+    "version": "2.194",
+    "date": "2026-11-16",
+    "baseCommit": "dbf964c0991c98dccf0b95d64999f3c54ef24c0c",
+    "status": "published; public export/live Print verified; user confirmed physical Merge print works",
+    "physicalEvidence": "User IMG_3556.jpeg: individual ASCII nodes good, Merge has clipped glyph tops and missing small layer. 2.193 paper behavior was not verified by previous byte-parity tests.",
+    "fix": "Stable full-page ESC W; explicit ESC $ x and GS $ scaled ROM baseline for every row (A21/B16). Print capability asciiOverlayVersion2.",
+    "validation": "31 Python Print/USB tests including Page-mode bounds for A/B at1–8x; 148 user rows checked at baseline-derived positions; JS/Python/actual-browser byte parity; old-server rejection; lint;catalog/build/37914 Learn checks.",
+    "physicalPrintSent": false,
+    "serviceBackup": "/home/print/muusia-print/before-ascii-baseline-20261116",
+    "live": {
+      "preview": {
+        "rows": 148,
+        "layers": 2,
+        "height": 1764,
+        "bytes": 8199,
+        "font": "B"
+      },
+      "binarySha256": "c84123eb92c1a044f2c32f7c6418c8194841e5efd93f6f159260feb40198c960",
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0",
+        "error": null,
+        "formats": [
+          "image",
+          "text"
+        ],
+        "asciiSizeVersion": 1,
+        "asciiOverlayVersion": 2
+      },
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      },
+      "physicalPrintSent": false
+    },
+    "commit": "fe11c51f92d766d7b44c5ee1efa28e2d883d2cec",
+    "pagesRunId": 43846538388,
+    "publicAppSha256": "e942ec091a2ca84e763fc584073b79740a01f46c39f2edcd64358f7021eb3724",
+    "matchesTestedBuild": true,
+    "userPatchBackup": "/Users/daniel/Downloads/patch.muusia (7).json",
+    "browser": "Actual public2.194 Merge preview148rows;8199-byte download equals JS/Python/live Print. Saved newest Chrome graph with added Grid Hairs. Chrome interaction changed during user activity; no forced reload/restore applied. User should refresh after saving current work.",
+    "snapshot": "/private/tmp/muusia-ascii-baseline-snapshot-20261116 (refresh after documentation commit; local only)",
+    "physicalConfirmation": {
+      "date": "2026-11-16",
+      "source": "Daniel: nyt toimii",
+      "result": "User confirmed corrected ASCII Merge printing works on paper after2.194 baseline fix."
+    }
+  },
+  "lastStringArtRelease": {
+    "version": "2.195",
+    "date": "2026-11-16",
+    "baseCommit": "a6e121633fe9d6e176682ce7ec90cb257189fc2e",
+    "branch": "codex/portrait-string-art-release",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.195; Portrait String art and adjustable Nails present; public bytes identical to tested build",
+    "published": true,
+    "validation": {
+      "stringArt": 197,
+      "legacyPortrait": 96,
+      "scribble": 208,
+      "helpExamples": 186,
+      "learn": 37914,
+      "catalog": "passed, including node source recency",
+      "productionBuild": "passed",
+      "lint": "passed; four existing unused-variable warnings in Portrait",
+      "actualExporter": "one pen-down and all chords before first lift for servo and bed-Z; SVG one path",
+      "browser": "local real photo, 60/200/400 nail comparisons; app 80→200 control update preserves one path",
+      "environment": "Reused dependencies from previous release after verifying identical package-lock SHA256; initial older dependency set lacked pdfjs-dist/build/pdf.mjs."
+    },
+    "physicalPrintSent": false,
+    "commit": "6a3577565b2b594a3d34ee8fcb21da0d358eaaf2",
+    "pagesRunId": 43953906293,
+    "publicAppSha256": "c4d6ac4ffa705450c9449e6a7149e773e917cdc65abe7dec54dbfbc0994fbd8a",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "snapshot": "/private/tmp/muusia-string-art-snapshot-20261116",
+    "snapshotStatus": "prepared locally only; refresh after final documentation commit; no Claude upload"
+  },
+  "lastStringArtQuality": {
+    "version": "2.196",
+    "date": "2026-11-16",
+    "baseCommit": "88575d918bbfa430a359645f7174d05db3aadecc",
+    "branch": "codex/portrait-string-art-release",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "published": true,
+    "status": "verified public 2.196; improved thin-thread String art and matching preview/SVG width; exact tested bytes",
+    "validation": {
+      "stringArt": 220,
+      "legacyPortrait": 96,
+      "scribble": 208,
+      "helpExamples": 186,
+      "learn": 37914,
+      "catalog": "passed, source recency current",
+      "build": "passed",
+      "lint": "passed, existing Portrait warnings only",
+      "actualBrowser": {
+        "staticSvgs": 58,
+        "animationBatches": 30,
+        "animationFrames": 518,
+        "stackZipFiles": 2,
+        "newPortraitChords": 3875,
+        "newPortraitSvgPaths": 1,
+        "newPortraitGcodePenDowns": 1
+      }
+    },
+    "imageQuality": {
+      "nails": 250,
+      "oldChords": 446,
+      "newChords": 3875,
+      "oldCanvasRmse": 0.4036111085625688,
+      "newCanvasRmse": 0.25696594652964844,
+      "note": "One existing-fixture close crop; not a universal or physical-ink guarantee."
+    },
+    "evidence": "docs/portrait-string-art-quality-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-string-art-quality-snapshot-20261116 (local only; refresh after final documentation commit)",
+    "commit": "38bc0a60e1feac98776a7df8eeb35a72a194b17c",
+    "pagesRunId": 43962254420,
+    "publicAppSha256": "5ed46216a1bf79f57b59fbab542faa8ba6f67cc4930acc9b924acc65abd4dba9",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastDoublePendulumDisc": {
+    "version": "2.197",
+    "date": "2026-11-17",
+    "baseCommit": "23c57a5120f447aa5f289712c2ab6400d5e941ce",
+    "branch": "codex/double-pendulum-full-disc",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.197; exact tested bytes, full-disc controls present",
+    "published": true,
+    "behavior": "Optional driven Full disc, centre fill, adjustable near-parallel ink clearance and checked smooth detours; one open stroke, original Gravity unchanged.",
+    "validation": {
+      "fullDisc": 174,
+      "legacyDoublePendulum": "all passed; seven representative old outputs byte-identical",
+      "helpExamples": 188,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "actualBrowser": "One SVG path/no guide circles; one servo lower, all 37270 draw moves before lift, no mid-stroke travel or bounds warning."
+    },
+    "evidence": "docs/double-pendulum-disc-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-double-pendulum-snapshot-20261117 (local only; refresh after final documentation commit)",
+    "commit": "6c023f4154c216efd4ca4ce884c2acb302ae6c19",
+    "pagesRunId": 43969186500,
+    "publicAppSha256": "25fe3179a7b29d8b4e95a836d2370da277c7bf65324d08e1542dbd3fab236f60",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastDoublePendulumTraces": {
+    "version": "2.198",
+    "date": "2026-11-17",
+    "baseCommit": "475acf891eab548723668bbaa6b5704c647fed04",
+    "branch": "codex/double-pendulum-disc-traces",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.198; Full disc Traces density control and starter present; exact tested bytes",
+    "published": true,
+    "behavior": "Expose Traces 1–8 and Perturb in Full disc; extra runs extend the same continuous route and shared ink history for a denser result until clearance or budget prevents continuation.",
+    "validation": {
+      "fullDisc": 219,
+      "legacy": "all passed; 12 Gravity/one-run outputs match previous release exactly",
+      "helpExamples": 189,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "actualBrowser": "Traces 1→4:4.83→8.86m,one path; SVG one path; G-code one lower and37328draw moves before lift, no mid-stroke travel/bounds warning."
+    },
+    "evidence": "docs/double-pendulum-disc-traces-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-double-pendulum-traces-snapshot-20261117 (local only; refresh after final documentation commit)",
+    "commit": "83623eb1e171eb273a543e797333663ee903b761",
+    "pagesRunId": 43974944039,
+    "publicAppSha256": "7f38233be275fdae1cba3f8c536bcbdf918fbc23e02763ca7731ec6b1bfa436a",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastDoublePendulumBounce": {
+    "version": "2.199",
+    "date": "2026-11-17",
+    "baseCommit": "bcca0c10fa75a7d257cf808fe562944ac7172d53",
+    "branch": "codex/double-pendulum-bounce",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.199; Bounce and Random bounce starter present; exact tested bytes",
+    "published": true,
+    "behavior": "Full disc Bounce 0–100% blends orbit with irregular seeded rim-to-centre flights; Seed changes route; rounded turns and all traces share old-ink clearance. Zero preserves old output.",
+    "validation": {
+      "fullDisc": 321,
+      "legacy": "all passed; twelve old Gravity/Bounce zero cases exactly preserved",
+      "helpExamples": 190,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "actualBrowser": "Bounce85→0→100,Seed1→2→1;native SVG one path,G-code one lower and all25426moves before lift,no travel or bounds warning."
+    },
+    "evidence": "docs/double-pendulum-bounce-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-double-pendulum-bounce-snapshot-20261117 (local only; refresh after final documentation commit)",
+    "commit": "5f24d45fea2ffd5e21db6e79d05d4cb3705588fa",
+    "pagesRunId": 43977759034,
+    "publicAppSha256": "ace290f5b201305265374a9da13e78983cea50cb87ed7989ab23da9fdcc5e949",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastBoundedGrowth": {
+    "version": "2.200",
+    "date": "2026-11-17",
+    "baseCommit": "63bfe89e164c0c2f36cf66bd19c356b94e1315a0",
+    "branch": "codex/bounded-differential-growth",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.200; Bounded Differential Growth and four Help starters present; exact tested bytes",
+    "published": true,
+    "behavior": "Opt-in Bounded Differential Growth with Boundary/Start inputs, even-odd holes, growth/spacing/point controls, checked final noncrossing strokes and fixed-checkpoint caching; Classic unchanged.",
+    "validation": {
+      "focused": 284,
+      "legacyParity": 18,
+      "helpExamples": 194,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "actualBrowser": "Bounded O with Boundary wiring; Growth 100→35→100; Spacing 4.5 mm; native SVG one path; G-code one lower and all 3316 draw moves including closure before lift; no mid-stroke travel or bounds warning."
+    },
+    "upstream": {
+      "project": "gil336699/line-growth",
+      "commit": "6cd6467d9c3f9d8e97ce36a15d20cac2b9032dea",
+      "license": "MIT, Copyright 2026 Gilbert Chen; complete license retained in engine source and notice"
+    },
+    "evidence": "docs/line-growth-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-bounded-growth-snapshot-20261117 (local only; refresh after final documentation commit)",
+    "commit": "5ff0d6095ba6be809a3bc944cfaa2d201d384be8",
+    "pagesRunId": 43981988664,
+    "publicAppSha256": "5a7a6b0b97f94b03568d4d0a3303dfe5b8493dad255c576d789b96259e472415",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastScannerVoronoi": {
+    "version": "2.201",
+    "date": "2026-11-17",
+    "baseCommit": "c7f35a38e38c1d4ded242c4e56eb89e414e75f5e",
+    "branch": "codex/scanner-voronoi-bounded",
+    "worktree": "/private/tmp/muusia-portrait-string-art-20261116",
+    "status": "verified public 2.201; Scanner and bounded Voronoi with six Help starters; exact tested bytes",
+    "published": true,
+    "behavior": "Scanner Smooth/Bands with shared spatial motion and optional drawn gesture; opt-in Bounded Voronoi with clipped holes, density, rounding, web clearance, Cells/Seeds outputs. Classic unchanged.",
+    "validation": {
+      "focused": 302,
+      "classicParity": 18,
+      "helpExamples": 200,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "actualBrowser": "Scanner controls/45-stroke SVG/G-code; own-boundary Voronoi controls; 12-cell Growth SVG/G-code and scrubbing; final native/source SVG byte parity; no console warnings/errors"
+    },
+    "evidence": "docs/scanner-voronoi-checks.json",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-scanner-voronoi-snapshot-20261117 (local only; refresh after final documentation commit)",
+    "commit": "c6188883d15250cc90c47ea2c98361faba314a6d",
+    "pagesRunId": 43986064468,
+    "publicAppSha256": "aceea162621f8ded9d4c2dafcc1787f446b38c869f73c8f46c0e5e583c8af3b6",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/"
+  },
+  "lastInkResidue": {
+    "date": "2026-11-30",
+    "version": "2.215",
+    "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+    "branch": "codex/ink-residue-release-20261130",
+    "worktree": "/private/tmp/muusia-ink-residue-release-20261130",
+    "status": "Verified public Muusia 2.215; exact tested build and live residue starter",
+    "published": true,
+    "moduleCount": 372,
+    "registryCount": 374,
+    "outcome": "Stamp phases 1–3 plus phase 4a Ink Residue and generative purge layouts. Isolated integration onto current public main.",
+    "checks": "docs/ink-residue-release-checks.json",
+    "physicalPrintSent": false,
+    "commit": "58fb44f50fc5a743235e742360aaf83e2e11fdcd",
+    "pagesRunId": 46390683097,
+    "publicAppSha256": "68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86",
+    "snapshot": "/private/tmp/muusia-ink-residue-snapshot-20261130 (refreshed after final metadata commit; local only)",
+    "historicalCheckoutNote": "This dirty checkout remains on historical main 6f5c0df; its source is not the published 2.215 tree. Continue app changes from the clean release worktree or current remote main; retain unrelated local work."
+  },
+  "lastGuillocheBanknote": {
+    "date": "2026-12-01",
+    "baseCommit": "cef7e356956debc3fa297c6dff494359c92eb52b",
+    "branch": "codex/guilloche-banknote",
+    "worktree": "/private/tmp/muusia-guilloche-banknote",
+    "published": true,
+    "status": "Verified public Muusia 2.216; exact tested app and Learn bytes",
+    "checks": "150 geometric regression checks; existing Guilloche and BG Fill validators; 28 shared regressions; 261 Help examples; focused lint with one existing catch warning; ordered catalog/build/37914 Learn gate; browser visual comparison, three starters and SVG/Gcode generation",
+    "comparison": "output/guilloche-banknote/comparison.svg",
+    "snapshot": "/private/tmp/muusia-guilloche-banknote-snapshot (after implementation commit)",
+    "version": "2.216",
+    "checksFile": "docs/guilloche-banknote-release-checks.json",
+    "commit": "2066fde10fa91e7cb366ebf1bebf6275a6e11686",
+    "pagesRunId": 46625055478,
+    "publicAppSha256": "d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483"
+  },
+  "lastDrawingbotAlgorithms": {
+    "date": "2026-12-01",
+    "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
+    "branch": "codex/drawingbot-algorithms",
+    "worktree": "/private/tmp/muusia-drawingbot-algorithms",
+    "published": true,
+    "status": "published_2.217",
+    "outcome": "Image Centerline, Stipple Density dots, Continuous Fill Fermat spiral, adaptive Guilloche / Import SVG, plus Kaik-inspired Emblem Composer and six Help starters.",
+    "checks": "docs/drawingbot-algorithms-checks.json",
+    "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot (after final commit)",
+    "nextStep": "None; public release verified.",
+    "version": "2.217",
+    "releaseCommit": "93bf309166212d7f7efa045858de0c215ca5c225"
+  },
+  "lastKaikToolsReview": {
+    "date": "2026-12-01",
+    "url": "https://kaik.pictures/tools",
+    "toolsReviewed": 9,
+    "priorReferenceFound": false,
+    "implementation": "Emblem Composer",
+    "review": "docs/kaik-tools-review.json",
+    "published": true,
+    "version": "2.217",
+    "releaseCommit": "93bf309166212d7f7efa045858de0c215ca5c225"
+  },
+  "lastDrawingbotAlgorithmsRelease": {
+    "date": "2026-12-01",
+    "version": "2.217",
+    "implementationCommit": "1f50c3243ed693d0b3b48e54524e36f94789d255",
+    "branch": "codex/drawingbot-algorithms",
+    "worktree": "/private/tmp/muusia-drawingbot-algorithms",
+    "status": "verified_public",
+    "published": true,
+    "checks": "docs/drawingbot-algorithms-release-checks.json",
+    "commit": "93bf309166212d7f7efa045858de0c215ca5c225",
+    "pagesRunId": 46634585499,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
+    "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot",
+    "metadataCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099"
+  },
+  "lastBrushInk": {
+    "date": "2026-12-03",
+    "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+    "branch": "codex/brush-ink-decay",
+    "worktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
+    "status": "verified_public_2.218",
+    "published": true,
+    "outcome": "Brush / Ink Decay software MVP, distance calibration profiles and explicit drying passes; seven Help starters and guarded ordered physical export.",
+    "checks": "docs/brush-ink-checks.json",
+    "validation": {
+      "coreInvariantGroups": 70,
+      "nativeSVGAndGcodePairs": 7,
+      "helpExamples": 274,
+      "machine": 62,
+      "learn": 37924,
+      "catalog": "passed",
+      "build": "passed",
+      "legacyNativeRecaptures": 2
+    },
+    "hardwareExecuted": false,
+    "snapshot": "/Users/daniel/plotter-patcher/wip/brush-ink-snapshot (refreshed after final metadata commit; local only)",
+    "nextStep": "Physical ink/Z/drying calibration remains; software publication complete.",
+    "commit": "1402fa3e2829db6507f3549a750415166577e49c",
+    "version": "2.218",
+    "releaseCommit": "f85618b7162d7b00329394c4fa4db91d758c9648",
+    "pagesRunId": 47072219894,
+    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645"
+  },
+  "lastBrushInkRelease": {
+    "version": "2.218",
+    "date": "2026-12-03",
+    "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+    "implementationCommit": "1402fa3e2829db6507f3549a750415166577e49c",
+    "implementationEvidence": "docs/brush-ink-checks.json",
+    "releaseScope": "APP_VERSION and release documentation only; tested brush implementation unchanged.",
+    "validation": [
+      {
+        "name": "brush-core",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-core.log"
+      },
+      {
+        "name": "brush-integration",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-integration.log"
+      },
+      {
+        "name": "native-captures",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/native-captures.log"
+      },
+      {
+        "name": "stamp-regressions",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/stamp-regressions.log"
+      },
+      {
+        "name": "machine",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/machine.log"
+      },
+      {
+        "name": "brush-z",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/brush-z.log"
+      },
+      {
+        "name": "fadeout",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/fadeout.log"
+      },
+      {
+        "name": "examples",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/examples.log"
+      },
+      {
+        "name": "catalog",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/catalog.log"
+      },
+      {
+        "name": "build",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/build.log"
+      },
+      {
+        "name": "learn",
+        "exitCode": 0,
+        "log": "output/brush-ink-release/learn.log"
+      }
+    ],
+    "counts": {
+      "coreInvariantGroups": 70,
+      "helpExamples": 274,
+      "catalog": 376,
+      "learn": 37924,
+      "learnPages": 90
+    },
+    "testedAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
+    "testedLearnIndexSha256": "497567b9ee97631eec85755dfdcf04d6763a1baa95eb096f2a439d474d3b558e",
+    "status": "verified_public",
+    "published": true,
+    "hardwareExecuted": false,
+    "artifacts": "output/brush-ink-release/",
+    "worktree": "/Users/daniel/plotter-patcher/wip/brush-ink-decay",
+    "branch": "codex/brush-ink-decay",
+    "releaseCommit": "f85618b7162d7b00329394c4fa4db91d758c9648",
+    "pagesRunId": 47072219894,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
+    "publicLearnIndexSha256": "497567b9ee97631eec85755dfdcf04d6763a1baa95eb096f2a439d474d3b558e",
+    "matchesTestedBuild": true,
+    "publicBrowser": {
+      "version": "2.218",
+      "starters": [
+        {
+          "name": "Single gradient",
+          "paths": 4,
+          "points": 444
+        },
+        {
+          "name": "Center out",
+          "paths": 8,
+          "points": 448
+        },
+        {
+          "name": "Outside in",
+          "paths": 8,
+          "points": 512
+        },
+        {
+          "name": "Full with drying",
+          "paths": 8,
+          "points": 888
+        },
+        {
+          "name": "Image study",
+          "paths": 21,
+          "points": 399
+        },
+        {
+          "name": "Curved geometry",
+          "paths": 12,
+          "points": 762
+        },
+        {
+          "name": "Calibration",
+          "paths": 12,
+          "points": 1212
+        }
+      ],
+      "browserErrors": 0,
+      "operationsPreviewInspected": true,
+      "nativeFullDryingGcode": {
+        "sha256": "1216cab2bbef3d05996ba57f2fc58305e7ffc63f4a032ab79a72d51ca711330d",
+        "completeContentsMatch": true
+      },
+      "nativeFullDryingSVG": {
+        "sha256": "966086ddc6f5a7897d3d27dea675fd249b53820e959777468d6dacfc02e5e70d",
+        "completeContentsMatch": true
+      }
+    },
+    "snapshot": "/Users/daniel/plotter-patcher/wip/brush-ink-snapshot (refreshed after final metadata commit; local only)"
+  },
+  "lastBrushPathRelease": {
+    "version": "2.219",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
+    "date": "2026-12-03",
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "checks": "docs/brush-path-release-checks.json",
+    "branch": "codex/brush-path-strokes",
+    "worktree": "/private/tmp/muusia-brush-path-strokes",
+    "status": "verified_public",
+    "published": true,
+    "hardwareExecuted": false,
+    "publicBrowser": {
+      "version": "2.219",
+      "directions": [
+        "Along path",
+        "Across path"
+      ],
+      "randomStopMarkers": 121,
+      "evenStopMarkers": 104,
+      "stopOffsetMm": 2,
+      "nativeGcodeLength": 44026,
+      "nativeGcodeFnv1a": 3056510590,
+      "nativeGcodeMatchesTestedOutput": true,
+      "browserErrors": 0
+    },
+    "snapshot": "/private/tmp/muusia-brush-path-snapshot"
+  }
 }

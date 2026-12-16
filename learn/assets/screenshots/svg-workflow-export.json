@@ -1,11 +1,11 @@
 {
   "source": "Actual Muusia browser export",
-  "appVersion": "2.129",
-  "date": "2026-10-16",
+  "appVersion": "2.131",
+  "date": "2026-10-17",
   "patch": "examples/tutorial-svg-workflow.muusia.json",
   "patchSha256": "e968c8b6da958130ce8869e9927339b02255cde5febf7cddbe234d2886c2c1b7",
   "bundle": "examples/svg-workflow-per-pen.zip",
-  "originalDownload": "svg-workflow-per-pen.zip",
+  "originalDownload": "Export a two-colour SVG set-sheets-svg (6).zip",
   "sha256": "f0ce3fe36c406929766f68e644cdf3c4866602be463e5276172b001a500eca42",
   "selectedNode": "Merge",
   "settings": {
@@ -22,10 +22,10 @@
       2
     ],
     "workflow": "gcode",
-    "profileName": "Viivain - Gentle (technical pen)",
+    "profileName": "A — Servo Z (multi-tip brush)",
     "workArea": {
-      "W": 793,
-      "H": 813,
+      "W": 330,
+      "H": 240,
       "manufacturerVerified": false
     },
     "megaCanvas": false,
@@ -54,7 +54,7 @@
     {
       "path": "src/machine.js",
       "selector": "file",
-      "sha256": "d8ca1e4d06375c691e55d07757e478cecda6ed7d3f9ccbc2b4300559126df885"
+      "sha256": "093e0917fd1d27db5f3711212d82db00f90e22dc8318302aaef0c191bc51984a"
     },
     {
       "path": "src/frame-export.js",
@@ -64,12 +64,12 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "fe54a4b4613fba444f707f1ffcdbafb16398ee517504bc708f623684ddc4a5d2"
+      "sha256": "6134483db4a840637c7a57ab4333f9d5fa01fc2e3cc83fad77a429791abd87f9"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "aba92bfd8876066c5764c837aa4e4cfef66747b311f12c81a4cf8e26cd882180"
+      "sha256": "72156dc8fc65f69f9deed7b38e0dff0b0d896df0bee7f79a73562595a86021da"
     },
     {
       "path": "src/App.jsx",
@@ -107,8 +107,8 @@
       "sha256": "a6b58bcb26f988f7d556e25e6e7fb6098c9f07598de006227e7685697381a6bf"
     }
   ],
-  "sourceCommit": "7fc30e45226ef55bd4194b0361d2596333f965c9",
+  "sourceCommit": "6a3500a75d48193013e6c1339c0582d7bba36b72",
   "sourceProvenanceVersion": 2,
-  "captureMethod": "Actual in-app Muusia Load/select Merge and download. SVG byte geometry unchanged after removing destructive engine truncation; Optimize route off, Preserve direction on, Mega Canvas off. Stack Pens: margin 0, mirror/numbers/drill off, Red hidden while both sheets exported. Existing PNGs and historical G-code check unchanged. No hardware.",
-  "sourceWorkingTree": "main, uncommitted complete graph output and dense stroke 3D fixes; sourceFiles identify captured code"
+  "captureMethod": "Actual Muusia 2.131 in-app browser Load, select Merge, Optimize route off, Preserve direction on, Mega Canvas off. Physical SVG downloaded with Export SVG; two-colour ZIP downloaded with Stack > Pens, margin 0, Mirror/Numbers off, Drill Off, Red hidden. Existing screenshots and historical G-code check unchanged; no hardware connection.",
+  "sourceWorkingTree": "Uncommitted Needle Z profile, depth guard and Klipper setup; sourceFiles identify captured code"
 }

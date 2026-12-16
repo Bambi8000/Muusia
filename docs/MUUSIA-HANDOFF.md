@@ -264,6 +264,103 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### 2.219 — 2026-12-03 · Brush path marks and contact stops
+
+In `codex/brush-path-strokes`, based on `984af7e`: Source Paths adds Follow
+path (legacy default), Along path (separate tangent marks), and Across path
+(normal marks), spaced by arc length. Movement adds Continuous movement
+(default) or Move–stop–move without lifting within a stroke. Stops have independent
+spacing, Even/seeded Random placement, phase offset and dwell. Stops interpolate
+existing XY/Z segments; the canonical operation plan, preview dots, waiting time
+and ordered M400/G4 export agree. Contact distance and ink reloads are preserved.
+Pause effects on real ink are unmeasured. Example: `docs/examples/potato-brush-paths.muusia.json`.
+
+Checks: 76 brush invariant groups; actual evaluator/export integration; all 274
+Help examples; focused lint; catalog/build/37,924 Learn checks. Three legacy
+path presets retain complete SVG/G-code bytes. Actual local Chrome Potato UI
+verified both directions, random stops/offset, 52 strokes and 121 stop markers;
+44,026-character native G-code matched the expected FNV-1a checksum 3056510590.
+No browser errors or hardware execution. Local preview: `http://127.0.0.1:5187/`.
+Release commit `8e996b5` published successfully through Pages run `47081059944`.
+Public app and Learn index match the complete tested build by SHA-256. A fresh
+public browser verified both path directions, 121 random/104 even stop markers,
+offset 2 mm, and the complete native G-code fingerprint (44,026 characters,
+FNV-1a 3056510590). No browser errors. Evidence:
+`docs/brush-path-release-checks.json`. Original public Chrome project preserved.
+Snapshot refreshed locally at `/private/tmp/muusia-brush-path-snapshot`.
+
+
+### W — 2026-12-03 · Viivain multimaterial roadmap
+
+Added Daniel's tool and material concepts to [VIIVAIN-ROADMAP.md](VIIVAIN-ROADMAP.md)
+and linked it from both existing roadmaps. Preserves the five proposed phases,
+all tool concepts, process combinations, shared parameters, hardware development,
+software libraries/editor, camera feedback, time and material compatibility.
+Brush / Ink Decay 2.218 is recorded as a released software MVP with physical
+commissioning and calibration still open. Existing roadmap ideas are retained.
+Documentation only; content coverage and local links checked, no app release.
+
+### 2.218 — 2026-12-03 · Brush / Ink Decay
+
+Daniel requested publication of implementation `1402fa3`. Release prepared on
+`codex/brush-ink-decay`, based on public main `0da4615`; primary dirty application
+sources remain untouched. Publishes the new Brush / Ink Decay node, seven Help
+starters, distance profiles, pressure envelopes, ordered loading/conditioning and
+explicit offset drying passes. See the implementation record and
+`docs/MUUSIA-BRUSH-INK.md` for measured-vs-simulated boundaries and hardware work.
+No physical job is sent. Focused regressions and ordered catalog/build/Learn gate
+passed for this release (70 core groups, 274 examples, 37,924 Learn checks).
+Pages run **47072219894** for release commit **f85618b** succeeded. Public app
+and Learn index bytes equal the tested build. All seven public starters matched
+source counts; native Full with drying SVG/G-code matched complete implementation
+captures; Operations preview inspected and no browser errors. Evidence:
+`docs/brush-ink-release-checks.json`. No hardware execution.
+
+
+
+### W — 2026-12-03 · Brush / Ink Decay software MVP (local, unreleased)
+
+- Implements Daniel's Brush / Ink Decay v0.1 handoff in
+  `codex/brush-ink-decay`, based on public-main metadata commit
+  `0da461538dc82987e1f3761eed9a4a1c5b7a3099`. Canonical implementation checkout:
+  `/Users/daniel/plotter-patcher/wip/brush-ink-decay`. Primary dirty application
+  sources were not replaced. APP_VERSION remains 2.217; no push or publication.
+- New built-in `brushink`: Stroke study/Image/Paths; Raster/Random fixed strokes;
+  Single/Center Out/Outside In/Full/Offset Dual; overlap and fixed length/footprint;
+  six pressure envelopes with Per Stroke/Global Footprint/Independent A/B scopes.
+  Deterministic simulated distance depletion, independent darkness/coverage/width,
+  appearance/pressure/operations/source previews and seven Help starters.
+- Physical strokes reload separately, condition in bounded outside-artwork purge
+  lanes and export through a canonical ordered operation planner. Artwork and
+  station coordinates remain separate; drying offset is applied once after
+  origin/Flip Y. Dedicated/Batch drying preserves paired stroke dependencies.
+  Z feed, complete machine bounds, LUT width, purge capacity and operation order
+  are checked before motion output; edited/cropped/tiled plans are refused.
+  Registry/custom-node wrappers retain invalid-plan tracking without changing
+  the existing evaluator or ordinary computation results. Existing Stamp code
+  and Klipper files are unchanged; shared station/loading defaults are reused.
+- Calibration/Z calibration, distance LUT text/file import/export, recorded
+  conditions and metadata, browser profile storage, and project image/profile
+  roundtrips are implemented. Synthetic data is explicitly labelled unmeasured.
+  Physical mounting, ink/Z/drying measurements, fan/duct construction and Phase 4
+  hardware remain open. Advanced image matching, auto overlap, cleaning,
+  multidimensional calibration and reload optimisation remain roadmap work.
+- Validation: 70 core invariant groups; actual evaluator/export integration;
+  all nine existing Stamp validators; machine 62 checks; Brush Z and Fade Out;
+  274 Help graphs; focused lint. Actual built-app UI exported all seven SVG and
+  ordered G-code pairs plus Z calibration; complete outputs match source.
+  Actual PNG/LUT import, saved-project reopening and exported profile matched.
+  Two affected Learn pipelines were really recaptured: physical SVG full text
+  (localhost form CRLF normalized) and Stack per-pen native ZIP (both member
+  bytes identical, Red hidden only in preview). Historical artifacts retained.
+- User workflow/hardware boundaries: `docs/MUUSIA-BRUSH-INK.md`. Evidence:
+  `docs/brush-ink-checks.json`; native files/full logs: `output/brush-ink/` in
+  the implementation checkout. Ordered catalog/build/37,924 Learn checks all
+  passed. No physical job sent. Snapshot destination after final commit:
+  `/Users/daniel/plotter-patcher/wip/brush-ink-snapshot` (prepared locally only).
+
+
+
 - **2.21** removed 8 nodes (Macrame, Reaction-Diffusion, String, Tape Saturation
   Harmonics, Planets, Solar System, Building, Filter); Scan→**Seismic** (seismic
   branch only); Power Pole trimmed to 3 models; Mycelial Net→**Root Web**;
@@ -4120,6 +4217,15 @@ according to the session's actual capabilities:
 
 ## Roadmap / ideas
 
+**Viivain multimaterial platform:** [VIIVAIN-ROADMAP.md](VIIVAIN-ROADMAP.md)
+contains the full tool/material backlog, twelve combined-process examples,
+shared parameter model, hardware development and Muusia process planning.
+The proposed five-phase order is liquid manipulation → surface manipulation →
+advanced tool control → digital printing → adaptive generative processes.
+Keep the released Brush / Ink Decay software MVP separate from pending physical
+mounting, ink/Z/drying measurements and fan/duct construction. The existing
+multi-tip brush change and wet-media vacuum workflow below complement this plan.
+
 Frame-sequence export as single ZIP · per-pen time estimates · value ports on
 promoted group params · multi-tip brush tool change (servo) · zoned vacuum table
 workflow for wet media · registration marks for mega sheets · SimView zoom ·
@@ -4127,3 +4233,1466 @@ GitHub nodes library curation · surface compute errors on the node card
 (engine currently swallows compute exceptions silently) · built-in Truchet
 "Chain strokes" opt-in backport (def false to keep old patches byte-identical;
 see Truchet Multiscale).
+
+
+### W — 2026-11-12: Viivain manual pens and raised macro controls
+
+Installed macro page run button above parameter scroll (minimum height 72 px),
+Macros home item third, group grids top aligned. Kept pen menu and all saved
+pen/holder XY offsets. Both touchscreen and Mainsail Pens page omit Automatic;
+installed PEN_MODE rejects AUTOMATIC and load always selects manual mode.
+Updated actual-machine needle macros: calibration requires 3 mm below and 5 mm
+above paper; lift work Z5 F300. Needle active at startup with calibration invalid
+prevents existing delayed PREPARE. Restart verified ready, unhomed, print_time 0;
+no physical movement issued. Need home, paper XY zero and needle surface zero
+before next job. Stored offsets checksum unchanged. Backup in
+output/needle-test/viivain-baseline-backup-20261112/.
+Hardware source remains local in the older primary checkout; do not overwrite
+current main with the full primary diff.
+Liike pending changes separately integrated and published at 73118d3, Pages
+run 43294386022 succeeded. Public Liike byte-identical to tested build. Latu and
+Print older local copies already superseded by current public versions.
+Liike 170 tests/typecheck/lint, Latu 75, Print 7, machine 62 and Learn 37914 passed.
+
+### W — 2026-11-12: Surface Composer architecture review
+
+Phase 1 is complete; implementation plan in
+[MUUSIA-SURFACE-COMPOSER.md](MUUSIA-SURFACE-COMPOSER.md). Reuse existing mm-based
+graph evaluation, preview and vector exporters. Preserve Mega Canvas / Roll
+paths; transform new strip paths into local coordinates and reuse
+`cropTestPiece` instead of adding another rectangle clipper. Model paper width,
+printable width/offset and physical gap separately. Prototype order: geometry,
+image mapping, editor, project persistence and individual/ZIP PNG export.
+Existing `buildZip` is text-only; use the existing fflate dependency for PNGs.
+512 dots / 72 mm / 203 dpi are inconsistent inputs; calibrate before physical
+production. Latest Print already emits 256-row ESC/POS blocks but still limits
+each job to 4096 rows, so long strips need a later job-contract extension.
+Fetched origin/main 73118d335153e76fb051fc75f99eee44866c2ac7 (App 2.177);
+primary HEAD remains 6f5c0dff60c65765b2ae340446eafabe339c3250 (local App 2.131).
+Do implementation in a new worktree from current main, preserving primary work.
+Mega Roll (14 cases), Mega Canvas and Preview Crop validators pass on both local
+and fetched-upstream sources. Docs-only, no app/hardware changes or publication.
+Next task: `src/surface-composer.js` and focused geometry validator, then UI;
+follow the plan's browser-export/provenance gates when integrating app changes.
+
+### W — 2026-11-12: Surface Composer geometry foundation
+
+Architecture and implementation plan: [MUUSIA-SURFACE-COMPOSER.md](MUUSIA-SURFACE-COMPOSER.md).
+Local branch `codex/surface-composer`, based on 73118d335153e76fb051fc75f99eee44866c2ac7,
+in `/private/tmp/muusia-surface-composer-20261112`; primary checkout preserved.
+New `src/surface-composer.js`: validated serializable metric strips, centre-based
+clockwise rotation, reversible local/global transforms, paper/printable corners,
+path Image Mapping via existing cropTestPiece with depth/path metadata preserved,
+parallel tiling at arbitrary angles, independent Z/print ordering, paper hit tests,
+physical bounds and material consumption. Physical/printable width, printable
+offset and paper gap are separate. No sheet-length cap; allocation guard 4096 strips.
+New validator: 18 tests pass, including 200 round trips, analytic diagonal clips,
+loop seams/depth/maintenance, stable IDs, actual paper gaps, hidden/overlapping
+paper and bad input. Existing Preview Crop, Mega Canvas and Roll validators pass;
+focused oxlint, catalog, build and 37,914 Learn checks pass. Initial build attempt
+used an older dependency tree missing pdfjs-dist; isolated npm ci fixed it without
+changing package files. No App/UI/export/profile changes or version bump.
+User offered the online Epson: one 512x660-dot calibration receipt with 400-dot
+X/Y spans sent through existing Print service, job 6b696c5b77ab4fc8afef7c54495dde8f
+reported done. User measured both 400-dot spans as 56.6 mm: about 7.067 dots/mm
+(179.5 dpi), implying a 72.45 mm width for 512 dots. Scale measured on paper;
+paper width and printable offset still unmeasured. This is NOT a new Surface UI
+export. Measurement saved per printer; generic material defaults unchanged.
+Next: shared content placement and raster mapping (plan step 2), then visual
+editor and project/PNG export. No publication or hardware configuration changes.
+Local geometry commit: `ad1747ee62da5c51e03e5a69ccc1e493519cd00e`; prepared source snapshot in
+`/private/tmp/muusia-surface-composer-snapshot-20261112` (not uploaded).
+
+Side calibration follow-up: original 100 mm reference test measured left 4.6 mm /
+right 3 mm. Balanced raster columns 1..499 (instead of 1..510) printed via existing
+USB service, job a8af9b342a3f4de0ba8c72b995aca72c. User confirmed BOTH margins
+as 4.6 mm. Use this verified symmetric crop for the later Epson profile; do not
+assume a centred 512-dot area or promise a 4 mm left edge. No printer settings
+changed; exact paper width remains inferred and the 100 mm span was not separately
+reported. Calibration artifacts and shared work state contain the measurements.
+
+### W — 2026-11-12: Surface Composer content placement and raster mapping
+
+Plan steps 1 and 2 now complete on `codex/surface-composer`; new
+`src/surface-render.js` shares one aspect-preserving content placement between
+evaluated vector paths and original RGBA pixels. Source/global/strip coordinates
+stay separate. Reuses stripTransform and cropTestPiece; preserves path depth,
+pens and maintenance metadata. Contain/cover, source rotation, white outside the
+source/surface, alpha-over-white and nearest/bilinear sampling are explicit.
+Raster plans report requested physical size, actual pixel extent and X/Y density
+separately. Paper-area output retains blank unprintable margins; printable-only
+output starts at the strip's printable offset. Immutable geometry snapshots and
+absolute row coordinates yield identical pixels for arbitrary block partitions.
+Memory guard: 1,048,576 pixels per RGBA block, width at most 16,384 pixels; no A-size
+length cap. Two-metre test uses measured 400/56.6 dots/mm, 512x14135 raster rows.
+Existing receipt server is unchanged and still limited to 4096 rows per job.
+Focused validator has 16 passing tests; geometry's 18 tests and Preview Crop pass.
+Focused oxlint, catalog, production build and all 37,914 Learn checks pass.
+Actual raster diagnostic (not an editor screenshot) in local visualization
+artifacts `surface-mapping-proof`: source, 12 individual PNGs, composed comparison
+and parameters. No app UI, version bump, public release or additional printing.
+Next: plan step 3, visual editor and graph/image selection; then persistence/PNG
+export. Reuse this module rather than fitting a source independently per strip.
+Local content-mapping commit: `557745f4de8a65ab8b69f65b9c0022817b1a1743`.
+
+### 2.178 — Surface Composer visual editor and project persistence (local)
+
+Toolbar Surface Composer opens `src/surface-composer.jsx` / scoped CSS: graph
+output or original PNG/JPEG/WebP image, fixed metric surface, vertical/horizontal/
+diagonal generation, preserved manual layout, paper drag, orange rotation handle
+(Shift 15°), blue length handle (anchored start), numeric strip/material fields,
+independent Z/print order, visibility, add/duplicate/remove, labels/reference,
+zoom/pan/fit and local Undo/Redo. Drag drafts stay inside the component; graph
+evaluation memo depends on source and dimensions, never individual strip movement.
+Reuses existing evalLevel via `surface-session.js`, including nested group bindings.
+SVG content is defined once and clipped by the same physical/printable corner
+geometry; preview-only minimum line weight and optional dense-path thinning.
+Existing Mega Canvas / Roll controls are reachable from mode tabs and unchanged.
+Versioned surface session saves in normal project JSON, including original image
+(8 MB / 25 MP limit), source node/group path and edited strips. Missing surface
+resets on old project loads; Help examples also reset it. Invalid field is rejected
+before changing the graph. Default nominal 80 mm paper uses 4.6 mm side margins;
+exact paper width remains unmeasured. PNG/strip printing UI is not implemented yet.
+Validation: 44 focused tests (18 geometry, 16 raster, 10 session with ACTUAL App
+evaluator + Grid/Value/group bindings), focused oxlint, catalog, build, all 37,914
+Learn checks. Existing tracked evaluation/export scopes unchanged; no capture
+hashes bypassed/updated. Build-generated Learn manifest bumped to 2.178.
+Actual browser: graph and original-image sources, diagonal layout, pointer move,
+move zoomed, rotation/length handles, numeric values, invalid material recovery,
+visibility, duplicate/remove and keyboard Undo, legacy Roll transition, old-project
+reset. Save/Load/Save preserved complete 34-strip surface exactly; source PNG
+byte-identical; underlying graph unchanged. Browser warning/error log empty.
+Editor screenshot and 23-strip freeform demo saved in local visualization directory
+`surface-editor`. Dev app runs at http://127.0.0.1:5192/; browser marked deliverable.
+Local only, no push/publication or printer/config changes. Next: individual PNG
+and full PNG ZIP/manifest exports using existing block renderer. Run the shared
+gate and real browser download checks for that integration.
+Local editor commit: `68348718c05d7058ba23b259d41e790722dc36e9`.
+
+### 2.179 — Surface Composer roll budget and selective printing (local app)
+
+Surface & paper shows total visible-strip metres plus editable per-strip feed/cut
+allowance, compared with roll length minus manually entered used paper and reserve.
+Defaults: 80 m roll, 1 m reserve, 20 mm allowance. No paper sensor or automatic
+used-roll accounting is implied. Sticky footer repeats total and fit/shortfall.
+Print / continue defaults to ONE chosen strip/range. Select any visible strip and
+start/end mm; original global artwork mapping stays fixed. A completed partial
+range advances its cursor; a completed strip selects the next, without sending it.
+User starts that next strip after cooling. Consecutive remaining-strip printing is
+an explicit transient checkbox for short work; never saved/restored. Stop after
+current cancels preparation or subsequent jobs, not a running physical strip.
+New surface-production.js owns budget/ranges/cursor/validated persisted settings;
+surface-print.js uses actual App evaluation or original image, calibrated scale
+400/56.6 dots/mm, safe columns 1..499 and bounded raster blocks. One 2 m strip is
+ONE job, never separate queue jobs per block. Nominal 80 mm profile; actual paper
+width remains unmeasured. Pending UUID stored before send, idempotent request,
+unknown network result retained; reload recovery checks only, never auto-resends.
+Layout Undo preserves production records; busy UI prevents edits during a run.
+Existing local server gains /api/strip-capabilities and /api/strip-jobs, raster
+512 x <=65535 rows, <=6 MB request, idle queue/Clock-off check and same USB worker.
+Initialise once, 256-row ESC/POS chunks, selected cut only at end. Normal receipt
+4096-row limit unchanged. Terminal image history bounded to 32 MiB.
+Print service installed on print.local with old SHA verified, empty active queue
+and Clock off, Python compile check, atomic replacement and user-service restart.
+Backup /home/print/muusia-print/server.py.before-surface-20261113-001303. New caps,
+USB ready and queue 0 verified. No physical print or printer/config/macro change.
+Validation: 51 focused JS tests (18 geometry/16 raster/10 session/7 production),
+9 Python tests incl HTTP idle/idempotence/Clock/cache and byte-exact 2 m/one-cut
+ESC/POS; focused lint, catalog, build and 37,914 Learn checks passed. No tracked
+export scope/provenance bypass. Actual browser dry-run: 2000 mm image -> 14135
+rows as one job, 450–550 mm range -> 707 rows and same-strip cursor 550, explicit
+two 100 mm graph strips -> two jobs; four jobs/four cuts, no extra default job.
+Budget shortfall/fit, save/load, and unchecked consecutive on reload verified;
+browser warnings/errors empty. New long-strip hardware output awaits paper test.
+App/screenshot/saved project at http://127.0.0.1:5192/ and local visualization
+surface-production directory. Live service deployment receipt there too.
+APP_VERSION and generated Learn manifest 2.179. Local app only, no push/publication.
+Next: individual PNG and full PNG ZIP/manifest exports using existing block
+renderer, then appropriate browser download checks and the ordered shared gate.
+Local production commit: `eca08e316660b32b796a93c8de46e11ec87725d3`.
+
+### W — 2026-11-13: Surface Composer 3 m physical test
+
+At Daniel's request, loaded a prepared 80 x 3000 mm image-mapping project in
+local 2.179 with three end-to-end 1000 mm strips. Continuous wave/diagonal,
+10/100 mm ruler, part numbers, crosshairs and eight-tone patches; wide reference
+lines at 10/990 mm per part (980 mm span). Each strip sent individually through
+the ACTUAL Surface Composer UI to live USB service. Three 512 x 7068-row jobs,
+cut after each, all server done. User explicitly confirmed cooling readiness
+before parts 2 and 3. No automatic next job; final cursor 1000 disables resend.
+Jobs: f139efc8a83847cfa10d363930c439ae, 9a5e19ef16f645329f23f66918c7b52f,
+698a979715664e4abfd13e362b29514f. User's final paper-quality and dimensional
+measurements still pending; server done alone does not establish those.
+Reproducible original PNG, initial and actual browser-saved after-print project,
+job receipt and real UI screenshot in local visualization surface-3m-test.
+No source change, version bump or publication.
+
+### 2.180 — Surface Composer PNG and ZIP/manifest export (local)
+
+Export PNG saves one selected WHOLE visible strip or all visible strips in print
+order as a ZIP with manifest.json. Full physical paper with white margins or
+printable-only crop; measured Epson density default, optional 150/300/600 dpi.
+Preserves original image colours, graph pen colours and fixed global mapping;
+0.3 mm graph strokes. Physical print start/end cursor and job records unchanged;
+no printer API call. Manual single-strip cooling default remains unchanged.
+New surface-export.js reuses existing geometry/raster plans; streams bounded RGB
+scanlines through fflate zlib into CRC-checked PNG chunks, then optional ZIP.
+No full-height canvas. New surface-source.js is exact extraction of existing
+print source preparation, shared by both paths; print module re-exports old name.
+PNG pHYs density plus UTF-8 iTXt exact geometry; ZIP manifest includes stable IDs,
+visible numbers, independent print/Z order, positions/angles/corners/material
+widths, filenames, pixels, density, physical target and rounded raster extents.
+PNG paper metres exclude production feed/cut allowances. Print at actual size,
+fit-to-page off. Resource budgets: 100 MP/strip, 250 MP/run, 128 MiB output,
+existing 16384 px width/1048576 px RGBA block limits. Oversize fails explicitly;
+Cancel checked between blocks, no partial file. Busy UI prevents geometry edits,
+physical prints and close during export; Cancel remains available.
+Validation: 58 focused JS tests incl 7 PNG/ZIP tests with independent CRC/inflate
+reader, colour/alpha/margins/density/UTF8, ordering/hidden/overlap/rotation,
+100000-row streaming, cancellation and bounds. Focused lint, catalog -> build ->
+37914 Learn checks passed; no existing export provenance hash/capture changes.
+ACTUAL browser downloads: 1 m full PNG 566x7068; three-part ZIP matching standalone
+PNG byte-for-byte; printable-only 501x7068; 10 m PNG 566x70672; red Grid 0/45/137
+angle ZIP (three 566x1838, hidden fourth excluded). Independent reader verified
+all chunks/ZIP CRCs/headers/manifest; >23000 red pixels per graph PNG, blank side
+margins. Opened actual 45-degree output for visual inspection. Browser cancellation
+and oversize 600 dpi rejection passed. Actual browser Save after export preserved
+surface exactly incl image source, hidden paper, cursor and job record. No console
+warnings/errors. No paper printed, service/config changes, push or publication.
+APP_VERSION and generated Learn manifest 2.180. Real UI screenshot, actual files,
+saved projects and verification.json in local visualization surface-png-export.
+Dev app http://127.0.0.1:5192/. Next: generative Fan/Radial/Progressive/seeded Random
+layouts in existing strip model, then Independent Content and assembly map.
+Local PNG export commit: `5b8a8d2bcdbb29258ebcc14ec751f3aae6feb768`.
+
+### 2.181 — Unified Mega Canvas/Roll editor and freeform papers (local)
+
+Mega Canvas and Roll tabs now stay inside Surface Composer, reusing the SAME
+paper objects, global content mapping, editor controls/handles and zoom/pan.
+Freeform layout checkbox or any paper movement/rotation/resize enables manual
+geometry. Regular sheets/roll strips are starting layouts; Generate is explicit
+and undoable. Paper dimensions/count/seam are draft generator settings; generated
+settings are stored separately. Roll piece length affects exports without
+splitting physical paper objects. Blue screen-width dashed lines show piece
+boundaries through rotated papers. Full printable width follows edited paper
+width when originally full-width. Number fields commit the actual input value on
+blur/Enter, avoiding a stale value during rapid input/focus changes.
+New surface-layouts.js builds/validates legacy pitches and composition metadata.
+Projects add surfaceLayouts version 1 with independent Sheets/Roll sessions;
+original surface remains Strips. Missing field initializes on first open from
+old canvas/mega fields. Invalid slots reject before loading graph; inconsistent
+grid geometry becomes freeform, invalid generated geometry rejects. Tab changes
+preserve source, paper geometry and production records. Old mega fields retained
+for regular compatibility. Compact graph-panel launcher replaces duplicate UI.
+New surface-vector-export.js calls ACTUAL existing sliceMega/sliceRoll for regular
+output. Freeform uses shared clipPathsToStrip and cropTestPiece in paper-local
+coordinates, retaining pen/depth/maintenance; existing slicers supply production
+marks, fontStrokes supplies correct paper/piece labels. Existing SVG/DXF/G-code
+engines receive per-paper/per-piece W/H, no fitting or machine-axis rotation.
+Selected/all papers export as one file or current ZIP; 8192-piece/128 MiB guards.
+Image sources use shared PNG. Source SVG is full artwork, NOT an assembly map.
+PNG manifest adds layoutFamily; sheet PNG names and ZIP names identify family.
+Sheets display count, area and combined length; rolls keep metre/roll budget.
+Machine work-area overflow is shown. Direct Epson panel only Strips or nominal
+80 mm Roll; manual single-strip cooling workflow unchanged. No physical commands.
+Legacy selected-graph animation batches and magnet-jig exports remain available
+for matching regular layouts. Freeform/different-source layouts use their dedicated
+exports, and the regular jig controls are hidden, so stale regular-grid files
+cannot be downloaded. Freeform animation batches and magnet-jig files are future
+work. Existing tracked export functions/state/event attributes unchanged; source
+provenance records compared against 5b8a8d2 and equal; no capture hash bypass.
+Validation: 66 focused JS tests incl 8 new composition/export checks using actual
+App slicers, metadata/depth/rotation/continuity/short pieces/persistence/invalid
+inputs. Existing 14 Roll cases, portrait Mega and Preview Crop passed. Focused
+lint clean (App retains existing warnings); catalog -> build -> 37914 Learn pass.
+ACTUAL browser: old-project import, four regular sheet SVGs byte-identical to
+old UI, sheet drag/24-degree rotation and Undo/Redo; regular reset/Undo; Roll
+14-degree rotation, move and 1050 mm length, 400 mm parts with 250/150 mm ends;
+200 mm parts: 11 G-codes with 50/150 mm ends; selected Roll six DXFs; four sheet
+SVG/DXF/G-code files, both PNG ZIPs and original image-mapped sheet PNG.
+Independent artifact check mapped 5757 actual SVG vertices back to original
+source grid within SVG rounding tolerance and checked Roll boundary matches,
+G-code local bounds and DXF extents. Save/Load/Save retained all three complete
+sessions, original PNG bytes and root graph exactly; no browser warnings/errors.
+Actual screenshots, downloads, demo project and verification.json in local
+visualization surface-mega-roll. App 2.181 at http://127.0.0.1:5192/; not pushed or
+published. No printer-service/config changes or physical output in this phase.
+Next: Fan/Radial/Progressive/seeded Random layouts, Independent Content and
+assembly map. Freeform animation batch export is a separately bounded follow-up.
+Local unified editor commit: `db7af97bea78531b9234feaccd6a92f461aac003`.
+
+### 2.182 — Fan/Radial/Progressive/seeded Random arrangements (local)
+
+Arrange papers now works in all three existing paper families. Uses visible
+papers in print order, preserves stable ID/list/Z/print order, widths/printable
+margins and source. Settings alone are drafts; Arrange applies one undoable
+freeform pose change and fits the camera only. Existing Generate controls define
+paper count/sizes first. Hidden papers do not move. No source fit or physical
+resizing except explicit Random length variation. Manual editing remains intact.
+New surface-arrangements.js: Fan shared pivot with centred spread, Radial start/
+sweep without a duplicate full-circle endpoint, Progressive horizontal centre
+spacing + angle step, Random centre bounds + angle range + saved uint32 seed.
+Random uses existing mulberry32 with stable per-ID hash; hiding another paper
+cannot reshuffle the rest. Optional ABSOLUTE min/max paper lengths are sampled
+without cumulative reapply drift; position/angle draws independent of length
+checkbox. New variation advances seed modulo 2^32 and applies in one Undo step.
+Optional arrangement settings persist independently in surface and both
+surfaceLayouts sessions; old files retain geometry and receive UI defaults.
+Invalid settings reject before graph changes. Print range resets to 0/end on
+arrange; pending print record retained. No automatic print or continuation.
+APP_VERSION/generated Learn manifest 2.182. Existing graph/export helpers,
+machine profiles, server and tracked export source scopes unchanged.
+Validation: 74 focused JS checks incl 8 new arrangement tests: analytic fan top
+centres, full/partial radial angles, print order, progressive steps, seeded
+bounds/repeat/hidden-ID invariance/absolute lengths, immutable material/production,
+all-family roundtrip, fixed-source mapping, 4096 papers and invalid parameters.
+Focused lint, catalog -> build -> 37914 Learn checks passed. No provenance bypass.
+ACTUAL browser: all four presets on sheets; Fan Undo/Redo 24 ->135 ->24 ->135;
+Random repeat saves identical; seed +1 and Undo; hide paper 4 and arrange keeps
+others exact. Progressive Roll and Radial Strips keep independent per-family
+settings. Actual Save/Load/Save retained all three sessions and root exactly.
+Downloaded 4 Fan SVGs, 4 Random SVGs, 11 Progressive Roll SVGs, 3 Radial Strips
+PNGs and 4 Random sheet PNGs. Independent check reprojected 6916 actual SVG
+vertices onto original source grid within SVG rounding tolerance; PNG metadata/
+dimensions matched saved paper geometry. No console warnings/errors. No new
+physical print/plot, service changes, push or publication.
+Real screenshots, saved per-preset/all-family projects, actual downloads and
+verification.json in local visualization surface-arrangements. Dev app remains
+http://127.0.0.1:5192/. Next: Independent Content, then assembly map; freeform
+animation batches and magnet-jig files remain separately bounded follow-ups.
+Local arrangements commit: `6f1d448238ff01c884e9212f37274784de316813`.
+
+
+### 2.183 — Independent Content, assembly PDF and detachable end labels (local)
+
+Implementation base: `6f1d448238ff01c884e9212f37274784de316813`, branch
+`codex/surface-composer`, feature worktree `/private/tmp/muusia-surface-composer-20261112`.
+Primary checkout's existing work is preserved. No push or app publication.
+
+All three Surface Composer paper families support per-paper Independent Content
+and mixed mapped/independent papers. Graphs use original physical W/H and the real
+engine with optional ctx.surface, including bound groups. Resume crops the original
+full-paper evaluation. Image sources repeat with their own aspect-preserving fit.
+Surface Context is a new math node (11 numeric outputs); its prototype was actually
+imported with Node import, tested, baked, and lab source removed. Example:
+`docs/examples/surface-context-assembly.muusia.json` (Paper # -> Grid vlines).
+
+Assembly PDF contains actual graph/image artwork, visible paper IDs and print/layer
+order, A/B/C/D body corners, dimensions, every pair's centre dX/dY/distance, nearest
+edge gap/overlap, bearing and rotation delta. Roll includes explicit machine-piece
+indices, ranges and start A/B coordinates; labels are included once at the tail.
+Numbers, registration, dimensions, pair tables and PDF artwork are configurable.
+Limits: 128 visible papers, 1M artwork vertices, 8192 machine pieces, 128 MiB output.
+Diagrams are scaled; coordinate tables use mm (2 decimal places).
+
+End labels default Off, with Attached and Tear-off options. Body origin, pitch and
+size never change. PNG and paper vector exports append the label; SVG cut paths
+remain separate files, not automatic G-code drawing moves. SVG bridge width is
+editable; Epson's left bridge is fixed by its cutter. Paper totals include label
+length and a separate adjustable mechanical-feed estimate for thermal output.
+Print service supports optional tearAtRow: body -> GS V 66 0 partial cut -> label
+-> final cut, in one atomic queue job. One strip and manual cooling remain default.
+Print service backup: `/home/print/muusia-print/server.py.before-end-label-20261113-015304`.
+Installed SHA256: bab43255b82d13b40046f492d5f6313897dc51275866da58cc135d8430b12248.
+
+One actual UI/live USB test: `34ce718bdd2740b8b2c6395bfdc9f558`, 100 mm range
+of original 260 mm strip + 32 mm label; raster 512 x 934, tearAtRow 707. Service
+reported done; UI advanced cursor to 100 mm and stopped for cooling. No second
+job. Physical bridge and blank feed gap await user's optional measurement. Do not
+claim physical tear quality or exact feed length has been verified. Live job history
+can export its raster preview; replay the full label/cut setup from Surface Composer.
+
+Validation: 86 focused JS tests, Surface Context contract, 10 Python Print tests,
+focused lint, catalog (359 modules/361 registered nodes), production build and
+37914 Learn checks passed. Existing tracked svg-workflow/physical-plot export
+source records are unchanged. Actual browser validated mixed modes/Undo, graph
+1/2/3/4-line PNGs, SVG/DXF/G-code files, rotated image PDF, optional annotations
+off, Roll piece ranges and exact Save/Load/Save equality. Final seven-page PDF
+rendered with Poppler and visually inspected. Build uses pdf-lib 1.17.1.
+
+Artifacts: `/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-assembly/`
+contains actual assembly.pdf, rendered pages, real browser projects/exports,
+composer.jpg, validation.json and physical/service records. APP_VERSION and Learn
+manifest 2.183. Follow-up: physical inspection; optional freeform animation batches
+and freeform magnet jigs.
+
+Local implementation commit: `a4a324ee7d70ee10ff05121dc1aef3e30ba9d44c`. Clean snapshot refreshed and all copied hashes verified. No project upload or publication.
+
+
+### 2026-11-13 — End-label left bridge physically confirmed
+
+Daniel inspected the short USB test `34ce718bdd2740b8b2c6395bfdc9f558`
+and confirmed: “Lappu jäi vasemmalta kiinni” (the label remained attached at
+the left edge). This verifies the intended left attachment for the tested
+body/label partial-cut sequence. Bridge width and the blank gap from cut to
+first text were not measured. Keep the editable extra cutter feed at its
+20 mm estimate; no scale, margins or cutter settings changed. No additional
+print was sent. Implementation remains local 2.183 at `a4a324e`.
+
+
+### 2.184 — Visible edge-angle arcs and degrees (local)
+
+Base: `38fb61b9c3812cf29b390432f5447579e41c34cc`, branch `codex/surface-composer`.
+Daniel requested angle arcs at the paper-edge junctions in the Assembly overview,
+using the supplied annotated screenshot. `src/surface-angles.js` finds physical
+edge intersections and measures the visible opening sector between identified
+paper edges (AB/BC/CD/DA), respecting layer order and hidden papers. A lower
+background paper does not erase visible seams; upper papers hide covered edges.
+These openings differ from the signed paper rotation delta in the existing table.
+Parallel/disjoint edges have no invented intersection, and flat 180-degree
+boundaries do not acquire an angle arc. The user's layout has six visible openings:
+87.4, 97.1, 28.9, 92.6, 61.1 and 144.0 degrees.
+
+Shared settings add optional `assembly.edgeAngles` (default true, validated boolean).
+The preview shows magenta arcs and degrees; they pause during pointer gestures and
+recompute on release. `Edge angle arcs + degrees · preview / PDF` toggles the marks,
+independently of dimension and relation tables, and persists in project files.
+The PDF draws arcs, extension/leader lines, degree labels and paper-pair/J IDs at
+the real junctions. A legend identifies both measured edges. More than six junctions
+adds a complete junction table with angles and vertex coordinates. PDF labels use
+one decimal degree; the existing two-decimal rotation/distance tables remain.
+No artwork, paper pose, output raster or print service changes. No physical print.
+
+Validation: 93 focused JS tests (six new analytic geometry/occlusion/rotation/
+parallel/persistence tests and a dense-junction PDF appendix test); focused lint,
+catalog, production build and 37914 Learn checks passed. Existing tracked export
+source records unchanged. Actual browser verified toggle off/on, rotation/Undo,
+and exact Save/Load/Save equality. Actual seven-page browser PDF rendered and
+visually inspected; all six labels and edge identities extracted from the PDF.
+App and generated Learn manifest 2.184; local only, no push/publication.
+
+Artifacts: `/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-angles/`
+contains assembly-angles.pdf, page PNGs, the real composer screenshot, toggle-off
+PDF, project round-trip files and validation.json. Physical left end-label bridge
+remains confirmed by Daniel's prior test; blank feed gap remains unmeasured.
+
+Local edge-angle implementation commit: `5097233b1aa88af4c0df08dd79d28dfe6b89db74`. Clean source snapshot refreshed and all file hashes verified.
+
+
+### 2.185 — Measured Epson end-label feed allowance (local)
+
+Base: `5097233b1aa88af4c0df08dd79d28dfe6b89db74`, same feature worktree.
+Daniel supplied annotated IMG_3525.jpeg for physical USB test
+`34ce718bdd2740b8b2c6395bfdc9f558`: paper start -> artwork line 23 mm;
+artwork line end -> partial cut 2 mm (explicit green-gap measurement);
+partial cut -> label text top 18 mm. The test graph starts its line at local
+8 mm and the label number starts at local 3 mm. Thus both start measurements
+indicate about 15 mm of blank feed before the raster. Additional material for
+one internal body/label cut is about 2 + (18 - 3) = 17 mm. This is a derived
+allowance, not an X/Y scale measurement or exact total paper-length measurement.
+
+Machine-readable provenance: docs/MUUSIA-EPSON-END-LABEL-CALIBRATION.json.
+New assembly defaults use cutterFeedMm 17 instead of the previous 20 mm estimate.
+Explicit saved values remain intact; the active Strips test project's value was
+updated to 17 through the actual UI and saved. Existing ordinary per-strip
+start/final-cut allowance stays 20 mm; label length is still counted separately.
+The body raster, source scale, clipping, cut commands and server are unchanged.
+Mechanical blank start/tail material lies outside the artwork body coordinates;
+trim feed material to body dimensions when assembling. No new print was sent.
+
+Validation: 94 focused JS tests, focused lint, catalog, production build and
+37914 Learn checks passed. The new budget test verifies a 3 mm saving per internal
+cut relative to the former estimate, no duplicate accounting, saved overrides, and
+unchanged label geometry. Real UI verified 17 mm and preserved the 100 mm resume
+cursor; the saved project and measurement photo are local artifacts under
+`/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-end-label-measurement/`.
+APP_VERSION/generated Learn manifest 2.185. Local only; no push or service update.
+
+
+### 2026-11-13 — Surface Composer 2.185 publication authorized
+
+Daniel explicitly requested publication. origin/main is
+`73118d335153e76fb051fc75f99eee44866c2ac7` and is an ancestor of the tested
+feature implementation `4f7b2cf80c0d2554b9bfd19d017ec3e147346159`; no source
+merge is needed. Release includes unified Mega Canvas/Roll/Strips, generative
+arrangements, independent per-paper content, long single-strip printing with
+manual cooling, PNG/vector exports, Assembly PDF with visible edge-angle arcs,
+and the measured Epson end-label allowance.
+
+Pre-publication checks repeated: 94 focused JS tests, Surface Context contract,
+10 Python Print service tests, focused catalog, production build and 37914 Learn
+checks passed. Public release workflow is deploy.yml on main; publication must
+be verified against its exact commit/run and the actual public app. No additional
+physical output. Primary checkout's unrelated dirty work stays untouched.
+
+
+### 2.185 — Surface Composer published and publicly verified
+
+Published release source: `9d5624e4146c330a21fc24b2e9e12ebee462ae22`.
+Exact GitHub Pages run `43397200074` completed successfully (build and deploy):
+https://github.com/Bambi8000/Muusia/actions/runs/43397200074
+Public app: https://bambi8000.github.io/Muusia/
+
+Actual public browser displayed v2.185 and Surface Context. Loaded the portable
+public smoke project, opened all three paper families and verified independent
+content, all six degree-labelled edge arcs, the 17 mm feed allowance and
+consecutive printing Off. Exported a seven-page Assembly PDF from the PUBLIC app;
+all six angle values and edge identities were verified in its contents. Exported
+a 707 x 1188 PNG with the expected single red body line and appended label.
+No physical print was sent during release verification.
+
+Public index.html SHA256 is byte-identical to the locally tested production app.
+Public Learn returns HTTP 200. Preflight: 94 focused JS tests, Surface Context
+contract, 10 Python Print tests, catalog, build and 37914 Learn checks passed;
+GitHub's own build and Learn gate also passed. Public screenshot, actual PDF/PNG,
+fixture and release.json: surface-publication in the thread artifact directory.
+Primary checkout's unrelated work remains intact. Completed publication claim
+removed. Source snapshot must be refreshed after this final documentation commit.
+
+Final publication documentation commit `5f4ec588289641971973aa070750ecfa4be74309` also deployed successfully in exact Pages run `43397745018`; public app SHA256 remains byte-identical to the tested production app.
+
+
+### 2026-11-13 — Long Ribbon, Kaisla and 80 × 1000 mm preset (primary checkout)
+
+Implemented in `/Users/daniel/plotter-patcher`, whose app is v2.131, separately
+from the newer `codex/surface-composer` worktree. No commit, push, live service
+installation or physical print was made in this task. Preserve the pre-existing
+working-tree changes.
+
+Ribbon adds Shape Long with Line/Pleated/Channels, orientation, physical repeat
+periods and tail distance. `src/defs/ribbon-long.js` bounds lateral room without
+shortening the spine, samples the full length and coarsens extreme requests
+uniformly below 100k points before Style. All older Ribbon hashes remain intact.
+Kaisla is a new Nature generator: full-height tapered stems, bounded sway/lean,
+physical joints/leaves and optional feathery/cattail heads, below 120k points.
+Four real Help examples and matching SVG/editable projects are under
+`output/long-rolls/`; toolbar preset is Receipt 80 mm × 1 m.
+
+User also authorized extending this checkout's normal receipt route. Shared
+`src/receipt-format.js` sets width 512 and max height 65535. Thermal rendering
+uses 1024-row strips for long receipts, preserving the original one-canvas
+raster for <=4096 rows. LATU parses full-length JSON/ESC/POS and previews in
+1024-row canvases. Local minimal `print-server/server.py` accepts corresponding
+Base64 body sizes and keeps its existing initialize-once, 256-row ESC/POS,
+one-final-cut transport. The actually deployed Pi server has more recent
+Surface Composer/end-label/package features: DO NOT replace it with this
+checkout's older minimal server. A live update must port the normal receipt
+limits into that version while preserving its idle/Clock/strip safeguards.
+Normal receipt width-fit is still not calibrated 1:1: 80 × 1000 mm -> 6400 rows
+(about 903 mm at 180 dpi). The calibrated Surface Composer is a separate route.
+
+Validation: 62 long-roll geometry cases (1/3/10 m, both orientations, narrow
+canvases, extreme budgets), 1545 Organic + 760 Angular Ribbon checks and legacy
+Line/Ring checks pass. All 103 example structures, catalog/recency, focused lint,
+77 LATU tests and 3 Python server tests pass. Python HTTP/USB-output test writes
+only to a temp file; long ESC/POS checked byte-for-byte up to 65535 rows.
+`tools/validate-receipt-browser.html`: 10 real-canvas checks pass, including
+10 m line continuity, long animation export and old short-receipt pixel identity.
+Actual UI: preset shows 80 × 1000; Help loads both nodes; Kaisla 512 × 6400 export
+opens in LATU as six 1024-row canvases plus 256 rows, visible head details.
+Main and LATU production builds pass. Learn validation has two pre-existing
+SVG provenance failures from the already-modified `src/machine.js` (svg-workflow
+and physical-plot captures); these unrelated capture records were not rewritten.
+
+
+### 2.189 publication verified
+
+Implementation commit 73d7cef153bf61362b6fa233553bf3681b03f048 was pushed to
+origin/main. Exact Pages run 43411850913 succeeded (build, 37914 Learn checks and
+deploy). Public Muusia displays 2.189; Size preset sets 80 x 1000, both new Ribbon
+and Kaisla Help examples load. Public Ribbon Long produces 32 paths / 26432
+points; public Kaisla three-metre cattails produces 137 paths / 39851 points.
+Actual public DOWNLOAD RECEIPT FILE yields 512 x 19200 rows. Browser console has
+no warnings/errors. No physical print or Pi service install occurred.
+
+Public app SHA256 7543b18bdfe1ccbe27d3551c7e4048d255197f1e667596119f5fa8c33df5011d
+and public LATU SHA256 86b1956e75939b598af1baed461f5486b984330557bdc4622938dfa63d80fe91
+match the local tested production files exactly. Public Learn returns HTTP 200.
+Screenshot, actual public receipt and release.json are under the chat artifact
+directory long-rolls-publication. Clean local source snapshot at
+/private/tmp/muusia-long-rolls-snapshot-20261113: 93 files checked against their
+manifest SHA256s; refresh it after this documentation commit. It is not uploaded.
+The original primary checkout remains dirty and older; its other work is intact.
+
+
+### 2026-11-13 — Live Print long receipt size limit fixed
+
+Daniel reported "Print failed: Request body is too large or empty" after the
+2.189 publication. Actual print.local service still used MAX_HEIGHT 4096 and
+MAX_BODY 400000. Verified its server/dashboard/native/package source hashes
+match the published version exactly before the four long-receipt edits.
+Installed the already-tested 2.189 server and dashboard changes with an idle
+queue, Clock off, backups and automatic rollback on failed readiness.
+Backup: /home/print/muusia-print/before-long-receipts-20261113-125854; previous
+job history and available receipt data were preserved there before restart.
+
+Installed server SHA256 ad40c2572f18d210b12133a770dc9c12816b080a5aef7e0304d4aa0674b65ee5;
+dashboard SHA256 b80d51a3e1c6c318975bb0bd73e9486858df66399e5c3dcb15d2ebab0f3edac9.
+Native fonts, Print packages, Surface guards and cut behavior were unchanged.
+Service is USB-ready, queue 0, Clock off. Actual running normal POST /api/jobs
+accepted 19200-row and 65535-row body sizes past its body-size guard; deliberately
+invalid cut values stopped both probes before queueing. Valid /api/inspect calls
+accepted both complete receipts and preserved every bitmap byte. Largest request
+5592419 bytes. No jobs were created and no physical print was sent.
+Evidence: print-long-runtime-fix/runtime.json in this chat's artifact directory.
+The user can retry PRINT RECEIPT without a new app publication.
+
+
+### W — 50 m receipt publication and USB recovery, 2026-11-13
+
+Isolated implementation: /private/tmp/muusia-receipt-50m-20261113,
+branch codex/receipt-50m, commit 730e6c26abf9eb8baf483fb3a90d8c45c8b05c17.
+Muusia 2.190 published successfully: exact Pages run 43422962847; public
+index.html and LATU byte-identical to tested local production files; Learn 200.
+Shared gate passed 37914 checks; 24 Python Print tests, 106 Surface, 79 LATU,
+12 real-browser receipt cases and focused oxlint passed. 50 m = 353357 rows,
+32 MB request,64 MB import; LATU has bounded 4096-row window.
+
+The requested 10 m Ribbon test 09c079ecee9f446fb10b181122cfed39 failed
+after R9216 (1304.064 mm), then printed bitmap bytes as text (IMG_3536.jpeg).
+Service stopped; Daniel power-cycled printer. Installed acknowledged USB
+transport: 32-row bands, exact GS(H fn48 process-ID responses, initial probe,
+30 s response deadline, fault latch preventing further USB sends after failure.
+USB zero-length IN packets are handled without mistaking them for EOF.
+Four paperless probes passed. 2 m recovery 7093f36e855048db90a1638186dcc3b0
+finished in 57.14 s with all 14135 rows and final cut acknowledged.
+Physical inspection is still pending: async question asks whether Ribbon and
+reference lines remain intact after R9216. DO NOT send another 10 m job until
+that answer is available. Original 10 m packet remains in artifact directory;
+requestId must be fresh for a deliberate new print. No automatic retry.
+Pi ready, queue empty, Clock off. Undervoltage 0x50005 remains active;
+causal relationship unproven. Mechanical print speed unchanged.
+
+Clean snapshot: /private/tmp/muusia-receipt-50m-snapshot-20261113; 93 checksums
+verified, not uploaded. It represents release 730e6c2; that commit's handoff
+records the earlier in-progress publication state. Publication proof:
+/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/receipt-50m-seam-test/publication-2.190.json.
+Same directory holds full packet, editable graph, screenshots, exact server
+job records, failed-print photo and generated scenes. The primary checkout's
+other dirty files remain intact. Keep task claim active until physical test
+inspection and the requested 10 m seam experiment are resolved.
+
+
+### W — 2 m paper confirmed; 10 m retry started
+
+Daniel confirmed the complete 2 m Ribbon/reference-line print was intact,
+including beyond R9216. The 10 m retry 13f48f8bdb3d40c6aa32c1734bf17cfd
+was submitted once using the exact original 70672-row image and the verified
+32-row acknowledged USB transport. Preflight: live source hashes match,
+USB ready, no fault, Clock off, no active jobs, 50 m capabilities present.
+Do not queue a duplicate. Test record: receipt-50m-seam-test/
+ribbon-seam-10m-retry-record.json under this chat's artifact directory.
+
+
+### W — 10 m retry stopped on horizontal banding report
+
+Daniel requested immediate stop: both the 2 m recovery and current 10 m
+print have horizontal banding, suspected from band-by-band pauses.
+muusia-print.service is confirmed inactive. Last observer sample: 34720 rows
+=4912.88 mm; former65535-row boundary was not crossed. No more prints sent.
+The packed original raster's x9/x71 reference lines have zero missing rows
+through35–9975mm. USB acknowledgement interval32rows =4.528mm; photo/spacing
+is needed to distinguish feed/thermal effects from renderer bands256rows
+=36.224mm. User offered a photo; ask for a close-up and, if easy, a ruler.
+Keep service stopped and task claim active. Do not treat the earlier2m
+confirmation as a seam-quality pass: user has corrected it to horizontal banding.
+Working release-worktree docs now reflect this stop and remain uncommitted.
+
+
+### W — Measured 4.53 mm seams; continuous USB candidate
+
+Daniel's caliper measurement and IMG_3539.jpeg confirm horizontal white seams
+at 4.53 mm intervals, matching 32 rows = 4.528 mm. The packed reference
+lines have no missing rows. Completion waits added in 2.190 caused stop/start
+seams; 2 m and interrupted 10 m prints must not be reported seam-free.
+
+Candidate usb_transport.py now performs a single paperless initial probe,
+then concurrently writes USB data and reads process-ID replies using select.
+Up to 16 bands / 512 rows / 72.448 mm may be in flight. It does not wait for
+each individual band's completion before feeding the next band. Exact later
+IDs confirm preceding commands, supporting Epson's coalesced replies.
+The last ID, including final cut, must still be confirmed before done.
+Unrelated/stale IDs, missing replies, partial writes, zero-length IN packets
+and fault latching remain handled. Exported raster bytes/cuts are unchanged.
+
+25 Python tests pass, including a simulated printer withholding all replies
+until a full 16-band window arrives: this would deadlock with per-band waits.
+A separate dropped-reply case proves no more than the window is sent.
+This is software validation; physical seam quality remains UNVERIFIED.
+Candidate installed with service left stopped and backup preserved.
+Installed USB SHA256 eae6631653e0ea33c93dffd39790002b87da4d4656e2f68cae4126bf8462ff57;
+backup /home/print/muusia-print/before-continuous-usb-20261113-213705.
+No new physical print or paperless USB command was sent for this installation.
+
+Prepared candidate seam packet: ribbon-continuous-500mm.muusia-strip.json,
+3534 rows, requestId 3d5e972b938844a29c96426ee7fdd2fe, final cut only.
+Do not send until Daniel power-cycles printer and agrees to the short check;
+previous interrupted USB image may remain in its buffer. All artifacts are
+under this chat's receipt-50m-seam-test directory. Public app stays2.190;
+continuous transport candidate is not pushed yet. No app UI code changed.
+
+
+Final continuous 10 m job de9b6dcdfde24aa5b32f11b39f3bbbad completed
+all 70672 rows and final cut in 86.308 s. It passed the former65535-row
+limit at9273.2025mm and ended at the calibrated10m body end (10000.088mm
+after row rounding). No transfer errors; USB ready, queue0, Clock off.
+Full10m paper inspection remains pending;500mm seam-free physical pass
+is confirmed. No50m physical job was sent:50m is the validated software
+limit, not a completed hardware endurance test. Exact result and original
+raster checksum are stored in ribbon-continuous-10m-record.json.
+
+
+### W — Continuous USB fix saved and pushed
+
+Commit4b179d4413f13fc76ca4f5688b7686ebe05ced0a contains the continuous
+USB pump and25 focused Python tests. It is pushed to origin/main.
+Exact Pages run43495038418 is being verified. App version stays2.190.
+The approved500mm job3d5e972b938844a29c96426ee7fdd2fe finished3534 rows
+and final cut in4.786s; user confirmed Ribbon/reference lines continuous.
+Fresh10m jobde9b6dcdfde24aa5b32f11b39f3bbbad finished70672 rows and
+final cut in86.308s, passing old65535-row limit; full-paper inspection pending.
+Live service is ready, queue empty, Clock off. No50m physical endurance test.
+Source snapshot refreshed at /private/tmp/muusia-receipt-50m-snapshot-20261113,
+clean committed4b179d4,93 file hashes verified; not uploaded.
+Keep task claim until user confirms full10m paper/seams or reports a defect.
+
+
+### W — 10 m continuous-print physical test confirmed; task complete
+
+Daniel confirmed the entire 10 m Ribbon and reference lines were intact and
+continuous through END 10M, including beyond OLD 65535, without horizontal
+gaps. Job de9b6dcdfde24aa5b32f11b39f3bbbad completed 70672 raster rows and
+final cut in 86.308 s. The 500 mm physical check had also passed.
+The measured 4.53 mm gaps from per-band completion waits are resolved by
+continuous duplex transfer with a bounded 16-band window.
+
+Implementation commit 4b179d4413f13fc76ca4f5688b7686ebe05ced0a is on
+origin/main; exact Pages run 43495038418 passed build/Learn/deploy.
+25 focused Python Print tests pass. The app remains 2.190 (server-only fix);
+the earlier app gate passed 37914 Learn checks. Live USB helper SHA256 is
+eae6631653e0ea33c93dffd39790002b87da4d4656e2f68cae4126bf8462ff57.
+USB ready, no queued jobs, Clock off. No new physical job is requested.
+
+The calibrated software ceiling remains 50 m / 353357 rows including
+labels/trim guards. Actual physical validation covers 10 m, not a full
+50 m endurance print. Pi undervoltage warnings were observed previously;
+their connection to the earlier character corruption was not established.
+Remove the completed receipt-50m-seam-test-20261113 claim. Refresh the
+clean source snapshot after this final documentation commit; not uploaded.
+Artifacts: receipt-50m-seam-test/ribbon-continuous-10m-record.json contains
+the exact raster checksum, server result and Daniel's physical confirmation.
+
+
+### W — User requested actual 50 m endurance test
+
+After confirming the complete 10 m print as intact and continuous, Daniel
+explicitly requested a 50 m print. New claim receipt-50m-endurance-20261113
+owns the test helper tools, hardware test and documentation. The scene
+generator now accepts whole-metre lengths 1–50; default 10 m SVG, drawing,
+session and range remain exactly identical to the tested original.
+The preview helper accepts ?m=50. Actual browser renderSurfaceReceipt produced
+a calibrated 512 x 353357 raster for 80 x 50000 mm, guards/labels off, one
+final cut. The continuous Ribbon is newly generated across the whole 50 m,
+with metre/row markers and END 50M. Scene:6003 paths,307171 points.
+
+RequestId8066c3f264b64fa198b39f315d0fe7b8; packet30153682bytes;
+raster SHA25661533124e21cbe3cf3fe0801d9ba832958b7d338246db219444abab41a27bd4b.
+Packed reference lines at x9 and x71 have zero missing rows from35–49975mm.
+Submitted once after matching live continuous USB helper SHA, idle queue,
+Clock off, USB ready/no fault, max353357 rows /50000mm capabilities, and
+prior10m job confirmed done. Do not automatically retry on a lost reply.
+Artifacts under receipt-50m-seam-test/endurance-50m in this chat's directory;
+remote packet/record under /home/print/muusia-print/ribbon-continuous-50m*.
+Next: monitor full50m progress, stop on any reported corruption/banding,
+record final acknowledged rows/cut separately from user physical inspection.
+
+
+### W — 50 m test interrupted by paper running out
+
+Daniel reported paper ran out. Final acknowledged position was315968 rows
+=44709.472mm (about44.71m); requested full353357rows /50m was NOT completed.
+The job failed on its expected missing-acknowledgement timeout after output
+stopped. No further USB data was sent after its bounded window.
+muusia-print.service was explicitly stopped and confirmed inactive.
+Final cut was not acknowledged. No automatic continuation onto a new roll.
+
+353357-315968=37389 rows remain, nominal5290.5435mm, but the bounded pending
+window means this is an acknowledgement-based resume estimate, not a precisely
+measured physical tear point. Paper output may extend slightly past the last
+acknowledged position. Ask user for next-step preference before printing again;
+clear printer buffer via power cycle before any newly approved job.
+Full source raster/packet and exact remote record remain preserved under
+receipt-50m-seam-test/endurance-50m. Do not call this a completed50m test.
+
+
+### W — Long-roll paper quality confirmed through approximately 44.7 m
+
+Daniel confirmed print quality stayed good to the end of the available roll.
+Last visible marker R315392 corresponds to 44627.968 mm; the final printer
+confirmation was row 315968 = 44709.472 mm. This is a successful physical
+quality observation through about 44.7 m, NOT a completed 50 m print.
+The requested 353357-row / 50 m packet was accepted in full (30153682 bytes),
+but paper ran out and the final cut was not acknowledged. The service
+stays stopped. No automatic continuation or new physical test is queued.
+
+Test helper now supports 1–50 whole metres; its default 10 m SVG, drawing,
+session and range remain exactly identical to the prior test. Focused oxlint
+and diff/JSON checks passed, and the actual browser renderer prepared all
+353357 rows with continuous reference lines and one final cut. No app UI or
+printer runtime code changed in this follow-up. The continuous USB fix is
+still 4b179d4, verified by exact successful Pages run 43495038418 and matching
+public app/LATU plus published USB-helper SHA256. App stays 2.190.
+
+Close the current experiment claim after preserving its interrupted result.
+A future full 50 m trial requires sufficient paper and a newly approved test,
+with the printer power-cycled first to clear the interrupted command buffer.
+Artifacts: receipt-50m-seam-test/endurance-50m/record.json includes exact
+server data, paper-out reason and Daniel's physical quality confirmation.
+Refresh the clean 93-file source snapshot after committing this record.
+
+
+Final long-roll result commit 50be76e2d8ad8c6bd3d4b9e311d141acd49c5e11
+is published; exact Pages run 43498173473 succeeded. Public test helper
+sources match the commit, public Muusia/LATU hashes remain verified2.190.
+Source snapshot refreshed clean at /private/tmp/muusia-receipt-50m-snapshot-20261113
+with93 file SHA256s checked; not uploaded. Service remains stopped.
+
+
+### 2.191 — Receipt ASCII published; Print updated
+
+Integrated from this task onto main 50be76e in /private/tmp/muusia-receipt-ascii-20261114.
+Release b3a2eccc347e13779355f589aa987ddb530f481f; exact Pages run43585758077
+succeeded. Public2.191 matches tested app; Receipt ASCII Help examples, native
+ESC/POS print/download verified in actual browser. Pi server.py/ascii_receipt.py
+updated with backup /home/print/muusia-print/before-ascii-20261114. USB ready,
+queue empty, Clock off, no physical print. Existing continuous USB transport and
+50m limits retained. 28 Python tests;62 long-roll cases;184 Help examples;
+focused node/parity/lint;catalog/build/37914 Learn checks passed. Primary old
+App remains a dirty historical checkout: continue development from current
+origin/main, never publish this old App wholesale. Snapshot prepared locally at
+/private/tmp/muusia-receipt-ascii-snapshot-20261114; no Claude upload.
+
+### 2.192 — Receipt ASCII character size published
+
+Release 020bf4d6bab44f841550cbe6c2b14012f603c6a8 published as 2.192; exact
+Pages run43841313575 passed. Public app bytes equal the tested build; actual
+public browser confirms Character size ×. Live Pi preview/bin for 3× matches
+the actual browser download (36 rows,871 bytes,GS !34). Pi USB ready,queue empty,
+Clock off,asciiSizeVersion1. No physical print. Final clean snapshot refreshed
+at /private/tmp/muusia-ascii-size-snapshot-20261116; local only.
+Continue from /private/tmp/muusia-receipt-ascii-20261114 or current origin/main; primary checkout remains historical and dirty.
+
+
+### 2.193 — Merge native ASCII layers as an overlay
+
+Daniel reported two Receipt ASCII nodes feeding Merge produced empty output.
+Actual Chrome graph saved to Downloads/patch.muusia (6).json; contains 1×
+Font B (56 columns,density.19) and 2× Font B on72×250mm, wired to Merge102.
+Daniel explicitly chose overlapping fields, not consecutive strips.
+Merge now preserves/flat-flattens up to32 native text layers, retaining each
+font,size,left edge and row spacing. Preview draws both in the same coordinates.
+Length is the maximum layer height. Nested Merge works; thermalText metadata
+is retained too. Pure geometry outputs are unchanged byte-for-byte. Mixed vector
+or Thermal Text with ASCII is explicitly refused by the native-only print route
+rather than silently dropping a sibling.
+
+Native output uses Epson Page mode, separate row areas and FF per bounded
+1024-dot page. A page ends only where no nonblank glyph crosses the edge; an
+unsupported long combination requests a shared Row gap or shorter canvas before
+sending bytes. No raster substitute, no per-layer sequential strips. Existing
+single-node standard-mode bytes remain identical. Overlay USB acknowledgements
+occur after FF returns to Standard mode; window4 applies to overlays only,
+while prior raster/standard text retains the default16-band window. One final
+cutter command. Updated service advertises asciiOverlayVersion1.
+
+Validation: exact original row positions/sizes in the compiled user graph,
+nested Merge, old vector/pen rules, JS/Python/browser byte parity;30 Python
+Print/USB tests;185 Help graphs;focused lint and ordered catalog/build/37914
+Learn checks. Actual browser recaptured affected Merge outputs: physical-plot,
+per-pen SVG-workflow ZIP, colour-drift,curve-interference and two Region combined
+SVGs,all byte-identical;sliding-moire and composite SVG×36 ZIPs (72frames)
+exactly match current evaluator/exporter. Fresh source provenance recorded
+only after those real exports; historical PNG and independent outputs kept.
+Pi backup before-ascii-overlay-20261116 includes server,ASCII encoder and USB
+helper. Service update/Pages exact commit and live no-print check recorded below.
+No physical test or cut requested/sent during this task.
+
+Release 62dc77341db03102e7682f5b95342bb71c409aa9 published as2.193. Exact
+Pages run43844402556 passed build/Learn/deploy. Public app SHA256
+08dc4f1e805ad0f4b8eaee247207814026e990f5cd7e9efcdf737fe4540dd9a3
+matches the tested build. Pi USB ready,queue empty,Clock off,asciiOverlayVersion1.
+Live preview/bin matches JS/Python and actual browser download:148rows,2layers,
+1764dots,8525bytes;SHA2569564fc6b2c45ebc87adebe39a8059166e59e28cfc7fdf0e675fa696857245d3b.
+No job or physical print created. Original Chrome tab updated to2.193 and its
+full saved graph restored from patch.muusia(6).json. Selected Merge now visibly
+overlays both sizes;148textrows and enabled PRINT ASCII RECEIPT/DOWNLOAD ESCPOS.
+Final clean snapshot refreshed at /private/tmp/muusia-ascii-merge-snapshot-20261116;
+prepared locally only. Continue from /private/tmp/muusia-receipt-ascii-20261114
+or current origin/main; primary checkout remains historical and dirty.
+
+
+### 2.194 — Fix clipped native ASCII Merge printing
+
+Daniel supplied a physical three-strip comparison (IMG_3556.jpeg): both individual
+ASCII nodes print correctly; the2.193 Merge shows U-shaped truncated zeros and
+loses the small text layer. Previous byte parity and preview validation did not
+verify Page-mode baseline semantics. Do not cite2.193 as paper-verified.
+
+Use one full ESC W area per bounded page, then ESC $ for each row's x and GS $
+for its baseline. TM-T88V ROM A baseline21/B16 scales with GS ! size; the original
+row origin remains the glyph top. The old row-sized ESC W reset the cursor and
+clipped enlarged glyphs. Text stays native; pagination/one final cut and standard
+single-node bytes stay unchanged. USB segmentation skips both four-byte cursor
+commands including numeric FF/LF bytes. asciiOverlayVersion2 is required before
+an overlay job can be sent; version1 rejects before POST.
+
+Primary reference: https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/esc_cm.html
+and https://files.support.epson.com/pdf/pos/bulk/epos-device_xml_um_en_revy.pdf
+(TM-T88V baseline table; Page mode position is the baseline, double-height42+).
+
+Validation: regression fails on old per-row-area program;31 Python tests pass,
+including fontA/B × sizes1–8, full glyph bounds, page transitions, cursor operand
+bytes and exact reconstruction. Original graph148rows at exact baseline-derived
+positions; nested Merge/legacy behavior, no old-server jobs; JS/Python and actual
+local-browser ESC/POS download equal. Lint and ordered catalog/build/37914 Learn
+checks pass. Native overlay encoder only; no geometry/export recapture needed.
+Service backup/publication/browser verification recorded below after deployment.
+No physical print or cut sent; final paper confirmation still belongs to Daniel.
+
+Release fe11c51f92d766d7b44c5ee1efa28e2d883d2cec published as2.194; exact
+Pages run43846538388 passed. Public app SHA256
+e942ec091a2ca84e763fc584073b79740a01f46c39f2edcd64358f7021eb3724
+matches the tested build. Actual public-browser overlay download8199bytes equals
+JS/Python/live Pi SHA256c84123eb92c1a044f2c32f7c6418c8194841e5efd93f6f159260feb40198c960.
+Pi backup /home/print/muusia-print/before-ascii-baseline-20261116; USB transport
+hash unchanged. USB ready,queue empty,Clock off,asciiOverlayVersion2. No physical
+job/cut. Newest Chrome graph saved to Downloads/patch.muusia(7).json,including
+Grid Hairs106. User changed Chrome during interaction; no forced refresh/restore.
+Daniel should save current work then refresh to2.194. Physical confirmation of
+the corrected overlay is still pending; screenshot only shows browser preview.
+Final clean snapshot at /private/tmp/muusia-ascii-baseline-snapshot-20261116;
+local only. Continue from release worktree or origin/main, not the dirty primary.
+
+2026-11-16 physical confirmation: Daniel reports "nyt toimii" after the2.194
+baseline correction. Corrected native ASCII Merge output is now user-confirmed
+on paper; this supersedes the pending paper-confirmation note above. No further
+print or cut requested or sent by the assistant.
+
+
+Portrait String art release 6a3577565b2b594a3d34ee8fcb21da0d358eaaf2 is now
+published as 2.195. Its exact Pages run 43953906293 passed build, 37,914 Learn
+checks and deployment. Public root HTML is byte-identical to the tested build:
+SHA256 c4d6ac4ffa705450c9449e6a7149e773e917cdc65abe7dec54dbfbc0994fbd8a.
+Verified version, String art, Thread lines and stringNails in the public app.
+No hardware or print job was sent. Clean source snapshot prepared locally at
+/private/tmp/muusia-string-art-snapshot-20261116; refresh after this final docs
+commit. No Claude web upload. Continue from the String art release worktree or
+current origin/main; the primary checkout remains historical and dirty.
+
+
+Improved String art published as 2.196, implementation commit
+38bc0a60e1feac98776a7df8eeb35a72a194b17c. Exact Pages run 43962254420 passed
+build, 37,914 Learn checks and deployment. Public root HTML is byte-identical
+to the tested production build: SHA256
+5ed46216a1bf79f57b59fbab542faa8ba6f67cc4930acc9b924acc65abd4dba9.
+Verified public version, String art and Thread width mm control. No physical
+plot or printer job sent. Snapshot prepared locally at
+/private/tmp/muusia-string-art-quality-snapshot-20261116; refresh after this final
+documentation commit. No Claude web upload. Primary checkout remains historical
+and dirty; continue from this release worktree or current origin/main.
+
+
+### 2.197 — Double Pendulum: Full disc and retracing protection
+
+2026-11-17 · Base 23c57a5120f447aa5f289712c2ab6400d5e941ce. Daniel requested
+whole-circle coverage, removal of the central hole/circle and less repeated
+scraping along the same route. New **Mode → Full disc** is an artistic driven
+extension: incommensurate rotating phases with the original RK4 as a bounded
+perturbation, plus slow radial breathing to spread circular turning points.
+Gravity remains the default and its existing simulation is unchanged. Full disc
+always produces one open path with one pen before Style; hidden Trace/Traces
+controls do not add strokes. A dashed Style can still split a stroke.
+
+**Fill centre** removes the unequal-arm inner hole. The new overlay includes
+only the outer boundary and pivot; guide circles are not exported. **Avoid
+retracing** defaults on, with **Line spacing mm** default 0.6 (0.2–3 mm).
+A spatial index rejects close near-parallel and reverse segments, limits older
+independent visits, and checks smooth tangent-aware detours before committing
+them. Crossings at other angles remain possible. If bounded searching cannot
+continue, the one stroke ends; it never lifts and restarts. No guarantee about
+all nibs, paper, pressure or crossing wear. Fit canvas sizes the full circle
+before routing, preserving the requested clearance in final millimetres.
+
+Changes are confined to this node, its new helper, two reproducible Help
+examples, focused validation, a real-node comparison generator, generated node
+metadata, documentation and the app version. No shared exporter behavior changed.
+`tools/validate-double_pendulum-disc.mjs`: 174 checks, geometry/parameter sweeps,
+16 angular sectors, centre coverage, unequal-arm hole toggle, one path/pen,
+independent near-parallel sampling (18.44% → 0.00% rounded in one fixture),
+and actual SVG/servo/bed-Z exporter continuity. Original node validator passes;
+seven representative Gravity outputs were byte-identical to the old module.
+All 188 Help examples and focused lint pass. Native browser export at A4 wide,
+Time 60, gap 0.6: one SVG path, no circle guides; G-code lowers once and draws
+37,270 segments before lifting, with no mid-stroke travel or bounds warning.
+No hardware run. Evidence: `docs/double-pendulum-disc-checks.json`.
+
+Primary checkout remains historical and dirty; continue from this release
+worktree or current origin/main. Local comparison generator:
+`node tools/double-pendulum-disc-preview.mjs [output-dir] [vite-origin]`.
+Release gate/publication and final snapshot are recorded below when completed.
+
+2.197 release gate passed in order: catalog including recency, production build,
+and 37,914 Learn checks. All 188 Help examples and both focused node validators
+pass. Publication must be verified for the exact release commit.
+
+
+Double Pendulum Full disc published as 2.197, implementation commit
+6c023f4154c216efd4ca4ce884c2acb302ae6c19. Exact Pages run 43969186500 passed
+build, 37,914 Learn checks and deployment. Public root HTML is byte-identical
+to the tested production build: SHA256
+25fe3179a7b29d8b4e95a836d2370da277c7bf65324d08e1542dbd3fab236f60.
+Verified public version and Full disc, Fill centre, Avoid retracing and spacing
+controls in the served app. No physical plot or printer job sent. Snapshot is
+prepared locally at /private/tmp/muusia-double-pendulum-snapshot-20261117 after
+this final documentation commit. No Claude web upload. Primary checkout remains
+historical and dirty; continue from this release worktree or current origin/main.
+
+
+### 2.198 — Restore Traces density control in Full disc
+
+2026-11-17 · Base 475acf891eab548723668bbaa6b5704c647fed04. Daniel reported
+that Full disc hid the Traces control used to make the drawing denser. Expose
+**Traces** (1–8) and **Perturb deg** in this mode. Each extra run continues the
+same driven state and ink history for another Time interval; after the first
+run the second drive phase drifts gradually by Perturb deg per run. There is no
+jump back to the start, separate stroke, pen change or lifting. Full disc Trace
+and Pen per trace remain hidden. Original Gravity semantics and one-run Full
+disc geometry are retained. The 112,000-point output and 400,000 routing-check
+budgets remain; the integration limit accommodates eight 120-second runs.
+Crowding can cap density before all requested runs finish. The existing
+clearance is never reduced to fit more traces. Solid Style is required for an
+unbroken stroke, as before.
+
+New Help starter **Double Pendulum · Dense full disc** uses Traces 4 and Time
+12 on A4 wide. Existing Full disc starter remains one run. Documentation and
+node metadata describe Time per run and the shared clearance. No shared
+exporter change; App.jsx changes only APP_VERSION. Focused validator now has
+219 checks including 1/2/4/8 runs, visible controls, perturbation, deterministic
+output, bounded maximal requests, density increase, cross-run retracing probes,
+and actual SVG/servo/bed-Z continuity. Node default fixture: 8.90 m for Traces 1
+versus 15.10 m for Traces 4, measured near-parallel retracing rounds to 0.00%.
+Original node validator, all 189 Help examples and focused lint pass.
+Native browser Help load and live Traces 4→1→4: 8.86→4.83→8.86 m, always one
+path. Native SVG has one path; native G-code lowers once, draws all 37,328 moves
+before lifting, and has no mid-stroke travel or bounds warning. No hardware run.
+Evidence: docs/double-pendulum-disc-traces-checks.json. Ordered release gate and
+exact public deployment remain to be recorded on completion. Continue from
+this release worktree/current origin/main, not the historical dirty primary.
+
+2.198 release gate passed in order: catalog/recency, production build and
+37,914 Learn checks. Twelve representative Gravity/one-run Full disc outputs
+match the previous release exactly. All 189 Help examples and both focused
+validators pass. Exact-commit public deployment remains to be verified.
+
+
+Traces fix published as 2.198, implementation commit
+83623eb1e171eb273a543e797333663ee903b761. Exact Pages run 43974944039 passed
+build, 37,914 Learn checks and deployment. Public root is byte-identical to the
+tested production build, SHA256
+7f38233be275fdae1cba3f8c536bcbdf918fbc23e02763ca7731ec6b1bfa436a.
+Verified public version and Dense full disc starter. No physical print. Refresh
+local snapshot /private/tmp/muusia-double-pendulum-traces-snapshot-20261117 after
+this final documentation commit; no Claude web upload. Primary remains dirty and
+historical; continue from current origin/main or this release worktree.
+
+
+### 2.199 — Double Pendulum: irregular radial Bounce
+
+2026-11-17 · Base bcca0c10fa75a7d257cf808fe562944ac7172d53. Daniel requested
+more random bouncing between the outer rim and centre, rather than a rotating
+orbit. **Full disc → Bounce %** blends the old motion with seeded, irregular
+outer/inner waypoint flights. 0 preserves the previous geometry exactly; 70–100
+makes more radial bouncing. **Seed** changes a repeatable route and appears only
+when Bounce is positive. At 100, flights replace the arm dynamics and Gravity
+sets their tempo. The existing Gravity mode is unchanged.
+
+Waypoints alternate between a broad inner disc and an irregular rim angle;
+flight durations vary by seed. Trimmed quadratic corners keep position/tangent
+continuity and avoid reversing directly down the incoming line. All controls
+stay in the circular frame; unequal-arm centre exclusion is retained when Fill
+centre is off. Every sampled flight and route detour uses the same existing
+near-parallel ink clearance, visit limits and bounded search. One open route,
+one pen, no lifting to restart. Crossing wear is still possible; no physical
+paper guarantee. Traces extends the same motion/ink history as in 2.198.
+
+New Help starter **Double Pendulum · Random bounce**: Bounce 85, Seed 1,
+Traces 3, Time 12, A4 wide. Reproducible real-node comparison supports:
+`node tools/double-pendulum-disc-preview.mjs [output-dir] [vite-origin] bounce`.
+321 focused checks cover new controls, seeded variation, old missing/zero Bounce,
+bounds, several seeds, extreme requests, unequal-arm centre exclusion, radial
+travel versus orbiting, repeated rim-centre flights, retracing and actual
+SVG/servo/bed-Z single-stroke export. One fixture raises radial travel share
+from 0.30 to 0.80, with 52 rim-to-centre excursions and near-parallel sampling
+rounded to 0.00%. Original node validator, all 190 Help graphs and focused lint
+pass. Native app tests Bounce 85→0→100, Seed 1→2→1, and confirms Seed hidden
+at zero. Native Bounce 100 export has one SVG path; G-code lowers once, draws
+all 25,426 segments before lifting, no mid-stroke travel or bounds warning.
+Evidence: docs/double-pendulum-bounce-checks.json. No physical plot sent.
+No shared exporter behavior changed; App.jsx changes only APP_VERSION. Ordered
+release gate/exact public deployment are recorded below when complete. Continue
+from this release worktree or current origin/main; primary remains historical
+and dirty.
+
+2.199 release gate passed in order: catalog/recency, production build and
+37,914 Learn checks. Twelve Gravity/Bounce zero outputs match the previous
+release exactly. All 190 Help graphs and both focused validators pass.
+Exact-commit public deployment remains to be verified.
+
+
+Bounce published as 2.199, implementation commit
+5f24d45fea2ffd5e21db6e79d05d4cb3705588fa. Exact Pages run 43977759034 passed
+build, 37,914 Learn checks and deployment. Public root is byte-identical to the
+tested production build, SHA256
+ace290f5b201305265374a9da13e78983cea50cb87ed7989ab23da9fdcc5e949.
+Verified public version, Bounce control and Random bounce starter. No physical
+print. Refresh local snapshot /private/tmp/muusia-double-pendulum-bounce-snapshot-20261117
+after this final documentation commit; no Claude web upload. Primary remains
+historical and dirty; continue from current origin/main or this release worktree.
+
+
+### 2.200 — Differential Growth: bounded line growth with holes
+
+2026-11-17 · Base 63bfe89e164c0c2f36cf66bd19c356b94e1315a0. Daniel approved
+implementing the reviewed Line Growth engine in the existing Differential
+Growth node. **Mode → Bounded** adds **Boundary** and **Start** paths on ports
+1/2; Style remains port 0. **Classic** remains the default. Eighteen original
+Classic fixtures on portrait/landscape sheets exactly match the previous module.
+
+Auto boundary uses supplied closed contours, otherwise a circle; Circle/Canvas
+and required Wired options are available. Nested rings use even-odd holes.
+Auto start uses wired simple open/closed lines or a circle in the roomiest
+region; Circle/Line options and Start size are provided. Imported starts clip
+at boundaries and holes into honest separate strands. Invalid/crossing/touching
+starts, self-intersecting boundaries and oversized inputs return empty rather
+than inventing connectors. One start only grows within its connected region;
+multiple islands need their own starts. Inputs are never mutated.
+
+Growth %, Steps, Spacing mm, Max points, Chaos and Seed control repeatable
+simulation. Point budget is shared across all strands (up to12,000); built-in
+starts are sampled evenly to fit it. One final path per accepted starting
+strand; guides/history do not plot. Physical nib clearance is not guaranteed.
+Spacing controls repulsion reach. Style is applied last and may split strokes.
+
+New plain-ESM helpers: line-growth-engine.js (adapted Gilbert Chen MIT engine,
+boundary and geometry, pinned upstream6cd6467d9c3f9d8e97ce36a15d20cac2b9032dea;
+complete MIT notice retained) and line-growth.js (Muusia normalization, starts,
+clipping, controls, two-entry fixed-checkpoint cache). Joint per-step boundary
+and inclusive contact checks reject new crossings and shortcuts across holes;
+64-pass exhaustion rolls the entire step back. Final/checkpoint verification
+rejects adjacent degeneracy too. A deterministic16-million node-step work cap
+bounds long runs. Partial Growth is simulated on a copy, preserving scrub/fresh
+parity. No worker or external dependency and no shared exporter change.
+App.jsx changes only APP_VERSION. Full upstream credit/adaptation details are
+in MUUSIA-LINE-GROWTH-NOTICE.md and the engine license header. No network compute.
+
+Four Help examples and tools/line-growth-preview.mjs reproduce real built-in
+outputs. Keep the hole uses Lettering O, Depth0/Outline and Spacing4.5 so one
+auto-start fills the letter while preserving its hole. 284 focused checks pass:
+independent segment/inside/boundary checks, determinism and scrub parity,
+controls, clipping through holes, multiple starts, invalid inputs, hard limits,
+all four complete example graphs, Style and actual SVG/servo/bed-Z continuity.
+All194 Help graphs and focused lint pass. Native browser verified Mode Bounded,
+Boundary wiring, Growth100→35→100 and Spacing2.2→4.5. Final O export: one SVG
+path, one servo lower, all3316draw segments including closure before lift,
+no mid-stroke travel or bounds warning. No hardware run. Evidence:
+docs/line-growth-checks.json. Ordered release gate and exact public deployment
+are recorded below after completion. Primary checkout remains historical and
+dirty; continue from this release worktree or current origin/main.
+
+2.200 release gate passed in order: catalog/recency, production build and
+37,914 Learn checks. Focused284 checks, eighteen Classic parity fixtures,
+all194 Help graphs and lint pass. Exact-commit public deployment remains to
+be verified. No other app/engine/export behavior changed.
+
+
+Bounded Differential Growth published as 2.200, implementation commit
+5ff0d6095ba6be809a3bc944cfaa2d201d384be8. Exact Pages run 43981988664 passed
+build, 37,914 Learn checks and deployment. Public root is byte-identical to the
+tested production build, SHA256
+5a7a6b0b97f94b03568d4d0a3303dfe5b8493dad255c576d789b96259e472415.
+Verified public version and all four new Help starters. No physical print.
+Refresh local snapshot /private/tmp/muusia-bounded-growth-snapshot-20261117 after
+this final documentation commit; no Claude web upload. Primary remains dirty
+and historical; continue from current origin/main or this release worktree.
+
+
+### 2.201 — 2026-11-17 · Scanner and bounded Voronoi
+
+Scanner is a new Deform modifier. Smooth applies one shared spatial scan field
+to all paths and preserves their stroke count, closure, pen, width and interpolated
+Z. Bands splits exactly at physical strips and never bridges displacement jumps.
+Direction, Motion X/Y mm, Speed, seeded Shake, Zoom and Phase control the effect.
+Optional Motion reads the first Draw Path as a normalised recorded gesture.
+Phase accepts Frame/LFO animation. Output may leave the page; leave margins or
+add Fit/Crop. Photos first need vector conversion. Excessive/invalid inputs return
+empty as a whole, with a 120,000-point cap. Prototype imported via Node ⇣ before
+bake; built-in validated and graduated lab file removed.
+
+Voronoi Classic is preserved exactly. Opt-in Bounded adds closed Boundary input
+with even-odd holes, Canvas/Circle defaults, 3–2,000 sites, Random/Even/Hex
+placement, 0–8 density-weighted relax passes and Linear/Radial density. Holes
+outputs inset, rounded cut-out contours with physical web clearance and minimum
+hole size. Edges emits shared edges once; Include outline adds region rings once.
+Regions wrapping a hole receive material bridges, including overlapping bridges.
+Cells outputs separated closed regions and Seeds a small closed loop per piece.
+Wire these to Differential Growth Boundary and Start, Mode Bounded, at most
+64 pieces within its shared point budget. Style only affects Drawing. Several
+cells require separate strokes. No kerf compensation or hardware run.
+
+New helpers use pinned d3-delaunay 6.0.6 and clipper2-ts 2.0.1-19. Studio by
+Gilbert Chen inspired the feature; implementation is an independent Muusia
+adapter. Complete dependency notices are in MUUSIA-VORONOI-NOTICE.md and retained
+as node metadata in the single-file build. Existing credited Boundary utilities
+are reused. No changes to shared engine/exporter or existing Growth behavior.
+
+Six new Help starters (200 total), real-output preview tool, catalog/tags, recency
+and source bundle included. Focused validator passes 302 checks, including
+18 exact Classic parity fixtures, independent inside/hole/web checks, drawn
+motion/Z/continuity/limits, 2,000 complete cells and actual SVG/servo/bed-Z exports.
+Native app verifies Scanner phase/modes (45 continuous strokes, 45 lowers and
+9,315 moves), custom-boundary O/Edges/density/count controls and 12-cell Growth
+(12 lowers, all 4,000 moves, no bounds warning), Growth scrubbing and no console
+errors. Both actual browser SVGs match final source byte-for-byte. Evidence:
+docs/scanner-voronoi-checks.json. Screenshots and native exports are local at
+/Users/daniel/plotter-patcher/output/scanner-voronoi. Ordered catalog/build/37,914
+Learn gate and focused lint passed. Exact-commit Pages/public verification pending.
+Primary checkout remains historical and dirty; continue from this release
+worktree or current origin/main. Refresh snapshot after final documentation commit.
+
+
+Scanner and bounded Voronoi published as 2.201, implementation commit
+c6188883d15250cc90c47ea2c98361faba314a6d. Exact Pages run 43986064468 passed
+build, 37,914 Learn checks and deployment. Public root is byte-identical to the
+tested production build, SHA256
+aceea162621f8ded9d4c2dafcc1787f446b38c869f73c8f46c0e5e583c8af3b6.
+Verified public version, both features, all six new Help starters and retained
+license notices. No physical print. Refresh local snapshot
+/private/tmp/muusia-scanner-voronoi-snapshot-20261117 after this documentation
+commit. No Claude web upload. Primary remains dirty and historical; continue
+from current origin/main or the release worktree.
+
+
+### W — 2026-11-21 · Finnish Qwen 3.8 project handoff
+
+Prepared `docs/MUUSIA-QWEN-HANDOFF.md` for Daniel's requested model handoff.
+Covers product scope, current source/worktree map, node contracts, development,
+Learn provenance, LATU/Liike build outputs, Pages publication and separate
+Viivain/Print installation paths. GitHub main verified as
+`38aa43d7d9980040107ca542ff65395ec9f34d1d`; public 2.208 HTML SHA-256
+`dd9ea39db67d3c0d529125f77562a00071ac03db9d4bbafabfe7d33738bebd18`
+matched recorded tested bytes; exact release Pages run 44505089489 is successful.
+
+Primary checkout remains historical (APP_VERSION 2.131), diverged and dirty.
+Do not publish it wholesale. Current clean release source is available in
+`/private/tmp/muusia-gif-to-gcode-20261119`. The complete Eyelashes removal,
+commit `092979114720eac688b4482bcaf408ce2234737b` in
+`codex/remove-eyelashes`, is ready locally and has not been published.
+The handoff includes this distinction and the 20 November modular-printhead
+research context. Prepared a local full source ZIP from the verified main
+commit, a Qwen starter prompt, source checksum manifest and separate removal
+patch under the current chat's artifact directory. Local documentation only;
+no new app release, app rebuild, hardware action or message sent to another model.
+
+
+### Avatar 3D node integration — 2026-11-23
+
+Avatar 3D is built in under Generators → Creatures via the node registry. It retains
+CC0 authored body/rig data, 25 anatomy controls, independent joint offsets, natural
+poses, standing/walking/running blends, rotation/cuts and all four plotting styles.
+The three ports are Drawing, Silhouette and Full body mesh. Added its catalog
+paragraph/tags and regenerated catalog and recency metadata; the generator also
+refreshes the already-changed Portrait source hash without editing Portrait.
+
+Verified in the actual production editor on localhost:6199: Help → Avatar 3D · Run
+cycle loads one real node and 24 paused frames; selecting it renders 13 paths, and
+advancing frame 1 to 2 changes output points from 236 to 248. All three ports and
+body/movement/drawing controls are present. Catalog validation and Vite build pass;
+previous locomotion turn passed 654 geometry/plot/pose/walk/run checks. Screenshot:
+output/avatar-node/avatar-node-editor.jpg. This is local integration in the dirty
+primary checkout, not a public release; do not deploy this checkout wholesale.
+
+
+Avatar 3D published as **2.211** from isolated worktree
+`/private/tmp/muusia-avatar-release-20261123`, based on public 2.210. Commit
+`750260d3e37a6a970560d2803ba006c473766efc`; exact Pages run **45155674491**
+succeeded. Public root is byte-identical to the tested build, SHA-256
+`e8333b3193686d1f3cb33cab60bd2aff827ecd0434acc99928bd772e8b02b55d`. Catalog/build, 654 Avatar checks and 37,914 Learn
+checks pass. Release checkout is clean. Primary historical checkout was not reset
+or published wholesale; its pending hardware, print, camera and other differences
+remain for review. Full local inventory and public verification are in
+`output/avatar-release/`. GitHub currently has no open issue tickets. The workflow
+reported a non-blocking Node 20 action-runtime deprecation warning. No machine action.
+
+
+### 2.215 — Stamp / Ink Decay and Ink Residue, 2026-11-30
+
+Daniel authorized the Stamp phases 1–3 implementation and the first phase 4
+addition, followed by publication. Integrated only this feature onto current
+public main `c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e`, preserving the historical
+dirty checkout and the current Surface Composer, thermal and Needle changes.
+Release checkout: `/private/tmp/muusia-ink-residue-release-20261130`, branch
+`codex/ink-residue-release-20261130`.
+
+The new Stamp / Ink Decay generator plans fixed-diameter, single-colour artwork
+from an image, point paths or a tone ramp. It includes simulated/measured ink
+curves, calibration sheets and profiles, four deterministic toolpath modes,
+physical operation preview and print statistics. Stamp Z exports validated,
+ordered bed-Z operations; ink and purge coordinates remain absolute machine
+positions while artwork follows origin/Flip Y. Downstream graph transforms,
+Surface/Stack combinations and incompatible export modes refuse physical jobs
+whose operation order could otherwise be lost. Existing pen and Needle profiles
+retain their current behavior.
+
+Phase 4a adds Ink Residue: the exact planned purge impressions form a second
+artwork, with independent mm SVG and JSON operation log, sequence reveal and
+optional order overlay. Purge layouts are Sequential grid, Serpentine grid,
+Spiral, seeded Random and Phyllotaxis; capacity follows the actual safe packing.
+The residue adds no impressions to the physical job. Help contains four new
+starters; start with **Stamp / Ink Decay · Ink Residue**. Further stamp materials
+and other conceptual phase 4 work remain future work. See `MUUSIA-INK-DECAY.md`.
+
+Validation: all nine focused Stamp suites, 62 machine-profile checks, all 261
+registered Help graphs, lint (no errors; existing project warnings), catalog and
+recency, production app + Learn build and 37,914 Learn checks pass. Genuine
+Chrome UI recaptures cover 58 static SVG exports, 30 animation batches (518
+frames), one two-pen Stack ZIP and seven software-only G-code exports. Complete
+files/members match their references, with only previously recorded Region
+floating-point tolerance; three A3 captures use their documented 330×450 work
+area. Source provenance was refreshed only after these captures passed.
+Historical screenshots and reference G-code files/dates were preserved.
+
+Native UI checks cover all five residue layouts, real SVG/JSON downloads,
+seed 17 → 18 → 17 repeatability, ten-impression reveal with order overlay,
+a complete 120-operation Stamp G-code file and saved-project reload.
+No machine file was executed and no physical print was sent. Evidence:
+`docs/ink-residue-release-checks.json`. Publication verification follows the
+exact implementation commit and public app checksum after the authorized push.
+
+
+Publication verified: implementation `58fb44f50fc5a743235e742360aaf83e2e11fdcd`
+was pushed to main. Pages run [46390683097](https://github.com/Bambi8000/Muusia/actions/runs/46390683097)
+completed successfully for that exact commit. Public Muusia 2.215 is 6,710,140
+bytes; SHA-256 `68385ce9cd205758cfcf6776c3cfc4ed940090b5dd24f2e2628ae24ba9776b86`
+matches the tested local build. The public Learn homepage also matches byte for
+byte. Live Chrome verified the new Help starter and both Spiral/Phyllotaxis
+65-impression residue previews with SVG download enabled and no browser errors.
+Local source snapshot: `/private/tmp/muusia-ink-residue-snapshot-20261130`,
+refreshed after the final metadata commit; no external assistant upload.
+
+Historical checkout note: `/Users/daniel/plotter-patcher` remains on dirty main
+`6f5c0df` with unrelated local work. Its source was preserved; it is not the
+published 2.215 tree. Continue app integration from the clean release checkout
+above or current remote main. The release commits are `58fb44f` (implementation)
+and `cef7e35` (publication evidence, no app change).
+
+
+### Unreleased — Guilloché banknote curves, 2026-12-01
+
+Daniel requested review and correction of Guilloché to produce banknote-style
+curves. Based on public main `cef7e35` (2.215), in separate checkout
+`/private/tmp/muusia-guilloche-banknote`, branch `codex/guilloche-banknote`.
+No publication requested for this change; APP_VERSION remains 2.215.
+
+Fixed the shared family: former two-sample waves aliased into spikes; waves
+now use 24 samples before the consumer's budget. Rosette/Weave combine radial
+and transverse harmonics into looping linework, phases progress coherently
+across copies, jitter samples a periodic circle so closed curves have no seam
+jump, and Fan displacement is normal to its supporting chord (previously
+parallel, making straight lines). BG Fill consumes the same improved family.
+Standalone generation caps sampling before allocation to bound large inputs.
+Defaults now favour precise engraving: 24 waves, 32 copies, amplitude .22,
+Growth .002 and Jitter 0. Three existing Guilloché starters were retuned.
+Extreme wave/copy settings still trade smoothness against the point budget.
+
+Validation: 150 new banknote geometry checks (transverse Fan deviation, polar
+travel reversal in loops, closed seams with jitter, determinism and accent
+geometry invariance), existing Guilloché/BG Fill validators, 28 shared clipping
+regressions, all 261 Help graphs, catalog/recency, production app + Learn build
+and 37,914 Learn checks pass. The old radial jitter assertion now uses the
+actual fitted radius rather than the requested radius. Focused lint retains
+one existing unused catch warning. Browser inspected before/after geometry,
+all three updated Help starters, SVG preview generation (UI text is truncated
+at 200k characters), and Seal rings G-code generation without bounds refusal.
+No physical plot. Comparison: `output/guilloche-banknote/comparison.svg`.
+Historical dirty checkout preserved; continue from this isolated checkout.
+
+
+Publication verified: `2066fde10fa91e7cb366ebf1bebf6275a6e11686`, exact Pages run
+[46625055478](https://github.com/Bambi8000/Muusia/actions/runs/46625055478).
+Public Muusia 2.216 and Learn homepage match the tested build byte for byte.
+App SHA-256 `d316aace8017debeb0fc1259614ead232328687102fa29cd550d6c6e2dcb7483`
+(6710758 bytes). Evidence: `docs/guilloche-banknote-release-checks.json`.
+
+
+### W — Drawing algorithms and Kaik tools, local implementation, 2026-12-01
+
+Daniel approved all four Drawingbots proposals and then requested a review of
+https://kaik.pictures/tools with useful missing capabilities implemented. Work
+is isolated on `codex/drawingbot-algorithms` in
+`/private/tmp/muusia-drawingbot-algorithms`, based on public 2.216 metadata
+`859dd325b43b96b4b4aec24357ab81136f7b6344`. No release/version bump or push.
+
+- Image **Centerline** independently thins dark raster strokes and traces their
+  graph once, preserving loops and branches; supports the existing wired image
+  source and physical minimum stroke filtering.
+- Stipple **Density dots** uses seeded image-weighted centroidal Voronoi
+  relaxation for constant-diameter circles. Minimum gap can reduce target count.
+- Continuous Fill **Fermat spiral** follows two interleaved inward offset arms
+  and an inner U-turn. All complete segments clip to the even-odd source region;
+  holes, islands and topology changes may require multiple routes. This is a
+  bounded contour-based variant, not the full published CFS decomposition.
+- Shared adaptive sampling serves Guilloche and newly imported SVG curves.
+  Import SVG retains raw commands, layers/colours and transformed-space accuracy
+  in paper mm; old frozen paths remain unchanged until reimported. Fine SVGs
+  refuse requests over 100k points; very dense Guilloche uses uniform fallback.
+- All nine Kaik applications were inspected in the actual browser. Most overlap
+  existing nodes. **Emblem Composer** supplies the missing shield/oval/diamond/
+  banner composition with field divisions, one to four fitted motifs, local
+  drawing/SVG input, independent pens and a Boundary output. Original fallback
+  stars only; no external artwork/library copied. Two emblem and four algorithm
+  Help starters bring the total to 267. Counts: 373 modules / 375 registry nodes.
+
+Validation: 18 algorithm groups, 43 emblem checks, 150 banknote checks, existing
+Guilloche, 24 Stipple checks, Import SVG, 2339 Image art checks (old modes byte
+identical), 114 Image input checks, Image/Merge and all 267 examples passed.
+Focused lint has zero errors and the existing unused-catch warning. Ordered
+catalog → full build → 37924 Learn checks passed. Real UI exports of all six new
+starters are source-byte-identical SVGs, with complete G-code pen states/counts
+and bounds verified. Actual SVG file picking, tolerance .2/.01, Save and Load
+retain the raw source and exact fine SVG. No browser errors or hardware run.
+
+Changed tracked Learn nodes were actually recaptured: 18 static SVGs and four
+G-codes match prior references. Only the two affected capture records refreshed;
+historical PNGs, animation and G-code dates/files preserved. Existing historical
+fixture default exclusions now also omit inactive new Image/SVG parameters, so
+those saved projects remain byte-identical; geometry assertions are unchanged.
+Evidence: `docs/drawingbot-algorithms-checks.json` and
+`docs/kaik-tools-review.json`. Native artifacts are under
+`output/drawingbot-algorithms/` (not committed). The older dirty primary checkout
+is preserved; continue from this isolated checkout for any requested release.
+
+Local implementation commit: `1f50c3243ed693d0b3b48e54524e36f94789d255`. Verified clean 128-file source snapshot: `/private/tmp/muusia-drawingbot-algorithms-snapshot`. Public version remains 2.216.
+
+
+### 2.217 — Drawing algorithms and Emblem Composer release, 2026-12-01
+
+Daniel authorized publication of implementation `1f50c32`. The release changes
+APP_VERSION/README to 2.217 and retains all tested geometry and six Help starters.
+Image Centerline, Stipple Density dots, Continuous Fill Fermat spiral, adaptive
+Guilloche / Import SVG curves and Kaik-inspired Emblem Composer ship together.
+All ten focused validator commands pass; all 267 Help graphs and ordered catalog,
+full app + Learn build and 37924 Learn checks pass. Counts: 373 modules / 375 nodes.
+Implementation UI/export and compatibility evidence remains in
+`docs/drawingbot-algorithms-checks.json`; release/deployment evidence is
+`docs/drawingbot-algorithms-release-checks.json`. No hardware operation.
+
+Publication verified: `93bf309166212d7f7efa045858de0c215ca5c225`, exact Pages run
+[46634585499](https://github.com/Bambi8000/Muusia/actions/runs/46634585499).
+Public Muusia 2.217, Learn homepage, Image guide and downloadable Image patch
+match the tested build byte for byte. All six new public Help starters match
+implementation path/point counts; live Guilloche SVG and versioned G-code are
+complete with 24 strokes, no bounds warnings or browser errors.
+App SHA-256 `1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb`
+(6740582 bytes). Evidence: `docs/drawingbot-algorithms-release-checks.json`.
+
+Metadata commit: `0da461538dc82987e1f3761eed9a4a1c5b7a3099`. Verified clean 128-file snapshot: `/private/tmp/muusia-drawingbot-algorithms-snapshot`.

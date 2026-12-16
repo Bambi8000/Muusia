@@ -12,10 +12,26 @@ live-previewed, and every numeric parameter can be driven by other nodes — inc
 frame clock for producing hand-plotted animations.
 
 Muusia runs entirely locally, has zero network dependencies, and builds into a single
-HTML file you can double-click. The current source has **318 built-in nodes** across Generators,
+HTML file you can double-click. The current source has **321 built-in nodes** across Generators,
 Modifiers, Decorators, Combiners and Math, plus multi-sheet output (Mega Canvas),
 production layout (Mini Canvas), a laser-guided magnet jig for paper hold-down,
 and real-city map import from OpenStreetMap GeoJSON extracts (docs/MUUSIA-MAP.md).
+
+**Long receipt artwork.** Choose **Receipt 80 mm × 1 m** in Size preset.
+Ribbon's **Shape → Long** adds Line, Pleated and Channels forms with repetition
+distances in millimetres. **Kaisla** draws long tapered reeds with leaves, joints
+and feathery or cattail heads. Help includes two one-metre Ribbon examples,
+one-metre reeds and three-metre cattails. Receipt export and LATU preview support
+up to 65,535 raster rows; the print-server update is required for direct printing.
+The receipt route fits the artwork to 512 dots, so nominal canvas millimetres
+are not a calibrated physical print size.
+
+**Receipt ASCII** sends native ESC/POS characters to the receipt printer.
+Start with **Help → Receipt ASCII · Beautiful error** for drifting diagonal
+groups inspired by an accidental error print, or **Dense stream** for a denser
+roll. Select the node, then **PRINT ASCII RECEIPT** or **DOWNLOAD ESCPOS**.
+Density, Wave, Drift and Corruption shape the pattern. Update the Pi print
+server before direct text printing; see [Muusia Print](docs/MUUSIA-PRINT.md).
 
 The **Mold** generator animates spreading mold colonies or branching mycelium.
 Choose Motion → Timeline and press Play in ANIMATE; Manual exposes Growth %.
@@ -95,6 +111,12 @@ animation system possible.
   Explosion...) draw dashed **guide overlays** in the preview when selected.
 
 ## 4. Machines & export
+
+**Needle punching.** Select **D — Needle Z (max 2 mm)** or add the preset in
+Machine Setup. Connect Needle Punch last; the preset starts at 0.5 mm depth,
+rejects plunges over 2 mm, and lifts 3 mm before travel. A rigid needle holder
+replaces the servo lift. See [needle setup and calibration](docs/needle/README.md)
+before using the updated Klipper macros; these require machine commissioning.
 
 Machine Setup supports multiple machine profiles (work area, origin on the canvas,
 flip-Y, Z heights, speeds, pen-change pause command, optional brush rotation and dip
@@ -293,6 +315,13 @@ sequential download bursts.
 - **Pens popover** — edit all 12 pen colors and names; saved locally.
 - **D button** — duplicates a single node from its title bar (Cmd/Ctrl+D still duplicates the selection).
 ## 8. Roadmap / ideas
+
+**Viivain multimaterial platform:** the [detailed roadmap](docs/VIIVAIN-ROADMAP.md)
+covers new tools, materials, shared parameters, hardware, process planning and
+camera feedback. Proposed order: liquid manipulation → surface manipulation →
+advanced tool control → digital printing → adaptive generative processes.
+Brush / Ink Decay already has a released software MVP; physical setup and
+ink/Z/drying calibration remain part of the liquid-manipulation work.
 
 Frame-sequence export as a single ZIP · custom pen palettes · per-pen time estimates ·
 value ports on promoted group params · multi-tip brush tool change (servo) ·
