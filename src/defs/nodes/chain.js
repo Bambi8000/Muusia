@@ -25,7 +25,7 @@ export default {
   name: "Chain",
   cat: "gen",
   group: "geometric",
-  desc: "Interlocking chain links drawn as flat hatched bands with real hidden-line removal. Each link is a closed ribbon in its own plane, so where two links cross the one behind is cut away exactly - the over/under weave is a consequence of the geometry, never a decoration. Element picks the link outline: Circle, Triangle, Square or Hexagon, with Corner round softening the polygons (rounding is also what keeps the inner edge of a wide band from folding over itself at the corners, so it is clamped, not free). Layout runs the chain along a straight line, closes it into a ring, or follows any paths wired into the Spine input. Alternate tilt is the character control: 90 degrees gives a real chain with every second link edge-on, low values lay all the links nearly face-on so they read as overlapping ellipses. Link spin turns each element inside its own plane and Spin / link adds to that per link, so square links can alternate square-diamond-square or a hexagon chain can twist gradually along its length - a circle is rotationally symmetric so spin only shifts its hatch phase, but on the polygons it reshapes the whole silhouette. Offset slides every second link sideways within its plane, staggering the chain into a zigzag; the sign alternates because a constant offset would only translate the whole drawing and disappear in the centring. Hatch fills the band - Chevron sends a V across it (Lean sets how far the apex leans along the band), Chevron alternating flips every rung into a herringbone, plus plain Rungs, Diagonal and Cross. Overlap sets how deeply consecutive links pass through each other, Yaw and Pitch turn the whole chain in space and Rotate spins the finished drawing on the sheet. Hatch spacing drives plotting time more than any other parameter.",
+  desc: "Interlocking chain links drawn as flat hatched bands with real hidden-line removal. Each link is a closed ribbon in its own plane, so where two links cross the one behind is cut away exactly - the over/under weave is a consequence of the geometry, never a decoration. Element picks the link outline: Circle, Triangle, Square or Hexagon, with Corner round softening the polygons (rounding is also what keeps the inner edge of a wide band from folding over itself at the corners, so it is clamped, not free). Layout runs the chain along a straight line, closes it into a ring, or follows any paths wired into the Spine input. Alternate tilt is the character control: 90 degrees gives a real chain with every second link edge-on, low values lay all the links nearly face-on so they read as overlapping ellipses. Link spin turns each element inside its own plane and Spin / link adds to that per link, so square links can alternate square-diamond-square or a hexagon chain can twist gradually along its length - a circle is rotationally symmetric so spin only shifts its hatch phase, but on the polygons it reshapes the whole silhouette. Offset slides every second link sideways within its plane, staggering the chain into a zigzag; the sign alternates because a constant offset would only translate the whole drawing and disappear in the centring. Hatch fills the band - Chevron sends a V across it (Lean sets how far the apex leans along the band), Chevron alternating flips every rung into a herringbone, plus plain Rungs, Diagonal and Cross. Overlap sets how deeply consecutive links pass through each other, Yaw and Pitch turn the whole chain in space and Rotate spins the finished drawing on the sheet. Hatch spacing drives plotting time more than any other parameter. Repeat a series of relative link sizes between 0.4 and 1.5. Check openings flags link centres hidden by a closer band.",
   ins: [Pin("paths", "Spine (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -50,6 +50,8 @@ export default {
     { key: "rot", label: "Rotate °", type: "slider", min: -180, max: 180, step: 1, def: 90 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 14 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "series", label: "Link sizes", type: "text", def: "1" },
+    { key: "check", label: "Check openings", type: "check", def: false, showIf: p => p.links>1 && p.hidden },
   ],
 
   /* ---------------------------------------------------------------- build
@@ -253,6 +255,9 @@ export default {
 
     /* --- link frames in view space --- */
     const tiltR = Math.max(0, Math.min(90, p.tilt)) * rad;
+    const series=String(p.series??"1").trim().split(/[ ,]+/).map(Number);
+    if(series.length>64 || series.some(v=>!Number.isFinite(v) || v<0.4 || v>1.5))
+      throw Error("Use 1–64 link sizes from 0.4 to 1.5, separated by spaces.");
     const links = [];
     for (let i = 0; i < NL; i++) {
       const T = tangent(i);
@@ -286,14 +291,14 @@ export default {
       }
       const Cv = toView(Cw);
       const N = [Uv[1] * Vv[2] - Uv[2] * Vv[1], Uv[2] * Vv[0] - Uv[0] * Vv[2], Uv[0] * Vv[1] - Uv[1] * Vv[0]];
-      links.push({ C: Cv, U: Uv, V: Vv, N });
+      links.push({ factor:series[i%series.length], C: Cv, U: Uv, V: Vv, N });
     }
 
     /* --- fit: bbox of every projected outer edge point --- */
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const lk of links) {
       for (let i = 0; i < NC; i += 2) {
-        const u = (cl[i][0] + nrm[i][0] * hU) * R, v = (cl[i][1] + nrm[i][1] * hU) * R;
+        const u = (cl[i][0] + nrm[i][0] * hU) * R * lk.factor, v = (cl[i][1] + nrm[i][1] * hU) * R * lk.factor;
         const x = lk.C[0] + lk.U[0] * u + lk.V[0] * v;
         const y = lk.C[1] + lk.U[1] * u + lk.V[1] * v;
         if (x < x0) x0 = x; if (x > x1) x1 = x;
@@ -339,12 +344,23 @@ export default {
         if (t <= 1e-6) continue;                /* that plane is behind this point */
         const qz = P[2] + t;
         const dx = P[0] - lk.C[0], dy = P[1] - lk.C[1], dz = qz - lk.C[2];
-        const u = (dx * lk.U[0] + dy * lk.U[1] + dz * lk.U[2]) / R;
-        const v = (dx * lk.V[0] + dy * lk.V[1] + dz * lk.V[2]) / R;
+        const u = (dx * lk.U[0] + dy * lk.U[1] + dz * lk.U[2]) / (R*lk.factor);
+        const v = (dx * lk.V[0] + dy * lk.V[1] + dz * lk.V[2]) / (R*lk.factor);
         if (nearCenterline(u, v)) return false;
       }
       return true;
     };
+
+    if(p.check && doHide){
+      let covered=0;
+      for(const [i,lk] of links.entries()){
+        if(visible(lk.C,i)) continue;
+        covered++;
+        const [x,y]=proj(lk.C[0],lk.C[1]);
+        ctx.guide?.([[x-2,y],[x+2,y],[x,y],[x,y-2],[x,y+2]]);
+      }
+      ctx.report?.(covered+" covered link centres");
+    }
 
     /* ---- clip a view-space polyline to its visible runs, cutting by bisection ---- */
     const emit = (pts3, self, closed) => {
@@ -403,9 +419,9 @@ export default {
     };
 
     const at = (lk, u, v) => [
-      lk.C[0] + lk.U[0] * u * R + lk.V[0] * v * R,
-      lk.C[1] + lk.U[1] * u * R + lk.V[1] * v * R,
-      lk.C[2] + lk.U[2] * u * R + lk.V[2] * v * R,
+      lk.C[0] + lk.U[0] * u * R * lk.factor + lk.V[0] * v * R * lk.factor,
+      lk.C[1] + lk.U[1] * u * R * lk.factor + lk.V[1] * v * R * lk.factor,
+      lk.C[2] + lk.U[2] * u * R * lk.factor + lk.V[2] * v * R * lk.factor,
     ];
     /* centerline point + outward normal at arc position s (0..per), wrapping */
     const atS = (s) => {
@@ -445,10 +461,11 @@ export default {
       const SAMP = Math.max(4, Math.min(14, Math.round((2 * hU * R * S) / 1.6) + 2));
       const est = () => (perMM / gapMM) * SAMP * links.length * (mode === "Cross" ? 2 : 1);
       while (est() > BUDGET * 0.9 && gapMM < 40 / S) gapMM *= 1.35;
-      const nR = Math.max(3, Math.round(perMM / gapMM));
+      const baseRungs=perMM/gapMM;
       const leanU = ((p.lean || 0) / S) / R;   /* paper mm -> local -> unit */
 
       for (let i = 0; i < links.length && used < BUDGET; i++) {
+        const nR=Math.max(3,Math.round(baseRungs*links[i].factor));
         for (let r = 0; r < nR && used < BUDGET; r++) {
           const s0 = (r / nR) * per;
           const flip = (mode === "Chevron alternating" && (r % 2)) ? -1 : 1;
@@ -460,7 +477,7 @@ export default {
               let shift = 0;
               if (mode === "Diagonal" || mode === "Cross") shift = leanU * arm * w;
               else if (mode === "Chevron" || mode === "Chevron alternating") shift = leanU * arm * (Math.abs(w) - 0.5) * 2;
-              const [c, n] = atS(s0 + shift);
+              const [c, n] = atS(s0 + shift/links[i].factor);
               pts.push(at(links[i], c[0] + n[0] * hU * w, c[1] + n[1] * hU * w));
             }
             emit(pts, i, false);
