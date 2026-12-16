@@ -1,5 +1,7 @@
 import { glitchExamples } from "../../src/glitch-examples.js";
-import { registerExamples } from "../lib/study-runtime.mjs";
+import {legacyGeometryParams} from "../lib/legacy-geometry.mjs";
+import { registerExamples, patch as studyPatch } from "../lib/study-runtime.mjs";
 await registerExamples(glitchExamples);
 export { glitchExamples };
-export { defs, patch, frame, svg, samples } from "../lib/study-runtime.mjs";
+export const patch = lesson => studyPatch(lesson,legacyGeometryParams);
+export { defs, frame, svg, samples } from "../lib/study-runtime.mjs";

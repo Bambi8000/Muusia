@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
-import {frame,patch,samples,svg,defs} from "./study-runtime.mjs";
+import {frame,patch as studyPatch,samples,svg,defs} from "./study-runtime.mjs";
 
 const digest = text => createHash("sha256").update(text).digest("hex");
 
-export function validateStudies(site,slug,examples,count,captures) {
+export function validateStudies(site,slug,examples,count,captures,patch=studyPatch) {
   const built = name => fs.readFileSync(path.join(site,slug,name),"utf8");
   assert.equal(examples.length,count);
   assert.equal(new Set(examples.map(l=>l.key)).size,count);

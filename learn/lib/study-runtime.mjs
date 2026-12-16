@@ -26,8 +26,8 @@ const evalLevel = Function("DEFS","EMPTY","SOLID_STYLE","motionValue",engine+";r
   defs,EMPTY,{mode:"Solid"},motionValue);
 export const svg = Function("PENS",scope("function toSVG(ps, ctx)", "/* --- DXF R12 export")+";return toSVG")(PENS);
 
-export function patch(lesson) {
-  const root = lesson.make(type => Object.fromEntries(defs[type].params.map(p=>[p.key,p.def])));
+export function patch(lesson, currentParams = def=>def.params) {
+  const root = lesson.make(type => Object.fromEntries(currentParams(defs[type]).map(p=>[p.key,p.def])));
   return {app:"muusia",v:1,name:lesson.name,canvas:lesson.canvas,animation:{frames:lesson.frames},root};
 }
 export function frame(project,frameIdx) {

@@ -38,7 +38,7 @@ for(const [key,fingerprint] of Object.entries(original)){
   assert.ok(EXAMPLES.includes(study),key+" missing from Help");
   const project=patch(study);
   for(const node of project.root.nodes) for(const pd of defs[node.type].params){
-    const value=node.params[pd.key];
+    const value=Object.hasOwn(node.params,pd.key)?node.params[pd.key]:pd.def;
     if(pd.options) assert.ok(pd.options.includes(value),node.type+"."+pd.key);
     if(pd.type==="slider") assert.ok(value>=pd.min && value<=pd.max,node.type+"."+pd.key);
   }

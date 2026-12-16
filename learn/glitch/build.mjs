@@ -1,4 +1,4 @@
-import {glitchExamples} from "./fixtures.mjs";
+import {glitchExamples,patch} from "./fixtures.mjs";
 import {buildStudyPage} from "../lib/study-page.mjs";
 
 const steps = {
@@ -75,7 +75,7 @@ export const glitchIndex = base => `<section class="section"><div class="index-h
 
 export function buildGlitch(site,document) {
   return buildStudyPage(site,document,{
-    slug:"glitch", series:"Glitch", examples:glitchExamples, steps,
+    slug:"glitch", series:"Glitch", examples:glitchExamples, patch, steps,
     title:"Glitch and deformation",
     intro:"Start with a simple grid or a loop. Choose where the line should break, how the pieces move and which strokes reach the pen.",
     summary:"Thirteen editable studies in displacement, rhythm, folds and tears."

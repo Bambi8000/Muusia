@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import {defs, patch, frame, svg, samples} from "./study-runtime.mjs";
+import {defs, patch as studyPatch, frame, svg, samples} from "./study-runtime.mjs";
 
-export async function buildStudyPage(site,document,{slug,series,examples,steps,title,intro,summary}) {
+export async function buildStudyPage(site,document,{slug,series,examples,steps,title,intro,summary,patch=studyPatch}) {
   const out=path.join(site,slug);
   await fs.mkdir(out,{recursive:true});
   const links=[], studies=[];
