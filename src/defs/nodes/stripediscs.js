@@ -13,7 +13,7 @@ export default {
   name: "Stripe Discs",
   cat: "mod",
   group: "deform",
-  desc: "Op-art rotated discs after Bridget Riley: a field of stripes is cut by circles, and inside each circle the field is rotated about the circle's centre while outside it runs on untouched, so the stripes appear to twist through round lenses. With nothing wired the node draws its own stripes (Stripe spacing, Stripe angle); wire any lines into Field to twist those instead. Layout Grid places Columns x Rows discs (Jitter nudges them), Random scatters Count discs without overlap (Radius variation shrinks some). Rotation sets how the disc angles vary: Progressive steps by Angle step disc by disc, Rows and Columns step per row or column, Alternate flips +/- step, Random and Noise are seeded; Angle is the base - wire Frame into it to spin every disc. Gap parts the rotated content from the rim, Rim draws the circle itself, and Disc pen recolours the twisted content. Overlay shows the discs.",
+  desc: "Op-art rotated discs after Bridget Riley: a field of stripes is cut by circles, and inside each circle the field is rotated about the circle's centre while outside it runs on untouched, so the stripes appear to twist through round lenses. With nothing wired the node draws its own stripes (Stripe spacing, Stripe angle); wire any lines into Field to twist those instead. Layout Grid places Columns x Rows discs (Jitter nudges them), Random scatters Count discs without overlap (Radius variation shrinks some). Rotation sets how the disc angles vary: Progressive steps by Angle step disc by disc, Rows and Columns step per row or column, Alternate flips +/- step, Random and Noise are seeded; Angle is the base - wire Frame into it to spin every disc. Gap parts the rotated content from the rim, Rim draws the circle itself, and Disc pen recolours the twisted content. Overlay shows the discs. Phase lock gives the built-in stripes the same offset from every disc centre. Wired fields retain the original clipping rule. Check tips marks short chords in the preview.",
   ins: [Pin("paths", "Field (optional)")],
   outs: [Pin("paths")],
   params: [
@@ -36,6 +36,9 @@ export default {
     { key: "layer", label: "Stripe pen", type: "pen", def: 0 },
     { key: "penMode", label: "Disc pen", type: "select", options: ["Same as field", "Disc pen"], def: "Same as field" },
     { key: "penDisc", label: "Disc pen", type: "pen", def: 2, showIf: (p) => p.penMode === "Disc pen" },
+    { key: "sync", label: "Lock disc phase", type: "check", def: false },
+    { key: "phase", label: "Disc phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.sync },
+    { key: "tips", label: "Check tips mm", type: "slider", min: 0, max: 10, step: 0.1, def: 0 },
   ],
 
   /* shared disc placement: [cx, cy, r, angleRad] per disc — same code feeds compute and overlay */
@@ -217,19 +220,42 @@ export default {
       for (const r of runs(q.pts, q.closed, outside, circleOf, gap)) emit(r, q.layer);
       if (budget <= 0) break;
     }
+    let short=0;
+    const chord=(pts,layer)=>{
+      if (p.tips>0 && Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<p.tips) {
+        short++;
+        ctx.guide?.(pts);
+      }
+      emit(pts,layer);
+    };
+    if (p.sync && src?.paths.length) ctx.report?.("Phase lock applies to built-in stripes only");
     /* ---- inside each disc: clip the field to the disc (shrunk by gap), rotate about its centre ---- */
     for (let di = 0; di < discs.length && budget > 0; di++) {
       const d = discs[di], ri = d[2] - gap;
       if (ri <= 0.2) continue;
       const ca = Math.cos(d[3]), sa = Math.sin(d[3]);
+      if (p.sync && !src?.paths.length) {
+        const a = p.stripeAngle*Math.PI/180+d[3];
+        const ux=Math.cos(a), uy=Math.sin(a);
+        const step=cl(p.spacing,0.3,200), offset=(p.phase%360)/360;
+        for (let k=Math.ceil(-ri/step-offset); k<=Math.floor(ri/step-offset); k++) {
+          const dist=(k+offset)*step;
+          const half=Math.sqrt(Math.max(0,ri*ri-dist*dist));
+          if (half<1e-5) continue;
+          const x=d[0]-uy*dist,y=d[1]+ux*dist;
+          chord([[x-ux*half,y-uy*half],[x+ux*half,y+uy*half]],recolor?penD:pen);
+        }
+        continue;
+      }
       const inside = (pt) => Math.hypot(pt[0] - d[0], pt[1] - d[1]) < ri;
       for (const q of field) {
         if (q.bb[2] < d[0] - ri || q.bb[0] > d[0] + ri || q.bb[3] < d[1] - ri || q.bb[1] > d[1] + ri) continue;
         for (const r of runs(q.pts, q.closed, inside, () => di, -gap)) {
-          emit(r.map(([x, y]) => { const px = x - d[0], py = y - d[1]; return [d[0] + px * ca - py * sa, d[1] + px * sa + py * ca]; }), recolor ? penD : q.layer);
+          chord(r.map(([x, y]) => { const px = x - d[0], py = y - d[1]; return [d[0] + px * ca - py * sa, d[1] + px * sa + py * ca]; }), recolor ? penD : q.layer);
         }
       }
     }
+    if (p.tips>0) ctx.report?.(short+" short disc chords");
     /* ---- rims ---- */
     if (p.rim) for (const d of discs) {
       const n = Math.max(24, Math.min(160, Math.round(d[2] * 2.2)));
