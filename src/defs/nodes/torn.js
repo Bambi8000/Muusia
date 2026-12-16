@@ -1,3 +1,4 @@
+import { sideRuns } from "../deformation.js";
 import { Pin, EMPTY, hash2, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -5,9 +6,9 @@ export default {
   name: "Torn",
   cat: "mod",
   group: "cutsplit",
-  desc: "Rips the input open along a tear band. Every path crossing the band deterministically either BRIDGES the gap as one long straight span, gets FLUNG aside as a coherent burst (Fling = reach in mm, Chaos = angular spread), or SNAPS into two spiky loose ends; Fling % / Snap % set the mix, the rest bridge. Gape pushes intact geometry apart so the wound visibly opens, Ragged makes the edge irregular, Detail resamples the input first (0 = keep original vertices) so coarse shapes tear cleanly. Angle/Offset/Width place the band (dashed overlay). Closed paths that cross the tear become open; paths swallowed whole by the band are flung or dropped. Works on anything - stack several Torn nodes for multiple rips. Classic pairing: Loom -> Torn.",
+  desc: "Rips the input open along a tear band. Every path crossing the band deterministically either BRIDGES the gap as one long straight span, gets FLUNG aside as a coherent burst (Fling = reach in mm, Chaos = angular spread), or SNAPS into two spiky loose ends; Fling % / Snap % set the mix, the rest bridge. Gape pushes intact geometry apart so the wound visibly opens, Ragged makes the edge irregular, Detail resamples the input first (0 = keep original vertices) so coarse shapes tear cleanly. Angle/Offset/Width place the band (dashed overlay). Closed paths that cross the tear become open; paths swallowed whole by the band are flung or dropped. Works on anything - stack several Torn nodes for multiple rips. Classic pairing: Loom -> Torn. Advance the tear along its axis with Progress. The two Side outputs split the result at the centre line without adding closing strokes. Select Check width to sample the active band.",
   ins: [Pin("paths")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Torn"), Pin("paths","Side −"), Pin("paths","Side +")],
   params: [
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "detail", label: "Detail (mm)", type: "slider", min: 0, max: 5, step: 0.1, def: 0 },
@@ -20,6 +21,8 @@ export default {
     { key: "chaos", label: "Chaos (deg)", type: "slider", min: 0, max: 90, step: 1, def: 55 },
     { key: "flingPct", label: "Fling %", type: "slider", min: 0, max: 100, step: 1, def: 45 },
     { key: "snapPct", label: "Snap %", type: "slider", min: 0, max: 100, step: 1, def: 25 },
+    { key: "progress", label: "Progress %", type: "slider", min: 0, max: 100, step: 0.5, def: 100 },
+    { key: "measure", label: "Check width", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const W = ctx.W, H = ctx.H;
@@ -40,8 +43,9 @@ export default {
   },
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
-    if (!src.paths.length) return EMPTY;
+    if (!src.paths.length) return [EMPTY,EMPTY,EMPTY];
     const W = ctx.W, H = ctx.H;
+    const progress=Math.max(0,Math.min(1,(p.progress??100)/100));
     const S = Math.round(+p.seed || 0);
     const A = ((+p.angle || 0) * Math.PI) / 180;
     const dirX = Math.cos(A), dirY = Math.sin(A);
@@ -49,6 +53,10 @@ export default {
     const off = +p.offset || 0;
     const cx = W / 2 + perX * off, cy = H / 2 + perY * off;
     const w2 = Math.max(1, (+p.width || 0) / 2);
+    const finish = paths => [{paths},...sideRuns(paths,([x,y])=>(x-cx)*perX+(y-cy)*perY)];
+    if (!progress) return finish(src.paths);
+    const extent=(Math.abs(dirX)*W+Math.abs(dirY)*H)/2;
+    const front=(2*progress-1)*extent;
     const rag = Math.max(0, Math.min(1, +p.ragged || 0));
     const gape = Math.max(0, +p.gape || 0);
     const fl = Math.max(0, +p.fling || 0);
@@ -80,6 +88,11 @@ export default {
     };
 
     const out = [];
+    let minWidth=Infinity;
+    if (p.measure && progress<1) {
+      const px=cx+dirX*front, py=cy+dirY*front;
+      ctx.guide?.([[px-w2*perX,py-w2*perY],[px+w2*perX,py+w2*perY]]);
+    }
     src.paths.forEach((path, pi) => {
       let pts = step > 0 ? resample(path.pts, path.closed, step) : path.pts.map((q) => q.slice());
       const n = pts.length;
@@ -96,7 +109,9 @@ export default {
         const d = rdx * perX + rdy * perY;
         const s = rdx * dirX + rdy * dirY;
         const e = w2 * (1 - rag * 0.75 + rag * 1.5 * noise2(s * 0.02, 3.7, S * 29 + 11));
+        if (progress<1 && s>front) { Q[i]=[x,y]; continue; }
         const ad = Math.abs(d);
+        if (ad < e) minWidth=Math.min(minWidth,2*e);
         if (ad < e) { DEP[i] = 1 - ad / e; anyIn = true; }
         if (gape > 0) {
           const push = Math.sign(d || 1) * gape * Math.pow(Math.max(0, 1 - ad / (e * 2.6)), 1.4);
@@ -171,6 +186,7 @@ export default {
       }
       emit(cur);
     });
-    return { paths: out };
+    if (p.measure) ctx.report?.(Number.isFinite(minWidth) ? "Minimum sampled band width · "+minWidth.toFixed(2)+" mm" : "No samples inside the tear");
+    return finish(out);
   },
 };

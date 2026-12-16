@@ -20,7 +20,10 @@ const CTX = { W: 420, H: 297 };
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log("  OK   " + m); } else { fail++; console.log("  FAIL " + m); } };
 const defs = () => { const p = {}; for (const pr of N.params) p[pr.key] = pr.def; return p; };
-const run = (input, over = {}, ctx = CTX) => N.compute([input], { ...defs(), ...over }, ctx, {});
+const run = (input, over = {}, ctx = CTX) => {
+  const result=N.compute([input], { ...defs(), ...over }, ctx, {});
+  return Array.isArray(result) ? result[0] : result;
+};
 const J = (r) => JSON.stringify(r.paths);
 const nPts = (r) => r.paths.reduce((a, q) => a + q.pts.length, 0);
 const allPts = (r) => r.paths.flatMap((q) => q.pts);
@@ -53,7 +56,7 @@ console.log(`Torn validator (${source} mode)`);
 
 // 1. determinism + unwired guard
 ok(J(run(hatch)) === J(run(hatch)), "determinism: identical JSON on double run");
-ok(N.compute([undefined], defs(), CTX, {}).paths.length === 0, "guard: unwired input -> EMPTY");
+ok(run(undefined).paths.length === 0, "guard: unwired input -> EMPTY");
 
 // 2. structure on both inputs
 for (const [name, input] of [["hatch", hatch], ["circles", circles]]) {

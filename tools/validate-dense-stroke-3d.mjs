@@ -29,7 +29,7 @@ function topology(mesh,label){
  assert.ok(volume>0,label+' outward volume');assert.equal([...edges.values()].filter(([n,s])=>n!==2||s!==0).length,0,label+' closed opposite edge pairs');
 }
 for(const ctx of [{W:297,H:210},{W:594,H:420}]){
- const input=T.compute([O.compute([],op,ctx)],tp,ctx),src=surfaceSource(input);
+ const [input]=T.compute([O.compute([],op,ctx)],tp,ctx),src=surfaceSource(input);
  assert.ok(input.paths.length>6000);assert.ok(input.paths.reduce((n,q)=>n+q.pts.length,0)>45000);
  let expectedMarks=0;const regular=[];
  for(const q of src.paths){const xs=q.pts.map(p=>p[0]),ys=q.pts.map(p=>p[1]);if(q.closed&&Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))<=1/src.span)expectedMarks++;else regular.push(q);}
@@ -56,7 +56,7 @@ for(const mode of ['Inflate','Extrude'])for(const back of ['Inflated','Flat']){
  assert.equal(hash(out[2]),hash(check(marks,{mode,inputShape:'Stroked paths',back},ctx)[2]),'Repeatable stamp meshes');
  const sheet=check(marks,{mode,inputShape:'Stroked paths',depth:0},ctx);assert.equal(sheet[2].dims[2],0);
 }
-const input=T.compute([O.compute([],op,ctx)],tp,ctx);
+const [input]=T.compute([O.compute([],op,ctx)],tp,ctx);
 const original=check(input,{mode:'Tubes'},ctx),moreSides=check(input,{mode:'Tubes',sides:16},ctx),uncapped=check(input,{mode:'Tubes',caps:false},ctx);
 assert.notEqual(hash(original[2]),hash(moreSides[2]));assert.notEqual(hash(original[2]),hash(uncapped[2]),'Caps retain their meaning in adaptive tubes');
 for(const mode of ['Inflate','Extrude'])for(const depth of [0,8])check(input,{mode,depth,back:'Flat'},ctx);
