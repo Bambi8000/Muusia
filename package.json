@@ -7,6 +7,8 @@
     "dev": "vite",
     "dev:latu": "vite --config latu/vite.config.js",
     "dev:liike": "vite --config liike/vite.config.js --host 127.0.0.1",
+    "prebuild": "node tools/validate-registry.mjs",
+    "test:p2": "node tools/validate-p2.mjs",
     "build": "vite build && npm run build:learn",
     "build:learn": "node learn/generate-assets.mjs && node learn/build.mjs",
     "check:learn": "node learn/validate.mjs",
