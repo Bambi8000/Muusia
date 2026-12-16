@@ -16,8 +16,8 @@
     "src/defs/nodes/fragment_layout.js": "de4489ec1771bccc15be24a9bfd32abdd2012c96fdc2d8d34fb410df1466c4d7",
     "src/defs/nodes/reaction_patterns.js": "05e9186cdfae447ad8e705db4b7f36a12c197d9238269815c2413ec3a626a3a2",
     "src/defs/nodes/truchet.js": "0294c8360174f578b7ef1a461e1974b3cf9d7ae2ceec1dec8d49c84d739c5f87",
-    "src/defs/nodes/fmrose.js": "2d260217772c3f07c3c3a4fef2f80fdc63bff0a13a2b829b4472ae97a61fae51",
-    "src/defs/nodes/tiles.js": "6441d528fd265fbf4b08bbad3ccf9b6bd894645c4cf56ad6ba56548fb88f2aca",
+    "src/defs/nodes/fmrose.js": "796bd69fe9df21752be4e5c8a82c3cd59b02f979cf7e290215ac0a8edaba7484",
+    "src/defs/nodes/tiles.js": "b55ab2fa9e66371ef8a9624ae6d980f5b602fd002d2dc50cc3e6fbfd6e0b15cc",
     "src/defs/nodes/continuous_fill.js": "ececae437fc3ee7ca2a88ceb2b15535b77dbe20988c1d6bb13e698b22ec4b8f8",
     "src/defs/nodes/svg_batch.js": "1967b9c2a1b7a454d495c3fc20151785cc7ae5afb34619599380356033fe3c75",
     "src/defs/nodes/plot_prepare.js": "b9f65d0b4f691a9a3fbb0f3f24f9d60fedd93abc9456cebf70aee7040294f42e",
@@ -365,5 +365,13 @@
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
-  ]
+  ],
+  "geometryRecapture": {
+    "version": "2.223",
+    "method": "Local Chrome, route optimisation off. Compared every SVG byte with the original tutorial, including all frames in the animation when present.",
+    "downloads": {
+      "disarray-field.svg": "dbea3336d783caa3c2f4b3f761badeed98d7fc2ef9da9d6d2f4c9d7723e0c71c",
+      "maurer-rose.svg": "c1677b40e048413969f51451521d6814e2317b1cc791ab551ba3784d160b0eaf"
+    }
+  }
 }

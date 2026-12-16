@@ -13,8 +13,8 @@
     "src/defs/nodes/topolar.js": "d809c7d4c1bdb0826c472a0ccae4e37dfac7ce7a57db74f9c9efec07e0af835c",
     "src/defs/nodes/warp.js": "011974f2832ffd852cbe6189295cc20c65850d08429c2d5311cafa6c61ee544b",
     "src/defs/nodes/truchet.js": "0294c8360174f578b7ef1a461e1974b3cf9d7ae2ceec1dec8d49c84d739c5f87",
-    "src/defs/nodes/tiles.js": "6441d528fd265fbf4b08bbad3ccf9b6bd894645c4cf56ad6ba56548fb88f2aca",
-    "src/defs/nodes/mini_squares.js": "ff808b8962ec6c155dbdd4940d050ab3a8c99342b6e5309bd4da394cc3921b99",
+    "src/defs/nodes/tiles.js": "b55ab2fa9e66371ef8a9624ae6d980f5b602fd002d2dc50cc3e6fbfd6e0b15cc",
+    "src/defs/nodes/mini_squares.js": "d000673707db293546b6035b36228bd67ec27c976a3b23da192ffe4239ec9fb2",
     "src/defs/nodes/network.js": "d68a843aa4b9f57e473bbd4a5ad76c75f6187e16198691cd41f483ef76576e9a",
     "src/defs/nodes/cell_strands.js": "c0d209c5ecbcae0b0c131d8b4fcbd28a5fd69be43ec03f902d40bba452f1b5aa",
     "src/defs/nodes/block_field.js": "e43038d8b58ca378a69df04c3f26e230989f8f2747d458365fa5edbefbed888e",
@@ -489,5 +489,14 @@
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
-  ]
+  ],
+  "geometryRecapture": {
+    "version": "2.223",
+    "method": "Local Chrome, route optimisation off. Compared every SVG byte with the original tutorial, including all frames in the animation when present.",
+    "downloads": {
+      "tiles-field.svg": "893c8fc3141a900835309d205eab7a2ba2a80f240b3d9ebfa037e73153c25b21",
+      "packed-rectangles.svg": "508edb2a8da3d2e92650b324255a4027cc0a8d31c26fa79a21782af18e3e4a9c",
+      "tiles-field.zip": "c817c2bb9ab7edaa6c2dcd7fc8841c75a1f016eab150b2e1fb3e3f749efead21"
+    }
+  }
 }
