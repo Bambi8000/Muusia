@@ -46,7 +46,7 @@ export default {
   name: "Barbed Wire",
   cat: "mod",
   group: "deform",
-  desc: "Turns every wired line into barbed wire. Star barbs draws a twisted double strand with straight, crossed spikes and small wire knots. Twisted pair has hooked barb pairs; Alternating thorns uses one strand with sharp hooks; Razor blades adds pointed closed blades. Spacing, barb length, lean angle, side, strand gap, twist pitch and variation shape the result. The source pen is inherited by default. Closed paths wrap without a twist seam. Clip to paper trims tips at the margin. Dense input is thinned evenly to bound the drawing.",
+  desc: "Turns every wired line into barbed wire. Star barbs draws a twisted double strand with straight, crossed spikes and small wire knots. Twisted pair has hooked barb pairs; Alternating thorns uses one strand with sharp hooks; Razor blades adds pointed closed blades. Spacing, barb length, lean angle, side, strand gap, twist pitch and variation shape the result. The source pen is inherited by default. Closed paths wrap without a twist seam. Clip to paper trims tips at the margin. Dense input is thinned evenly to bound the drawing. Turn limit omits decorative clusters at sharp bends. Preview reach marks the extent on both sides of the host before clipping.",
   ins: [Pin("paths", "Line")],
   outs: [Pin("paths")],
   params: [
@@ -65,6 +65,8 @@ export default {
     { key: "inherit", label: "Inherit source pens", type: "check", def: true },
     { key: "layer", label: "Pen", type: "pen", def: 0, showIf: p => !p.inherit },
     { key: "seed", label: "Seed", type: "seed", def: 17 },
+    { key: "bendLimit", label: "Turn limit ° (0 off)", type: "slider", min: 0, max: 180, step: 1, def: 0 },
+    { key: "bounds", label: "Preview reach", type: "check", def: false },
   ],
   overlay(p, ctx) {
     if (!p.clip || !ctx) return [];
@@ -109,6 +111,7 @@ export default {
       }
       flush();
     };
+    let skipped=0;
     routes.forEach((r, ri) => {
       const rng = mulberry32(((p.seed || 0) * 7919 + ri * 104729 + 17) >>> 0);
       if (twisted) {
@@ -133,8 +136,18 @@ export default {
       for (let k = 0; k < n; k++) {
         const s = (k + 0.5 + (rng() - 0.5) * 0.5 * vary) * r.length / n;
         const q = r.at(s), len = barbLength * (1 + (rng() - 0.5) * 0.7 * vary);
+        if (p.bendLimit>0) {
+          const span=Math.min(spacing/2,len,r.length/4);
+          const a=r.at(s-span),b=r.at(s+span);
+          const angle=Math.acos(clamp(a.tx*b.tx+a.ty*b.ty,-1,1))*180/Math.PI;
+          if (angle>p.bendLimit) {skipped++;continue;}
+        }
         const sides = p.side === "Left" ? [1] : p.side === "Right" ? [-1] : p.side === "Alternate" ? [k % 2 ? -1 : 1] : [1, -1];
         const point = (along, across) => [q.x + q.tx * along + q.nx * across, q.y + q.ty * along + q.ny * across];
+        if (p.bounds) {
+          const reach=star && p.arms===2 ? len*0.88 : len;
+          ctx?.guide?.([point(0,sides.includes(-1)?-reach:0),point(0,sides.includes(1)?reach:0)]);
+        }
         for (const side of sides) {
           if (star) {
             const arms = clamp(Math.round(p.arms ?? 2), 1, 3);
@@ -162,6 +175,7 @@ export default {
         }
       }
     });
+    if (p.bendLimit>0) ctx?.report?.(skipped+" clusters omitted at bends");
     return { paths };
   },
 };
