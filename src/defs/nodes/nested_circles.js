@@ -6,7 +6,7 @@ export default {
   name: "Nested Circles",
   cat: "gen",
   group: "geometric",
-  desc: "Overlapping discs filled with concentric rings or radial rays, woven into an over/under illusion. Count discs sit on a ring around the group center (Spread = distance, Rotate turns the arrangement). Weave order: Weave interlocks them \u2014 two discs split their overlap along the center line so each is on top on one side (the classic yin-yang interlock), three or more form a cyclic pinwheel where every disc tucks under its neighbour; Stack is a simple painter order. Background: Opaque gives every disc a solid backing — it hides whatever lies beneath it, even between its own rings; Transparent skips occlusion so complete discs overprint like stacked pen layers (moiré). Weave fill decides the top disc by angular sector from the group center — a globally consistent order, so the central multi-overlap fills with rings meeting at sector seams instead of leaving a void. The disc underneath is cut with a clean white halo (Gap) around the covering disc's edge. Fill picks Rings at Spacing pitch or Rays (count set by Rays), Hole leaves a donut center. Discs alternate between Pen A and Pen B. Tip: two discs, Rings, red and black pens reproduces the classic poster.",
+  desc: "Overlapping discs filled with concentric rings or radial rays, woven into an over/under illusion. Count discs sit on a ring around the group center (Spread = distance, Rotate turns the arrangement). Weave order: Weave interlocks them \u2014 two discs split their overlap along the center line so each is on top on one side (the classic yin-yang interlock), three or more form a cyclic pinwheel where every disc tucks under its neighbour; Stack is a simple painter order. Background: Opaque gives every disc a solid backing — it hides whatever lies beneath it, even between its own rings; Transparent skips occlusion so complete discs overprint like stacked pen layers (moiré). Weave fill decides the top disc by angular sector from the group center — a globally consistent order, so the central multi-overlap fills with rings meeting at sector seams instead of leaving a void. The disc underneath is cut with a clean white halo (Gap) around the covering disc's edge. Fill picks Rings at Spacing pitch or Rays (count set by Rays), Hole leaves a donut center. Discs alternate between Pen A and Pen B. Tip: two discs, Rings, red and black pens reproduces the classic poster. Inner spacing scales the ring pitch towards the centre. Check spacing reports the tightest radial step after fitting, including the inner outline.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26,6 +26,8 @@ export default {
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "penA", label: "Pen A", type: "pen", def: 0 },
     { key: "penB", label: "Pen B", type: "pen", def: 2 },
+    { key: "inner", label: "Inner spacing %", type: "slider", def: 100, min: 20, max: 300, step: 1, showIf: p => p.fill==="Rings" },
+    { key: "measure", label: "Check spacing", type: "check", def: false, showIf: p => p.fill==="Rings" },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -134,13 +136,21 @@ export default {
       return pts;
     };
 
+    let nearest=Infinity;
     for (let i = 0; i < n && budget > 0; i++) {
       const layer = i % 2 === 0 ? penA : penB;
       const keep = keepFor(i);
       const [cx0, cy0] = C[i];
       if (p.fill === "Rings") {
-        for (let r = R; r > Math.max(hole, spacing * 0.4); r -= spacing)
+        let last=Infinity;
+        for (let r=R; r>Math.max(hole,spacing*0.4) && budget>0;){
+          nearest=Math.min(nearest,last-r);
+          last=r;
           emitClipped(circlePts(cx0, cy0, r), true, keep, layer);
+          const f=(R-r)/Math.max(1e-6,R-hole);
+          r-=spacing*Math.max(.2,1+((p.inner??100)/100-1)*f);
+        }
+        if(hole>0.5) nearest=Math.min(nearest,last-hole);
         if (hole > 0.5) emitClipped(circlePts(cx0, cy0, hole), true, keep, layer);
       } else {
         // rim + hole outlines, then radial rays between them
@@ -160,6 +170,11 @@ export default {
         }
       }
     }
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const fitted=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.measure && p.fill==="Rings" && Number.isFinite(nearest) && paths.length){
+      const size=q=>Math.hypot(q.pts[0][0]-q.pts[1][0],q.pts[0][1]-q.pts[1][1]);
+      ctx.report?.("Minimum ring step · "+(nearest*size(fitted[0])/Math.max(1e-9,size(paths[0]))).toFixed(2)+" mm");
+    }
+    return applyStyle({paths:fitted},ins[0]);
   },
 };
