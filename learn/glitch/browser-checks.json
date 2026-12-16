@@ -1,0 +1,71 @@
+{
+  "version": "2.222",
+  "method": "Local Chrome, SVG frame ZIP from each loaded project, route optimization disabled. Ordered SVG contents compared to the Muusia evaluator and exporter.",
+  "studies": {
+    "glitch": {
+      "patch": "ff85dc5fcd7aa7ed003ab44e0b1f5c48896619ebc28535cfe73d474bb96b21a1",
+      "frames": 24,
+      "svgSha256": "59476db78e2be7e04be69ac7166ac829ddc3c457b0f5a8861b4dd0541b97b0ee"
+    },
+    "glitch3d": {
+      "patch": "4b6b11bf31a6df70be0e9a189198e2d42a297c135268d31677f375d9f622b634",
+      "frames": 24,
+      "svgSha256": "4c7efb283cee16d6a1990535f51292c4f62c7ee8e8cafe457d895b05b42497c1"
+    },
+    "glitch_loom": {
+      "patch": "911066b9bf6fd8d74ace44bb43fa5e328348a51aa4122dca74d705b11e73b1bc",
+      "frames": 24,
+      "svgSha256": "b749a866c4ac2afa917c379e2569441344ae7a0b56362ceb6e80d264fbd2daeb"
+    },
+    "flash_distort": {
+      "patch": "d59e5d99be58d660127692b796f2111a18f157fbb361843e9f241a050bf49580",
+      "frames": 24,
+      "svgSha256": "dcc52797cd296932399fbf0fb262cdcd1e256c4115ef48a5307fa64f7c72889c"
+    },
+    "cellular_mosaic": {
+      "patch": "1942eddbc64b1739229ad42c86f46f8c20049507f879346135cdffaa3ea2ea12",
+      "frames": 24,
+      "svgSha256": "6f8bfac66e8de04400d2961a4d69837c572aa7cd695df820d576a657a70c4484"
+    },
+    "origami_glitch_fold": {
+      "patch": "73df578d4ab9118ffb93261346d6ab1a283b79f7e731d8737bd850bdf85e7af3",
+      "frames": 24,
+      "svgSha256": "8ca79b34814609855e0466319c82f50847a7384da3404e752e56dbab9db34fe4"
+    },
+    "torn": {
+      "patch": "9feaec5419984eece7fe644065ca712ad88ec2b6f7d9a4246a3242d31d527c36",
+      "frames": 24,
+      "svgSha256": "5b1c19d4b275be3f16384cf80823129cef44e387cfae815048a7bb244cca29ed"
+    },
+    "smear": {
+      "patch": "e46c720e2de598bc52c250ad746fde0869f96dff7fedbfae718f751ecc48c138",
+      "frames": 24,
+      "svgSha256": "caa9771aad2922c2aaffe1f40ae22c09e5e5b8d3bd396eaa427bc00e15300b50"
+    },
+    "magnet": {
+      "patch": "36941f40e7bf957b4f0c9537e263786b0fbad0d3125110b619b3dfd161b6e353",
+      "frames": 24,
+      "svgSha256": "99028316ebfc48fb14dffe926fe6ca61a48f2e4ae733955f67244d259d76b5ef"
+    },
+    "tangle": {
+      "patch": "7dd12be5e58e873a2972ef31185daf5e88cff2b8cd233a475445aa0d355d0c78",
+      "frames": 24,
+      "svgSha256": "71f5c83e8965afa0c0e2a088fc5c5696b2e0c944acdc7efd9f2afc22ab6dfb22"
+    },
+    "squiggle": {
+      "patch": "ab4d8d76c242b7f39169095f3330cd69e88363b9d7564a5da99370a08c1d9ffe",
+      "frames": 24,
+      "svgSha256": "37335cb2b81abcb24df99c9933b41b7ceb7dfd3621a516d9f7a139efba4074e2"
+    },
+    "stripediscs": {
+      "patch": "c6b714454f6028cea0d6ec01c08e9f6aa2cb480b21f56d42dca0555ba59e11d1",
+      "frames": 24,
+      "svgSha256": "e6454e23fddd773acef03208337678df9b14e7e0dce348ed2d74db4397a403ab"
+    },
+    "barbed_wire": {
+      "patch": "3bfe0c9b436cb6de5a531ccb9f36ca0fba31f6eb1092017ede3ba5c5ab629f9e",
+      "frames": 24,
+      "svgSha256": "5641b419b8b09b3d182fc7436f40041a673d4bf70eae4c5a5eef53f09d28ab85"
+    }
+  }
+}
