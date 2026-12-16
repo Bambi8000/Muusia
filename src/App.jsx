@@ -5,6 +5,7 @@ import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
+import { useEvaluation } from "./use-evaluation.js";
 import TileEditor from "./tile-editor.jsx";
 import DrawnPathEditor from "./drawn-path-editor.jsx";
 import PatternTileEditor from "./pattern-tile-editor.jsx";
@@ -1980,7 +1981,8 @@ function updateAt(level, stack, fn) {
   return { ...level, nodes: level.nodes.map((n) => (n.id === gid ? { ...n, data: updateAt(n.data, rest, fn) } : n)) };
 }
 
-export default function App() {
+export { evaluateAt };
+export default function App({ previewWorker } = {}) {
   const [canvasW, setCanvasW] = useState(300);
   const [canvasH, setCanvasH] = useState(200);
   /* --- Mega canvas: compose works larger than one sheet; export slices into numbered tiles --- */
@@ -2156,26 +2158,14 @@ export default function App() {
   const [animExportError, setAnimExportError] = useState("");
   const [frameIdx, setFrameIdx] = useState(0);
   const [animPlay, setAnimPlay] = useState(false);
-  useEffect(() => {
-    if (!animPlay) return;
-    const iv = setInterval(() => setFrameIdx((i) => (i + 1) % Math.max(1, frameCount)), 170);
-    return () => clearInterval(iv);
-  }, [animPlay, frameCount]);
   const ctx = useMemo(() => ({ W: megaW, H: megaH, frameIdx, frameCount, machine: machineCtx(prof) }), [megaW, megaH, frameIdx, frameCount, prof]);
-  const evalResult = useMemo(() => {
-    let level = root, res = evalLevel(root, ctx, null);
-    for (const gid of stack) {
-      const g = level.nodes.find((n) => n.id === gid);
-      if (!g || !g.data) break;
-      const gIns = g.data.bindings.map((b, k) => {
-        const e = level.edges.find((ed) => ed.to === g.id && ed.toPort === k);
-        return e && res.errors[e.from] ? { boundError:res.errors[e.from] } : e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
-      });
-      level = g.data;
-      res = evalLevel(level, ctx, gIns);
-    }
-    return res;
-  }, [root, stack, ctx, pensVer]);
+  const [customNodes, setCustomNodes] = useState([]); /* [{key, source}] */
+  const evalResult = useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, previewWorker:customNodes.length ? null : previewWorker, evaluateAt, pens:PENS });
+  useEffect(() => {
+    if (!animPlay || evalResult.pending || evalResult.failure) return;
+    const timer = setTimeout(() => setFrameIdx(i => (i + 1) % Math.max(1,frameCount)),170);
+    return () => clearTimeout(timer);
+  }, [animPlay,frameCount,frameIdx,evalResult.pending,evalResult.failure]);
   const results = evalResult.out;
   const pvals = evalResult.pvals;
 
@@ -2787,7 +2777,7 @@ export default function App() {
   }, [popout, primaryPS, megaW, megaH]);
   useEffect(() => () => { if (popout && !popout.closed) popout.close(); }, [popout]);
   const stats = totalStats(primaryPS);
-  const primaryError = evalResult.errors[primary] ||
+  const primaryError = evalResult.failure || evalResult.errors[primary] ||
     (primaryOut && !(port in primaryOut) ? "Selected output no longer exists. Choose another port." : null);
   const needleProblem = primaryPS.needleJob && prof.toolMode !== "needle"
     ? "Select the Needle Z profile before G-code export."
@@ -3513,7 +3503,6 @@ export default function App() {
     setHasDefault(false);
   };
   /* --- custom nodet: maaritelman tuonti ajonaikaisesti --- */
-  const [customNodes, setCustomNodes] = useState([]); /* [{key, source}] */
   const nodeLoadRef = useRef(null);
   const registerCustomNode = (code, silent) => {
     try {
@@ -4432,6 +4421,8 @@ export default function App() {
                 {nativeReceipt ? `${asciiLayers(nativeReceipt).length} ASCII layer(s) · ${asciiLayers(nativeReceipt).reduce((n, layer) => n + layer.lines.length, 0)} text rows` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
               </div>
             </div>
+            {evalResult.pending && <div role="status">Calculating preview… <button onClick={evalResult.cancel}>Cancel</button></div>}
+            {evalResult.retry && <button onClick={evalResult.retry}>Recalculate</button>}
             {primaryNode && (defOuts(primaryNode).length > 1 || port>0) && <label className="node-port">Preview &amp; export
               <select aria-label="Preview and export port" value={port} onChange={e => {
                 const exportPort = Number(e.target.value);
@@ -4454,7 +4445,7 @@ export default function App() {
             {primaryNode && DEFS[primaryNode.type] && <AuditControls key={"controls-"+primary} node={primaryNode} params={pvals[primary]||primaryNode.params}
               def={DEFS[primaryNode.type]} output={primaryOut} ps={primaryPS} ctx={ctx} prof={prof} routeOpt={routeOpt} preserve={preserveDir} order={routeOptimize}
               patch={changes=>setNodesL(ns=>ns.map(n=>n.id===primary?{...n,...changes}:n))}/>}
-            {primaryNode && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
+            {primaryNode && !evalResult.pending && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
               def={DEFS[primaryNode.type]} inputs={primaryInputs} ctx={ctx} prof={prof} setProf={setProf} Preview={PathsSVG}/>}
             {evalResult.issues[primary]?.map((s,i) => <div key={i}>{s}</div>)}
             {measureOn && measurePts.length > 0 && primaryNode?.type === "move_scale" &&
