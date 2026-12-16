@@ -471,6 +471,7 @@ descenders inside margins. *Separate pens* splits Stem / Crossbar / Dot pens.
 Style is applied last. Dense fills and exceptionally dense dash styles coarsen
 uniformly to retain all characters under the 115k-point budget. Numeric controls
 accept animation wires; no automatic motion. Help has a Transit lattice starter.
+Shared grid places transverse bars at the same pitch across the entire block. Grid phase moves them one pitch per turn. Check openings marks small estimated gaps between opposing bars in one letter. Write reveals the skeleton first, then bars, dots and their hatching.
 
 **Type Studio** — ten selectable treatments from the typography study, keeping
 its original numbers: 01 Contour type, 02 Living strokes, 03 Patterned face,
@@ -780,6 +781,7 @@ baseline and the advance follows (Random uses *Seed*). *Letter spacing* is the
 gap between ribbon edges (0 = touching), *Align*, *Baseline* and *Fit* (shrink
 only) place the word inside *Margin*; *Pen per letter* cycles the palette.
 Wire Frame into Stretch Y or Slant to animate.
+Link letters connects facing edges at the x-height with a curved band. Spaces interrupt the links. Link bend raises or lowers the middle of the band. Check folds marks collapsed round offsets and narrow connections. Write builds the letter strokes, then their links.
 
 **Duga Array** — the Chernobyl-2 over-the-horizon radar receiver (Duga-1, the
 "Russian Woodpecker", often miscalled Duga-3) as a rotatable 3-D wireframe: a
@@ -894,6 +896,7 @@ look (the ink box is centred in the cell, so the shifts never leave it). *Pens
 used* from *First pen* picks a seeded colour per run. Wire closed shapes into
 **Mask** and the rain falls only inside them (bars break at the mask edge).
 Cells are typed lane by lane, so a point-budget cut loses the far lanes first.
+Loop lanes reads a repeating list of signed integer lap counts from −16 to 16. Zero holds a lane still. The Fall angle wraps at 360°. The mask remains fixed and strokes split at the grid edges. Check seam marks the edges and flags gaps under 0.35 mm between occupied glyph rows in a lane.
 
 **Chronophoto** — Étienne-Jules Marey's chronophotographic motion analysis as
 a drawing: an articulated stick figure (head, trunk, both arms and legs with
@@ -2322,6 +2325,7 @@ geometry check. Based on Gilbert Chen’s MIT Line Growth; see
 **Runes** — asemic writing: a seeded alphabet of invented angular glyphs laid out
 in words and lines. Repeating letters from a finite alphabet make it read as
 language; every seed is a new script.
+In Text mode the same capital and seed produce the same symbol anywhere in the text. A vertical bar or newline starts a row. Key prints the capital and its rune for each symbol that fits. The original Random mode leaves Key empty. Write reveals the drawing in order of pen travel along the strokes.
 
 **Network** — A seeded graph laid out by force simulation (nodes repel, edges pull), replayed deterministically for N iterations - wire a value into Iterations to watch it untangle. Drift instead moves a seeded population through looping noise and rebuilds radius-limited nearest connections each frame. Use Timeline and ANIMATE or wire Drift phase. Nearest-neighbour links plus a few long-range ones give constellation diagrams; node circles can scale by connection count. Drift rebuilds undirected nearest-neighbour edges within Connection radius. Links per node caps each point’s proposals, not final degree. Fixed node identities move along a closed noise-domain phase; topology changes at distance thresholds. Timeline excludes a duplicated endpoint; Manual Drift phase accepts Frame rot degrees. Help: Drifting neighbourhoods.
 
@@ -2348,6 +2352,7 @@ rims (target-lichen); Colony scatters mixed-age patches across bare rock. Pens
 splits species across the palette; Crack width tunes the gaps (0 = seamless);
 fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural
 small-to-large distribution.
+Join patches merges neighbouring map regions in order of site distance. They share a pen and their internal boundary disappears. Count patches reports the number of groups. Cracks contains only the remaining Map boundaries, ready to feed Stencil. It is empty in Rosettes and Colony.
 
 **Smoke** — Field steers the column in the front view before yaw and final fitting. Incense smoke in 3D: a laminar stream rises smoothly, then breaks
 into turbulent curls past the break height. The line is a ribbon of parallel
@@ -2650,6 +2655,7 @@ grid — blocky Atype abstraction), Fragments (a seeded window of each stroke), 
 the thick stroke). The grating reacts with Break / Phase shift (half-pitch square
 jogs, one continuous stroke per column) / Density / Dashes / Weight; Invert swaps
 figure and ground, Slant shears an italic, text auto-fits the margin box.
+Grid phase slides the whole screen through one pitch over 360°. Fragments adds Scatter in millimetres. Each piece moves in a seeded direction. Check gaps measures projected spacing after slant and stroke width, before rasterisation. Negative values indicate overlapping bounds.
 
 **Scribble Type** — the medical alphabet as real pen strokes: the pen traces each
 character's skeleton as one continuous stroke while a Scribble mode displaces it —
@@ -2663,6 +2669,7 @@ invented wedge signs — real cuneiform is syllabic, no faithful letter map exis
 Alchemy symbols, or Asemic — the Seed generates a whole coherent invented script where
 the same letter always maps to the same glyph. Tracking goes negative for piled
 scrawl.
+Repeat by letter ties noise, coils and tails to the character. Letter variation gives characters different amounts of messiness. Tail clearance marks close or crossing tails on adjacent characters in a line. Write advances by drawn distance.
 
 **Mini Squares** — A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth. Rectangles packs integer-width and height modular cells with separate Max width/height, Gap and Corner radius. Square nesting controls are bypassed. At Density 1 all allocated rectangles draw; very large gaps may remove their visible outlines. Extreme density coarsens Cell uniformly. Help: Rounded rectangle mosaic.
 For square packing, Generations reveals the nested outlines in stages without reseeding the outer mosaic. Nest depth sets the maximum. Pen clearance stops a branch when its inset is too small. Coverage counts occupied cells, including their gaps.
