@@ -1,3 +1,4 @@
+import { mark } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Microbes",
   cat: "gen",
   group: "creatures",
-  desc: "Individual cells and bacteria drawn with real pen outlines: Cell, Coccus, Rod, Spiral, Amoeba and Ciliate, or a mixed microscope field. Count 1 centres a single specimen. Size mm is the longest body dimension before fitting; crowded fields shrink specimens to keep their membranes and filaments apart and inside Margin throughout the loop. Scattered uses seeded, spaced positions; Grid makes a specimen collection. Double membrane adds an inset contour; Interior adds nuclei or coiled material and granules. Filaments controls cilia and bacterial tails. These are stylised forms, not anatomical models. Colours 1–6 assigns selectable pens to whole organisms without changing geometry. Still freezes the field; Drift moves specimens, Breathe changes their bodies, and Swimming combines drift, turning and moving filaments. Time source Timeline follows ANIMATE directly: use 24–48 frames with a fixed Seed for a seamless loop. Manual Time 0–1 accepts value wires. All marks are paths, never bitmap fills. Style is applied last.",
+  desc: "Individual cells and bacteria drawn with real pen outlines: Cell, Coccus, Rod, Spiral, Amoeba and Ciliate, or a mixed microscope field. Count 1 centres a single specimen. Size mm is the longest body dimension before fitting; crowded fields shrink specimens to keep their membranes and filaments apart and inside Margin throughout the loop. Scattered uses seeded, spaced positions; Grid makes a specimen collection. Double membrane adds an inset contour; Interior adds nuclei or coiled material and granules. Filaments controls cilia and bacterial tails. These are stylised forms, not anatomical models. Colours 1–6 assigns selectable pens to whole organisms without changing geometry. Still freezes the field; Drift moves specimens, Breathe changes their bodies, and Swimming combines drift, turning and moving filaments. Time source Timeline follows ANIMATE directly: use 24–48 frames with a fixed Seed for a seamless loop. Manual Time 0–1 accepts value wires. All marks are paths, never bitmap fills. Style is applied last. Split each parent into a pair with identical details. Inspect the nearest sampled interior and membrane points.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -30,6 +31,8 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 5, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 7, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    { key: "divide", label: "Division (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Inspect membrane", type: "check", def: false },
   ],
   _num(v, fallback, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback)); },
   _region(p, ctx) {
@@ -86,6 +89,7 @@ export default {
     const pens=["layer","pen2","pen3","pen4","pen5","pen6"].map((k,i)=>Math.round(num(k,[0,6,4,5,7,10][i],0,11)));
     const kinds=["Cell","Coccus","Rod","Spiral","Amoeba","Ciliate"];
     const centres=this._centres(p,ctx,n,seed), paths=[];
+    let nearest=Infinity, pair;
     for (let i=0; i<n; i++) {
       const rng=mulberry32(seed^Math.imul(i+1,73856093));
       const kind=kinds.includes(p.organism)?p.organism:kinds[i%kinds.length];
@@ -99,6 +103,7 @@ export default {
       const breathe=1+0.055*living*Math.sin(phase+phi);
       const cx=q.x+drift*r*0.32*Math.cos(phase+phi), cy=q.y+drift*r*0.32*Math.sin(phase*2+phi);
       const world=([x,y])=>[cx+r*breathe*(x*co-y*si),cy+r*breathe*(x*si+y*co)];
+      const first = paths.length;
       const push=(pts,closed=false)=>paths.push({pts:pts.map(world),closed,layer});
       const ring=(x,y,rx,ry=rx,segments=20)=>Array.from({length:segments},(_,j)=>{
         const a=TAU*j/segments;return [x+rx*Math.cos(a),y+ry*Math.sin(a)];
@@ -125,6 +130,7 @@ export default {
       }
       push(body,true);
       if(p.membrane!=="Single")push(inset||body.map(([x,y])=>[x*0.87,y*0.87]),true);
+      const interior = paths.length;
 
       if (detail>0) {
         if(kind==="Rod"||kind==="Spiral") {
@@ -149,6 +155,7 @@ export default {
           push(ring(x,y,gr,gr,10),true);
         }
       }
+      const end = paths.length;
       if(kind==="Ciliate"&&hair>0) {
         const cilia=Math.round(18+hair*34);
         for(let k=0;k<cilia;k++) {
@@ -166,6 +173,30 @@ export default {
           });push(pts);
         }
       }
+      const scale = 1-.56*(p.divide || 0)/100;
+      const offset = (1-scale)*r*extent;
+      if (p.divide > 0) {
+        const parent = paths.splice(first);
+        for (const sign of [-1,1]) for (const path of parent) {
+          paths.push({...path,pts:path.pts.map(([x,y])=>[
+            cx+(x-cx)*scale+sign*co*offset,cy+(y-cy)*scale+sign*si*offset
+          ])});
+        }
+      }
+      if (p.check && end>interior) {
+        const shell = paths[interior-1].pts;
+        for (let j=interior; j<end; j++) for (const [x,y] of paths[j].pts) {
+          for (const [u,v] of shell) {
+            const d = (x-u)**2+(y-v)**2;
+            if (d<nearest) { nearest=d; pair=[[x,y],[u,v]]; }
+          }
+        }
+      }
+    }
+    if (pair) {
+      mark(ctx,pair[0]);
+      ctx.guide?.(pair);
+      ctx.report?.("Sampled membrane gap · "+Math.sqrt(nearest).toFixed(2)+" mm");
     }
     return applyStyle({paths},ins[0]);
   },

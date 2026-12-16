@@ -1,3 +1,4 @@
+import { mark, unit } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Hands",
   cat: "gen",
   group: "creatures",
-  desc: "Anatomically proportioned arms with hands, each a single closed silhouette built by walking a skeleton contour (real finger ratios, knuckle arc, tapered forearm). Pose presets set spread and curl; Mutation slides from correct anatomy toward classic AI-hand chaos: joints past their limits, scattered knuckles, extra or missing fingers. Detail controls outline point density, so low values give the angular low-poly look independent of Mutation. Layout Rows plants a grid of hands (fingers up, arm down) fitted per cell; Layout Spine grows an arm along each wired path with the hand at its end. Cuff draws an open sleeve-tube mouth at the cut end; Nails adds small closed nail shapes. Chain into Hand Drawn for ink wobble.",
+  desc: "Anatomically proportioned arms with hands, each a single closed silhouette built by walking a skeleton contour (real finger ratios, knuckle arc, tapered forearm). Pose presets set spread and curl; Mutation slides from correct anatomy toward classic AI-hand chaos: joints past their limits, scattered knuckles, extra or missing fingers. Detail controls outline point density, so low values give the angular low-poly look independent of Mutation. Layout Rows plants a grid of hands (fingers up, arm down) fitted per cell; Layout Spine grows an arm along each wired path with the hand at its end. Cuff draws an open sleeve-tube mouth at the cut end; Nails adds small closed nail shapes. Chain into Hand Drawn for ink wobble. Close one finger after another. Check projected fingertips and preview a row of poses.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
   outs: [Pin("paths")],
   params: [
@@ -19,7 +20,7 @@ export default {
     { key: "armlen", label: "Arm", type: "select", options: ["Hand only", "Forearm", "Full arm"], def: "Forearm" },
     { key: "armw", label: "Arm width %", type: "slider", min: 40, max: 180, step: 1, def: 100 },
     { key: "cut", label: "Cut end", type: "select", options: ["Cuff", "Flat"], def: "Cuff" },
-    { key: "pose", label: "Pose", type: "select", options: ["Relaxed", "Spread", "Point", "Pinch", "Claw", "Wave", "Flip the bird", "Rock horns", "Half heart", "Mix"], def: "Relaxed" },
+    { key: "pose", label: "Pose", type: "select", options: ["Relaxed", "Spread", "Point", "Pinch", "Claw", "Wave", "Flip the bird", "Rock horns", "Half heart", "Mix"], def: "Relaxed", showIf: p => !p.poses || p.layout !== "Rows" },
     { key: "posejit", label: "Pose jitter %", type: "slider", min: 0, max: 100, step: 1, def: 25 },
     { key: "spread", label: "Spread %", type: "slider", min: 0, max: 150, step: 1, def: 100 },
     { key: "wrist", label: "Wrist bend °", type: "slider", min: -45, max: 45, step: 1, def: 0 },
@@ -30,6 +31,10 @@ export default {
     { key: "jitter", label: "Jitter %", type: "slider", min: 0, max: 100, step: 1, def: 30, showIf: (p) => p.layout === "Rows" || (p.layout === "Spine" && p.mount !== "Along") },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "grip", label: "Close (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "delay", label: "Finger delay (%)", type: "slider", def: 55, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Check fingertips", type: "check", def: false },
+    { key: "poses", label: "Pose strip", type: "check", def: false, showIf: p => p.layout === "Rows" },
   ],
 
   overlay(p, ctx, ins) {
@@ -131,9 +136,9 @@ export default {
     };
 
     // ---- build one hand+arm silhouette in local y-up frame (units: hand lengths) ----
-    const buildHand = (rng, stepL) => {
+    const buildHand = (rng, stepL, index = 0) => {
       const jn = () => (rng() - 0.5) * 2;
-      const pose = p.pose === "Mix"
+      const pose = p.poses && p.layout === "Rows" ? Object.values(POSES)[index % Object.keys(POSES).length] : p.pose === "Mix"
         ? POSES[POSE_KEYS[Math.floor(rng() * POSE_KEYS.length)]]
         : POSES[p.pose] || POSES.Relaxed;
       const wristHalf = 0.175 * clamp(1 + mutG * jn() * 0.4, 0.4, 2);
@@ -169,7 +174,10 @@ export default {
         }
         return pts;
       };
-      for (const f of fingers) {
+      for (const [i,f] of fingers.entries()) {
+        const delay = (p.delay ?? 55)*.008;
+        const t = unit(((p.grip || 0)/100-delay*i/(fingers.length-1))/(1-delay));
+        if (t) f.curl = f.curl.map((c,k)=>c+([60,70,35][k]-c)*t);
         f.chain = chainOf(f.bx, f.by, f.ang, PHX.map((q) => q * f.len), f.curl);
         f.rTip = f.r * 0.76;
       }
@@ -226,7 +234,15 @@ export default {
       }
       out.push([0.215 + mutG * jn() * 0.05, 0.3 + mutG * jn() * 0.04]);
       out.push([wristHalf, 0]);
-      return { out, nailShapes, wristHalf };
+      const tips = [thumb,...fingers].map(f=>f.chain.at(-1));
+      const inspect = transform => {
+        if (!p.check) return;
+        for (let i=0; i<tips.length; i++) {
+          const [x,y] = tips[i];
+          if (tips.slice(0,i).some(([u,v])=>Math.hypot(x-u,y-v)<.105)) mark(ctx,transform(tips[i]));
+        }
+      };
+      return { out, nailShapes, wristHalf, inspect };
     };
 
     // ---- arm radius profile (u: 0 = wrist, 1 = cut end), local hand-length units ----
@@ -351,6 +367,7 @@ export default {
               const px = (pt[0] - e[0]) * sizeMm, py = (pt[1] - e[1]) * sizeMm;
               return [anc[0] + bxC[0] * px + dirC[0] * py, anc[1] + bxC[1] * px + dirC[1] * py];
             };
+            hb.inspect(T);
             let sil = L.sil.map(T), nails = L.nails.map((ee) => ee.map(T)), rim = L.rim ? L.rim.map(T) : null;
             if (mir) { sil = sil.slice().reverse(); nails = nails.map((ee) => ee.slice().reverse()); }
             emit(sil, true);
@@ -378,6 +395,7 @@ export default {
         const T = (pt) => add(wristPt, add(mul(bx, pt[0] * s), mul(by, pt[1] * s)));
         const mir = p.which === "Left" || (p.which === "Mix" && rng() < 0.5);
         const hb = buildHand(rng, stepMm / s);
+        hb.inspect(pt=>T(mir ? [-pt[0],pt[1]] : pt));
         let hpts = hb.out.map((pt) => T(mir ? [-pt[0], pt[1]] : pt));
         let nails = hb.nailShapes.map((e) => e.map((pt) => T(mir ? [-pt[0], pt[1]] : pt)));
         if (mir) { hpts = hpts.slice().reverse(); nails = nails.map((e) => e.slice().reverse()); }
@@ -410,7 +428,7 @@ export default {
       const rng = mulberry32(seed * 7919 + i * 131 + 1);
       const jn = () => (rng() - 0.5) * 2;
       const mir = p.which === "Left" || (p.which === "Mix" && rng() < 0.5);
-      const hb = buildHand(rng, stepMm / sizeMm);
+      const hb = buildHand(rng, stepMm / sizeMm, i);
       const L = localSilhouette(rng, hb, i);
       let sil = L.sil;
       let nails = L.nails;
@@ -433,6 +451,7 @@ export default {
       const cy = M + chh * (r + 0.5) + jn() * jitAmt * chh * 0.08;
       const bx0 = (x0 + x1) / 2, by0 = (y0 + y1) / 2;
       const fin = (pt) => [cx + (pt[0] - bx0) * k, cy + (pt[1] - by0) * k];
+      hb.inspect(pt=>fin(place(pt)));
       sp = sp.map(fin); np = np.map((e) => e.map(fin)); rp = rp ? rp.map(fin) : null;
       if (mir) { sp = sp.slice().reverse(); np = np.map((e) => e.slice().reverse()); }
       emit(sp, true);

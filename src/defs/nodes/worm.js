@@ -1,8 +1,10 @@
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "worm",
       name: "Worm",
+    desc: "Segmented worms with a travelling leg wave. Mark crowded footfalls on tight bends.",
     cat: "gen", group: "creatures",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -19,12 +21,16 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 137 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "stride", label: "Leg swing (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.legs === "Centipede" },
+      { key: "phase", label: "Gait (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.stride > 0 && p.legs === "Centipede" },
+      { key: "delay", label: "Pair lag (°)", type: "slider", def: 40, min: 0, max: 180, step: 1, showIf: p => p.stride > 0 && p.legs === "Centipede" },
+      { key: "gap", label: "Foot gap (mm)", type: "slider", def: 0, min: 0, max: 5, step: 0.1, showIf: p => p.legs === "Centipede" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const L = Math.round(p.layer);
       const m = p.margin + p.width;
-      const paths = [];
+      const paths = [], feet = [];
       for (let c = 0; c < Math.round(p.count); c++) {
         const rng = mulberry32(p.seed * 4967 + c * 373 + 91);
         /* selkaranka: inertiavaellus pehmealla reunaohjauksella */
@@ -88,7 +94,8 @@ export default {
             for (const side of [1, -1]) {
               const bx = px + (-ty) * r * side, by = py + tx * r * side;
               const baseA = Math.atan2(tx * side, -ty * side); /* ulospain */
-              const a1 = baseA + gait * 0.55 * side;
+              const wave = Math.sin(radians(p.phase)-s*radians(p.delay)/p.legEvery);
+              const a1 = baseA + gait * 0.55 * side + wave*(p.stride || 0)*.009;
               const midx = bx + Math.cos(a1) * p.legLen * 0.55;
               const midy = by + Math.sin(a1) * p.legLen * 0.55;
               const a2 = a1 + 0.5 * side;
@@ -100,6 +107,11 @@ export default {
                 ],
                 closed: false, layer: L,
               });
+              if (p.gap > 0) {
+                const tip = paths.at(-1).pts[2];
+                if (feet.some(([x,y])=>Math.hypot(x-tip[0],y-tip[1])<p.gap)) mark(ctx,tip);
+                feet.push(tip);
+              }
             }
           }
         }

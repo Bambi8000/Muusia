@@ -5,7 +5,7 @@ export default {
   name: "Gull Tracks",
   cat: "gen",
   group: "creatures",
-  desc: "Seagull footprint trails wandering across the sheet - the webbed three-toe prints gulls leave on wet sand. Each trail is a seeded walk that steers itself back inside the margin box; steps alternate left/right foot at Straddle width and each foot turns slightly inward (Toe-in), like the real bird. Every single print is unique: Variation jitters toe angles, lengths, curvatures and the web attach points per print (0 = identical rubber-stamp prints, 1 = wildly individual). Foot size and Toe spread shape the print, Web sag pulls the webbing curve back toward the heel, Hind toe adds the tiny rear hallux mark. Wander bends the walking line, Step length sets the stride. Tip: two or three trails at different Foot sizes on one sheet reads like a whole flock came through; chain into Smudge or Jitter for wet-sand softness.",
+  desc: "Seagull footprint trails wandering across the sheet - the webbed three-toe prints gulls leave on wet sand. Each trail is a seeded walk that steers itself back inside the margin box; steps alternate left/right foot at Straddle width and each foot turns slightly inward (Toe-in), like the real bird. Every single print is unique: Variation jitters toe angles, lengths, curvatures and the web attach points per print (0 = identical rubber-stamp prints, 1 = wildly individual). Foot size and Toe spread shape the print, Web sag pulls the webbing curve back toward the heel, Hind toe adds the tiny rear hallux mark. Wander bends the walking line, Step length sets the stride. Tip: two or three trails at different Foot sizes on one sheet reads like a whole flock came through; chain into Smudge or Jitter for wet-sand softness. Reveal anchored tracks with a pause after each group. Assign a second pen to alternating feet.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -23,6 +23,11 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 1 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "walk", label: "Walk (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "beat", label: "Pause every", type: "slider", def: 4, min: 1, max: 16, step: 1 },
+    { key: "rest", label: "Pause (beats)", type: "slider", def: 0, min: 0, max: 12, step: 1 },
+    { key: "alternate", label: "Alternate feet", type: "check", def: false },
+    { key: "other", label: "Second foot", type: "pen", def: 2, showIf: p => p.alternate },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -58,7 +63,10 @@ export default {
     /* one footprint; emits exactly 3 paths (4 with hind toe), in this order:
        outer-toe V [tipL, bulgeL, heel, bulgeR, tipR] -> middle toe -> web (-> hind).
        tools/validate-gull_tracks.mjs chunks the output by this contract. */
-    const stamp = (hx, hy, footA, SS, rng) => {
+    const beat = Math.max(1,p.beat || 4), rest = p.rest || 0;
+    const tick = k => k+Math.floor(k/beat)*rest;
+    const elapsed = (p.walk ?? 100)/100*(tick(steps-1)+1);
+    const stamp = (hx, hy, footA, SS, rng, layer) => {
       const j = () => (rng() - 0.5) * 2 * vary; /* [-vary, vary] */
       const midLen = SS * (1 + 0.12 * j());
       const lenL = SS * (0.78 + 0.1 * j());
@@ -76,8 +84,8 @@ export default {
       const bL = bulge(tipL, angL, lenL, SS * 0.08 * j());
       const bR = bulge(tipR, angR, lenR, SS * 0.08 * j());
       const bM = bulge(tipM, angM, midLen, SS * 0.08 * j());
-      paths.push({ pts: [tipL, bL, [hx, hy], bR, tipR], closed: false, layer: L });
-      paths.push({ pts: [[hx, hy], bM, tipM], closed: false, layer: L });
+      paths.push({ pts: [tipL, bL, [hx, hy], bR, tipR], closed: false, layer });
+      paths.push({ pts: [[hx, hy], bM, tipM], closed: false, layer });
       /* webbing: two quadratic arcs sagging toward the heel */
       const att = (a, l, f) => tip(a, l * f);
       const wL = att(angL, lenL, 0.88 + 0.06 * j());
@@ -96,11 +104,11 @@ export default {
       };
       quad(wL, wM, false);
       quad(wM, wR, true);
-      paths.push({ pts: web, closed: false, layer: L });
+      paths.push({ pts: web, closed: false, layer });
       if (hind) {
         const ha = footA + Math.PI + 0.4 * j();
         const hl = SS * 0.18 * (1 + 0.4 * j());
-        paths.push({ pts: [[hx, hy], [hx + Math.cos(ha) * hl, hy + Math.sin(ha) * hl]], closed: false, layer: L });
+        paths.push({ pts: [[hx, hy], [hx + Math.cos(ha) * hl, hy + Math.sin(ha) * hl]], closed: false, layer });
       }
     };
 
@@ -119,7 +127,7 @@ export default {
         const fy = y + ny0 * (straddle / 2) * side;
         const footA = a - side * toein;
         const pRng = mulberry32(seed * 7919 + ti * 613 + k * 31 + 5);
-        stamp(fx, fy, footA, S * scale, pRng);
+        if (tick(k) < elapsed) stamp(fx, fy, footA, S * scale, pRng, p.alternate && side<0 ? Math.round(p.other) : L);
         printCount++;
         a += bias + (noise2(k * 0.17, ti * 13.7, seed * 3 + 7) - 0.5) * 2 * wander * 0.55;
         let nxp = x + Math.cos(a) * stride, nyp = y + Math.sin(a) * stride;
