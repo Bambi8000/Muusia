@@ -7,7 +7,7 @@ export async function buildStudyPage(site,document,{slug,series,examples,steps,t
   await fs.mkdir(out,{recursive:true});
   const links=[], studies=[];
   for (const [i,lesson] of examples.entries()) {
-    const {key,title,desc}=lesson, project=patch(lesson), name=defs[key].name;
+    const {key,title,desc}=lesson, project=patch(lesson), name=lesson.nodeLabel ?? defs[key].name;
     const number=String(i+1).padStart(2,"0");
     links.push(`<a href="#${key}"><span>${number}</span> ${name}</a>`);
     await fs.writeFile(path.join(out,key+".muusia.json"),JSON.stringify(project));

@@ -1,0 +1,56 @@
+{
+  "version": "2.225",
+  "method": "Local Chrome, SVG frame ZIP from each loaded project, route optimization disabled. Ordered SVG contents compared to the Muusia evaluator and exporter.",
+  "studies": {
+    "lattice_type": {
+      "patch": "9dde28321ad8968a6f39319b10766f93778f7067fff44cafbb8a345b0efb1249",
+      "frames": 24,
+      "svgSha256": "f01f1a12549e20dbab727f7ea6cc5085b3d7fdc15d2a6aa43e0ba87c59047b19"
+    },
+    "ribbontype": {
+      "patch": "b0d63aaf9f107906eb6f1868fe990491f1b1371785684f280c9069d955f63ee2",
+      "frames": 24,
+      "svgSha256": "c09e05816e3960aa51b46e247f5f3b04c11c9ce7264bcfcc4412702d3b9506a2"
+    },
+    "runes": {
+      "patch": "5baf92a31291a58a7c54f994801eae47fa765acdb5e1666c01dfa14be3352f13",
+      "frames": 24,
+      "svgSha256": "00abb04c8773d7797c9f7fa3cf764601f6eec72001e49e4d3284e2a659f9bedb"
+    },
+    "scribbletype": {
+      "patch": "d75ada378ce8dd6f2e6b36b75e5f8dfa09342231b4ca1f4ffb4d9654b356d73e",
+      "frames": 24,
+      "svgSha256": "70be81489002a9b752f9f943d5cc42c07f956a2a6072b67414ca8f88beb85824"
+    },
+    "typegrating": {
+      "patch": "a5df60603e85e1f8706c97bf58093ae5157530bd099a5fb9fd25e49340f0f879",
+      "frames": 24,
+      "svgSha256": "96438dc8e26eb44ceb01dac9d6050dd28b483ae71ff02a02ef050a1005d5e3a3"
+    },
+    "fragments": {
+      "patch": "e0eb879959a4e89eccdb42fa6ddeecea3083acd4fd584fecfb9b0ef141fbac28",
+      "frames": 24,
+      "svgSha256": "71dc62f672086708e909bc7f1183f6a5facadcd5287b5f82955279fad9ee1069"
+    },
+    "typerain": {
+      "patch": "60602c1c3e9adc278a8a2c231f7d485318d440b2865a5d53b85c5e35833ea078",
+      "frames": 24,
+      "svgSha256": "67d8ba7a9be72b6e49ed7361b48b36678c7aed90e7efb6a697e4dc83e1af51ba"
+    },
+    "lichen": {
+      "patch": "3be82b4dc820f51913b813867e750310e6340c0f8e361bf56fea2c080e0c2ab5",
+      "frames": 24,
+      "svgSha256": "1711a504879b350128b92342d7b59a8c6dba1d68877f51b1eefd1b86f88a5941"
+    },
+    "stencil": {
+      "patch": "1f4f458cabcad9688932f0513df0591f26c3be6e1a063422aa94aa0ca284b368",
+      "frames": 24,
+      "svgSha256": "1549001842557b31f7da63965fcdca57844f36b4ad8fba2f29cb375ac20d5485"
+    },
+    "lettering": {
+      "patch": "29fa0c988aa6ede2eae83b8e8db2a4b8a98f82d2f357a7c954d66a6d112fd3d4",
+      "frames": 24,
+      "svgSha256": "dde996d0caf984047600cb503454802238b671c3f1b6334261b6cc1f4bf6bed6"
+    }
+  }
+}

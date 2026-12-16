@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Validate the built Learn site, including publication below a repository prefix. */
 import {legacyGeometryParams} from "./lib/legacy-geometry.mjs";
+import { validateLetterforms } from "./letterforms/validate.mjs";
 import { validateNature } from "./nature/validate.mjs";
 import { validateGeometry } from "./geometry/validate.mjs";
 import { validateGlitch } from "./glitch/validate.mjs";
@@ -141,9 +142,10 @@ for (const n of manifest.nodes) {
 
 validateOrganic(SITE);
 validateGlitch(SITE);
+validateLetterforms(SITE);
 validateNature(SITE);
 validateGeometry(SITE);
-const expected = new Set(['index.html', 'nature/index.html', 'geometry/index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
+const expected = new Set(['index.html', 'letterforms/index.html', 'nature/index.html', 'geometry/index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
   ...tutorials.map(t => `tutorials/${t.id}/index.html`), ...PILOT_KEYS.map(key => `nodes/${key}/index.html`)]);
 let builtFiles = [];
 try { builtFiles = await walk(SITE); } catch { failures.push('dist/learn is missing. Build the app and run node learn/build.mjs before validation.'); }
