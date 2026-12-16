@@ -4,9 +4,9 @@
   "date": "2026-10-21",
   "baseCommit": "67c78d3a6beed699cd909961c7ed16956998d5b4",
   "scope": "Actual built-in local app: three SVG and G-code downloads, two Focus images and one real seven-node graph capture. G-code: illustrative Learn — A3 software check, 330×450 mm, Servo pen 90°/35°, Flip Y off, origin 0/0, route optimization off, direction preserved, no hardware run.",
-  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
-  "gcodeSha256": "1803243f9ef8cc1c36cc80fea6475d2c2fbc789b7cbd4d542c5aaf9d468b5b51",
+  "gcodeSha256": "f88b14a88012de39199361b051c66058892ff38a07f9c7a7aa686e99355925d8",
   "sources": {
     "src/defs/nodes/mm_paper.js": "6b0e47fbb99670083fc2ba58bfef857cde9201ca5a2dc781210f62098418e5d0",
     "src/defs/nodes/array.js": "e409c2c2c56f191e1c953e0d32eba851df4be985a89dafa9e6cbc3e167bcada4",
@@ -15,7 +15,7 @@
     "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684",
-    "src/machine.js": "78f56d867b0cdd17b74d5d53d758c9c572af704bf594e6e228ddd13877da4ce2"
+    "src/machine.js": "08997e822994481ed3201172f57d84b4e0228ea6b1b14f16fb1b8aa77b09a078"
   },
   "files": [
     {
@@ -115,6 +115,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

@@ -11,7 +11,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const appPath = 'src/App.jsx';
 const stackPath = 'src/stack-view.jsx';
 const helperPath = 'src/defs/helpers.js';
-const coreNames = ['routeOptimize', 'bindingType', 'groupOutType', 'defIns', 'defOuts', 'numericParams', 'defaultFor', 'evalLevel', 'levelOf', 'CRC_TABLE', 'crc32', 'buildZip', 'sliceMega', 'sliceRoll', 'magnetPlacement', 'jigGcode', 'toGcode', 'toSVG', 'toDXF'];
+const coreNames = ['routeOptimize', 'bindingType', 'groupPorts', 'groupPins', 'indexLevel', 'evaluateAt', 'defIns', 'defOuts', 'numericParams', 'defaultFor', 'evalLevel', 'levelOf', 'CRC_TABLE', 'crc32', 'buildZip', 'sliceMega', 'sliceRoll', 'magnetPlacement', 'jigGcode', 'toGcode', 'toSVG', 'toDXF'];
 const appDataNames = ['canvasW', 'canvasH', 'megaOn', 'megaC', 'megaR', 'megaSeam', 'megaLabels', 'megaMode', 'megaMarks', 'megaMarkPen', 'megaKind', 'rollW', 'rollLen', 'rollStrips', 'rollSeg', 'megaRoll', 'rollPieces', 'megaCols', 'megaRows', 'megaW', 'megaH', 'machines', 'machineIdx', 'prof', 'gcodeProf', 'toGcodeGated', 'jigGcodeGated', 'ctx', 'evalResult', 'results', 'lvl', 'primary', 'primaryNode', 'primaryOut', 'primaryPS', 'routeOpt', 'preserveDir', 'frameExportOrder'];
 const appActionNames = ['exportPS', 'megaTiles', 'tileTag', 'megaPreview', 'doExport', 'doExportSVG', 'doExportDXF', 'downloadMega', 'downloadMegaFull', 'downloadJig', 'exportAllFrames', 'download'];
 const stackGlobals = ['MAX_SHEETS', 'DRILL_DIA', 'splitByPens', 'mirrorX', 'translatePS', 'drillMarks'];
@@ -127,6 +127,9 @@ function requiredSources(kind) {
   if (!nodeFiles[kind]) fail(`unknown artifact kind ${kind}; use svg-workflow or physical-plot.`);
   return [
     { path: 'src/machine.js', selector: 'file' },
+    ...["motion","motion-ranges","node-studies","study-geometry"].map(name=>({path:"src/defs/"+name+".js",selector:"file"})),
+    { path: 'src/pen-measurements.js', selector:'file' },
+    { path: 'src/travel-plan.js', selector: 'file' },
     { path: 'src/frame-export.js', selector: 'file' },
     { path: appPath, selector: 'app-export-core' },
     { path: appPath, selector: 'app-export-data-and-actions' },

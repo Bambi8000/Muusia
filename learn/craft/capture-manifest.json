@@ -4,7 +4,7 @@
   "capturedAt": "2026-10-19",
   "sourceCommit": "f881d9ef3adfe82596807ea3b38186880292ae4c",
   "scope": "Actual local Muusia build containing Craft nodes. Twelve original SVG exports, twelve Focus screenshots and twelve fresh graph screenshots; source cards minimized for readability. Ten actual 12-frame SVG batch exports. No pixel retouching, hardware execution or publication.",
-  "engineScopeSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineScopeSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sourceHashes": {
     "src/defs/nodes/grid.js": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3",
@@ -16,13 +16,13 @@
     "src/defs/nodes/seamless_tile.js": "099004c45bb42cbf781038b27630eda3201c8be5bba665935bf76d3de1871368",
     "src/defs/nodes/reaction_patterns.js": "05e9186cdfae447ad8e705db4b7f36a12c197d9238269815c2413ec3a626a3a2",
     "src/defs/nodes/crystal_growth.js": "0ff9669855c7f30519335d6a4ea961fcde8e4ca4dd1a74166e58567224104502",
-    "src/defs/nodes/mesh_render.js": "f39198d938bf2016b98df670370d393b65d6bc5b0057b1c177a61fb9f18ab8f3",
+    "src/defs/nodes/mesh_render.js": "8e4f065782d0171f4ff9ccadb91ccc3a4fb00ea82a57c248069049d4282324e7",
     "src/defs/nodes/array.js": "e409c2c2c56f191e1c953e0d32eba851df4be985a89dafa9e6cbc3e167bcada4",
     "src/defs/nodes/lens.js": "f417c90ff9822eb90128298431544d003cce098bf99477e05a211d8dedeee30a",
     "src/defs/nodes/view3d.js": "756c385135ded1359a15b4ec4fb1a0c68d236a97d4afc852dc06cd315d04ef5b",
-    "src/defs/nodes/drape.js": "ba313291960ce17304650bf38996713c5f46e4ce7bd7687c88423e1bb68791b7",
+    "src/defs/nodes/drape.js": "a9c7c773e5d1a240e5c2152241aac5c6284708dcfbd083e031c80e6fd9f5d907",
     "src/defs/nodes/gravity.js": "d2e9d881f3873bd7b6c3aed1303383ffeca961731f193a21e3a62f9cb6c546ff",
-    "src/defs/nodes/frame.js": "a54eda291087ba7e5c3b532ffca182412d6925e2cabf7b6e579d16e8c01ba204",
+    "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/flying-cloth.js": "fab9591915a72219c349c4affeb1874c0c9ec2befd35fafd83b3736b1c3a0938"
@@ -543,6 +543,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

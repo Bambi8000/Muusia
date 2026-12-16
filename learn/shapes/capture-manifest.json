@@ -4,11 +4,11 @@
   "capturedAt": "2026-10-19",
   "sourceCommit": "e3d4e7dfd20b09076adde7c98610495271bcff52",
   "scope": "Actual local development build with eight extended nodes and Cell Strands / Block Field. Ten actual SVG downloads, twenty unretouched UI screenshots and eight actual 12-frame SVG ZIP downloads. Optimize route off. No physical machine run or publication.",
-  "engineScopeSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineScopeSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sourceHashes": {
     "src/defs/nodes/flow.js": "9188ae1d69911cb9cbb57be8531cdf79054e4cb2501a2a182d0c679352919dda",
-    "src/defs/nodes/aaltoilu.js": "794046d06dd40273ccbf67a96db141272b55284e41f5b15bf39f796ba0d96b90",
+    "src/defs/nodes/aaltoilu.js": "73a3db2491a34714927f0020457edd50262c3f8145cf88e33015bf3cdb16dd8d",
     "src/defs/nodes/grid.js": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3",
     "src/defs/nodes/topolar.js": "d809c7d4c1bdb0826c472a0ccae4e37dfac7ce7a57db74f9c9efec07e0af835c",
     "src/defs/nodes/warp.js": "011974f2832ffd852cbe6189295cc20c65850d08429c2d5311cafa6c61ee544b",
@@ -18,7 +18,7 @@
     "src/defs/nodes/network.js": "d68a843aa4b9f57e473bbd4a5ad76c75f6187e16198691cd41f483ef76576e9a",
     "src/defs/nodes/cell_strands.js": "c0d209c5ecbcae0b0c131d8b4fcbd28a5fd69be43ec03f902d40bba452f1b5aa",
     "src/defs/nodes/block_field.js": "e43038d8b58ca378a69df04c3f26e230989f8f2747d458365fa5edbefbed888e",
-    "src/defs/nodes/frame.js": "a54eda291087ba7e5c3b532ffca182412d6925e2cabf7b6e579d16e8c01ba204",
+    "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684"
@@ -476,6 +476,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

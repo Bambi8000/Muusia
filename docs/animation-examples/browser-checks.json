@@ -2,7 +2,7 @@
   "date": "2026-10-16",
   "scope": "Actual in-app Muusia Load, selected final node, Frames 36, Optimize route off, SVG ×36 ZIP downloads. Every ordered SVG path matches current graph evaluation at 0.01 mm; existing comparison signatures unchanged. No hardware.",
   "sourceHashes": {
-    "src/defs/nodes/frame.js": "a54eda291087ba7e5c3b532ffca182412d6925e2cabf7b6e579d16e8c01ba204",
+    "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/nodes/lfo.js": "d7c1775ecf804d627ba361841f8166158b4ed4608f4628910ce37797542627b9",
     "src/defs/nodes/moire_disc.js": "0866cdfbc5bdc45936eb6f03612da12faad0990e1dcd0aa1945e077ba685b9b1",
@@ -18,7 +18,7 @@
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1"
   },
-  "engineScopeSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineScopeSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "patchHashes": {
     "travelling-wave": "ff167aea8edc4fa0ef0d60002303718d447c48c58c207a012eea8d8670128545",
@@ -294,6 +294,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

@@ -92,11 +92,11 @@
   },
   "revalidation": "2026-12-16 · Existing browser SVG and G-code compared against P1 geometry. Original capture and source hashes retained.",
   "sources": {
-    "src/defs/nodes/type_studio.js": "cfdddcaa73d82ff9684cb099da89c4ed6dedcfc5f8f37a1ab83f4bf6c418d78b",
-    "src/defs/type-studio.js": "a979addb8d5fd4cf3bab9e543d870d719f05599d2cb893c7f5d0145638d02a7a",
+    "src/defs/nodes/type_studio.js": "0bf37eb382e0d19312fbcff0b47003cd37f6f3a1ec27303c928d5be94d6172b9",
+    "src/defs/type-studio.js": "a63e706ef0d4cdcbca3dc53eaca087ff881a6f79f35f9d091c7410e93fec874e",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
-    "src/defs/nodes/hersheytext.js": "e2b669fb4405df3d56ee866c94f6c6fe35ceca2748f16f3f0a1302b94b62ec61",
-    "src/defs/nodes/sdfcontours.js": "5ceff5594207ac736aa7dd1f50d679d27f96b8b3363bbdbdebb9528ff0345e43"
+    "src/defs/nodes/hersheytext.js": "0123eac198ac8ac6ab9a7f86b87787b933eed27632a7fdbbfc1e781b609d1fb7",
+    "src/defs/nodes/sdfcontours.js": "2ab3dbd04191347afa5209083a70ad3f4fa690e1abac0671b4a3fff21f0ece81"
   },
   "files": {
     "ui.jpg": "7d80112fb03f91fdca714d2e832e7c90f55d39cfe095de562faa202f49d15e38",
@@ -105,5 +105,15 @@
     "browser-modes.json": "9f4f8d7cf0a6108b945ea92f3dfbd34367c0fc74f2721fdc700b87f4b40f3a43",
     "browser-app.json": "164adbea1feeffd3a452bf2298e27016d494b6b5f7acfcc0573e3255f5f79a5f"
   },
-  "note": "Actual app UI and complete modal exports. Browser default servo profile A, route optimization and Preserve direction enabled. No hardware execution. SVG/G-code retained as validation evidence, not ready-to-run plot files."
+  "note": "Actual app UI and complete modal exports. Browser default servo profile A, route optimization and Preserve direction enabled. No hardware execution. SVG/G-code retained as validation evidence, not ready-to-run plot files.",
+  "p2Check": {
+    "appVersion": "2.220",
+    "date": "2026-12-16",
+    "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+    "sourceWorkingTree": "dirty",
+    "method": "Local Chrome, original canvas and parameters, default pen profile and route settings. Byte-identical SVG and identical XY movement lines, including feeds. No hardware connected.",
+    "xyMoves": 4070,
+    "svgSha256": "3ef6c73ba44ecd59cc6bfe89937cc1414cf09597da18294d7b88b3fa50d82d79",
+    "gcodeSha256": "394968ecde54d496a84bda09b922850e002345fa2ee4402e19d05b6a462b8a26"
+  }
 }

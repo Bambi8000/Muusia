@@ -4,7 +4,7 @@
   "basedOnCommit": "8b4fe0177ef511dcd1e010795af9d0ad7f96b76a",
   "date": "2026-10-20",
   "scope": "Actual local development app, five additions not yet published. Six SVG downloads, five G-code downloads, twelve SVG growth frames, six unretouched Focus captures converted from JPEG to PNG, and actual Custom Tile drag + corner toggle + Save. Route optimization off. Machine A Servo 330x240 mm is an illustrative software-check profile, not calibrated hardware. No physical plotting.",
-  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sources": {
     "src/defs/nodes/circpack.js": "4fe9211b9d7d4e0acc7343582c8eb7111b14aa47f05b110a3c3931b20fcf936f",
@@ -170,6 +170,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

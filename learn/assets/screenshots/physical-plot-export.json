@@ -28,22 +28,52 @@
     {
       "path": "src/machine.js",
       "selector": "file",
-      "sha256": "78f56d867b0cdd17b74d5d53d758c9c572af704bf594e6e228ddd13877da4ce2"
+      "sha256": "08997e822994481ed3201172f57d84b4e0228ea6b1b14f16fb1b8aa77b09a078"
+    },
+    {
+      "path": "src/defs/motion.js",
+      "selector": "file",
+      "sha256": "b94d683ea78b42a0e8f30a95e95d5eb439bdc9589c264dc87eca7eff49195883"
+    },
+    {
+      "path": "src/defs/motion-ranges.js",
+      "selector": "file",
+      "sha256": "624b321871c6797bfa2d6c44d8b56c6ef44e8875b39e038a5fe0ca4e9d2f8751"
+    },
+    {
+      "path": "src/defs/node-studies.js",
+      "selector": "file",
+      "sha256": "abe1fa140a305618b47a089fbba4769c440c9434c6a3709fdfa52236dc9dbc44"
+    },
+    {
+      "path": "src/defs/study-geometry.js",
+      "selector": "file",
+      "sha256": "b872d87b6a38c4a3f6cf5c267f570d8be7485f1423a15d981192c67b285f0fa8"
+    },
+    {
+      "path": "src/pen-measurements.js",
+      "selector": "file",
+      "sha256": "d6ed81d8221d3f7be726502796e3310aab6b391bcbedf79fa3776abb4ff40428"
+    },
+    {
+      "path": "src/travel-plan.js",
+      "selector": "file",
+      "sha256": "2d6b04969e314f8b605ed97ca35b29d1e1f57cb112fd3e926e38e87ccad38758"
     },
     {
       "path": "src/frame-export.js",
       "selector": "file",
-      "sha256": "1a01e5140789cba368c865472bae47fbaad6e66b62d04edf0bdc0f7e0e75bc46"
+      "sha256": "4a347edfcec1c85a9b4b1eec0996faf48c3c9e046bf7f97514365e6d56506fa5"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "22f89b2207a2da85a918e43b424abf3c3d002b8afa91da29a45e3c869b41415f"
+      "sha256": "878699e061d1dd2a5490c37a59473fd1cf2a124a343dacc6ff88b643880be967"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "efde261fbea5a3bf4b56c6cf78738c989c812a4301aed321eefbaa668a417f82"
+      "sha256": "bde180d530f161e331c12822d8e81d1cbbe00c049e1f9cad7ee5e04f24a01be2"
     },
     {
       "path": "src/defs/helpers.js",
@@ -149,6 +179,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }

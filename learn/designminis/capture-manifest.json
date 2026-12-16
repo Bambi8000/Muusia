@@ -5,12 +5,12 @@
   "baseCommit": "d8f17394cb6d69f5efa3b71d21bb40481d0921ca",
   "scope": "Actual local built-in Muusia app: four SVG downloads, four unretouched Focus captures, four full G-code downloads and real PNG picker/Save intake. Route optimization off, preserve direction on, illustrative A Servo 330×240 mm, no hardware run.",
   "sourceRecapture": "2026-11-07, Muusia 2.164 local browser: loaded patches/custom-motif.muusia.json, selected its output, exported SVG with route optimization off, and compared the complete 111993-character SVG with assets/custom-motif.svg; byte-identical. Historical captures and their appVersion remain unchanged.\n2026-11-12, Muusia 2.176 local browser: loaded the unchanged fluid-strokes variation, selected SDF Contours, exported SVG with route optimization off. Complete SVG matches the current evaluator/exporter byte for byte (5490 characters; SHA-256 259ca780e4087224a5bdca6189436befe7cdcc2a3fdb412ed2bde6b756c980f7). Historical captures and appVersion remain unchanged.\n2026-11-12, Muusia 2.177 actual local browser: loaded fluid-strokes, SDF Contours output, complete SVG exactly matches current evaluator/exporter; all four historical complete SVG/G-code fixtures also verified. Route optimization off. No new PNG or historical G-code captures claimed; no hardware.\n2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).\n2026-12-01, Muusia 2.216 actual browser UI Copy recapture: 18 static SVGs, 0 animation SVG batches (0 frames), 0 per-pen Stack ZIP and 4 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base 859dd325b43b96b4b4aec24357ab81136f7b6344; working tree recorded by SHA-256. Proof capture-results-verified.json (e57f68c788a2aa8f3c80b9cb5a42cae3e75278360eae82f2e3efc6b74365f9a9).",
-  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "engineSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
-  "gcodeSha256": "1803243f9ef8cc1c36cc80fea6475d2c2fbc789b7cbd4d542c5aaf9d468b5b51",
+  "gcodeSha256": "f88b14a88012de39199361b051c66058892ff38a07f9c7a7aa686e99355925d8",
   "sources": {
     "src/defs/nodes/sdfcontours.js": "2ab3dbd04191347afa5209083a70ad3f4fa690e1abac0671b4a3fff21f0ece81",
-    "src/defs/nodes/image.js": "87a1531f16ce4a6d0802bf70fb40d5223fafb5c47db7e2d474ea774e32ca8270",
+    "src/defs/nodes/image.js": "563afc786057b4e0013508583b8d0e8969b0380bffab9051e1f7b65861cda102",
     "src/defs/nodes/glyphtone.js": "deff38bb4bf29912136625b05753e1f145eeaa5ee4546d2823c713dc019dcaf9",
     "src/defs/nodes/weave_draft.js": "f9cb6ac7893e7e376012ec7be49ab78edebe67262b1abe3fd02fc1874c1c881e",
     "src/defs/nodes/lettering.js": "f39c1aeea1085bfa86176a3c2c289cf1221452e282747c141dcf07f7c571925b",
@@ -18,7 +18,7 @@
     "src/defs/nodes/svgimport.js": "cf9b3c4432815753e8fc9ad51f87d9bfd5f1be6fe40ef3d6f4c133c77ac26758",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684",
-    "src/machine.js": "78f56d867b0cdd17b74d5d53d758c9c572af704bf594e6e228ddd13877da4ce2",
+    "src/machine.js": "08997e822994481ed3201172f57d84b4e0228ea6b1b14f16fb1b8aa77b09a078",
     "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1"
   },
   "files": [
@@ -191,6 +191,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.220",
+      "date": "2026-12-16",
+      "baseCommit": "f71699f0e1036edb9e0fc8ee865fc2eb71dabc6f",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p2-checks.json",
+      "proofSha256": "9b43e0b237cb20f408421bd15ba5902e6ceba1da2330c4ede8c77be0b40a00a1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
     }
   ]
 }
