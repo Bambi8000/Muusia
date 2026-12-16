@@ -1,2 +1,17 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; padding: 0; width: 100%; height: 100%; background: #0D1117; }
+
+.node-tools, .node-port { color: #CBD1DE; font: 11px/1.5 "IBM Plex Mono", monospace; }
+.node-tools summary { padding: 5px 0; color: #9EBEFF; cursor: pointer; }
+.node-tools details { border-top: 1px solid #354050; }
+.node-tools button, .node-tools select, .node-tools input:not([type=checkbox],[type=range]), .node-port select {
+  max-width: 100%; background: #232834; color: #DBE6F3; border: 1px solid #465367;
+  padding: 5px 7px; border-radius: 4px; font: inherit;
+}
+.node-tools button:not(:disabled):hover, .node-tools summary:hover { border-color: #85AEFF; color: white; cursor: pointer; }
+.node-tools input, .node-tools select { accent-color: #5B8DEF; }
+.node-tools button:disabled { opacity: .5; }
+.node-tools input:invalid { border-color: #D98A5B; }
+.node-tools button:focus-visible, .node-tools input:focus-visible, .node-tools select:focus-visible { outline: 2px solid #85AEFF; }
+.node-tools svg { display: block; width: 100%; }
+.node-port { display: grid; gap: 5px; }

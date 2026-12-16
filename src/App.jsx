@@ -1,5 +1,6 @@
 import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
+import { AuditControls } from "./audit-controls.jsx";
 import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
@@ -4450,6 +4451,9 @@ export default function App() {
                 setNodesL(ns=>ns.map(n=>n.id===primary ? {...n,data:{...n.data,outputs:groupPorts(n.data).map((v,j)=>j===i?{...v,name}:v)}} : n));
               }}/>
             </label>)}
+            {primaryNode && DEFS[primaryNode.type] && <AuditControls key={"controls-"+primary} node={primaryNode} params={pvals[primary]||primaryNode.params}
+              def={DEFS[primaryNode.type]} output={primaryOut} ps={primaryPS} ctx={ctx} prof={prof} routeOpt={routeOpt} preserve={preserveDir} order={routeOptimize}
+              patch={changes=>setNodesL(ns=>ns.map(n=>n.id===primary?{...n,...changes}:n))}/>}
             {primaryNode && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
               def={DEFS[primaryNode.type]} inputs={primaryInputs} ctx={ctx} prof={prof} setProf={setProf} Preview={PathsSVG}/>}
             {evalResult.issues[primary]?.map((s,i) => <div key={i}>{s}</div>)}
