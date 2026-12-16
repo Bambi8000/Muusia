@@ -1,3 +1,4 @@
+import { cycle } from "../letterforms.js";
 import { Pin, EMPTY, mulberry32, applyStyle, SFONT, fontStrokes } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Type Grating",
   cat: "gen",
   group: "textimg",
-  desc: "Typography concealed inside a strict vertical or horizontal line grating — readable up close, op-art from a distance. The single-stroke font is thickened into a glyph mask (Glyph stroke mm) and shaped by a Glyph style first: Plain (letters as-is), Modular (letterforms quantized onto a module grid — blocky Atype abstraction), Fragments (only a seeded window of each stroke survives), Outline (hollow letters — only the edge band disturbs the grating), Stencil (readable letters with periodic stencil cuts every Module mm). Slant shears the whole block for an italic. The grating then reacts with one of five encodings — Break (lines gap inside), Phase shift (lines jog half a pitch sideways as one continuous pen stroke with square jogs), Density (midlines double the frequency), Dashes (a seeded checker), or Weight (strokes triple up). Invert swaps figure and ground. Multi-line text with |, auto-fit to the margin box, every line strictly axis-aligned; a | grid of single letters makes an alphabet chart.",
+  desc: "Typography concealed inside a strict vertical or horizontal line grating — readable up close, op-art from a distance. The single-stroke font is thickened into a glyph mask (Glyph stroke mm) and shaped by a Glyph style first: Plain (letters as-is), Modular (letterforms quantized onto a module grid — blocky Atype abstraction), Fragments (only a seeded window of each stroke survives), Outline (hollow letters — only the edge band disturbs the grating), Stencil (readable letters with periodic stencil cuts every Module mm). Slant shears the whole block for an italic. The grating then reacts with one of five encodings — Break (lines gap inside), Phase shift (lines jog half a pitch sideways as one continuous pen stroke with square jogs), Density (midlines double the frequency), Dashes (a seeded checker), or Weight (strokes triple up). Invert swaps figure and ground. Multi-line text with |, auto-fit to the margin box, every line strictly axis-aligned; a | grid of single letters makes an alphabet chart. Slide the line grid across every word. Scatter separates seeded fragments. Check gaps measures projected spacing before rasterisation.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26,6 +27,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 27 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "phase", label: "Grid phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1 },
+    { key: "scatter", label: "Scatter (mm)", type: "slider", def: 0, min: 0, max: 45, step: 0.5, showIf: p => p.gstyle === "Fragments" },
+    { key: "check", label: "Check gaps", type: "check", def: false },
   ],
   overlay(p, ctx) {
     /* tekstilohkon bbox-guide siirrettavia tx/ty varten; sama auto-fit kuin computessa */
@@ -76,7 +80,9 @@ export default {
     const stencilCuts = []; /* [x, y, tx, ty] slantattussa tilassa */
     let strokeIdx = 0, charIdx = 0;
     const stencilPitch = Math.max(2, p.module);
+    let narrowest=Infinity;
     lines.forEach((ln, k) => {
+      let previous=null;
       const fsw = fontStrokes(ln, size, p.track).width;
       const ox = cx - fsw / 2;
       const oy = cy - bh / 2 + k * lineH;
@@ -109,6 +115,13 @@ export default {
               const cut = [at2(a)];
               for (let i = 0; i < poly.length; i++) if (cum[i] > a && cum[i] < b) cut.push(poly[i]);
               cut.push(at2(b));
+              if (p.scatter>0) {
+                const angle=fr()*Math.PI*2, distance=(.25+.75*fr())*p.scatter;
+                for (const pt of cut) {
+                  pt[0]+=distance*Math.cos(angle);
+                  pt[1]+=distance*Math.sin(angle);
+                }
+              }
               polys.push(cut);
             } else if (p.gstyle === "Stencil") {
               /* koko veto maskiin; sabluunakatkot leikataan maskin POIKKI myohemmin */
@@ -134,15 +147,31 @@ export default {
             strokeIdx++;
           }
         }
+        let left=Infinity, right=-Infinity;
         for (const poly of polys)
           for (let i = 1; i < poly.length; i++) {
             const a2 = sl(poly[i - 1]), b2 = sl(poly[i]);
+            if (p.check) {
+              left=Math.min(left,a2[0],b2[0]);
+              right=Math.max(right,a2[0],b2[0]);
+            }
             glyphSegs.push([a2[0], a2[1], b2[0], b2[1]]);
           }
+        if (p.check && right>=left) {
+          const radius=Math.max(.5,p.sw)*.5;
+          if (previous!==null) {
+            const edge=left-radius;
+            narrowest=Math.min(narrowest,edge-previous);
+            ctx.guide?.([[previous,yMid-1.5],[previous,yMid],[edge,yMid],[edge,yMid+1.5]]);
+          }
+          previous=right+radius;
+        }
         xcur += (g.w + 2) * sc0 * tr;
         charIdx++;
       }
     });
+
+    if (Number.isFinite(narrowest)) ctx.report?.("Min projected gap · "+narrowest.toFixed(2)+" mm");
 
     /* ---- glyyfimaski: paksunnetut vedot rasteroituna hilaan ---- */
     const r = Math.max(0.5, p.sw) / 2;
@@ -256,7 +285,7 @@ export default {
     const mk = (c, a, b) => (isV ? [[c, a], [c, b]] : [[a, c], [b, c]]);
     const cLo = m, cHi = isV ? W - m : H - m;
     let li = 0;
-    for (let c = cLo; c <= cHi + 1e-9; c += pitch, li++) {
+    for (let c = cLo+cycle(p.phase)*pitch; c <= cHi + 1e-9; c += pitch, li++) {
       const cc = Math.min(c, cHi);
       const segs = scan(cc);
       const rev = li % 2 === 1;
