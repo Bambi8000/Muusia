@@ -1,3 +1,4 @@
+import { meshIssue, readSTL } from "../mesh-contract.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
@@ -31,66 +32,13 @@ export default {
   {key:'layer',label:'Object pen',type:'pen',def:0}
  ],
  overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
-  onFile(dataUrl) {
-    const s = String(dataUrl);
-    if (!s.startsWith("data:")) throw new Error("binary intake missing - update the app");
-    const b64 = s.slice(s.indexOf(",") + 1);
-    const bin = atob(b64);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const CAP = 120000;
-    let tris = null;
-    if (u8.length >= 84) {
-      const dv = new DataView(u8.buffer);
-      const nT = dv.getUint32(80, true);
-      if (nT > 0 && 84 + 50 * nT === u8.length) {
-        if (nT > CAP) throw new Error("STL has " + nT + " triangles - decimate below " + CAP + " (Blender: Decimate modifier) and re-export");
-        tris = new Array(nT * 9);
-        for (let t = 0; t < nT; t++) {
-          const o = 84 + t * 50 + 12;
-          for (let k = 0; k < 9; k++) tris[t * 9 + k] = dv.getFloat32(o + k * 4, true);
-        }
-      }
-    }
-    if (!tris) {
-      /* ASCII STL: bin already is the text */
-      if (!/^\s*solid/.test(bin)) throw new Error("not an STL file (no binary header match, no 'solid' keyword)");
-      const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
-      tris = [];
-      let m;
-      while ((m = re.exec(bin))) {
-        tris.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
-        if (tris.length > CAP * 9) throw new Error("STL exceeds " + CAP + " triangles - decimate and re-export");
-      }
-      if (tris.length < 9 || tris.length % 9 !== 0) throw new Error("ASCII STL parse failed (" + tris.length / 3 + " vertices, not a multiple of 3)");
-    }
-    const n = tris.length / 9;
-    /* normalize: center at origin, longest dimension = 1, round for compact patches */
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < tris.length; i += 3) {
-      const x = tris[i], y = tris[i + 1], z = tris[i + 2];
-      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) throw new Error("STL contains non-finite coordinates");
-      if (x < x0) x0 = x; if (x > x1) x1 = x;
-      if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (z < z0) z0 = z; if (z > z1) z1 = z;
-    }
-    const dim = Math.max(x1 - x0, y1 - y0, z1 - z0);
-    if (!(dim > 0)) throw new Error("STL is degenerate (zero size)");
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const v = new Array(tris.length);
-    for (let i = 0; i < tris.length; i += 3) {
-      v[i] = Math.round(((tris[i] - cx) / dim) * 10000) / 10000;
-      v[i + 1] = Math.round(((tris[i + 1] - cy) / dim) * 10000) / 10000;
-      v[i + 2] = Math.round(((tris[i + 2] - cz) / dim) * 10000) / 10000;
-    }
-    return { kind: "mesh", tri: n, v, dims: [Math.round(((x1 - x0) / dim) * 10000) / 10000, Math.round(((y1 - y0) / dim) * 10000) / 10000, Math.round(((z1 - z0) / dim) * 10000) / 10000] };
-  },
-
+  onFile:readSTL,
  compute(ins,p,c,node){
   const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m;if(!(W>0&&H>0))return [EMPTY,null];
   let mesh=ins[0]?.kind==='mesh'?ins[0]:node?.data?.svg?.kind==='mesh'?node.data.svg:null;
   if(!mesh){const v=[],tri=(a,b,d)=>v.push(...a,...b,...d);if(p.source==='Cube'){const vs=Array.from({length:8},(_,i)=>[(i&1)?.5:-.5,(i&2)?.5:-.5,(i&4)?.5:-.5]);for(const [a,b,d,e]of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]){tri(vs[a],vs[b],vs[d]);tri(vs[a],vs[d],vs[e]);}}else{const at=(i,j)=>{const a=i/32*Math.PI*2,b=j/20*Math.PI;return [.5*Math.sin(b)*Math.cos(a),.5*Math.sin(b)*Math.sin(a),.5*Math.cos(b)];};for(let j=0;j<20;j++)for(let i=0;i<32;i++){if(j>0)tri(at(i,j),at(i+1,j),at(i,j+1));if(j<19)tri(at(i+1,j),at(i+1,j+1),at(i,j+1));}}mesh={kind:'mesh',v,tri:v.length/9,dims:[1,1,1]};}
-  if(!mesh.v?.length||mesh.v.length%9||mesh.v.length>1080000||mesh.v.some(v=>!Number.isFinite(v)))return [EMPTY,null];
+  const issue=meshIssue(mesh);
+  if(issue){c.report?.(issue);return [EMPTY,null];}
   const vs=mesh.v,triangles=[];let R=0,zmin=Infinity,zmax=-Infinity;for(let i=0;i<vs.length;i+=3){R=Math.max(R,Math.hypot(vs[i],vs[i+1],vs[i+2]));zmin=Math.min(zmin,vs[i+2]);zmax=Math.max(zmax,vs[i+2]);}if(!(R>0))return [EMPTY,mesh];
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const L=Math.hypot(...a)||1;return a.map(v=>v/L);},rad=Math.PI/180,az=n('yaw',25,-3600,3600)*rad,el=n('elevation',30,5,90)*rad,eye=[Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)],right=[-Math.sin(az),Math.cos(az),0],up=cross(eye,right),persp=n('persp',0,0,.8),radius=R/Math.max(.2,1-persp*.8*R),scale=Math.min(n('size',155,10,1000),W/(2*radius*1.05),H/(2*radius*1.05));
   const camera=q=>{const z=dot(q,eye),f=1/Math.max(.2,1-persp*.8*z);return [c.W/2+dot(q,right)*f*scale,c.H/2-dot(q,up)*f*scale,z,f];};

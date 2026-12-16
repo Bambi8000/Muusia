@@ -299,7 +299,7 @@ ok("overlay: valid guides, never throws", oOK);
 
 /* ---------- 12. handshake with Mesh Slice ---------- */
 if (existsSync(slicePath)) {
-  const slice = evalNode(readFileSync(slicePath, "utf8"), true);
+  const slice = (await import(pathToFileURL(slicePath).href)).default;
   const meshPin = slice.ins.findIndex((q) => q.type === "mesh");
   ok("Mesh Slice exposes a mesh input", meshPin >= 0);
   if (meshPin >= 0) {

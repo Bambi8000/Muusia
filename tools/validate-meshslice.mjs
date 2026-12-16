@@ -15,9 +15,7 @@ const VALS = NAMES.map((n) => H[n]);
 let def, tag;
 if (existsSync(bakedPath)) {
   tag = "[baked]";
-  let src = readFileSync(bakedPath, "utf8");
-  src = src.replace(/^import[^\n]*\n/m, "").replace("export default", "return");
-  def = new Function(...NAMES, '"use strict";' + src)(...VALS);
+  def = (await import("../src/defs/nodes/meshslice.js")).default;
 } else {
   tag = "[lab]";
   const src = readFileSync(labPath, "utf8");

@@ -1,3 +1,4 @@
+import { meshIssue } from "../mesh-contract.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle, resample, pathLength } from "../helpers.js";
 import { renderFlyingCloth } from "../flying-cloth.js";
 
@@ -132,6 +133,8 @@ export default {
     /* wired objects: paths (closed -> blocks, open -> ridges) and a triangle mesh */
     const toCloth = ([x, y]) => [(x - margin) / Math.max(1e-6, W - 2 * margin) * CW, (y - margin) / Math.max(1e-6, H - 2 * margin) * CH];
     const wiredPaths = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1].paths.filter((q) => q.pts && q.pts.length >= 2).map((q) => ({ pts: q.pts.map(toCloth), closed: !!q.closed && q.pts.length >= 3 })) : [];
+    const problem = meshIssue(ins[2]);
+    if (problem) throw new Error(problem);
     const mesh = ins[2] && ins[2].kind === "mesh" && ins[2].v && ins[2].tri > 0 ? ins[2] : null;
     const wired = wiredPaths.length > 0 || !!mesh;
     const blockH = heightF * 0.45 * 0.8, ridgeR = sizeF * 0.5 * 0.5, softE = 0.035;
