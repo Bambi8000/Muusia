@@ -56,7 +56,7 @@ const mono = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
    verbatim. Keep it that way: no hooks, no navigator, no window in here. */
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const isCtrl = (n) => n && n.type === NODE_KEY && n.params;
+const isCtrl = (n) => n && n.type === NODE_KEY && n.params && !n.take?.play;
 
 /* Why nothing is armed — the two cases need different fixes, so name them. */
 function ctrlsHint(nodes) {

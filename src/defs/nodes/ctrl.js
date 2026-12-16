@@ -70,10 +70,19 @@ export default {
     { key: "v6", label: "CH6", type: "slider", min: 0, max: 1, step: 0.001, def: 0.5, showIf: (p) => p.layout === "Channels" && Math.round(p.count) >= 6 },
   ],
 
-  compute(ins, p) {
+  compute(ins, p, ctx, node) {
     const L = this && this._layouts ? this._layouts[p.layout] : null;
     const n = L ? L.length
       : Math.max(1, Math.min(6, Number.isFinite(Math.round(p.count)) ? (Math.round(p.count) || 1) : 1));
+    if (node?.take?.play) {
+      const {layout,frames}=node.take;
+      if (layout!==p.layout+":"+n || !Array.isArray(frames) || !frames.length)
+        throw Error("Recorded channel layout differs. Turn Replay off or restore the original layout.");
+      const values=frames[(ctx?.frameIdx || 0)%frames.length];
+      if (!Array.isArray(values) || values.length!==n || !values.every(Number.isFinite))
+        throw Error("Invalid recorded Controller frame.");
+      return n===1 ? values[0] : [...values];
+    }
     const lo = Number.isFinite(p.min) ? p.min : 0;
     const hi = Number.isFinite(p.max) ? p.max : 1;
     const bot = Math.min(lo, hi), top = Math.max(lo, hi);

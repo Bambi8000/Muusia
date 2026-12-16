@@ -1,3 +1,4 @@
+import { motionValue } from "./defs/motion.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
 import { planStops, orderPaths } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
@@ -360,6 +361,11 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
     visiting.add(id);
     const merged = Object.fromEntries((def?.params || []).map(pd=>[pd.key,pd.def]));
     Object.assign(merged, node.params);
+    if (node.motion && def) {
+      const v=motionValue(def,node.motion,ctx);
+      if (v==null) report("Missing keyframe control. Select an animated parameter.");
+      else merged[node.motion.key]=v;
+    }
     for (const np of numericParams(node)) {
       const key = id + "|p:" + np.key;
       const e = incoming.get(key);
