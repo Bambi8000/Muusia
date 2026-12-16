@@ -4,6 +4,7 @@ import { fitCanvasPaths } from "../canvas-fit.js";
 export default {
   key: "wood",
       name: "Wood Rings",
+    desc: "Compress a run of growth years in either cut. Inspect the narrowest nominal year in cross-section.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -23,6 +24,10 @@ export default {
       { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "seed", label: "Seed", type: "seed", def: 131 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "drought", label: "Drought (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+      { key: "year", label: "First dry year", type: "slider", def: 10, min: 1, max: 90, step: 1, showIf: p => p.drought > 0 },
+      { key: "span", label: "Dry years", type: "slider", def: 5, min: 1, max: 30, step: 1, showIf: p => p.drought > 0 },
+      { key: "check", label: "Show narrow year", type: "check", def: false, showIf: p => p.mode === "Rings (cross-cut)" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -36,7 +41,8 @@ export default {
       let radius = 0;
       for (let i = 0; i < nR; i++) {
         const w = p.spacing * (1 - p.yearVar * 0.85 * noise2(i * 0.35, 3.7, p.seed + 11));
-        widths.push(Math.max(p.spacing * 0.12, w));
+        const dry = i+1 >= p.year && i+1 < p.year+p.span;
+        widths.push(Math.max(p.spacing * 0.12, dry ? w*(1-.01*p.drought) : w));
         radius += widths[i];
       }
       if (p.mode === "Rings (cross-cut)") {
@@ -149,7 +155,13 @@ export default {
           paths.push({ pts, closed: false, layer: L });
         }
       }
-      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
+      const fitted = p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 });
+      if (p.check && p.mode === "Rings (cross-cut)") {
+        const i = widths.indexOf(Math.min(...widths));
+        ctx.guide?.(fitted[i+1].pts);
+        ctx.report?.("Year "+(i+1)+" · "+widths[i].toFixed(2)+" mm before fitting");
+      }
+      return applyStyle({ paths: fitted }, ins[0]);
     }
   
 };

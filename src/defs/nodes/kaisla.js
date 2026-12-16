@@ -1,3 +1,4 @@
+import { mark, radians } from "../nature.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
@@ -8,7 +9,7 @@ export default {
   name: "Kaisla",
   cat: "gen",
   group: "nature",
-  desc: "Long reeds for narrow receipt rolls. Stalk length % follows the canvas length; Length variation scatters the tips. Sway and Lean bend across the available paper width without shortening the stalks. Sway repeat, Joint spacing and Leaf spacing are physical millimetres, so the detail repeats along metre-long stems. Stem width tapers into a fine tip using real parallel strokes at Pen pitch. Leaves are pointed outlines with optional veins; Seed head adds Feathery reeds or Cattail clubs. Orientation turns the whole growth horizontally. Every mark stays inside Margin. Dense requests coarsen sampling and feature spacing evenly across all stalks rather than dropping their tips. Pens change colour only; no solid preview-only fills. Search: reed, reeds, rush, kaisla, ruoko, receipt, roll.",
+  desc: "Long reeds for narrow receipt rolls. Stalk length % follows the canvas length; Length variation scatters the tips. Sway and Lean bend across the available paper width without shortening the stalks. Sway repeat, Joint spacing and Leaf spacing are physical millimetres, so the detail repeats along metre-long stems. Stem width tapers into a fine tip using real parallel strokes at Pen pitch. Leaves are pointed outlines with optional veins; Seed head adds Feathery reeds or Cattail clubs. Orientation turns the whole growth horizontally. Every mark stays inside Margin. Dense requests coarsen sampling and feature spacing evenly across all stalks rather than dropping their tips. Pens change colour only; no solid preview-only fills. Search: reed, reeds, rush, kaisla, ruoko, receipt, roll. A common gust reaches taller tips later. Inspect joints crossed by multiple passes.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -37,6 +38,10 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 17 },
     { key: "layer", label: "Stem pen", type: "pen", def: 0 },
     { key: "detailPen", label: "Leaf / head pen", type: "pen", def: 0, showIf: p => p.leaves || p.head !== "None" },
+    { key: "wind", label: "Wind (mm)", type: "slider", def: 0, min: 0, max: 50, step: 0.5 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.wind > 0 },
+    { key: "lag", label: "Height lag (°)", type: "slider", def: 90, min: 0, max: 360, step: 1, showIf: p => p.wind > 0 },
+    { key: "check", label: "Multi-pass joints", type: "check", def: false, showIf: p => p.joints },
   ],
   overlay(p, ctx) {
     const m = num(p.margin, 5, 0, Math.min(ctx.W, ctx.H) / 2);
@@ -73,9 +78,10 @@ export default {
       const phase = rng() * Math.PI * 2, lean = num(p.lean, 5, -200, 200) * (0.5 + rng() * 0.5);
       const sway = num(p.sway, 6, 0, 200) * (0.7 + rng() * 0.3);
       const stalkWidth = width * (0.7 + rng() * 0.3);
+      const gust = (p.wind || 0) * Math.sin(radians(p.phase) - (p.lag || 0)*Math.PI/180 * len/maxLength);
       const centre = s => {
         const t = s / len;
-        const raw = lean * smooth(t) + sway * Math.sin(s / swayPeriod * Math.PI * 2 + phase) * smooth(t * 4)
+        const raw = (lean + gust) * smooth(t) + sway * Math.sin(s / swayPeriod * Math.PI * 2 + phase) * smooth(t * 4)
           + roughness * 0.7 * (noise2(s / Math.max(12, step * 12), stalk * 3.1, seed) - 0.5) * smooth(t * 8);
         const room = raw >= 0 ? across - reserve - base : base - reserve;
         // A soft lateral limit preserves the full height instead of shortening
@@ -96,6 +102,7 @@ export default {
       if (p.joints) {
         for (let s = jointSpacing * (0.6 + rng() * 0.35); s < len * 0.92; s += jointSpacing) {
           const [u, y] = centre(s), half = Math.min(reserve * 0.9, widthAt(s) * 0.9 + 0.35);
+          if (p.check && passes > 1) mark(ctx, toXY(u,y));
           emit([[u - half, y], [u, y + Math.min(0.5, len - s)], [u + half, y]]);
         }
       }

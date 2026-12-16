@@ -1,8 +1,10 @@
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "trunks",
       name: "Trunks",
+    desc: "Birch trunks with seasonal changes to bark marks. Inspect crowded marks near the crown.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -19,6 +21,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "seed", label: "Seed", type: "seed", def: 79 },
       { key: "layer", label: "Trunk pen", type: "pen", def: 0 },
+      { key: "season", label: "Season strength (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+      { key: "phase", label: "Year (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.season > 0 },
+      { key: "check", label: "Check crown", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -58,6 +63,7 @@ export default {
         paths.push({ pts: right, closed: false, layer: L });
         /* koivun kaarnamerkit: vaakasuuntaisia kaaria rungon sisalla,
            satunnainen osuus leveydesta, kevyt kaarevuus alaspain */
+        const marks = [];
         const nMarks = Math.round(p.artifacts * 26 * (H / 200));
         for (let m = 0; m < nMarks; m++) {
           const t = 0.03 + rng() * 0.94;
@@ -67,13 +73,20 @@ export default {
           if (wSpan < 1.5) continue;
           const a = rng() * 0.55;
           const b = a + 0.15 + rng() * Math.min(0.8, 1 - a - 0.15);
-          const x0 = xl + wSpan * a, x1 = xl + wSpan * Math.min(0.97, b);
+          const x0 = xl + wSpan * a;
+          const winter = (p.season || 0)/200 * (1+Math.cos(radians(p.phase)-t));
+          const end = xl + wSpan * Math.min(0.97, b);
+          const x1 = end - (end-x0)*winter*0.8;
           const sagY = (0.3 + rng() * 0.9);
-          const mid = [(x0 + x1) / 2, y + sagY];
+          const mid = [(x0 + x1) / 2, y + sagY*(1-winter*.75)];
+          if (p.check && t < .4) {
+            if (marks.some(([x,u,v]) => x<=x1 && u>=x0 && Math.abs(y-v)<1.5)) mark(ctx, mid);
+            marks.push([x0,x1,y]);
+          }
           paths.push({ pts: [[x0, y], mid, [x1, y]], closed: false, layer: MP });
           /* osa merkeista kaksinkertaisia (paksu kaarnaviiru) */
           if (rng() < 0.3) {
-            paths.push({ pts: [[x0, y + 1], [(x0 + x1) / 2, y + 1 + sagY], [x1, y + 1]], closed: false, layer: MP });
+            paths.push({ pts: [[x0, y + 1], [(x0 + x1) / 2, y + 1 + sagY*(1-winter*.75)], [x1, y + 1]], closed: false, layer: MP });
           }
         }
       }

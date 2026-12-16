@@ -1,3 +1,4 @@
+import { mark, unit } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -11,7 +12,7 @@ export default {
   name: "Reeds in Snow",
   cat: "gen",
   group: "nature",
-  desc: "Winter reeds drawn like a charcoal sketch on white paper: Stalks rise from a shallow ground band (Ground and Ground depth) to varying heights, bending softly (Bend) and leaning with the wind (Lean, Lean variation) with a hand-drawn wobble (Roughness). Every stalk has its own weight - Weight and Weight variation set how many parallel passes it gets, and Taper makes the passes converge so the stalk thins toward its tip; Broken turns a share of them into dotted lines. Fallen tips a share over as long crossing diagonals. Wind marks are faint horizontal strokes across the snow surface, Tangles small scribbled knots at stalk tips or on the ground, Wisps long faint sweeps of the charcoal - all three on the Light pen. Stalks stay inside Margin.",
+  desc: "Winter reeds drawn like a charcoal sketch on white paper: Stalks rise from a shallow ground band (Ground and Ground depth) to varying heights, bending softly (Bend) and leaning with the wind (Lean, Lean variation) with a hand-drawn wobble (Roughness). Every stalk has its own weight - Weight and Weight variation set how many parallel passes it gets, and Taper makes the passes converge so the stalk thins toward its tip; Broken turns a share of them into dotted lines. Fallen tips a share over as long crossing diagonals. Wind marks are faint horizontal strokes across the snow surface, Tangles small scribbled knots at stalk tips or on the ground, Wisps long faint sweeps of the charcoal - all three on the Light pen. Stalks stay inside Margin. Release the snow load in staggered waves. The hinge is measured from the base.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -36,6 +37,10 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 11 },
     { key: "layer", label: "Stalk pen", type: "pen", def: 0 },
     { key: "penLight", label: "Light pen", type: "pen", def: 9 },
+    { key: "load", label: "Snow bend (°)", type: "slider", def: 0, min: -60, max: 60, step: 1 },
+    { key: "thaw", label: "Thaw (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.load !== 0 },
+    { key: "hinge", label: "Hinge (%)", type: "slider", def: 55, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Show hinges", type: "check", def: false },
   ],
   overlay(p, ctx) {
     try {
@@ -73,8 +78,11 @@ export default {
       const ph = rng() * 100;
       for (let i = 0; i <= n; i++) {
         const t = i / n;
+        const hinge = (p.hinge ?? 55)/100;
+        const release = unit((p.thaw || 0)/50 - ((id*0.61803399) % 1));
+        const snow = (p.load || 0) * Math.PI/180 * (1-release) * unit((t-hinge)*8);
         /* base direction with a quadratic bend and a slow wobble */
-        const a = ang + bs * bendAmt * 0.9 * t * t + wob * 0.25 * nz(t * 3 + ph, id * 0.37, 1);
+        const a = ang + snow + bs * bendAmt * 0.9 * t * t + wob * 0.25 * nz(t * 3 + ph, id * 0.37, 1);
         const s = len / n;
         const prev = pts.length ? pts[pts.length - 1] : [bx, by];
         pts.push(i === 0 ? [bx, by] : [prev[0] + Math.sin(a) * s, prev[1] - Math.cos(a) * s]);
@@ -125,6 +133,7 @@ export default {
       if (sx > 1e-6) len = Math.min(len, (W - m - 2 - bx) / sx); else if (sx < -1e-6) len = Math.min(len, (bx - m - 2) / -sx);
       if (len < 8) continue;
       const cl2 = centreline(bx, by, ang, len, bend, rough, i + 1);
+      if (p.check) mark(ctx, cl2[Math.round((p.hinge ?? 55)/100*(cl2.length-1))]);
       const wmm = Math.max(0.1, wMax * (1 - wVar * Math.pow(rng(), 0.6)));
       const dotted = rng() < brokenF;
       stroke(cl2, dotted ? Math.min(wmm, PASS * 2) : wmm, !!p.taper, pen, dotted);
