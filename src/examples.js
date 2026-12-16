@@ -2,7 +2,7 @@
  *
  * Each entry: { name, desc, make(defaults) => { nodes, edges } }.
  * `defaults(type)` is injected by App.jsx at load time so this file has no
- * imports and stays runnable in plain Node for validation
+ * runtime dependencies and stays runnable in plain Node for validation
  * (tools/validate-examples.mjs).
  *
  * Conventions:
@@ -908,7 +908,10 @@ const MULTICOLOUR_GRID_EXAMPLES = [
   }
 ];
 
+import { organicExamples } from "./organic-examples.js";
+
 export const EXAMPLES = [
+  ...organicExamples,
   ...[
     ["Single gradient", "Single", 100, "Off"],
     ["Center out", "Center Out", 0, "Off"],
