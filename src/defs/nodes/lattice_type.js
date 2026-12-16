@@ -1,8 +1,9 @@
+import { cycle, marker, writeStrokes } from "../letterforms.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
   key: "lattice_type", name: "Lattice Type", cat: "gen", group: "textimg",
-  desc: "Grid-built lettering with rounded stems, projecting crossbars and round junction dots. The authored alphabet includes capitals, lowercase, digits, basic punctuation and Ä/Ö/Å; unsupported characters become ?. Text keeps its case and | starts a new line, up to 128 characters. Letter height sets the six-cell cap height; Width stretches the letter skeleton. Round corners, Crossbar reach and Dot radius change the structure. Dots can be outlined or filled with real plotter hatch lines at Dot hatch gap. The complete composition shrinks uniformly to Margin, including accents and projecting marks. Tight Letter gap deliberately connects neighbouring letters. Separate pens assigns stems, crossbars and dots to different pens. Purple Style is applied last; exceptionally dense styles coarsen their dash pitch to retain the complete text within the point budget. Numeric controls accept Frame wires for animation.",
+  desc: "Grid-built lettering with rounded stems, projecting crossbars and round junction dots. The authored alphabet includes capitals, lowercase, digits, basic punctuation and Ä/Ö/Å; unsupported characters become ?. Text keeps its case and | starts a new line, up to 128 characters. Letter height sets the six-cell cap height; Width stretches the letter skeleton. Round corners, Crossbar reach and Dot radius change the structure. Dots can be outlined or filled with real plotter hatch lines at Dot hatch gap. The complete composition shrinks uniformly to Margin, including accents and projecting marks. Tight Letter gap deliberately connects neighbouring letters. Separate pens assigns stems, crossbars and dots to different pens. Purple Style is applied last; exceptionally dense styles coarsen their dash pitch to retain the complete text within the point budget. Numeric controls accept Frame wires for animation. Sample stems on a shared grid across the whole text. Slide the crossbars independently of the dots. Inspect tight opposing bars before plotting.",
   ins: [Pin("style", "Style")], outs: [Pin("paths")],
   params: [
     { key: "text", label: "Text (| = new line; max 128)", type: "text", def: "TRANSIT|GOTHIC" },
@@ -22,6 +23,11 @@ export default {
     { key: "layer", label: "Stem pen", type: "pen", def: 0 },
     { key: "barPen", label: "Crossbar pen", type: "pen", def: 1, showIf: p => p.separate },
     { key: "dotPen", label: "Dot pen", type: "pen", def: 2, showIf: p => p.separate },
+    { key: "shared", label: "Shared grid", type: "check", def: false },
+    { key: "pitch", label: "Bar pitch (cells)", type: "slider", def: 1, min: 0.5, max: 4, step: 0.05, showIf: p => p.shared },
+    { key: "phase", label: "Grid phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.shared },
+    { key: "clearance", label: "Check openings (mm)", type: "slider", def: 0, min: 0, max: 4, step: 0.1 },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
   _glyphs() {
     // Six-cell cap height, four-cell x-height. ! keeps a joining corner square.
@@ -136,7 +142,7 @@ export default {
     const accents={"Ä":"A","Ö":"O","Å":"A","ä":"a","ö":"o","å":"a"};
     let letter=0;
     for(let row=0;row<lines.length;row++) {
-      const core=[],nodes=[];let x=0;
+      const core=[],nodes=[],letters=[];let x=0;
       for(const ch of lines[row]) {
         const g=F[accents[ch] || ch] || F["?"],local=g.s.map(s=>this._round(s,p.round)), anchors=new Map();
         const edges=local.flatMap(q=>q.pts.length<2?[]:(q.closed?[...q.pts,q.pts[0]]:q.pts).slice(1).map((b,i)=>[q.pts[i],b]));
@@ -151,16 +157,16 @@ export default {
           if(ch==='Å'||ch==='å')anchors.set(`2,${ay}`,[2,ay]);
           else {anchors.set(`1,${ay}`,[1,ay]);anchors.set(`3,${ay}`,[3,ay]);}
         }
-        for(const q of local)if(q.pts.length>1)core.push({...q,pts:q.pts.map(([a,b])=>[(x+a)*p.width,b+row*(6+p.linegap)])});
+        for(const q of local)if(q.pts.length>1) { letters.push(letter); core.push({...q,pts:q.pts.map(([a,b])=>[(x+a)*p.width,b+row*(6+p.linegap)])}); }
         for(const a of anchors.values())nodes.push({point:[(x+a[0])*p.width,a[1]+row*(6+p.linegap)],edges:edges.map(([b,c])=>[[b[0]*p.width,b[1]],[c[0]*p.width,c[1]]]),local:[a[0]*p.width,a[1]],letter});
         x+=g.w+p.tracking;letter++;
       }
-      rows.push({core,nodes,width:Math.max(0,x-p.tracking)});
+      rows.push({core,nodes,letters,width:Math.max(0,x-p.tracking)});
     }
     const width=Math.max(0,...rows.map(r=>r.width));
     const core=[],nodes=[];
     for(const row of rows){const shift=(width-row.width)*(p.align==='Left'?0:p.align==='Right'?1:.5)*p.width;core.push(...row.core.map(q=>({...q,pts:q.pts.map(([x,y])=>[x+shift,y])})));nodes.push(...row.nodes.map(n=>({...n,point:[n.point[0]+shift,n.point[1]]})));}
-    return {core,nodes};
+    return {core,nodes,letters:rows.flatMap(r=>r.letters)};
   },
   _layout(p,ctx) {
     const W=Number(ctx?.W),H=Number(ctx?.H);if(!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0)return null;
@@ -178,7 +184,37 @@ export default {
     const map=([x,y])=>[L.x+(x-L.x0)*L.cell,L.y+(y-L.y0)*L.cell];
     const paths=L.core.map(q=>({...q,pts:q.pts.map(map),layer:p.layer})),bars=new Map();
     const barLayer=p.separate?p.barPen:p.layer,dotLayer=p.separate?p.dotPen:p.layer;
-    for(const n of L.nodes)for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    // Keep a separate list of bar centres for each glyph. A gap across two
+    // different letters is tracking, not a counter inside a character.
+    const probes=new Map();
+    const probe=(letter,axis,fixed,t)=>{
+      if (!p.clearance) return;
+      const key=letter+":"+axis+":"+fixed.toFixed(6);
+      if (!probes.has(key)) probes.set(key,{axis,fixed,positions:new Set()});
+      probes.get(key).positions.add(t);
+    };
+    if (p.shared && p.bars>0) {
+      const start=cycle(p.phase)*p.pitch;
+      for (const [j,path] of L.core.entries()) {
+        for (let i=path.closed ? 0 : 1; i<path.pts.length; i++) {
+          const a=path.pts.at(i-1), b=path.pts[i];
+          // Each edge receives transverse marks, never an extra line along the stem.
+          const k=Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1]) ? 0 : 1;
+          const lo=Math.min(a[k],b[k]), hi=Math.max(a[k],b[k]);
+          if (hi-lo<1e-8) continue;
+          for (let n=Math.ceil((lo-start)/p.pitch-1e-8); n*p.pitch+start<=hi+1e-8; n++) {
+            const axis=k ? "h" : "v", fixed=n*p.pitch+start;
+            const t=a[1-k]+(b[1-k]-a[1-k])*(fixed-a[k])/(b[k]-a[k]);
+            const key=axis+":"+fixed;
+            if (!bars.has(key)) bars.set(key,{axis,fixed,spans:[]});
+            const min=k ? L.x0 : L.y0, max=min+(k ? L.w : L.h);
+            bars.get(key).spans.push([Math.max(min,t-p.bars),Math.min(max,t+p.bars)]);
+            probe(L.letters[j],axis,fixed,t);
+          }
+        }
+      }
+    }
+    if (!p.shared) for(const n of L.nodes)for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]) {
       let cover=0;
       for(const [a,b]of n.edges){const cross=q=>(q[0]-n.local[0])*dy-(q[1]-n.local[1])*dx;
         if(Math.abs(cross(a))>1e-8||Math.abs(cross(b))>1e-8)continue;
@@ -187,7 +223,22 @@ export default {
       }
       if(p.bars<=cover+1e-8)continue;
       const axis=dx?'h':'v',fixed=dx?n.point[1]:n.point[0],a=(dx?n.point[0]:n.point[1])+(dx||dy)*cover,b=(dx?n.point[0]:n.point[1])+(dx||dy)*p.bars,key=axis+':'+fixed;
+      probe(n.letter,axis,fixed,dx?n.point[0]:n.point[1]);
       if(!bars.has(key))bars.set(key,{axis,fixed,spans:[]});bars.get(key).spans.push([Math.min(a,b),Math.max(a,b)]);
+    }
+    if (p.clearance>0) {
+      let count=0;
+      for(const {axis,fixed,positions} of probes.values()) {
+        const centres=[...positions].sort((a,b)=>a-b);
+        for(let i=1;i<centres.length;i++) {
+          const d=centres[i]-centres[i-1];
+          if (d<1e-6 || (d-2*p.bars)*L.cell>=p.clearance) continue;
+          const mid=(centres[i]+centres[i-1])/2;
+          marker(ctx,map(axis==="h"?[mid,fixed]:[fixed,mid]));
+          count++;
+        }
+      }
+      ctx.report?.(count+" close crossbar pairs · "+p.clearance+" mm");
     }
     for(const {axis,fixed,spans}of bars.values()){
       spans.sort((a,b)=>a[0]-b[0]);const merged=[];for(const s of spans){const last=merged.at(-1);if(last&&s[0]<=last[1]+1e-8)last[1]=Math.max(last[1],s[1]);else merged.push(s.slice());}
@@ -199,9 +250,10 @@ export default {
         if(p.dots==='Hatched'&&maxHatches){const gap=Math.max(p.hatch,2*r/(maxHatches+1)),count=Math.min(maxHatches,Math.max(1,Math.ceil(2*r/gap)-1));for(let i=1;i<=count;i++){const yy=-r+2*r*i/(count+1),xx=Math.sqrt(Math.max(0,r*r-yy*yy));paths.push({pts:[[cx-xx,cy+yy],[cx+xx,cy+yy]],closed:false,layer:dotLayer});}}
       }
     }
-    let result=applyStyle({paths},ins?.[0]);
+    const visible=writeStrokes(paths,p.write);
+    let result=applyStyle({paths:visible},ins?.[0]);
     // Preserve all letters: coarsen an unusually dense dash style uniformly.
-    for(let i=0;i<4;i++){const count=result.paths.reduce((n,q)=>n+q.pts.length,0);if(count<=115000)break;const st=ins?.[0];if(!st||st.mode==='Solid')break;const factor=count/100000*Math.pow(2,i);result=applyStyle({paths},{...st,dash:Math.max(.1,st.dash||.1)*factor,gap:Math.max(.1,st.gap||.1)*factor});}
+    for(let i=0;i<4;i++){const count=result.paths.reduce((n,q)=>n+q.pts.length,0);if(count<=115000)break;const st=ins?.[0];if(!st||st.mode==='Solid')break;const factor=count/100000*Math.pow(2,i);result=applyStyle({paths:visible},{...st,dash:Math.max(.1,st.dash||.1)*factor,gap:Math.max(.1,st.gap||.1)*factor});}
     return result;
   },
   overlay(input,ctx){try{const p=this._parameters(input||{}),L=this._layout(p,ctx);return L?[{kind:'rect',x:L.margin,y:L.margin,w:ctx.W-2*L.margin,h:ctx.H-2*L.margin},{kind:'rect',x:L.x,y:L.y,w:L.w*L.cell,h:L.h*L.cell}]:[];}catch{return[];}},

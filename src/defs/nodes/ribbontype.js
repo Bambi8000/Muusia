@@ -1,3 +1,4 @@
+import { marker, writeStrokes } from "../letterforms.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -15,7 +16,7 @@ export default {
   name: "Ribbon Type",
   cat: "gen",
   group: "textimg",
-  desc: "Brush lettering as parallel hairlines: every letter is a monoline geometric skeleton (stems, bowls, arches - lowercase only, capitals fold to lowercase, digits and punctuation are skipped) swept by a flat brush of Ribbon width, drawn as Line gap-spaced offset curves. Straight strokes become parallel lines, bowls and arches concentric arcs that collapse into a pinhole at the centre once the ribbon is wider than the curve, and corners mitre so diagonals look like folded tape. Stretch X / Stretch Y and Slant deform the skeleton while the ribbon stays the same width; Ascender and Descender set how far stems run above and below the x-height; Facets samples arcs with few segments for an angular alphabet (1 = folded diamonds, 8 = round). Asymmetry scales each successive stroke of a letter from its own baseline anchor - Grow makes the second arch of an m or the bowl of a b larger than the stem beside it, Shrink the opposite, Alternate flips, Random draws seeded factors - by Asymmetry amount, and the advance follows the wider letter. Spacing, Align and Baseline place the word inside Margin, Fit shrinks an oversized word to the box (never grows it). Pen per letter cycles the palette. Wire Frame into Stretch Y or Slant to animate.",
+  desc: "Brush lettering as parallel hairlines: every letter is a monoline geometric skeleton (stems, bowls, arches - lowercase only, capitals fold to lowercase, digits and punctuation are skipped) swept by a flat brush of Ribbon width, drawn as Line gap-spaced offset curves. Straight strokes become parallel lines, bowls and arches concentric arcs that collapse into a pinhole at the centre once the ribbon is wider than the curve, and corners mitre so diagonals look like folded tape. Stretch X / Stretch Y and Slant deform the skeleton while the ribbon stays the same width; Ascender and Descender set how far stems run above and below the x-height; Facets samples arcs with few segments for an angular alphabet (1 = folded diamonds, 8 = round). Asymmetry scales each successive stroke of a letter from its own baseline anchor - Grow makes the second arch of an m or the bowl of a b larger than the stem beside it, Shrink the opposite, Alternate flips, Random draws seeded factors - by Asymmetry amount, and the advance follows the wider letter. Spacing, Align and Baseline place the word inside Margin, Fit shrinks an oversized word to the box (never grows it). Pen per letter cycles the palette. Wire Frame into Stretch Y or Slant to animate. Link facing edges of neighbouring letters with a curved band. Spaces stop the ribbon. Check folds marks collapsed offsets and tight joins.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -39,6 +40,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "penCycle", label: "Pen per letter", type: "check", def: false },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "join", label: "Link letters", type: "check", def: false },
+    { key: "bow", label: "Link bend (%)", type: "slider", def: 0, min: -100, max: 100, step: 1, showIf: p => p.join },
+    { key: "check", label: "Check folds", type: "check", def: false },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
 
   /* ---- glyph skeletons in x-height units, y up; A = ascender, D = descender ----
@@ -128,9 +133,10 @@ export default {
     const chars = [];
     let x = 0, yMax = A, yMin = -D;
     /* advance = skeleton width + ribbon + spacing, so Spacing 0 means ribbons just touch */
+    let separated = true;
     for (const ch of text) {
       const g = G[ch];
-      if (!g) { if (ch !== " ") x += (0.6 + wr + sp); continue; }
+      if (!g) { separated = true; if (ch !== " ") x += (0.6 + wr + sp); continue; }
       let strokes = g.s, adv = g.adv;
       if (p.asym !== "None" && strokes.length) {
         strokes = scaleGlyph(strokes);
@@ -138,7 +144,8 @@ export default {
         adv = g.adv + (edge(strokes) - edge(g.s));
         for (const st of strokes) for (const pr of st) for (const v of primYs(pr)) { yMax = Math.max(yMax, v); yMin = Math.min(yMin, v); }
       }
-      chars.push({ g: { adv, s: strokes }, x });
+      chars.push({ g: { adv, s: strokes }, x, separated });
+      separated = !strokes.length;
       x += adv + wr + sp;
     }
     if (chars.length) x -= wr + sp;
@@ -254,13 +261,41 @@ export default {
     };
 
     /* ---- sweep every stroke of every letter ---- */
-    let ci = 0;
+    // Sample the facing ink edges at horizontal slices of the x-height.
+    // These are actual intersections with the offset paths, including slant.
+    const count = Math.min(N,Math.max(1,Math.floor(.7*L.xh*L.sy/gapmm)));
+    const edges = paths => {
+      const pairs = [];
+      for (let k=0; k<count; k++) {
+        const y=L.base-L.xh*L.sy*.5+(k-(count-1)/2)*gapmm;
+        let left=Infinity, right=-Infinity;
+        for (const path of paths) {
+          const points=path.pts;
+          for (let i=path.closed?0:1; i<points.length; i++) {
+            const [x0,y0]=points.at(i-1), [x1,y1]=points[i];
+            if ((y0>y)===(y1>y)) continue;
+            const x=x0+(x1-x0)*(y-y0)/(y1-y0);
+            left=Math.min(left,x);
+            right=Math.max(right,x);
+          }
+        }
+        pairs.push({left,right,y});
+      }
+      return pairs;
+    };
+    const links=[];
+    let ci = 0, last = null, tight = 0;
     for (const ch of L.chars) {
       const layer = p.penCycle ? (pen + ci) % 12 : pen;
       ci++;
+      const first=paths.length;
       for (const stroke of ch.g.s) {
         const S = sample(stroke, ch.x);
         if (S.pts.length < 2) continue;
+        if (p.check) {
+          const i=S.cc.findIndex((c,j)=>c && Math.hypot(c[0]-S.pts[j][0],c[1]-S.pts[j][1])<=wmm/2);
+          if (i>=0) { marker(ctx,S.cc[i]); tight++; }
+        }
         for (let k = 0; k < N; k++) {
           const d = N === 1 ? 0 : -wmm / 2 + (wmm * k) / (N - 1);
           const O = offset(S, d);
@@ -270,7 +305,36 @@ export default {
           paths.push({ pts, closed: O.closed, layer });
         }
       }
+      if (!p.join) continue;
+      const next = edges(paths.slice(first));
+      if (last && !ch.separated) {
+        // Bend the whole band over a common interval so the lines stay
+        // parallel even when the bowls meet them at different x positions.
+        const from=Math.max(...last.map(q=>q.right)), to=Math.min(...next.map(q=>q.left));
+        const bend=from<to ? Math.max(L.m-next[0].y,Math.min(L.H-L.m-next.at(-1).y,(p.bow||0)*L.xh*.005)) : 0;
+        for (let k=0; k<count && budget>=2; k++) {
+          const {left:x1,y}=next[k], x0=last[k].right;
+          if (!Number.isFinite(x0) || !Number.isFinite(x1)) continue;
+          if (x1-x0<gapmm && p.check) { marker(ctx,[(x0+x1)/2,y]); tight++; }
+          if (x1-x0<.01) continue;
+          const pts=[[x0,y]];
+          if (bend) {
+            if (from>x0) pts.push([from,y]);
+            for (let j=1; j<16; j++) {
+              const t=j/16;
+              pts.push([from+(to-from)*t,y+bend*16*t*t*(1-t)*(1-t)]);
+            }
+            if (to<x1) pts.push([to,y]);
+          }
+          pts.push([x1,y]);
+          if (pts.length>budget) break;
+          links.push({pts:k%2 ? pts.reverse() : pts,closed:false,layer});
+          budget-=pts.length;
+        }
+      }
+      last=next;
     }
-    return applyStyle({ paths }, ins[0]);
+    if (p.check) ctx.report?.(tight+" tight offsets or links");
+    return applyStyle({paths:writeStrokes(paths.concat(links),p.write)}, ins[0]);
   },
 };
