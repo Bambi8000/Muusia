@@ -6,7 +6,7 @@ export default {
   name: "Clock Face",
   cat: "gen",
   group: "geometric",
-  desc: "A clock dial without hands or numerals: hour batons around a circle, minute marks between them, an optional center dot and rim ring. Each hour marker is a closed quad — Keystone tapers it (0 = rectangle, positive = wider at the rim like a classic radial baton, negative = wider toward the center; at ±1 it collapses to a triangle). Hours is a parameter (12 = a clock, 24 = a day dial, other counts go abstract). Quarter scale enlarges the markers at the quarter positions (with 12 hours: 12, 3, 6 and 9 — the markers that land exactly on a quarter fraction of the circle grow, so counts not divisible by 4 scale fewer of them — e.g. 10 hours scales top and bottom only). Minute marks: None, Dots or radial Lines, with Subdivisions per hour gap; they draw on their own pen. Rim is an optional full circle whose radius is set as a percentage of the dial radius. Outlines only — wire the output through a hatch or fill node to blacken the batons. Center X/Y and Diameter are value ports, so the whole dial can be driven or animated.",
+  desc: "A clock dial without hands or numerals: hour batons around a circle, minute marks between them, an optional center dot and rim ring. Each hour marker is a closed quad — Keystone tapers it (0 = rectangle, positive = wider at the rim like a classic radial baton, negative = wider toward the center; at ±1 it collapses to a triangle). Hours is a parameter (12 = a clock, 24 = a day dial, other counts go abstract). Quarter scale enlarges the markers at the quarter positions (with 12 hours: 12, 3, 6 and 9 — the markers that land exactly on a quarter fraction of the circle grow, so counts not divisible by 4 scale fewer of them — e.g. 10 hours scales top and bottom only). Minute marks: None, Dots or radial Lines, with Subdivisions per hour gap; they draw on their own pen. Rim is an optional full circle whose radius is set as a percentage of the dial radius. Outlines only — wire the output through a hatch or fill node to blacken the batons. Center X/Y and Diameter are value ports, so the whole dial can be driven or animated. Highlight one hour interval and its subdivisions on a separate pen. Check minutes shows the first mark at its fitted size.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -31,6 +31,10 @@ export default {
     { key: "rimR", label: "Rim % of radius", type: "slider", min: 20, max: 140, step: 1, def: 100 },
     { key: "penH", label: "Markers pen", type: "pen", def: 0 },
     { key: "penM", label: "Minutes pen", type: "pen", def: 0 },
+    { key: "highlight", label: "Highlight interval", type: "check", def: false },
+    { key: "phase", label: "Highlight °", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.highlight },
+    { key: "accent", label: "Highlight pen", type: "pen", def: 2, showIf: p => p.highlight },
+    { key: "check", label: "Check minutes", type: "check", def: false, showIf: p => p.minutes!=="None" },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -66,6 +70,7 @@ export default {
     /* hour batons: closed trapezoids (keystone quads) */
     const k = Math.max(-1, Math.min(1, p.keystone));
     const step = 360 / hours;
+    const active=p.highlight ? Math.floor((p.phase%360)*hours/360) : -1;
     for (let i = 0; i < hours; i++) {
       const q = p.quarterScale !== 1 && (i * 4) % hours === 0 ? p.quarterScale : 1;
       const a = p.rot + i * step;
@@ -77,7 +82,7 @@ export default {
       const hIn = Math.max(0, (p.wid * q * (1 - k)) / 2);
       const P = (r, h, s) => [X + dx * r + tx * h * s, Y + dy * r + ty * h * s];
       const pts = [P(rOut, hOut, -1), P(rOut, hOut, 1), P(rIn, hIn, 1), P(rIn, hIn, -1)];
-      paths.push({ pts, closed: true, layer: LH });
+      paths.push({ pts, closed: true, layer: i===active ? p.accent : LH });
     }
     /* minute marks between the hours */
     if (p.minutes !== "None") {
@@ -89,12 +94,13 @@ export default {
         if (j % per === 0) continue; /* hour position */
         const a = p.rot + (j / total) * 360;
         const [dx, dy] = dir(a);
+        const pen=Math.floor(j/per)===active ? p.accent : LM;
         if (p.minutes === "Dots") {
           const rr = Math.max(0.15, p.minDot / 2);
-          circle(X + dx * (rOut - rr), Y + dy * (rOut - rr), rr, LM);
+          circle(X + dx * (rOut - rr), Y + dy * (rOut - rr), rr, pen);
         } else {
           const rIn = Math.max(0, rOut - p.minTick);
-          paths.push({ pts: [[X + dx * rOut, Y + dy * rOut], [X + dx * rIn, Y + dy * rIn]], closed: false, layer: LM });
+          paths.push({ pts: [[X + dx * rOut, Y + dy * rOut], [X + dx * rIn, Y + dy * rIn]], closed: false, layer: pen });
         }
       }
     }
@@ -115,6 +121,14 @@ export default {
     }
     /* rim ring */
     if (p.rim) circle(X, Y, Math.max(0.5, (R * p.rimR) / 100), LH);
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const result=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.check && p.minutes!=="None" && result[hours]){
+      const {pts,closed}=result[hours];
+      const size=closed ? 2*(pts[0][0]-pts.reduce((a,q)=>a+q[0],0)/pts.length)
+        : Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]);
+      ctx.guide?.(closed?[...pts,pts[0]]:pts);
+      ctx.report?.("Minute mark · "+size.toFixed(2)+" mm");
+    }
+    return applyStyle({paths:result},ins[0]);
   },
 };
