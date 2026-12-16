@@ -1,6 +1,5 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import {defs, organicExamples, patch, frame, svg, samples} from "./fixtures.mjs";
+import {organicExamples} from "./fixtures.mjs";
+import {buildStudyPage} from "../lib/study-page.mjs";
 
 const steps = {
   fur: [
@@ -69,32 +68,11 @@ export const organicIndex = base => `<section class="section"><div class="index-
 <a class="organic-banner" href="${base}organic/index.html"><img src="${base}organic/hairs-12.svg" alt="Curved hairs flowing around a vortex" loading="lazy">
 <div><strong>Draw with a shared field</strong><p>Comb a line, grow a network or weave two threads. Compare five frames and open each drawing in Muusia.</p><span>Explore the studies →</span></div></a></section>`;
 
-export async function buildOrganic(site,document) {
-  const out=path.join(site,"organic");
-  await fs.mkdir(out,{recursive:true});
-  const links=[], studies=[];
-  for (const [i,lesson] of organicExamples.entries()) {
-    const {key,title,desc}=lesson, project=patch(lesson), name=defs[key].name;
-    const number=String(i+1).padStart(2,"0");
-    links.push(`<a href="#${key}"><span>${number}</span> ${name}</a>`);
-    await fs.writeFile(path.join(out,key+".muusia.json"),JSON.stringify(project));
-    for (const idx of samples) {
-      const drawing=frame(project,idx);
-      await fs.writeFile(path.join(out,key+"-"+idx+".svg"),svg(drawing,project.canvas));
-    }
-    const frames=samples.map(idx=>`<a href="${key}-${idx}.svg" data-sample="${idx+1}" aria-label="Show frame ${idx+1} of ${name}" aria-current="${idx===12}">${idx+1}</a>`).join("");
-    studies.push(`<section class="organic-study" id="${key}"><div>
-      <span class="eyebrow">${number} / ${name}</span><h2>${title}</h2><p>${desc}</p>
-      <ol>${steps[key].map(text=>`<li>${text}</li>`).join("")}</ol>
-      <a class="organic-file" download href="${key}.muusia.json">Download ${name} project ↓</a></div>
-      <figure><img src="${key}-12.svg" loading="lazy" alt="${title}, frame 13" width="630" height="480">
-      <figcaption><span>Frame</span>${frames}<a class="organic-zoom" href="${key}-12.svg" target="_blank" rel="noopener">Full size ↗</a></figcaption></figure></section>`);
-  }
-  const body=`<header class="manual-intro"><span class="eyebrow">12 studies / 24 frames each</span>
-    <h1 class="article-title">Organic motion</h1><p class="article-summary">Let a wave comb a sheet of strokes. Follow a growing root or separate the dust from a spore print.</p></header>
-    <p>Pick a frame under each drawing. Download the project and open it in Muusia, or find its title under Help → Organic. Select the last node and play the timeline. The drawings use a 210 × 160 mm sheet.</p>
-    <nav class="organic-nav" aria-label="Organic studies">${links.join("")}</nav>
-    ${studies.join("")}<a href="../tutorials/index.html">← All tutorials</a>`;
-  await fs.writeFile(path.join(out,"index.html"),document("Organic motion","Twelve editable studies in fields, growth and pen drawing.",body,"../","tutorials"));
-  return 1;
+export function buildOrganic(site,document) {
+  return buildStudyPage(site,document,{
+    slug:"organic", series:"Organic", examples:organicExamples, steps,
+    title:"Organic motion",
+    intro:"Let a wave comb a sheet of strokes. Follow a growing root or separate the dust from a spore print.",
+    summary:"Twelve editable studies in fields, growth and pen drawing."
+  });
 }

@@ -1,9 +1,9 @@
-// Help and Learn build the same editable graphs. Input pairs refer to earlier
-// node indexes and destination pin numbers. Port 0 stays the drawing output.
+import { studyExamples } from "./study-examples.js";
+
 const field = (mode, angle=0, motion=["phase",0,360,"Saw"]) =>
   ["vector_field",{mode,angle,spacing:9},[],motion];
 
-export const organicExamples = [
+export const organicExamples = studyExamples("Organic",[
   ["fur","Brush a figure eight","Bend fine strokes along a looping spine. The same wave passes through both halves.",
     [["lissajous",{fx:1,fy:2,turns:1,margin:31,layer:0}], field("Waves"),
      ["fur",{brush:58,tip:70,fieldMix:45,spacing:1.6,length:15,angJit:9,keepCol:false,layer:6},[[0,0],[1,1]]]]],
@@ -32,19 +32,4 @@ export const organicExamples = [
     [["ink_burst",{bias:75,tendrils:90,aspect:1,reach:0.44,blob:1.8},[],["direction",0,360,"Saw"]]]],
   ["lace","Weave two threads","Alternate two pens over and under each other. Leave a real opening at every crossing.",
     [["lace",{mode:"Braid",sectors:18,width:25,gap:2.4,second:6,detail:0.85},[],["phase",0,20,"Saw"]]]],
-].map(([key,title,desc,steps])=>({
-  key, name:"Organic · "+title, title, desc, frames:24, canvas:{W:210,H:160},
-  make(defaults) {
-    const edges=[];
-    const nodes=steps.map(([type,params,wires=[],motion],i)=>{
-      const id=9001+i;
-      for (const [source,toPort] of wires)
-        edges.push({id:"e"+(9101+edges.length),from:9001+source,fromPort:0,to:id,toPort});
-      const [key,from,to,curve]=motion||[];
-      return {id,type,x:35+(i===steps.length-1 && i ? 350 : 0),y:24+(i<steps.length-1 ? 540*i : 0),
-        params:{...defaults(type),...params},
-        ...(motion?{motion:{key,from,to,curve,cycles:1,phase:0}}:{})};
-    });
-    return {nodes,edges,outputId:nodes.at(-1).id};
-  },
-}));
+]);
