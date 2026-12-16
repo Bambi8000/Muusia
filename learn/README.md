@@ -1,6 +1,6 @@
 # Muusia Learn
 
-An English companion guide to Muusia: seven foundation tutorials, twenty illustrated node guides, thirty real UI screenshots, reproducible SVG comparisons and forty downloadable patches (twenty node examples, seven tutorial projects, a blank starter, seven animation projects, a printable Murmuration project and four Microbes studies). Two reference export artifacts come from the actual app: a per-pen SVG ZIP and a single test SVG. Three English animation-study pages add six motion examples, a combined Grid Hairs + Solids loop, a dated 310-node motion survey and eight earlier interactive probes. Murmuration and Microbes also have live players inside their node guides. The site is static and has no external runtime network dependencies. Its manual-style layout uses a plain text title, compact navigation and practical reference pages; it has no separately invented Muusia logo.
+An English companion guide to Muusia: seven foundation tutorials, twelve Craft tutorials, ten Shapes tutorials, nineteen PlotterFiles-inspired tutorials, four Design Minis studies, a multicolour folded-grid tutorial, twenty illustrated node guides, thirty real UI screenshots, reproducible SVG comparisons and forty downloadable patches (twenty node examples, seven tutorial projects, a blank starter, seven animation projects, a printable Murmuration project and four Microbes studies). Two reference export artifacts come from the actual app: a per-pen SVG ZIP and a single test SVG. Three English animation-study pages add six motion examples, a combined Grid Hairs + Solids loop, a dated 310-node motion survey and eight earlier interactive probes. Murmuration and Microbes also have live players inside their node guides. The site is static and has no external runtime network dependencies. Its manual-style layout uses a plain text title, compact navigation and practical reference pages; it has no separately invented Muusia logo.
 
 ## Build and preview
 
@@ -72,6 +72,30 @@ Screenshot status at the 2026-10-04 maintenance review: the 28 PNGs remain v2.10
 Use actual PNG encoding for `.png` files: some browser tools return JPEG bytes regardless of the output filename. Format conversion is acceptable; do not retouch controls, labels, connections or example geometry. Record the app version, patch, view, dimensions and SHA-256 checksum for all twenty-eight captures in `assets/screenshots/capture-manifest.json`. Graph entries use `view: "graph"`; Stack entries use `view: "stack"`; the two lesson 07 workflow entries use `view: "machine"` and `view: "export"`. On UI changes, recapture affected screenshots and review them beside the lesson. The validator checks that published pixels and their provenance match the source captures. Capture and reference-export versions may be older than the current app version, but must be well formed and cannot be newer. A passing provenance check does not establish that an older screenshot shows every current control.
 
 ## Export provenance maintenance
+
+2026-11-12 needle profile update (v2.177): actual local-browser recaptures
+verified the physical SVG and both Stack Pens sheets byte for byte. The
+Design Minis fluid-strokes variation and Multicolour Grid colour-drift SVG
+also match the complete evaluator/reference output. All historical complete
+SVG/G-code fixtures remain valid. Their original PNG/G-code capture evidence
+is preserved; source refresh notes identify the new checks. No hardware ran.
+
+2026-10-20 needle release (v2.133): the physical-plot SVG and both SVG-workflow
+Stack Pens sheets were downloaded again through the actual app. All three SVGs
+are byte-identical to the references. Source records now include the needle
+profile/export integration. PNG captures and historical G-code evidence retain
+their original provenance. No physical machine was operated.
+
+2026-10-19 Craft suite maintenance (local v2.130 development tree): Lens gained
+opt-in Twist/Vortex and Array gained opt-in layouts. The original Travelling
+pinch study and Grid Hairs / Solids composite were downloaded again through the
+actual app as 36-frame SVG ZIPs with route optimization off. All 72 SVG frames
+match the current evaluator/exporter exactly; each study's 24/36/48-frame output
+also matches its original pre-extension node definition. Original patches,
+measurements, screenshots and other capture records are unchanged. Per-study
+`refreshes` entries record the two new captures and current dependency hashes.
+No hardware or historical G-code test was rerun.
+
 
 2026-10-16 complete-output maintenance (local v2.129 development tree): removed
 engine-wide 120,000-point prefix truncation. The supplied Organic Rings / Torn +
@@ -295,3 +319,160 @@ The two reference SVG artifacts and all 11 animation panel comparisons were
 recaptured again after this evaluator extension: bytes/signatures and the seven
 original graphs stay unchanged. The records identify the new selected sources;
 historical PNG/G-code evidence remains untouched. No hardware execution.
+
+## Craft tutorials (local 2026-10-19)
+
+`craft/` adds twelve step-by-step lessons: Marbling, Shape Packing, Path Bend,
+Seamless Tile, Reaction Patterns, Crystal Growth, Mesh Render, Array, Lens,
+3D View, Drape and Gravity. Published Learn pages remain English. The same
+bilingual authored content also builds a separate Finnish companion with
+`buildFinnish(outputDirectory)` from `craft/build.mjs`; it is not another
+published language route. The companion uses the same patches, screenshots,
+reference SVGs and captured frame player.
+
+Each lesson has five steps, exact port-to-port connections, control values read
+from its complete patch, two experiments, troubleshooting and export guidance.
+Ten have ready-wired animation patches and actual twelve-frame SVG batches;
+packing and repeat tiling are taught as static compositions. There are 22 complete
+patches, 12 actual reference SVGs, 24 genuine UI captures (12 Focus and 12 graph),
+and ten ZIPs / 120 captured vector frames. PNG conversion only changes encoding
+when the browser returns JPEG bytes; no controls or connections are redrawn.
+
+`craft/capture-manifest.json` records the local v2.130 development build containing
+the Craft source, file hashes, capture dimensions, scoped evaluator/exporter
+hashes and node/helper dependencies. The previously published v2.130 did not yet
+contain these nodes. Actual captures used route optimization off and fixed
+297 × 210 mm pages. The graph captures minimize source cards to show connections;
+Focus captures show the output node at a larger scale. Red guides in the graph
+view are editing overlays. These captures verify software geometry, not hardware.
+
+`craft/fixtures.mjs` uses the actual app evaluator and SVG serializer. The builder
+copies captured output; it does not replace UI evidence with synthetic cards.
+`craft/validate.mjs --source` checks the bilingual lessons, pin types, parameter
+ranges, every reference SVG coordinate and all captured animation frames.
+`npm run check:learn` also checks the built copies and all page links under both
+supported deployment prefixes. The player reads bundled SVG files and uses no
+external runtime API. Source changes affecting these examples require review
+and actual recapture; `craft/record-captures.mjs` is deliberately not a build step.
+
+The new pages are linked from Overview, Tutorials and the guide sidebar. This
+work is local until the suite and guide are integrated and publication is
+verified. Older screenshots elsewhere in Learn retain their own provenance.
+
+
+## Shape and field projects (local, 2026-10-19)
+
+`learn/shapes/` adds ten English lessons at `learn/shapes/index.html`: Flow Field
+even pole streams, Wave interference, To Polar spiral morph, Warp cell
+interpolation, Truchet bands, Tiles field variation, Mini Squares rectangle
+packing, Network drift, Cell Strands and Block Field. The collection includes
+eighteen runnable patches, twenty actual Muusia PNG captures, ten actual SVG
+downloads and eight actual twelve-frame SVG ZIPs with offline players. Ten raw
+G-code captures in the source-only verification directory are software evidence,
+not machine presets or ready-to-run downloads. The suite validator compares every
+SVG and G-code coordinate and all 96 animated frames with the actual evaluator.
+
+Run `node tools/validate-shapes-suite.mjs` and
+`node learn/shapes/validate.mjs --source` for focused checks. `--record` is only
+for fresh actual browser evidence, never part of the build. Keep the image
+intake/save fixture and receipt in the source verification directory. UI image
+format conversion is permitted; pixel retouching is not. Global build and Learn
+checks include all eleven new pages and their downloads. The site now has sixty
+English pages. Nothing in this local implementation authorizes publication.
+
+Wave retains its original Along path drawing, but gains a second blue input and
+new controls. Its older foundation screenshot is explicitly historical. The
+two-pen Stack SVG reference was downloaded again after this extension, with
+Red hidden in preview, no margin, Mirror/Numbers off, Drill Off and route
+optimization off. Both exported SVG files are byte-identical to the originals;
+the new source patch contains the explicit neutral new defaults. Capture
+provenance identifies the actual local A servo demonstration profile (330 × 240
+mm, unverified). Historical screenshots and physical G-code checks are unchanged.
+
+## Region Hatch tutorials (2026-10-19, local delivery)
+
+`learn/regions/` contains two English image-to-pen tutorials: Posterize as a
+one-pen engraved landscape, and SLIC as a four-pen patchwork. A third downloadable
+patch is the two-pen variation. The original teaching landscape is generated in
+`fixtures.mjs`; its frozen RGB and darkness are stored in each patch so no remote
+image is required. `--write` regenerates the source PNG and all three patches,
+not screenshots or export references. Each graph also routes Region outlines
+through Set Pen to Merge, allowing hatch-only, contours-only and combined SVGs.
+
+Four PNGs are actual unretouched graph/Focus views from the local built-in node,
+converted from the browser's JPEG capture to PNG. Six actual SVG downloads and
+two actual G-code downloads are checked against the real graph evaluator and
+SVG serializer at 0.01 mm export precision, including every pen and pen-up rapid
+moves. The A Servo example profile is illustrative (330 × 240 mm); no hardware
+was run. Actual Choose image → Save is checked against the frozen teaching
+source. A separate two-pen SVG smoke test plus 480px portrait intake and SVG stay in verification/
+and are not copied to the public Learn output. The capture manifest binds actual
+artifacts, screenshots and relevant node/helper/evaluator/exporter hashes.
+`node learn/regions/validate.mjs --source` checks the source collection;
+`npm run check:learn` additionally verifies built pages and copied artifacts.
+Only run `--record` after the relevant real browser captures.
+
+
+## Packing, stitching and growth (local, 2026-10-20)
+
+`plotterfiles/` adds five English six-step projects: Circle Packing Spiral/Rings,
+Hitomezashi, Tessellation Rhombus/Floret, Venation and Truchet Custom tile.
+Seven patches, six actual SVG exports, six real Focus captures and a captured
+12-frame Venation ZIP are available. The player starts paused on the empty
+root frame and intentionally resets after maturity. Five source-only G-code
+exports are coordinate/pen-state evidence, not machine presets or ready-to-run
+downloads. Custom Tile drag + square toggle + Save is also checked.
+
+Run `node tools/validate-plotterfiles-suite.mjs` and
+`node learn/plotterfiles/validate.mjs --source` for focused checks. `--record`
+binds actual browser captures and must never be used to invent fresh evidence.
+The shared build and Learn validator cover all six additional pages (69 total),
+patches, captured geometry and scoped dependencies. No reference exports from
+older lessons changed. This draft is based on published 2.131 and has not been
+published. Physical plotting remains untested.
+
+
+## PlotterFiles expansion — Muusia 2.132
+
+`plotterfiles-more/` adds fourteen English tutorials and seventeen reproducible
+patches: six new nodes, five extensions and three existing-node recipes. The
+collection is linked from Learn home and Tutorials. Run
+`node tools/validate-plotterfiles-more.mjs` for geometry and
+`node learn/plotterfiles-more/validate.mjs --source` for actual-export evidence.
+The latter checks fourteen browser SVG downloads, six complete G-code downloads,
+38 SVG frames / sheets, actual eight-file ZIP intake, actual raster intake and
+saved frozen data. Nine unretouched Focus pictures show the built-in nodes.
+`verify-exports.mjs --record` is for recording evidence AFTER fresh browser
+captures; it is not a replacement for captures. All source dependencies and
+capture hashes are recorded in `capture-manifest.json`.
+
+2026-10-20 maintenance: opt-in changes to Truchet, Tiles, Cell Strands and
+Reaction Patterns preserve earlier geometry. Custom Tile, Butterfly, Tiles Field,
+Cell Strands and Reaction Patterns were re-exported in the actual local app;
+their affected graph / Focus pictures and available animation sequences were
+recaptured. Per-lesson maintenance metadata preserves the other lessons’ earlier
+provenance. Software-only G-code checks used the illustrative A Servo profile
+with a 330 × 240 mm area and original page coordinates; no hardware was run.
+
+
+## Soft forms, raster marks and woven drafts — Muusia 2.134
+
+`designminis/` adds four six-step English tutorials for SDF Contours Soft union,
+Image Vector dither, Glyph Halftone Wired motif and the new Weave Draft. Eight
+complete patches include a variation for each lesson. The original tone-study
+PNG and triangle motif SVG are bundled. Four actual SVG downloads, four real
+Focus screenshots, four complete G-code downloads and a real PNG picker/Save
+round trip are checked against current geometry. The G-code verification uses
+the illustrative default A Servo 330 × 240 mm profile with route optimization
+off and direction preserved. No machine or physical ink coverage was tested.
+
+Run `node tools/validate-designminis.mjs` for geometry and
+`node learn/designminis/validate.mjs --source` for the capture checks.
+`--record` is only for recording evidence AFTER actual browser captures.
+The shared build and Learn validator include all five new pages, for 89 total.
+The source JPG captures remain under verification; the published images are
+PNG format conversions without retouching.
+
+## Multicolour folded grids (2.135, 2026-10-21)
+
+`multicolour-grid/index.html` teaches same-seed three-branch colour drift and three/four-pen Array copies before one Warp. Three complete A3 portrait patches are also built-in Help examples. Existing node algorithms are unchanged. `learn/multicolour-grid/validate.mjs` checks actual graph evaluation, Help-example equality, pen counts, bounds, actual SVG/G-code downloads and PNG capture/source provenance. Run with `--record` only after fresh real app exports and captures. G-code uses a clearly labelled illustrative 330 × 450 mm servo profile, route optimization off, direction preserved and Flip Y off; software evidence stays source-only under `verification/`. No hardware run or physical colour-match claim.

@@ -2,6 +2,7 @@
    deliberately left untouched; the exporter places artwork on the machine. */
 import { normalizeInkProfile } from "./ink-decay-profile.js";
 import { planInkDecay } from "./ink-decay-planner.js";
+import { INK_PURGE_LAYOUTS } from "./ink-decay-layout.js";
 export { inkPurgeLayout } from "./ink-decay-planner.js";
 
 export const INK_DECAY_LIMITS = Object.freeze({ points: 25000, operations: 200000, steps: 200, repeats: 50 });
@@ -13,7 +14,7 @@ export const INK_DECAY_DEFAULTS = Object.freeze({
   curveSource: "Simulated", calibrationStamps: 20, calibrationRepeats: 3, calibrationColumns: 20,
   inkX: 310, inkY: 20, purgeEnabled: true, purgeX: 310, purgeY: 40,
   purgeWidth: 12, purgeHeight: 160, purgeSpacing: 8,
-  purgeLayout: "Sequential grid", purgeCapacity: 1000, layer: 0,
+  purgeLayout: "Sequential grid", purgeSeed: 17, purgeCapacity: 1000, layer: 0,
   stampZ: 0, stampDepth: .2, stampDwell: 150, inkZ: 0, inkDepth: .2,
   inkDwell: 500, inkRepetitions: 1, loadWait: 200, travelZ: 3,
   travelSpeed: 1800, zSpeed: 120, zMin: -2, zMax: 10,
@@ -192,7 +193,7 @@ function validateSettings(p, ctx) {
       for (const key of ["purgeX", "purgeY"]) range(p[key], key, -100000, 100000);
       range(p.purgeWidth, "Purge width", 0, 100000); range(p.purgeHeight, "Purge height", 0, 100000);
       range(p.purgeSpacing, "Purge spacing", .1, 10000); range(p.purgeCapacity, "Purge capacity", 0, 250000, true);
-      if (!["Sequential grid", "Serpentine grid"].includes(p.purgeLayout)) throw new Error("Choose a sequential or serpentine purge grid.");
+      if (!INK_PURGE_LAYOUTS.includes(p.purgeLayout)) throw new Error("Choose a supported purge layout.");
     }
   }
   if (!["Simulated", "Calibration LUT"].includes(p.curveSource)) throw new Error("Choose Simulated or Calibration LUT for the ink curve.");

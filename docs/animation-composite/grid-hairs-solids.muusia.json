@@ -89,6 +89,7 @@
           "y": 6,
           "w": 128,
           "h": 24,
+          "sampling": "Sampled (legacy)",
           "keep": "Inside"
         }
       },
@@ -140,6 +141,7 @@
           "y": 10,
           "w": 120,
           "h": 120,
+          "sampling": "Sampled (legacy)",
           "keep": "Inside"
         }
       },

@@ -1,9 +1,9 @@
 {
   "source": "Actual Muusia browser export",
-  "appVersion": "2.131",
-  "date": "2026-10-17",
+  "appVersion": "2.217",
+  "date": "2026-12-03",
   "patch": "examples/tutorial-physical-plot.muusia.json",
-  "patchSha256": "40ad012f7f4a25944b6f1f497df0bef9d8ee9a9546c752b85fa6b9dabade8613",
+  "patchSha256": "d406843636e3662ef992df0712f886c4e92ee40f782a26cf9af2b1f998812a0b",
   "file": "examples/physical-plot.svg",
   "sha256": "66c32f681b229a1132bbef1ecf8b414b8c87db8c6004d33996ee374ac904d15f",
   "selectedNode": "Merge",
@@ -28,7 +28,7 @@
     {
       "path": "src/machine.js",
       "selector": "file",
-      "sha256": "093e0917fd1d27db5f3711212d82db00f90e22dc8318302aaef0c191bc51984a"
+      "sha256": "78f56d867b0cdd17b74d5d53d758c9c572af704bf594e6e228ddd13877da4ce2"
     },
     {
       "path": "src/frame-export.js",
@@ -38,12 +38,12 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "6134483db4a840637c7a57ab4333f9d5fa01fc2e3cc83fad77a429791abd87f9"
+      "sha256": "22f89b2207a2da85a918e43b424abf3c3d002b8afa91da29a45e3c869b41415f"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "72156dc8fc65f69f9deed7b38e0dff0b0d896df0bee7f79a73562595a86021da"
+      "sha256": "efde261fbea5a3bf4b56c6cf78738c989c812a4301aed321eefbaa668a417f82"
     },
     {
       "path": "src/defs/helpers.js",
@@ -53,22 +53,22 @@
     {
       "path": "src/defs/nodes/container.js",
       "selector": "file",
-      "sha256": "fb9b11583906d0c0678f8df117224aa41899aef9a13123b1f1bdf1b058a7d801"
+      "sha256": "931a889fe5cba30e024216ee590a775e4b8bcc550741954d56749ec4e033b509"
     },
     {
       "path": "src/defs/nodes/grid.js",
       "selector": "file",
-      "sha256": "45501affa0434717cfd6978fe713411eeb6ba3f4b627a7de208c44fb133f2ae2"
+      "sha256": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3"
     },
     {
       "path": "src/defs/nodes/move_scale.js",
       "selector": "file",
-      "sha256": "24e05802cad7793d1ff3e4b08f4951503af26072f7a5ceb8c054607289721021"
+      "sha256": "e2a4e0ff166d646d99a792e99cb53436dcf443c271454f6cd861c9fb8ddd72d2"
     },
     {
       "path": "src/defs/nodes/merge.js",
       "selector": "file",
-      "sha256": "a6b58bcb26f988f7d556e25e6e7fb6098c9f07598de006227e7685697381a6bf"
+      "sha256": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f"
     }
   ],
   "gcodeSoftwareCheck": {
@@ -88,9 +88,67 @@
     "status": "Historical software check; not rerun during this SVG recapture. Does not verify the later first-lift settle dwell."
   },
   "physicalPlotVerified": false,
-  "sourceCommit": "6a3500a75d48193013e6c1339c0582d7bba36b72",
+  "sourceCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
   "sourceProvenanceVersion": 2,
-  "originalDownload": "Prepare your first physical plot (8).svg",
-  "captureMethod": "Actual Muusia 2.131 in-app browser Load, select Merge, Optimize route off, Preserve direction on, Mega Canvas off. Physical SVG downloaded with Export SVG; two-colour ZIP downloaded with Stack > Pens, margin 0, Mirror/Numbers off, Drill Off, Red hidden. Existing screenshots and historical G-code check unchanged; no hardware connection.",
-  "sourceWorkingTree": "Uncommitted Needle Z profile, depth guard and Klipper setup; sourceFiles identify captured code"
+  "originalDownload": "Prepare your first physical plot (11).svg",
+  "captureMethod": "Actual built local Muusia UI export, full Copy contents compared after localhost form transport CRLF normalization; complete original SVG contents unchanged.",
+  "sourceWorkingTree": "dirty",
+  "recaptureNote": "Brush export dispatch and route guard: actual affected browser export recaptured. Original vector artifacts preserved. Historical PNG and G-code captures, dates and checks remain historical.",
+  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        0
+      ]
+    },
+    {
+      "appVersion": "2.217",
+      "date": "2026-12-03",
+      "baseCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/brush-ink-checks.json",
+      "captureProofSha256": "ec33eb5be693da3b7bff21390cbf767c1c813a7ba4484a8315116cd1388e410a",
+      "sourceSnapshot": {
+        "src/App.jsx": "9009952b547b16ec963a702c9a88fdde934065614191a3a2bafe6f31f7ff7450",
+        "src/defs/nodes/brushink.js": "c2e6dad9b8fd156daf496c40bc53f518f6dd14205e9473d56cf74b07f070787b",
+        "src/brush-ink-controls.jsx": "6c573b16bed7a2b97462a1a0b1e64bfc39427661818edc52be9855264fa760a7",
+        "src/brush-ink-export.js": "5f22846b08b2419ae43c385bc93e2f04cf0f49a7bd58d1cf2621163b9dbf7855",
+        "src/brush-ink-geometry.js": "2cbcd996df446809a36556089b17772a50e7456bd3e2a5a677e7163f05de17e0",
+        "src/brush-ink-guard.js": "08db6cc9b1678018fbaf1b40cadf07bfc96d510ccd427accf52c57067655d4d6",
+        "src/brush-ink-plan.js": "d9b4c204bcdb205f56e786b5808a06c838d897f6001487afab4981ec25a49e08",
+        "src/brush-ink-preview.jsx": "e8ab5197bdb2a476220ac7458e9ea8d9b8c86f53a1027940c89d5124eedf1fdb",
+        "src/brush-ink-profile.js": "16b6fc41b36f7ba3290d3d3ce06ec96aadeee83d4cc12890922906f6bd95974f"
+      },
+      "method": "Actual built local Muusia UI export, full Copy contents compared after localhost form transport CRLF normalization; complete original SVG contents unchanged.",
+      "physicalExecuted": false
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
 }

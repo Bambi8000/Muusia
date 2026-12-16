@@ -28,6 +28,7 @@
         "x": 350,
         "y": 30,
         "params": {
+          "envelope": false,
           "dx": 20,
           "dy": -5,
           "scale": 70,
@@ -61,6 +62,7 @@
         "x": 990,
         "y": 30,
         "params": {
+          "connect": false,
           "region": "Inside shapes",
           "invMargin": 8,
           "angle": 90,

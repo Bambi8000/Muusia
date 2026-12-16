@@ -81,7 +81,7 @@ test('machine, serializers, route selection, workflow gate and download wiring c
     ['src/App.jsx', 'function toGcode(ps, ctx, prof) {', 'function toGcode(ps, ctx, prof) {\n  prof = { ...prof, flipY: false };'],
     ['src/App.jsx', 'const exportPS = () => (routeOpt ?', 'const exportPS = () => (false ?'],
     ['src/App.jsx', 'const gcodeProf = isGcodeWorkflow(prof);', 'const gcodeProf = !isGcodeWorkflow(prof);'],
-    ['src/App.jsx', 'disabled={!primaryPS.paths.length || !gcodeProf}', 'disabled={!primaryPS.paths.length}'],
+    ['src/App.jsx', 'disabled={!primaryPS.paths.length || !gcodeProf || !!needleProblem}', 'disabled={!primaryPS.paths.length}'],
     ['src/defs/helpers.js', '{ name: "Blue", c: "#2A56A8" }', '{ name: "Blue", c: "#123456" }'],
     ['src/defs/nodes/grid.js', 'def: 13', 'def: 14'],
   ];

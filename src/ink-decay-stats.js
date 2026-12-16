@@ -1,5 +1,6 @@
 /* Nominal timing for explicit stamp operations. Unknown initial XY position,
    initial Z lift, acceleration, homing and operator time are not estimated. */
+import { inkPurgeLayout } from "./ink-decay-layout.js";
 
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const rounded = value => Number(value.toFixed(4));
@@ -66,14 +67,7 @@ export function stampCycleSeconds(settings = {}, type = "STAMP_ARTWORK") {
 }
 
 function purgeCapacity(settings) {
-  const s = { ...DEFAULTS, ...settings };
-  if (!s.purgeEnabled || s.mode === "Calibration") return 0;
-  if (![s.diameter, s.purgeWidth, s.purgeHeight, s.purgeSpacing, s.purgeCapacity].every(finite)
-    || s.diameter <= 0 || s.purgeSpacing <= 0 || s.purgeCapacity < 0) return 0;
-  const pitch = Math.max(s.purgeSpacing, s.diameter);
-  const columns = Math.max(0, Math.floor((s.purgeWidth - s.diameter) / pitch + 1 + 1e-9));
-  const rows = Math.max(0, Math.floor((s.purgeHeight - s.diameter) / pitch + 1 + 1e-9));
-  return Math.min(columns * rows, Math.floor(s.purgeCapacity));
+  try { return inkPurgeLayout(settings).capacity; } catch { return 0; }
 }
 
 export function inkDecayStatistics(operations = [], points = [], curve = [], settings = {}, ctx = {}) {

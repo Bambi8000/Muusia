@@ -145,7 +145,8 @@ console.log("\n[12] Min gap: duplicate identical line collapses to one punch set
 }
 
 console.log("\n[13] Depth: reject unsafe requests before geometry generation");
-for (const depth of [3,8,NaN,0]) {
+ok(run([line(0, 50, 100, 50)],{depth:3}).paths[0].pts[0][2] === 3, "allow the upgraded 3 mm profile at the node");
+for (const depth of [3.001,8,NaN,0]) {
   let rejected=false;
   try { run([line(0, 50, 100, 50)],{depth}); }
   catch (err) { rejected=/Needle depth/.test(err.message); }

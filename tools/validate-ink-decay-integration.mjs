@@ -128,7 +128,7 @@ assert.equal(normalized.rotOn, false);
 assert.equal(normalized.dipOn, false);
 assert.equal(normalized.maintOn, false);
 const machineFile = JSON.parse(writeMachineFile(normalized));
-assert.equal(machineFile.minApp, "2.132");
+assert.equal(machineFile.minApp, "2.215");
 assert.deepEqual(readMachineFile(machineFile).prof, normalized);
 console.log("Ink Decay integration: actual app evaluation, groups, immutable routing, export dispatch/refusals, SVG proof and machine-profile roundtrip passed.");
 
@@ -141,3 +141,13 @@ for (const ps of [job, modified[3][0], { paths: job.paths }]) {
   assert.ok(rejected.trim().split("\n").every(line => line.startsWith(";")));
 }
 assert.ok(legacyStampGate({ paths: [plainPath] }, ctx, DEFAULT_STAMP_MACHINE).includes("export blocked"));
+
+// A physical plan in a collected frame must taint a transformed collector even
+// when the ordinary current-frame input contains no stamp metadata.
+defs.varying = { ins: [], outs: [Pin("paths")], params: [], compute: (_i, _p, c) => c.frameIdx === 1 ? job : { paths: [plainPath] } };
+defs.collect = { ins: [Pin("paths")], outs: [Pin("paths")], params: [], frameFan: () => 2,
+  compute: ins => ({ paths: ins.flatMap(v => (v?.paths || []).map(p => ({ pts: p.pts, closed: p.closed, layer: p.layer }))) }) };
+const collected = evalLevel({ nodes: [{ id: 11, type: "varying", params: {} }, { id: 12, type: "collect", params: {} }],
+  edges: [{ from: 11, to: 12, toPort: 0 }] }, { ...ctx, frameIdx: 0, frameCount: 2 }).out[12][0];
+assert.equal(collected.inkDecayInvalid, true);
+assert.ok(gateFor(collected, DEFAULT_MACHINE)(collected, ctx).includes("export blocked"));

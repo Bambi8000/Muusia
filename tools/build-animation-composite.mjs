@@ -22,12 +22,13 @@ defs.frame={...nativeFrame,compute(ins,p,ctx){
   // Only the virtual endpoint bypasses Frame's last-frame clamp.
   return ctx.virtualEnd?[1,ctx.frameCount,0,0,360]:nativeFrame.compute(ins,p,ctx);
 }};
+const historicalOptional = { move_scale:new Set(['envelope']),merge:new Set(['weave']),container:new Set(['rule']),array: new Set(['layout','columns','pitchX','pitchY','radius','turns','height','start','motifSize','follow','yaw','elevation','persp']) };
 
 let id=100;
 const nodes=[],edges=[];
 const add=(type,params,x,y)=>{
   // Preserve the historical empty Frame settings as optional controls grow.
-  const n={id:++id,type,x,y,params:type==='frame'?{...params}:{...Object.fromEntries(defs[type].params.map(p=>[p.key,p.def])),...params}};
+  const n={id:++id,type,x,y,params:type==='frame'?{...params}:{...Object.fromEntries(defs[type].params.filter(p=>p.key!=='fitCanvas'&&!historicalOptional[type]?.has(p.key)).map(p=>[p.key,p.def])),...params}};
   nodes.push(n);return n;
 };
 const wire=(from,to,toPort,fromPort=0)=>edges.push({id:'e'+(++id),from:from.id,fromPort,to:to.id,toPort});
@@ -37,10 +38,10 @@ const offset=add('matem',{op:'A − B',b:24},520,20);
 const turn=add('matem',{op:'A + B',b:17},1020,20);
 wire(clock,down,0,4);wire(down,offset,0);wire(clock,turn,0,4);
 const hairs=add('grid_hairs',{cellW:8,cellH:8,count:7,pattern:'Crosshatch',length:95,margin:6,gap:.6,seed:28},20,420);
-const tile=add('crop',{x:6,y:6,w:128,h:24},270,420);
+const tile=add('crop',{sampling:'Sampled (legacy)',x:6,y:6,w:128,h:24},270,420);
 const repeat=add('array',{count:7,dx:0,dy:24},520,420);
 const shift=add('move_scale',{dy:-24},770,420);
-const page=add('crop',{x:10,y:10,w:120,h:120},1020,420);
+const page=add('crop',{sampling:'Sampled (legacy)',x:10,y:10,w:120,h:120},1020,420);
 const background=add('container',{shape:'Circle',cx:70,cy:70,cr:40,keep:'Outside',draw:false},1270,420);
 const sphere=add('solids',{shape:'Sphere',size:76,rx:27,ry:17,rz:12,persp:0,lat:9,lon:12,px:70,py:70},1270,1180);
 const merge=add('merge',{},1520,420);
@@ -95,7 +96,7 @@ function signature(paths){
 function length(paths){let n=0;for(const p of paths)for(let i=1;i<p.pts.length+(p.closed?1:0);i++)n+=Math.hypot(p.pts[i-1][0]-p.pts[i%p.pts.length][0],p.pts[i-1][1]-p.pts[i%p.pts.length][1]);return n;}
 const checks={schemaVersion:1,scope:'Actual App evaluator/exporter; stored frames use the built-in Frame node. Virtual phase 1 tests the loop endpoint. No hardware or batch-ZIP claim.',
   engineScopeSha256:hash(engine),exportScopeSha256:hash(exporter),patchSha256:hash(JSON.stringify(patch)),
-  sourceHashes:Object.fromEntries([...keys.map(k=>'src/defs/nodes/'+k+'.js'),'src/defs/helpers.js'].map(p=>[p,hash(fs.readFileSync(new URL(p,root)))])),runs:[]};
+  sourceHashes:Object.fromEntries([...keys.map(k=>'src/defs/nodes/'+k+'.js'),'src/defs/helpers.js','src/defs/canvas-fit.js'].map(p=>[p,hash(fs.readFileSync(new URL(p,root)))])),runs:[]};
 const data={frames:{},runs:[]};
 for(const N of [24,36,48]){
   const frames=Array.from({length:N},(_,i)=>frame(i,N));

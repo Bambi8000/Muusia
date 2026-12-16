@@ -1,4 +1,4 @@
-# MUUSIA v2.29 — Node Sources (316 files, generated)
+# MUUSIA v2.29 — Node Sources (374 files, generated)
 
 All built-in node definitions from `src/defs/nodes/`. Engine, UI and the
 `group`/`reititys` entries live in `src/App.jsx`; shared helpers in `src/defs/helpers.js`.
@@ -10,13 +10,28 @@ import { Pin, EMPTY, resample } from "../helpers.js";
 
 export default {
   key: "aaltoilu",
-    name: "Wave", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
+    name: "Wave", cat: "mod", group: "deform", ins: [Pin("paths"),Pin("paths","Wave sources")], outs: [Pin("paths")],
+    desc: "Deform incoming paths with Along path waves, circular Radial waves or multi-source Interference. The original mode follows each path independently. The new modes share a canvas-space field: wire marker centres to Wave sources or use the fallback centre/pair. Wavelength is in paper mm; Phase degrees moves the field, Decay attenuates distance, and Displacement angle controls the common direction. No automatic fit or crop: leave room for the amplitude.",
     params: [
+      {key:'mode',label:'Wave field',type:'select',options:['Along path','Radial','Interference'],def:'Along path'},
+      {key:'phaseDeg',label:'Phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.mode&&p.mode!=='Along path'},
+      {key:'angle',label:'Displacement angle °',type:'slider',min:-180,max:180,step:1,def:90,showIf:p=>p.mode&&p.mode!=='Along path'},
+      {key:'decay',label:'Decay / 100 mm',type:'slider',min:0,max:4,step:.05,def:.15,showIf:p=>p.mode&&p.mode!=='Along path'},
+      {key:'sourceX',label:'Source X mm',type:'slider',min:0,max:594,step:1,def:148.5,showIf:p=>p.mode&&p.mode!=='Along path'},
+      {key:'sourceY',label:'Source Y mm',type:'slider',min:0,max:594,step:1,def:105,showIf:p=>p.mode&&p.mode!=='Along path'},
+      {key:'separation',label:'Source separation mm',type:'slider',min:0,max:180,step:1,def:65,showIf:p=>p.mode==='Interference'},
       { key: "amp", label: "Amplitude mm", type: "slider", min: 0, max: 20, step: 0.25, def: 3 },
       { key: "wl", label: "Wavelength mm", type: "slider", min: 2, max: 120, step: 1, def: 30 },
-      { key: "phase", label: "Phase", type: "slider", min: 0, max: 6.28, step: 0.05, def: 0 },
+      { key: "phase", label: "Phase", type: "slider", min: 0, max: 6.28, step: 0.05, def: 0, showIf:p=>!p.mode||p.mode==='Along path' },
     ],
+    _sources(ins,p){const paths=ins?.[1]?.paths||[];if(paths.length)return paths.slice(0,24).filter(q=>q.pts?.length).map(q=>q.closed?q.pts.reduce((a,b)=>[a[0]+b[0]/q.pts.length,a[1]+b[1]/q.pts.length],[0,0]):q.pts[0]);const x=+p.sourceX||0,y=+p.sourceY||0,d=Math.max(0,+p.separation||0)/2;return p.mode==='Interference'?[[x-d,y],[x+d,y]]:[[x,y]];},
+    overlay(p,c,ins){return p.mode&&p.mode!=='Along path'?this._sources(ins,p).map(q=>({kind:'point',x:q[0],y:q[1]})):[];},
     compute(ins, p) {
+      if(p.mode&&p.mode!=='Along path'){
+       const src=ins[0]||EMPTY,amp=Math.max(-200,Math.min(200,+p.amp||0));if(!amp)return src;
+       const wl=Math.max(.5,Math.abs(+p.wl||30)),phase=(+p.phaseDeg||0)*Math.PI/180,angle=(+p.angle||0)*Math.PI/180,decay=Math.max(0,Math.min(20,+p.decay||0)),sources=this._sources(ins,p),length=src.paths.reduce((s,q)=>s+q.pts.reduce((n,v,i)=>n+(i?Math.hypot(v[0]-q.pts[i-1][0],v[1]-q.pts[i-1][1]):0),0),0),step=Math.max(.3,wl/18,length/105000);
+       return {paths:src.paths.map(path=>({...path,pts:resample(path.pts,path.closed,step).map(([x,y])=>{let v=0;for(const q of sources){const d=Math.hypot(x-q[0],y-q[1]);v+=Math.sin(d/wl*Math.PI*2-phase)*Math.exp(-d*decay/100);}v*=amp/Math.max(1,sources.length);return [x+Math.cos(angle)*v,y+Math.sin(angle)*v];})}))};
+      }
       const src = ins[0] || EMPTY;
       const paths = src.paths.map((path) => {
         const pts = resample(path.pts, path.closed, Math.max(0.8, p.wl / 14));
@@ -34,6 +49,155 @@ export default {
       return { paths };
     },
   
+};
+```
+
+## adaptive_grid.js
+
+```js
+import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
+
+export default {
+  key: "adaptive_grid", name: "Adaptive Grid", cat: "gen", group: "geometric",
+  desc: "A plotter-ready grid whose cells become smaller near a focus point, an incoming drawing, or a seeded noise field. Connect Draw Path or any blue path source to Influence, then choose Input drawing. Max cell sets the coarse lattice; Min cell and Levels bound refinement; Detail and Radius shape where it becomes fine. Grid outputs unique shared edges without double plotting. Cells outputs closed rectangles for Hatch Fill, pattern nodes and other region effects. Both remain inside Margin. Very large requests return empty instead of a partial grid.",
+  ins: [Pin("paths", "Influence"), Pin("style", "Style")],
+  outs: [Pin("paths", "Grid"), Pin("paths", "Cells")],
+  params: [
+    { key: "source", label: "Detail source", type: "select", options: ["Focus", "Input drawing", "Noise"], def: "Focus" },
+    { key: "maxCell", label: "Max cell mm", type: "slider", min: 12, max: 120, step: 1, def: 44 },
+    { key: "minCell", label: "Min cell mm", type: "slider", min: 2, max: 30, step: .5, def: 5.5 },
+    { key: "levels", label: "Refine levels", type: "slider", min: 0, max: 5, step: 1, def: 4 },
+    { key: "detail", label: "Detail %", type: "slider", min: 0, max: 100, step: 1, def: 85 },
+    { key: "radius", label: "Influence radius mm", type: "slider", min: 10, max: 240, step: 1, def: 95, showIf: p => p.source !== "Noise" },
+    { key: "focusX", label: "Focus X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => p.source === "Focus" },
+    { key: "focusY", label: "Focus Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => p.source === "Focus" },
+    { key: "fieldSize", label: "Noise size mm", type: "slider", min: 10, max: 200, step: 1, def: 78, showIf: p => p.source === "Noise" },
+    { key: "seed", label: "Seed", type: "seed", min: 0, max: 9999, def: 31, showIf: p => p.source === "Noise" },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  _layout(p, c) {
+    const W = +c?.W, H = +c?.H;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return null;
+    const m = Math.max(0, Math.min(Math.min(W, H) / 2, Number.isFinite(+p.margin) ? +p.margin : 12));
+    if (W - 2 * m < 2 || H - 2 * m < 2) return null;
+    return { W, H, m, w: W - 2 * m, h: H - 2 * m };
+  },
+  overlay(p, c) {
+    const f = this._layout(p, c);
+    if (!f) return [];
+    const out = [{ kind: "rect", x: f.m, y: f.m, w: f.w, h: f.h }];
+    if (p.source === "Focus") {
+      const x = f.m + f.w * Math.max(0, Math.min(1, (+p.focusX || 0) / 100));
+      const y = f.m + f.h * Math.max(0, Math.min(1, (+p.focusY || 0) / 100));
+      out.push({ kind: "point", x, y }, { kind: "circle", cx: x, cy: y, r: Math.max(10, Math.min(240, +p.radius || 95)) });
+    }
+    return out;
+  },
+  _samples(src, f, radius) {
+    const buckets = new Map(), seen = new Set(), bucket = Math.max(10, radius);
+    const step = Math.max(1.5, radius / 10), snap = step / 2;
+    let segments = 0, count = 0;
+    const put = (x, y) => {
+      if (!Number.isFinite(x + y) || x < f.m - radius || x > f.W - f.m + radius || y < f.m - radius || y > f.H - f.m + radius) return true;
+      const k = `${Math.round(x / snap)},${Math.round(y / snap)}`;
+      if (seen.has(k)) return true;
+      seen.add(k);
+      if (++count > 30000) return false;
+      const key = `${Math.floor(x / bucket)},${Math.floor(y / bucket)}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push([x, y]);
+      return true;
+    };
+    for (const path of src?.paths || []) {
+      const pts = Array.isArray(path?.pts) ? path.pts : [];
+      if (pts.length === 1 && !put(+pts[0][0], +pts[0][1])) return null;
+      for (let i = 0; i < pts.length - (path.closed ? 0 : 1); i++) {
+        if (++segments > 200000) return null;
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        if (!a || !b || !Number.isFinite(+a[0] + +a[1] + +b[0] + +b[1])) continue;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const n = Math.max(1, Math.ceil(len / step));
+        if (n > 30000) return null;
+        for (let j = 0; j <= n; j++) if (!put(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n)) return null;
+      }
+    }
+    return { buckets, bucket };
+  },
+  compute(ins, p, c) {
+    const f = this._layout(p, c);
+    if (!f) return [EMPTY, EMPTY];
+    const maxCell = Math.max(12, Math.min(160, Number.isFinite(+p.maxCell) ? +p.maxCell : 44));
+    const minCell = Math.max(2, Math.min(40, Number.isFinite(+p.minCell) ? +p.minCell : 5.5));
+    const levels = Math.max(0, Math.min(6, Math.round(+p.levels || 0)));
+    const detail = Math.max(0, Math.min(1, (Number.isFinite(+p.detail) ? +p.detail : 85) / 100));
+    const radius = Math.max(10, Math.min(300, Number.isFinite(+p.radius) ? +p.radius : 95));
+    const cols = Math.max(1, Math.ceil(f.w / maxCell)), rows = Math.max(1, Math.ceil(f.h / maxCell));
+    if (cols * rows > 5000) return [EMPTY, EMPTY];
+    const mode = ["Focus", "Input drawing", "Noise"].includes(p.source) ? p.source : "Focus";
+    const fx = f.m + f.w * Math.max(0, Math.min(1, (Number.isFinite(+p.focusX) ? +p.focusX : 50) / 100));
+    const fy = f.m + f.h * Math.max(0, Math.min(1, (Number.isFinite(+p.focusY) ? +p.focusY : 50) / 100));
+    const fieldSize = Math.max(10, Math.min(250, Number.isFinite(+p.fieldSize) ? +p.fieldSize : 78));
+    const seed = Math.round(Number.isFinite(+p.seed) ? +p.seed : 31);
+    const samples = mode === "Input drawing" ? this._samples(ins?.[0], f, radius) : null;
+    if (mode === "Input drawing" && !samples) return [EMPTY, EMPTY];
+    const influence = (x, y) => {
+      if (mode === "Noise") return noise2(x / fieldSize, y / fieldSize, seed);
+      let distance = Math.hypot(x - fx, y - fy);
+      if (mode === "Input drawing") {
+        distance = Infinity;
+        const ix = Math.floor(x / samples.bucket), iy = Math.floor(y / samples.bucket);
+        for (let by = iy - 1; by <= iy + 1; by++) for (let bx = ix - 1; bx <= ix + 1; bx++)
+          for (const q of samples.buckets.get(`${bx},${by}`) || []) distance = Math.min(distance, Math.hypot(x - q[0], y - q[1]));
+      }
+      return Math.max(0, 1 - distance / radius);
+    };
+    const leaves = [];
+    const split = (x0, y0, x1, y1, depth) => {
+      if (leaves.length > 4500) return false;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const shouldSplit = depth < levels && (x1 - x0) / 2 >= minCell && (y1 - y0) / 2 >= minCell &&
+        influence(cx, cy) * detail > .22 + depth * .13;
+      if (shouldSplit) {
+        return split(x0, y0, cx, cy, depth + 1) && split(cx, y0, x1, cy, depth + 1) &&
+          split(x0, cy, cx, y1, depth + 1) && split(cx, cy, x1, y1, depth + 1);
+      }
+      leaves.push([x0, y0, x1, y1]);
+      return leaves.length <= 4500;
+    };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (!split(f.m + f.w * x / cols, f.m + f.h * y / rows,
+        f.m + f.w * (x + 1) / cols, f.m + f.h * (y + 1) / rows, 0)) return [EMPTY, EMPTY];
+    }
+    const layer = Math.max(0, Math.min(11, Math.round(Number.isFinite(+p.layer) ? +p.layer : 0)));
+    const cells = { paths: leaves.map(([x0, y0, x1, y1]) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true, layer })) };
+    const horizontal = new Map(), vertical = new Map();
+    const quant = x => Math.round(x * 1e6) / 1e6;
+    const add = (map, fixed, a, b) => {
+      const key = quant(fixed);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push([quant(a), quant(b)]);
+    };
+    for (const [x0, y0, x1, y1] of leaves) {
+      add(horizontal, y0, x0, x1); add(horizontal, y1, x0, x1);
+      add(vertical, x0, y0, y1); add(vertical, x1, y0, y1);
+    }
+    const paths = [];
+    const emit = (map, horizontalAxis) => {
+      for (const [fixed, intervals] of map) {
+        intervals.sort((a, b) => a[0] - b[0]);
+        let [start, end] = intervals[0];
+        for (let i = 1; i <= intervals.length; i++) {
+          const next = intervals[i];
+          if (next && next[0] <= end + 1e-6) { end = Math.max(end, next[1]); continue; }
+          paths.push({ pts: horizontalAxis ? [[start, fixed], [end, fixed]] : [[fixed, start], [fixed, end]], closed: false, layer });
+          if (next) [start, end] = next;
+        }
+      }
+    };
+    emit(horizontal, true); emit(vertical, false);
+    return [applyStyle({ paths }, ins?.[1]), applyStyle(cells, ins?.[1])];
+  },
 };
 ```
 
@@ -802,17 +966,47 @@ import { Pin, EMPTY, PENS, mulberry32 } from "../helpers.js";
 export default {
   key: "array",
     name: "Array", cat: "duo", ins: [Pin("paths")], outs: [Pin("paths")],
+    desc: "Repeat a drawing as one motif. Linear preserves the original per-copy transform. Grid, Radial and Spiral arrange centred motifs at a controlled Size. Follow layout turns each copy with its trajectory. Helix 3D and Sphere 3D place flat motifs on tangent planes, then project them with one camera; these modes draw all copies, without solid-surface occlusion. New layouts bound the complete output to 118k points and reject oversized requests instead of omitting later copies. No fit or crop is applied. Pens can cycle per copy.",
     params: [
-      { key: "count", label: "Copies", type: "slider", min: 2, max: 8, step: 1, def: 3 },
-      { key: "dx", label: "Δ X mm / copy", type: "slider", min: -30, max: 30, step: 0.25, def: 2 },
-      { key: "dy", label: "Δ Y mm / copy", type: "slider", min: -30, max: 30, step: 0.25, def: 0 },
+      {key:'layout',label:'Layout',type:'select',options:['Linear','Grid','Radial','Spiral','Helix 3D','Sphere 3D'],def:'Linear'},
+      {key:'columns',label:'Columns',type:'slider',min:1,max:20,step:1,def:5,showIf:p=>p.layout==='Grid'},
+      {key:'pitchX',label:'Grid pitch X mm',type:'slider',min:1,max:100,step:1,def:35,showIf:p=>p.layout==='Grid'},
+      {key:'pitchY',label:'Grid pitch Y mm',type:'slider',min:1,max:100,step:1,def:35,showIf:p=>p.layout==='Grid'},
+      {key:'radius',label:'Radius mm',type:'slider',min:1,max:150,step:1,def:65,showIf:p=>['Radial','Spiral','Helix 3D','Sphere 3D'].includes(p.layout)},
+      {key:'turns',label:'Turns',type:'slider',min:.1,max:8,step:.1,def:2,showIf:p=>p.layout==='Spiral'||p.layout==='Helix 3D'},
+      {key:'height',label:'Helix height mm',type:'slider',min:5,max:250,step:1,def:130,showIf:p=>p.layout==='Helix 3D'},
+      {key:'start',label:'Start angle °',type:'slider',min:-180,max:180,step:1,def:0,showIf:p=>['Radial','Spiral','Helix 3D','Sphere 3D'].includes(p.layout)},
+      {key:'motifSize',label:'Motif size mm',type:'slider',min:1,max:80,step:1,def:18,showIf:p=>p.layout&&p.layout!=='Linear'},
+      {key:'follow',label:'Follow layout',type:'check',def:true,showIf:p=>p.layout==='Radial'||p.layout==='Spiral'},
+      {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:25,showIf:p=>p.layout==='Helix 3D'||p.layout==='Sphere 3D'},
+      {key:'elevation',label:'View elevation °',type:'slider',min:0,max:90,step:1,def:25,showIf:p=>p.layout==='Helix 3D'||p.layout==='Sphere 3D'},
+      {key:'persp',label:'Perspective',type:'slider',min:0,max:.8,step:.05,def:0,showIf:p=>p.layout==='Helix 3D'||p.layout==='Sphere 3D'},
+      { key: "count", label: "Copies", type: "slider", min: 2, max: 160, step: 1, def: 3 },
+      { key: "dx", label: "Δ X mm / copy", type: "slider", min: -30, max: 30, step: 0.25, def: 2, showIf:p=>!p.layout||p.layout==='Linear' },
+      { key: "dy", label: "Δ Y mm / copy", type: "slider", min: -30, max: 30, step: 0.25, def: 0, showIf:p=>!p.layout||p.layout==='Linear' },
       { key: "drot", label: "Δ Rotate ° / copy", type: "slider", min: -45, max: 45, step: 0.5, def: 0 },
       { key: "dscale", label: "Δ Scale % / copy", type: "slider", min: -30, max: 30, step: 0.5, def: 0 },
       { key: "jit", label: "Jitter mm", type: "slider", min: 0, max: 15, step: 0.25, def: 0 },
       { key: "penPer", label: "Pen change per copy", type: "check", def: false },
       { key: "seed", label: "Seed", type: "seed", def: 16 },
     ],
+    overlay(p,c){if(!p.layout||p.layout==='Linear')return [];if(['Radial','Spiral'].includes(p.layout))return [{kind:'circle',cx:c.W/2,cy:c.H/2,r:Math.max(1,+p.radius||65)}];return [{kind:'point',x:c.W/2,y:c.H/2}];},
     compute(ins, p, ctx) {
+
+      if(p.layout&&p.layout!=='Linear'){
+        const src=ins[0]||EMPTY,n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),count=Math.round(n('count',3,1,160)),total=src.paths.reduce((s,q)=>s+q.pts.length,0);if(!total||total*count>118000)return EMPTY;
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of src.paths)for(const [x,y]of q.pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const sx=(x0+x1)/2,sy=(y0+y1)/2,sc=n('motifSize',18,1,200)/Math.max(.001,x1-x0,y1-y0),rad=Math.PI/180,az=n('yaw',25,-3600,3600)*rad,el=n('elevation',25,0,90)*rad,eye=[Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)],right=[-Math.sin(az),Math.cos(az),0],up=[-Math.cos(az)*Math.sin(el),-Math.sin(az)*Math.sin(el),Math.cos(el)],R=n('radius',65,1,1000),paths=[],columns=Math.round(n('columns',5,1,20)),rows=Math.ceil(count/columns);
+        for(let i=0;i<count;i++){
+          const rng=mulberry32(n('seed',16,-2e9,2e9)*77+i*991+3),jit=n('jit',0,0,100),jx=(rng()-.5)*2*jit,jy=(rng()-.5)*2*jit,t=count>1?i/(count-1):0,a=n('start',0,-3600,3600)*rad+(p.layout==='Radial'?i/count: t*n('turns',2,.1,20))*Math.PI*2;let center=[0,0,0],U=[1,0,0],V=[0,1,0],turn=n('drot',0,-3600,3600)*i*rad;
+          if(p.layout==='Grid')center=[(i%columns-(columns-1)/2)*n('pitchX',35,1,500),(Math.floor(i/columns)-(rows-1)/2)*n('pitchY',35,1,500),0];
+          if(p.layout==='Radial'||p.layout==='Spiral'){const r=p.layout==='Spiral'?R*(.1+.9*t):R;center=[r*Math.cos(a),r*Math.sin(a),0];if(p.follow)turn+=a+Math.PI/2;}
+          if(p.layout==='Helix 3D'){center=[R*Math.cos(a),R*Math.sin(a),(t-.5)*n('height',130,5,1000)];U=[-Math.sin(a),Math.cos(a),0];V=[0,0,1];}
+          if(p.layout==='Sphere 3D'){const z=1-2*(i+.5)/count,rr=Math.sqrt(1-z*z),aa=i*Math.PI*(3-Math.sqrt(5))+n('start',0,-3600,3600)*rad;center=[R*rr*Math.cos(aa),R*rr*Math.sin(aa),R*z];U=[-Math.sin(aa),Math.cos(aa),0];V=[-z*Math.cos(aa),-z*Math.sin(aa),rr];}
+          const cc=Math.cos(turn),ss=Math.sin(turn),size=sc*Math.max(.02,1+n('dscale',0,-90,100)*i/100),is3=p.layout==='Helix 3D'||p.layout==='Sphere 3D';
+          for(const q of src.paths)paths.push({...q,layer:p.penPer?i%PENS.length:q.layer,pts:q.pts.map(([x,y])=>{const u=(x-sx)*size,v=(y-sy)*size,xx=u*cc-v*ss,yy=u*ss+v*cc;if(!is3)return [ctx.W/2+center[0]+xx+jx,ctx.H/2+center[1]+yy+jy];const pt=center.map((z,k)=>z+U[k]*xx+V[k]*yy),depth=pt.reduce((s,v,k)=>s+v*eye[k],0),f=1/Math.max(.2,1-n('persp',0,0,.8)*depth/Math.max(ctx.W,ctx.H));return [ctx.W/2+pt.reduce((s,v,k)=>s+v*right[k],0)*f+jx,ctx.H/2-pt.reduce((s,v,k)=>s+v*up[k],0)*f+jy];})});
+        }return {paths};
+      }
+
       const src = ins[0] || EMPTY;
       const n = Math.round(p.count);
       const cx = ctx.W / 2, cy = ctx.H / 2;
@@ -1152,6 +1346,345 @@ export default {
     }
     return applyStyle({ paths }, ins[0]);
   }
+};
+```
+
+## automata_3d.js
+
+```js
+import {surfaceDrawing} from '../plotter-utilities.js';
+import { Pin, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+key:'automata_3d',name:'3D Automata',cat:'gen',group:'structural',
+ desc:'A bounded 3D cellular automaton: each generation counts live neighbours in the selected 6-, 18- or 26-cell neighbourhood. Birth and Survival are comma-separated counts or ranges (for example 4-6,9); blank Survival means none. Finite boundaries remain dead; there is no wrap. Single seed or seeded noise initializes the volume. Manual Generation or Timeline reconstructs exactly that generation, not a cumulative union: cells may die. Only exposed voxel faces are emitted. Drawing uses a shared approximate depth raster; thin distant edges can disappear. Mesh is a normalized closed voxel boundary for Mesh Render / Slice / Spikes. Simulation max 22³ cells and 24 generations; mesh max 120k triangles, with volume resolution lowered uniformly when needed. Nothing moves machine Z.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('mesh','Mesh'),Pin('value','Live cells')],
+ params:[{key:'volume',label:'Volume side',type:'slider',min:5,max:22,step:1,def:15},{key:'neighbours',label:'Neighbourhood',type:'select',options:['6 faces','18 faces + edges','26 all'],def:'6 faces'},
+ {key:'birth',label:'Birth counts',type:'text',def:'1-3'},{key:'survival',label:'Survival counts',type:'text',def:'1-6'},
+ {key:'initial',label:'Initial state',type:'select',options:['Single seed','Noise'],def:'Single seed'},
+ {key:'density',label:'Initial live %',type:'slider',min:1,max:50,step:1,def:8,showIf:p=>p.initial==='Noise'},
+ {key:'motion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+ {key:'generations',label:'Mature generation',type:'slider',min:0,max:24,step:1,def:7,showIf:p=>p.motion==='Timeline'},
+ {key:'generation',label:'Generation',type:'slider',min:0,max:24,step:1,def:7,showIf:p=>p.motion!=='Timeline'},
+ {key:'seed',label:'Seed',type:'seed',def:19,showIf:p=>p.initial==='Noise'}, {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:25},
+ {key:'elevation',label:'View elevation °',type:'slider',min:5,max:85,step:1,def:30},
+ {key:'persp',label:'Perspective',type:'slider',min:0,max:.7,step:.05,def:0},
+ {key:'hidden',label:'Hidden-line removal',type:'check',def:true},
+ {key:'size',label:'Size mm',type:'slider',min:20,max:400,step:1,def:155},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+ {key:'layer',label:'Pen',type:'pen',def:0}],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ _box(a,b){const v=Array.from({length:8},(_,i)=>[i&1?b[0]:a[0],i&2?b[1]:a[1],i&4?b[2]:a[2]]);return [[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3],[0,2,3,1],[4,5,7,6]].map(f=>f.map(i=>v[i]));},
+ _state(p,c){const n=Math.max(5,Math.min(22,Math.round(+p.volume||15))),N=n*n*n,rng=mulberry32(+p.seed||0),parse=s=>{const a=new Set();for(const part of String(s??'').split(',')){const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(m){const x=+m[1],y=m[2]===undefined?x:+m[2];for(let k=x;k<=Math.min(26,y);k++)a.add(k);}}return a;},B=parse(p.birth),S=parse(p.survival),ds=[],kind=parseInt(p.neighbours)||6;for(let z=-1;z<=1;z++)for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const d=Math.abs(x)+Math.abs(y)+Math.abs(z);if(d&&d<=(kind===6?1:kind===18?2:3))ds.push([x,y,z]);}
+ let a=new Uint8Array(N),b=new Uint8Array(N);if(p.initial==='Noise')for(let k=0;k<N;k++)a[k]=+(rng()<Math.max(.01,Math.min(.5,(+p.density||8)/100)));else {const k=Math.floor(n/2);a[(k*n+k)*n+k]=1;}
+ const gen=p.motion==='Timeline'?Math.round(Math.max(0,Math.min(1,c.frameCount>1?c.frameIdx/(c.frameCount-1):0))*Math.max(0,Math.min(24,+p.generations||0))):Math.max(0,Math.min(24,Math.round(+p.generation||0)));
+ for(let g=0;g<gen;g++){for(let z=0;z<n;z++)for(let y=0;y<n;y++)for(let x=0;x<n;x++){let count=0;for(const [dx,dy,dz]of ds){const X=x+dx,Y=y+dy,Z=z+dz;if(X>=0&&X<n&&Y>=0&&Y<n&&Z>=0&&Z<n)count+=a[(Z*n+Y)*n+X];}const k=(z*n+y)*n+x;b[k]=+(a[k]?S.has(count):B.has(count));}[a,b]=[b,a];}return {a,n,ds};
+ },
+ compute(ins,p,c){const {a,n,ds}=this._state(p,c),faces=[],directions=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];let live=0;for(let z=0;z<n;z++)for(let y=0;y<n;y++)for(let x=0;x<n;x++){if(!a[(z*n+y)*n+x])continue;live++;const box=this._box([x,y,z],[x+1,y+1,z+1]);for(let f=0;f<6;f++){const [dx,dy,dz]=directions[f],X=x+dx,Y=y+dy,Z=z+dz;if(X<0||X>=n||Y<0||Y>=n||Z<0||Z>=n||!a[(Z*n+Y)*n+X])faces.push(box[f]);}}
+ if(faces.length>60000)return this.compute(ins,{...p,volume:Math.max(5,n-2)},c);const result=surfaceDrawing(faces,p,c,ins[0]);return [...result,live];}
+
+};
+```
+
+## avatar3d.js
+
+```js
+import {Pin,applyStyle} from '../helpers.js';
+import {AVATAR_DEFAULTS,AVATAR_CONTROLS,buildAvatarMesh} from '../../avatar-geometry.js';
+import {avatarLineDrawing,buildAvatarView} from '../../avatar-render.js';
+import {AVATAR_PLOT_CONTROLS,normalizeAvatarPlotOptions,plotAvatar} from '../../avatar-plot.js';
+import {AVATAR_POSE_NAMES,AVATAR_POSE_OFFSET_CONTROLS,composeAvatarPose} from '../../avatar-pose-control.js';
+import {AVATAR_GAIT_NAMES} from '../../avatar-locomotion.js';
+
+const AREAS=['Body','Head & neck','Torso','Chest','Arms & hands','Legs & feet'];
+const cache=new Map();
+const walking=p=>p.poseMode==='Walk cycle';
+const moving=p=>p.poseMode==='Stand / walk / run';
+const posing=p=>!walking(p)&&!moving(p);
+const forcedCut=p=>p.motion&&p.motion!=='Off'&&(p.animation==='Rotating bust'||p.animation==='Feet slice');
+const effectiveCut=p=>forcedCut(p)?(p.animation==='Rotating bust'?'Bust':'Feet'):(p.cutMode||'Full body');
+const manualCut=p=>effectiveCut(p)!=='Full body'&&!(forcedCut(p)&&p.animation==='Feet slice');
+const finite=(value,fallback,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+value)?+value:fallback));
+function anatomy(p){
+  const body={...AVATAR_DEFAULTS,preset:p.preset==='Female'?'Female':'Male',seed:finite(p.seed,17,0,999999)|0};
+  for(const c of AVATAR_CONTROLS)body[c.key]=finite(p[c.key],c.def,c.min,c.max);
+  const quality=p.quality==='Review'?'review':'draft';
+  const key=quality+JSON.stringify(body);
+  if(!cache.has(key)){
+    cache.set(key,buildAvatarMesh(body,{quality}));
+    while(cache.size>6)cache.delete(cache.keys().next().value);
+  }
+  return cache.get(key);
+}
+function viewOptions(p,ctx){
+  const frames=Math.max(1,Math.floor(+ctx.frameCount||1));
+  const index=Math.max(0,Math.min(frames-1,Math.floor(+ctx.frameIdx||0)));
+  const phase=p.motion==='Timeline'?index/frames:finite(p.phase,0,0,1);
+  const fixed={Front:0,Side:90,Back:180,'Three-quarter':30};
+  let yaw=p.view==='Manual'?finite(p.yaw,0,-36000,36000):(fixed[p.view]??0);
+  let mode=['Bust','Feet','Band'].includes(p.cutMode)?p.cutMode:'Full body';
+  let cut=p.cutPosition==='Manual'?finite(p.cutHeight,74,0,100)/100:undefined;
+  if(p.animation==='Turntable'&&p.motion!=='Off')yaw+=phase*360;
+  if(p.animation==='Rotating bust'&&p.motion!=='Off'){mode='Bust';yaw+=phase*360;}
+  if(p.animation==='Feet slice'&&p.motion!=='Off'){mode='Feet';cut=.03+phase*.21;}
+  return {yaw,pitch:finite(p.pitch,0,-85,85),roll:finite(p.roll,0,-180,180),mode,cut,band:finite(p.bandWidth,15,1,100)/100,frame:p.framing==='Selected region'?'selection':'body',rotationEnvelope:(+p.pitch||+p.roll)?'all':'yaw',wireframe:p.inspection==='Mesh edges'};
+}
+
+export default {
+  key:'avatar3d',name:'Avatar 3D',cat:'gen',group:'creatures',
+  desc:'Adult male and female anatomical studies based on the CC0 MakeHuman HM08 human mesh and authored shape targets. Body area reveals local proportion controls; other areas keep their saved values. Seed and Variation produce repeatable anatomy. Front, Side and Back use the same real mesh. Cut Full body, Bust, Feet or Band clips the surface in 3D before drawing. Anatomical cut position follows the body landmarks; Manual exposes height from soles (0%) to crown (100%). Full body framing keeps scale fixed while rotating or cutting; Selected region enlarges a cut using a fixed region frame. Timeline drives a turntable, rotating bust or feet slice through ANIMATE; Manual motion exposes Phase. Drawing style Brush makes a few long open strokes with gaps based on Brush width. Contours follows the surface with real curves; Hatching uses light direction and selective crossing lines. Contours + hatching combines them. Pen width defaults to 0.35 mm; Line spacing is at least twice the pen width. Drawing seed varies the line treatment without changing anatomy. Drawing size is the longest framed extent, fitted inside Margin; Selected region enlarges a bust or feet study. Separate pens exposes outline, contour and hatch layers. Brush and pen widths control physical clearance and SVG/preview line widths; the drawing paths remain tool centerlines. Inspection retains the original Silhouette and Mesh edges views. Start pose A and End pose B supply natural pose presets. Adjust pose selects independent joint offsets for either endpoint; Pose body part reveals left/right arms, legs, head and torso controls. Pose blend interpolates their joint rotations. Pose motion Timeline drives a one-way or ping-pong transition with fixed framing; camera motion and slicing remain independent. Ground feet shifts the complete pose to the floor. The Full body mesh output carries the complete posed body in its unchanged anatomy coordinate frame; camera, cuts and drawing style affect the drawing only. Connect it to Mesh Slice for true flat cross sections. Mesh quality Draft is faster, Review refines the surface. The source provides authored face, hand and foot anatomy; the authored rig bends the skin through independent body-part controls; fingers follow their hands. Posing Walk cycle produces a periodic in-place gait. Walk speed sets 1–6 complete cycles per timeline loop, so the loop boundary stays continuous; increase ANIMATE frame count for smoother high-speed playback. Stride length and Arm swing adjust the legs and arms independently. Walk motion Manual exposes Walk phase; Timeline uses ANIMATE. Pose body part retains the Start A joint offsets as walk adjustments. Ground walking feet applies floor grounding. The entire cycle shares one framing envelope, including anatomical bust and feet cuts. Stand / walk / run adds a running gait with stronger knee recovery, bent elbows, forward lean and a flight phase. Start movement and End movement blend smoothly through Standing, Walking and Running while sharing one cycle phase. Movement transition Manual exposes Movement blend; Timeline uses one-way or ping-pong transitions. Cycle motion and Cycle phase control the gait clock separately. Cycle speed uses whole cycles per timeline loop. Stride length, Arm swing and Start A joint offsets remain independent. Ground movement retains running flight above the floor. Framing stays fixed across both the full cycle and movement blend. Manual poses are not collision-constrained.',
+  ins:[Pin('style','Style')],
+  outs:[Pin('paths','Drawing'),Pin('paths','Silhouette'),Pin('mesh','Full body mesh')],
+  params:[
+    {key:'preset',label:'Body preset',type:'select',options:['Male','Female'],def:'Male'},
+    {key:'area',label:'Body area',type:'select',options:AREAS,def:'Body'},
+    ...AVATAR_CONTROLS.filter(c=>c.key!=='seed').map(c=>({key:c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:c.def,showIf:p=>p.area===c.group})),
+    {key:'seed',label:'Anatomy seed',type:'seed',def:17},
+    {key:'quality',label:'Mesh quality',type:'select',options:['Draft','Review'],def:'Draft'},
+    {key:'poseMode',label:'Posing',type:'select',options:['Pose transition','Walk cycle','Stand / walk / run'],def:'Pose transition'},
+    {key:'walkMotion',label:'Walk motion',type:'select',options:['Manual','Timeline'],def:'Timeline',showIf:walking},
+    {key:'walkPhase',label:'Walk phase',type:'slider',min:0,max:1,step:.01,def:0,showIf:p=>walking(p)&&p.walkMotion!=='Timeline'},
+    {key:'walkSpeed',label:'Walk speed ×',type:'slider',min:1,max:6,step:1,def:1,showIf:walking},
+    {key:'walkStride',label:'Stride length ×',type:'slider',min:0,max:1.5,step:.05,def:1,showIf:walking},
+    {key:'walkArmSwing',label:'Arm swing ×',type:'slider',min:0,max:1.5,step:.05,def:1,showIf:walking},
+    {key:'walkGround',label:'Ground walking feet',type:'check',def:true,showIf:walking},
+    {key:'gaitFrom',label:'Start movement',type:'select',options:AVATAR_GAIT_NAMES,def:'Standing',showIf:moving},
+    {key:'gaitTo',label:'End movement',type:'select',options:AVATAR_GAIT_NAMES,def:'Running',showIf:moving},
+    {key:'gaitTransition',label:'Movement transition',type:'select',options:['Manual','Timeline'],def:'Manual',showIf:moving},
+    {key:'gaitBlend',label:'Movement blend A → B',type:'slider',min:0,max:1,step:.01,def:1,showIf:p=>moving(p)&&p.gaitTransition!=='Timeline'},
+    {key:'gaitCycle',label:'Transition playback',type:'select',options:['One-way','Ping-pong'],def:'Ping-pong',showIf:p=>moving(p)&&p.gaitTransition==='Timeline'},
+    {key:'gaitMotion',label:'Cycle motion',type:'select',options:['Manual','Timeline'],def:'Timeline',showIf:moving},
+    {key:'gaitPhase',label:'Cycle phase',type:'slider',min:0,max:1,step:.01,def:0,showIf:p=>moving(p)&&p.gaitMotion!=='Timeline'},
+    {key:'gaitSpeed',label:'Cycle speed ×',type:'slider',min:1,max:6,step:1,def:1,showIf:moving},
+    {key:'gaitStride',label:'Stride length ×',type:'slider',min:0,max:1.5,step:.05,def:1,showIf:moving},
+    {key:'gaitArmSwing',label:'Arm swing ×',type:'slider',min:0,max:1.5,step:.05,def:1,showIf:moving},
+    {key:'gaitGround',label:'Ground movement',type:'check',def:true,showIf:moving},
+    {key:'posePreset',label:'Start pose A',type:'select',options:AVATAR_POSE_NAMES,def:'Rest',showIf:posing},
+    {key:'poseTarget',label:'End pose B',type:'select',options:AVATAR_POSE_NAMES,def:'Rest',showIf:posing},
+    {key:'poseMotion',label:'Pose motion',type:'select',options:['Manual','Timeline'],def:'Manual',showIf:posing},
+    {key:'poseBlend',label:'Pose blend A → B',type:'slider',min:0,max:1,step:.01,def:0,showIf:p=>posing(p)&&p.poseMotion!=='Timeline'},
+    {key:'poseCycle',label:'Pose playback',type:'select',options:['One-way','Ping-pong'],def:'Ping-pong',showIf:p=>posing(p)&&p.poseMotion==='Timeline'},
+    {key:'poseEasing',label:'Pose easing',type:'select',options:['Smooth','Linear'],def:'Smooth',showIf:posing},
+    {key:'poseGround',label:'Ground feet',type:'check',def:false,showIf:posing},
+    {key:'poseEdit',label:'Adjust pose',type:'select',options:['Start A','End B'],def:'Start A',showIf:posing},
+    {key:'poseArea',label:'Pose body part',type:'select',options:[...new Set(AVATAR_POSE_OFFSET_CONTROLS.map(c=>c.group))],def:'Torso'},
+    ...['A','B'].flatMap(side=>AVATAR_POSE_OFFSET_CONTROLS.map(c=>({key:'pose'+side+'_'+c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:0,showIf:p=>(posing(p)?p.poseEdit===(side==='A'?'Start A':'End B'):side==='A')&&p.poseArea===c.group}))),
+    {key:'view',label:'View',type:'select',options:['Front','Side','Back','Three-quarter','Manual'],def:'Three-quarter'},
+    {key:'yaw',label:'Turn °',type:'slider',min:-180,max:180,step:1,def:0,showIf:p=>p.view==='Manual'},
+    {key:'pitch',label:'View elevation °',type:'slider',min:-85,max:85,step:1,def:0},
+    {key:'roll',label:'View roll °',type:'slider',min:-180,max:180,step:1,def:0},
+    {key:'cutMode',label:'Visible body',type:'select',options:['Full body','Bust','Feet','Band'],def:'Full body',showIf:p=>!forcedCut(p)},
+    {key:'cutPosition',label:'Cut position',type:'select',options:['Anatomical','Manual'],def:'Anatomical',showIf:manualCut},
+    {key:'cutHeight',label:'Cut height %',type:'slider',min:0,max:100,step:1,def:74,showIf:p=>manualCut(p)&&p.cutPosition==='Manual'},
+    {key:'bandWidth',label:'Band thickness %',type:'slider',min:1,max:100,step:1,def:15,showIf:p=>effectiveCut(p)==='Band'},
+    {key:'framing',label:'Framing',type:'select',options:['Full body','Selected region'],def:'Full body'},
+    {key:'plotStyle',label:'Drawing style',type:'select',options:['Brush','Contours','Hatching','Contours + hatching','Inspection'],def:'Brush'},
+    {key:'inspection',label:'Inspection',type:'select',options:['Silhouette','Mesh edges'],def:'Silhouette',showIf:p=>!p.plotStyle||p.plotStyle==='Inspection'},
+    {key:'splitPens',label:'Separate pens',type:'check',def:false,showIf:p=>!!p.plotStyle&&p.plotStyle!=='Inspection'},
+    ...AVATAR_PLOT_CONTROLS.filter(c=>c.key!=='style').map(({modes,...c})=>({...c,key:c.key==='pitch'?'linePitch':c.key,showIf:p=>{
+      const style=p.plotStyle||'Inspection';if(style==='Inspection'||modes&&!modes.includes(style))return false;
+      if(['outlinePen','detailPen','shadePen'].includes(c.key)){if(!p.splitPens)return false;if(c.key==='shadePen'&&!style.includes('hatching')&&style!=='Hatching')return false;if(c.key==='detailPen'&&style==='Hatching')return false;}
+      if(c.key==='outline'&&style==='Brush')return false;return true;
+    }})),
+    {key:'motion',label:'Motion',type:'select',options:['Off','Manual','Timeline'],def:'Off'},
+    {key:'animation',label:'Animation',type:'select',options:['Turntable','Rotating bust','Feet slice'],def:'Rotating bust',showIf:p=>p.motion!=='Off'},
+    {key:'phase',label:'Phase',type:'slider',min:0,max:1,step:.01,def:0,showIf:p=>p.motion==='Manual'},
+    {key:'size',label:'Drawing size mm',type:'slider',min:20,max:1000,step:1,def:240},
+    {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:10},
+    {key:'layer',label:'Pen',type:'pen',def:0},
+  ],
+  compute(ins,p,ctx){
+    const mesh=composeAvatarPose(anatomy(p),p,ctx),options=viewOptions(p,ctx);
+    const context={W:ctx.W||210,H:ctx.H||297,size:finite(p.size,240,20,1000),margin:finite(p.margin,10,0,200),pen:Math.round(finite(p.layer,0,0,11)),layer:Math.round(finite(p.layer,0,0,11))};
+    const styled=!!p.plotStyle&&p.plotStyle!=='Inspection';
+    const view=styled?buildAvatarView(mesh,options):null;
+    const extent=view?Math.max(view.referenceBounds.max[0]-view.referenceBounds.min[0],view.referenceBounds.max[1]-view.referenceBounds.min[1],1e-8):1;
+    const silhouette=avatarLineDrawing(mesh,{...options,wireframe:false,...(view?{view}:{})},{...context,size:context.size/extent});
+    let drawing;
+    if(!p.plotStyle||p.plotStyle==='Inspection')drawing=options.wireframe?avatarLineDrawing(mesh,options,context):silhouette;
+    else{
+      const values=Object.fromEntries(AVATAR_PLOT_CONTROLS.filter(c=>c.key!=='style'&&p[c.key==='pitch'?'linePitch':c.key]!==undefined).map(c=>[c.key,p[c.key==='pitch'?'linePitch':c.key]]));
+      if(!p.splitPens)for(const key of ['outlinePen','detailPen','shadePen'])values[key]=context.pen;
+      const settings=normalizeAvatarPlotOptions({...values,style:p.plotStyle});
+      const result=plotAvatar(mesh,options,settings,context),strokeWidth=settings.style==='Brush'?settings.brushWidth:settings.penWidth;
+      drawing={...result,strokeWidth};
+    }
+    const applied=applyStyle(drawing,ins?.[0]);
+    const output=styled?{...applied,paths:applied.paths.map(path=>({...path,strokeWidth:drawing.strokeWidth}))}:applied;
+    return [output,applyStyle(silhouette,ins?.[0]),mesh];
+  },
+};
+```
+
+## barbed_wire.js
+
+```js
+import { Pin, EMPTY, PENS, mulberry32 } from "../helpers.js";
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7;
+
+// Keep the clipped endpoints exact, including when a long barb crosses the edge.
+function clipSegment(a, b, x0, y0, x1, y1) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let lo = 0, hi = 1;
+  for (const [v, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]) {
+    if (Math.abs(v) < 1e-12) { if (q < 0) return null; continue; }
+    const t = q / v;
+    if (v < 0) lo = Math.max(lo, t); else hi = Math.min(hi, t);
+    if (lo > hi) return null;
+  }
+  return [[clamp(a[0] + lo * dx, x0, x1), clamp(a[1] + lo * dy, y0, y1)],
+    [clamp(a[0] + hi * dx, x0, x1), clamp(a[1] + hi * dy, y0, y1)]];
+}
+
+function route(pts, closed) {
+  const points = [];
+  for (const q of pts) {
+    if (!q || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) return null;
+    if (!points.length || !same(q, points[points.length - 1])) points.push([q[0], q[1]]);
+  }
+  if (closed && points.length > 2 && same(points[0], points[points.length - 1])) points.pop();
+  if (points.length < (closed ? 3 : 2)) return null;
+  const seq = closed ? [...points, points[0]] : points;
+  const distances = [0];
+  for (let i = 1; i < seq.length; i++) distances.push(distances[i - 1] + Math.hypot(seq[i][0] - seq[i - 1][0], seq[i][1] - seq[i - 1][1]));
+  const length = distances[distances.length - 1];
+  if (length < 0.5) return null;
+  const at = s => {
+    s = closed ? ((s % length) + length) % length : clamp(s, 0, length);
+    let lo = 0, hi = distances.length - 2;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (distances[mid + 1] < s) lo = mid + 1; else hi = mid; }
+    const i = lo, span = distances[i + 1] - distances[i] || 1, t = (s - distances[i]) / span;
+    const a = seq[i], b = seq[i + 1], tx = (b[0] - a[0]) / span, ty = (b[1] - a[1]) / span;
+    return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, tx, ty, nx: -ty, ny: tx };
+  };
+  return { length, at, closed };
+}
+
+export default {
+  key: "barbed_wire",
+  name: "Barbed Wire",
+  cat: "mod",
+  group: "deform",
+  desc: "Turns every wired line into barbed wire. Star barbs draws a twisted double strand with straight, crossed spikes and small wire knots. Twisted pair has hooked barb pairs; Alternating thorns uses one strand with sharp hooks; Razor blades adds pointed closed blades. Spacing, barb length, lean angle, side, strand gap, twist pitch and variation shape the result. The source pen is inherited by default. Closed paths wrap without a twist seam. Clip to paper trims tips at the margin. Dense input is thinned evenly to bound the drawing.",
+  ins: [Pin("paths", "Line")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Type", type: "select", options: ["Star barbs", "Twisted pair", "Alternating thorns", "Razor blades"], def: "Star barbs" },
+    { key: "spacing", label: "Barb spacing mm", type: "slider", min: 3, max: 60, step: 0.5, def: 18 },
+    { key: "length", label: "Barb length mm", type: "slider", min: 1, max: 20, step: 0.5, def: 3.5 },
+    { key: "angle", label: "Barb lean °", type: "slider", min: -60, max: 60, step: 1, def: 22 },
+    { key: "side", label: "Barb sides", type: "select", options: ["Both", "Alternate", "Left", "Right"], def: "Both" },
+    { key: "gap", label: "Strand gap mm", type: "slider", min: 0.2, max: 6, step: 0.1, def: 1.2, showIf: p => p.mode === "Twisted pair" || p.mode === "Star barbs" },
+    { key: "twist", label: "Twist pitch mm", type: "slider", min: 2, max: 40, step: 0.5, def: 9, showIf: p => p.mode === "Twisted pair" || p.mode === "Star barbs" },
+    { key: "arms", label: "Spikes per side", type: "slider", min: 1, max: 3, step: 1, def: 2, showIf: p => p.mode === "Star barbs" },
+    { key: "blade", label: "Blade width mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.2, showIf: p => p.mode === "Razor blades" },
+    { key: "vary", label: "Variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.15 },
+    { key: "clip", label: "Clip to paper", type: "check", def: true },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 0, showIf: p => p.clip },
+    { key: "inherit", label: "Inherit source pens", type: "check", def: true },
+    { key: "layer", label: "Pen", type: "pen", def: 0, showIf: p => !p.inherit },
+    { key: "seed", label: "Seed", type: "seed", def: 17 },
+  ],
+  overlay(p, ctx) {
+    if (!p.clip || !ctx) return [];
+    const m = clamp(p.margin || 0, 0, Math.min(ctx.W, ctx.H) / 2);
+    return [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }];
+  },
+  compute(ins, p, ctx) {
+    const src = ins[0] || EMPTY;
+    if (!src.paths?.length) return { paths: [] };
+    const all = src.paths.map(q => {
+      const r = q?.pts && route(q.pts, !!q.closed);
+      return r ? { ...r, layer: p.inherit ? (Number.isInteger(q.layer) ? q.layer : 0) : clamp(Math.round(p.layer || 0), 0, PENS.length - 1) } : null;
+    }).filter(Boolean);
+    if (!all.length) return { paths: [] };
+    // Thinning is even across paths; no path is cut halfway through its motif.
+    const stride = Math.max(1, Math.ceil(all.length / 5000));
+    const routes = all.filter((_, i) => i % stride === 0);
+    const total = routes.reduce((n, r) => n + r.length, 0);
+    const star = p.mode === "Star barbs";
+    const twisted = p.mode === "Twisted pair" || star, razor = p.mode === "Razor blades";
+    const gap = clamp(p.gap ?? 1.2, 0.2, 6), twist = clamp(p.twist ?? 9, 2, 40);
+    const barbLength = clamp(p.length ?? 5, 1, 20), lean = Math.tan(clamp(p.angle ?? 22, -60, 60) * Math.PI / 180);
+    const vary = clamp(p.vary ?? 0, 0, 1), spacing = Math.max(3, p.spacing || 12, total / 3500);
+    const step = Math.max(0.35, twisted ? twist / 14 : 0.8, total * (twisted ? 2 : 1) / 60000);
+    const margin = ctx ? clamp(p.margin || 0, 0, Math.min(ctx.W, ctx.H) / 2) : 0;
+    const box = ctx && p.clip ? [margin, margin, ctx.W - margin, ctx.H - margin] : null;
+    const paths = [];
+    const emit = (pts, closed, layer) => {
+      if (pts.length < 2) return;
+      if (!box) { paths.push({ pts, closed, layer }); return; }
+      const [x0, y0, x1, y1] = box;
+      if (pts.every(q => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1)) { paths.push({ pts, closed, layer }); return; }
+      const seq = closed ? [...pts, pts[0]] : pts;
+      let run = [];
+      const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer }); run = []; };
+      for (let i = 1; i < seq.length; i++) {
+        const seg = clipSegment(seq[i - 1], seq[i], x0, y0, x1, y1);
+        if (!seg || same(seg[0], seg[1])) { flush(); continue; }
+        if (run.length && !same(run[run.length - 1], seg[0])) flush();
+        if (!run.length) run.push(seg[0]);
+        if (!same(run[run.length - 1], seg[1])) run.push(seg[1]);
+      }
+      flush();
+    };
+    routes.forEach((r, ri) => {
+      const rng = mulberry32(((p.seed || 0) * 7919 + ri * 104729 + 17) >>> 0);
+      if (twisted) {
+        const periods = Math.max(1, Math.round(r.length / twist));
+        const count = Math.max(r.closed ? 3 : 1, Math.ceil(r.length / step));
+        for (const sign of [1, -1]) {
+          const pts = [];
+          for (let i = 0; i < (r.closed ? count : count + 1); i++) {
+            const s = r.length * i / count, q = r.at(s);
+            const off = sign * gap * 0.5 * Math.cos(2 * Math.PI * periods * s / r.length);
+            pts.push([q.x + q.nx * off, q.y + q.ny * off]);
+          }
+          emit(pts, r.closed, r.layer);
+        }
+      } else {
+        const count = Math.max(r.closed ? 3 : 1, Math.ceil(r.length / step));
+        const pts = [];
+        for (let i = 0; i < (r.closed ? count : count + 1); i++) { const q = r.at(r.length * i / count); pts.push([q.x, q.y]); }
+        emit(pts, r.closed, r.layer);
+      }
+      const n = Math.floor(r.length / spacing);
+      for (let k = 0; k < n; k++) {
+        const s = (k + 0.5 + (rng() - 0.5) * 0.5 * vary) * r.length / n;
+        const q = r.at(s), len = barbLength * (1 + (rng() - 0.5) * 0.7 * vary);
+        const sides = p.side === "Left" ? [1] : p.side === "Right" ? [-1] : p.side === "Alternate" ? [k % 2 ? -1 : 1] : [1, -1];
+        const point = (along, across) => [q.x + q.tx * along + q.nx * across, q.y + q.ty * along + q.ny * across];
+        for (const side of sides) {
+          if (star) {
+            const arms = clamp(Math.round(p.arms ?? 2), 1, 3);
+            for (let a = 0; a < arms; a++) {
+              const fan = arms === 1 ? 0 : (2 * a / (arms - 1) - 1);
+              const reach = len * (1 - 0.12 * Math.abs(fan));
+              emit([point(fan * gap * 0.3, side * gap * 0.16),
+                point(lean * len * 0.3 + fan * len * 0.58, side * reach)], false, r.layer);
+            }
+          } else if (razor) {
+            const w = clamp(p.blade ?? 2.2, 0.5, 8), sl = lean * len * 0.35;
+            emit([point(-w * 0.55, 0), point(-w * 0.18 + sl, side * len * 0.88), point(sl, side * len), point(w * 0.55, 0)], true, r.layer);
+          } else if (twisted) {
+            emit([point(-len * 0.36, 0), point(lean * len * 0.35, side * len), point(len * 0.36, 0)], false, r.layer);
+          } else {
+            emit([point(0, 0), point(lean * len * 0.32, side * len * 0.65), point(lean * len * 0.32 + len * 0.26, side * len)], false, r.layer);
+          }
+        }
+        if (star) {
+          // Short crossing strokes suggest the little wire knot at each spike cluster.
+          const w = Math.max(0.35, gap * 0.7);
+          emit([point(-w, -gap * 0.35), point(w, gap * 0.35)], false, r.layer);
+          emit([point(-w, gap * 0.35), point(w, -gap * 0.35)], false, r.layer);
+          emit([point(-w * 0.45, -gap * 0.5), point(w * 0.45, gap * 0.5)], false, r.layer);
+        }
+      }
+    });
+    return { paths };
+  },
 };
 ```
 
@@ -1719,17 +2252,19 @@ export default {
 
 ```js
 import { Pin, EMPTY, mulberry32, noise2, resample, pathLength, applyStyle, signedArea } from "../helpers.js";
+import { guillocheFamily, guillocheSamples, guillocheCurveCount } from "../guilloche-family.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
 
 export default {
   key: "bg_fill",
   name: "BG Fill",
   cat: "gen",
   group: "geometric",
-  desc: "Six full-sheet background fills in one node, picked with Mode. Drape: concentric fur-stroke arc bands folded by sharp creases like hanging fabric. Magnet: iron-filing dashes tracing a two-pole field, Attract or Repel. Grain: dense parallel woodgrain lines that part around voids and leave them blank. Scales: staggered fish-scale rows rendered as rain of vertical dashes, best with a light pen on dark paper. Torn: fine straight strokes fanning off a diagonal spine and stopping at a wobbly lens-shaped rip. Pleat: vertical lines pinched into a diamond pleat grid like folded wallpaper. The optional Void input cuts wired geometry out of every mode - closed interiors AND a Void clearance band around every line, open or closed, so a wired Ribbon carves its stroke out of the fill; in Grain mode the flow also bends around them (built-in seeded voids are used when nothing is wired) while open lines deflect the flow like riverbanks, and in Torn mode a wired path becomes the rip itself: rays shoot out of it From center or Perpendicular to the line, open polylines raying both sides. Circles: greedy largest-first circle packing, tangent at Gap 0 for the Apollonian look; Rings fills every circle with concentric rings at Line pitch. Line pitch is the master density - halve it for double ink. Tip: two BG Fills on different pens with different modes make an instant layered backdrop.",
+  desc: "Eight full-sheet background fills in one node, picked with Mode. Drape: concentric fur-stroke arc bands folded by sharp creases like hanging fabric. Magnet: iron-filing dashes tracing a two-pole field, Attract or Repel. Grain: dense parallel woodgrain lines that part around voids and leave them blank. Scales: staggered fish-scale rows rendered as rain of vertical dashes, best with a light pen on dark paper. Torn: fine straight strokes fanning off a diagonal spine and stopping at a wobbly lens-shaped rip. Pleat: vertical lines pinched into a diamond pleat grid like folded wallpaper. Circles: greedy largest-first circle packing, tangent at Gap 0 for the Apollonian look; Rings fills every circle with concentric rings at Line pitch. Guilloché: a real security-paper backdrop - identical banknote plates (Rosette, Rings, Fan, Weave or Spiral) tiled edge to edge across the whole sheet, so the fine lines fill every corner instead of one round region. Motif size and Overlap set the lattice spacing; Waves, Copies, Amplitude, Growth and Jitter shape each motif exactly like the Guilloché node; Fill collapses each plate's ring family toward its centre so every motif becomes a complete bullseye and the tiled field covers every millimetre - lower it for a mesh of open rings; Angle rotates the whole lattice, and an optional Accent share draws part of every motif in a second pen; the Margin frame trims the lattice like every other mode - set it to 0 for true edge-to-edge engraving. The field reduces sampling and, when necessary, grows the lattice spacing evenly to keep the whole sheet within the point budget; enlarge Motif size for smoother lines. The optional Void input cuts wired geometry out of every mode - closed interiors AND a Void clearance band around every line, open or closed, so a wired Ribbon carves its stroke out of the fill; in Grain mode the flow also bends around them (built-in seeded voids are used when nothing is wired) while open lines deflect the flow like riverbanks, and in Torn mode a wired path becomes the rip itself: rays shoot out of it From center or Perpendicular to the line, open polylines raying both sides. Line pitch is the master density for the other modes - halve it for double ink. Tip: two BG Fills on different pens with different modes make an instant layered backdrop.",
   ins: [Pin("style", "Style"), Pin("paths", "Void")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Mode", type: "select", options: ["Drape", "Magnet", "Grain", "Scales", "Torn", "Pleat", "Circles"], def: "Grain" },
+    { key: "mode", label: "Mode", type: "select", options: ["Drape", "Magnet", "Grain", "Scales", "Torn", "Pleat", "Circles", "Guilloché"], def: "Grain" },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "pitch", label: "Line pitch", type: "slider", min: 0.6, max: 4, step: 0.05, def: 1.2 },
     { key: "folds", label: "Folds", type: "slider", min: 0, max: 12, step: 1, def: 5, showIf: (p) => p.mode === "Drape" },
@@ -1767,6 +2302,18 @@ export default {
     { key: "cellH", label: "Diamond height", type: "slider", min: 15, max: 80, step: 1, def: 30, showIf: (p) => p.mode === "Pleat" },
     { key: "foldP", label: "Fold depth", type: "slider", min: 0, max: 1, step: 0.01, def: 0.6, showIf: (p) => p.mode === "Pleat" },
     { key: "stagger", label: "Stagger", type: "check", def: true, showIf: (p) => p.mode === "Pleat" },
+    { key: "gStyle", label: "Plate", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette", showIf: (p) => p.mode === "Guilloché" },
+    { key: "gWaves", label: "Waves", type: "slider", min: 4, max: 360, step: 1, def: 48, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gCopies", label: "Copies", type: "slider", min: 1, max: 200, step: 1, def: 14, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAmp", label: "Amplitude", type: "slider", min: 0, max: 2, step: 0.01, def: 0.18, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gGrowth", label: "Growth", type: "slider", min: 0, max: 1, step: 0.002, def: 0.012, showIf: (p) => p.mode === "Guilloché" && p.gStyle !== "Fan" && p.gStyle !== "Spiral" },
+    { key: "gJit", label: "Jitter", type: "slider", min: 0, max: 5, step: 0.01, def: 0.15, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAngle", label: "Angle °", type: "slider", min: -360, max: 360, step: 1, def: 0, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gSize", label: "Motif size", type: "slider", min: 20, max: 600, step: 5, def: 180, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gOver", label: "Overlap", type: "slider", min: 0, max: 0.95, step: 0.01, def: 0.45, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gFill", label: "Fill", type: "slider", min: 0, max: 1, step: 0.01, def: 1, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAccent", label: "Accent %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: (p) => p.mode === "Guilloché" },
+    { key: "pen2", label: "Accent pen", type: "pen", def: 3, showIf: (p) => p.mode === "Guilloché" },
     { key: "vClear", label: "Void clearance", type: "slider", min: 0, max: 20, step: 0.25, def: 2 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 10 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -1786,6 +2333,13 @@ export default {
         const ux = Math.cos(ang), uy = Math.sin(ang);
         g.push({ kind: "point", x: W / 2 - ux * d, y: H / 2 - uy * d });
         g.push({ kind: "point", x: W / 2 + ux * d, y: H / 2 + uy * d });
+      }
+      if (p.mode === "Guilloché") {
+        const size = Math.max(20, p.gSize || 180);
+        const N = Math.max(1, Math.round(p.gCopies || 14));
+        const growth = p.gStyle === "Fan" || p.gStyle === "Spiral" ? 0 : Math.max(0, p.gGrowth || 0);
+        const ext = size * (1 + (N - 1) * growth) + size * Math.max(0, p.gAmp || 0) * (1 + 0.5 * Math.max(0, p.gJit || 0)) + 2;
+        g.push({ kind: "circle", cx: W / 2, cy: H / 2, r: ext });
       }
       if (p.mode === "Torn") {
         const a = ((p.spineAng || 0) * Math.PI) / 180;
@@ -2447,6 +3001,166 @@ export default {
       }
     }
 
+    /* ---- Guilloché: identical banknote plates tiled edge to edge, so the fine
+       lines fill every corner of the sheet - not just a round region around one
+       centre. The lattice bleeds off all four edges of the Margin box (staggered
+       half-step grid, seeded drift per cell, whole-lattice Angle rotation) and is
+       cut by the same inBox / void rules as every other mode; each motif is drawn
+       with the same shared guilloche-family mathematics as the Guilloché node
+       but on its own per-plate seed, and the field thins its sampling to stay
+       under the point budget instead of cutting the sheet. A wired Void carves
+       its stroke out of the field. ---- */
+    if (p.mode === "Guilloché") {
+      const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+      const style = typeof p.gStyle === "string" && p.gStyle ? p.gStyle : "Rosette";
+      const size = num(p.gSize, 180, 20, 600);
+      const over = num(p.gOver, 0.45, 0, 0.95);
+      const k = Math.round(num(p.gWaves, 48, 1, 4000));
+      const N = Math.round(num(p.gCopies, 14, 1, 200));
+      const e = num(p.gAmp, 0.18, 0, 2);
+      const g = style === "Fan" || style === "Spiral" ? 0 : num(p.gGrowth, 0.012, 0, 1);
+      const j = num(p.gJit, 0.15, 0, 5);
+      const rot = num(p.gAngle, 0, -3600, 3600) * Math.PI / 180;
+      const fill = num(p.gFill, 1, 0, 1);
+      const accentF = num(p.gAccent, 0, 0, 100) / 100;
+      const layer2 = Math.max(0, Math.min(11, Math.round(num(p.pen2, 3, 0, 11))));
+      const ext = size * (1 + Math.max(0, N - 1) * g) + size * e * (1 + 0.5 * j) + 2;
+
+      const rngL = mulberry32((seed ^ 0x51ab7) | 0);
+      const jx = rngL() * 2 - 1, jy = rngL() * 2 - 1;   // per-sheet lattice drift
+      const tilt = (rngL() * 2 - 1) * j * 0.15;         // per-motif hand-cut nudge
+      const a2 = rot + tilt;
+      const cosA = Math.cos(rot), sinA = Math.sin(rot);
+
+      const emitG = (pts, closed, pen) => {
+        // Clip crossing segments too: both sampled endpoints can be outside
+        // while the line between them is visible on the sheet.
+        for (const part of clipPolylineToRect(pts, closed, lox, loy, hix, hiy)) {
+          if (!hasVoid) { emitRaw(part.pts, part.closed, pen); continue; }
+          let cur = [], cut = false;
+          let lastGood = part.pts[0];
+          const flush = () => {
+            if (cur.length >= 2) emitRaw(cur, false, pen);
+            cur = [];
+          };
+          // Long clipped chords must also respect the Void input between their
+          // endpoints. Probe the mask, retaining vertices only at real cuts.
+          const visit = (pt, vertex) => {
+            if (inAnyVoid(pt[0], pt[1])) {
+              if (cur.length && Math.hypot(cur.at(-1)[0] - lastGood[0], cur.at(-1)[1] - lastGood[1]) > 1e-6) cur.push(lastGood);
+              cut = true; flush();
+            } else {
+              if (!cur.length || vertex) cur.push(pt);
+              lastGood = pt;
+            }
+          };
+          visit(part.pts[0], true);
+          for (let i = 0; i < part.pts.length - (part.closed ? 0 : 1); i++) {
+            const a = part.pts[i], b = part.pts[(i + 1) % part.pts.length];
+            const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5));
+            for (let j = 1; j <= steps; j++) visit([
+              a[0] + (b[0] - a[0]) * j / steps, a[1] + (b[1] - a[1]) * j / steps,
+            ], j === steps);
+          }
+          if (cut) flush(); else emitRaw(part.pts, part.closed, pen);
+        }
+      };
+      const emitRaw = (pts, closed, pen) => {
+        if (pts.length < 2) return;
+        cnt += pts.length;
+        paths.push({ pts, closed: !!closed, layer: pen });
+      };
+
+      // Budget the entire lattice before drawing any plate. On dense sheets
+      // grow its spacing uniformly, keeping a full family and at least sixteen
+      // samples per curve at every surviving motif, including the bottom rows.
+      const diag = Math.hypot(W, H) / 2;
+      // Huge growing rings need not add thousands of far-away motifs. Keep
+      // nearby plates around the whole page and bound the off-page halo.
+      const halo = Math.min(ext, diag * 2);
+      const corners = [[lox, loy], [hix, loy], [lox, hiy], [hix, hiy]].map(([x, y]) => [
+        (x - W / 2) * cosA + (y - H / 2) * sinA + W / 2,
+        -(x - W / 2) * sinA + (y - H / 2) * cosA + H / 2,
+      ]);
+      const xmin = Math.min(...corners.map((q) => q[0])) - halo;
+      const xmax = Math.max(...corners.map((q) => q[0])) + halo;
+      const ymin = Math.min(...corners.map((q) => q[1])) - halo;
+      const ymax = Math.max(...corners.map((q) => q[1])) + halo;
+      const curvesPerPlate = guillocheCurveCount(style, N);
+      const maxPlates = Math.min(1200, Math.floor(BUDGET / (curvesPerPlate * 17)));
+      const layout = (sp) => {
+        const centers = [];
+        const driftX = jx * sp * 0.35, driftY = jy * sp * 0.35;
+        for (let row = Math.floor((ymin - driftY) / sp); row * sp <= ymax - driftY; row++) {
+          const rowOff = row % 2 ? sp * 0.5 : 0;
+          for (let col = Math.floor((xmin - driftX - rowOff) / sp); col * sp + rowOff <= xmax - driftX; col++) {
+            const px = col * sp + rowOff + driftX, py = row * sp + driftY;
+            const rx = (px - W / 2) * cosA - (py - H / 2) * sinA + W / 2;
+            const ry = (px - W / 2) * sinA + (py - H / 2) * cosA + H / 2;
+            if (Math.hypot(rx - W / 2, ry - H / 2) > diag + halo) continue;
+            centers.push([rx, ry]);
+            if (centers.length > maxPlates) return null;
+          }
+        }
+        return centers;
+      };
+      let spacing = Math.max(6, size * (1 - over));
+      let centers = layout(spacing);
+      while (centers === null) {
+        spacing *= 1.15;
+        centers = layout(spacing);
+      }
+      // Open curves have S+1 points; reserving that extra point also bounds
+      // closed curves. Clipping can add intersection points, handled below.
+      const S = Math.max(16, Math.min(
+        guillocheSamples(style, k, N),
+        Math.floor(BUDGET / curvesPerPlate / Math.max(1, centers.length)) - 1));
+
+      for (let i = 0; i < centers.length; i++) {
+        const [cx, cy] = centers[i];
+        const pseed = (seed ^ Math.imul(i + 1, 0x9e3779b9) | 0) >>> 0;
+        const fam = guillocheFamily({ mode: style, waves: k, copies: N, amplitude: e, growth: g, jitter: j, angle: a2, seed: pseed, R: size, cx, cy, accent: accentF, samples: S });
+        // Fill collapses the ring family toward the plate centre (shape-preserving
+        // star scaling): at 1 every motif is a complete bullseye, so the tiled
+        // field covers every millimetre of sheet; lower it for open ring meshes.
+        const m1 = Math.max(1, N - 1);
+        for (let i = 0; i < fam.length; i++) {
+          const f = fam[i];
+          let pts = f.pts;
+          if (fill > 0 && style !== "Spiral") {
+            // Star-scale toward the centre; clamp so every promised copy survives
+            // as at least a tiny bullseye ring instead of vanishing.
+            const s = Math.max(0.03, 1 - (fill * i) / m1);
+            pts = f.pts.map((q) => [cx + (q[0] - cx) * s, cy + (q[1] - cy) * s]);
+          }
+          emitG(pts, f.closed, f.slot === 1 ? layer2 : layer);
+        }
+      }
+      // Intersection points can take clipped curves over the raw-point
+      // allocation. Thin every region together, never stop at a top-row prefix.
+      while (cnt > BUDGET) {
+        const before = cnt;
+        for (const path of paths) {
+          // Do not replace void-following bends with chords through the mask.
+          if (hasVoid || path.pts.length <= (path.closed ? 3 : 2)) continue;
+          const pts = [path.pts[0]];
+          for (let i = 2; i < path.pts.length - 1; i += 2) pts.push(path.pts[i]);
+          pts.push(path.pts.at(-1));
+          if (path.closed && pts.length < 3) pts.splice(1, 0, path.pts[1]);
+          cnt -= path.pts.length - pts.length;
+          path.pts = pts;
+        }
+        if (cnt === before) {
+          let kept = 0;
+          cnt = 0;
+          for (let i = 0; i < paths.length; i += 2) {
+            paths[kept++] = paths[i]; cnt += paths[i].pts.length;
+          }
+          paths.length = kept;
+        }
+      }
+    }
+
     if (!paths.length) return EMPTY;
     return applyStyle({ paths }, ins[0]);
   },
@@ -2503,6 +3217,7 @@ export default {
 
 ```js
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
+import { fitCanvasPathSets } from "../canvas-fit.js";
 
 export default {
   /* Blob Mesh — a procedural 3D blob built to be sliced. Body = 1-5 metaballs
@@ -2520,6 +3235,7 @@ export default {
   ins: [Pin("paths", "Profile"), Pin("style", "Style")],
   outs: [Pin("paths", "Wireframe"), Pin("paths", "Silhouette"), Pin("mesh", "Mesh")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "balls", label: "Balls", type: "slider", min: 1, max: 5, step: 1, def: 3 },
     { key: "ballMode", label: "Ball placement", type: "select", options: ["Seeded", "Manual"], def: "Seeded", showIf: (p) => p.balls > 1 },
     { key: "spread", label: "Spread %", type: "slider", min: 0, max: 100, step: 1, def: 30, showIf: (p) => p.balls > 1 && p.ballMode !== "Manual" },
@@ -2969,7 +3685,8 @@ export default {
     }
 
     const st = ins && ins[1];
-    return [applyStyle({ paths: wire }, st), applyStyle({ paths: sil }, st), mesh];
+    const [fittedWire, fittedSil] = p.fitCanvas === false ? [wire, sil] : fitCanvasPathSets([wire, sil], ctx);
+    return [applyStyle({ paths: fittedWire }, st), applyStyle({ paths: fittedSil }, st), mesh];
   },
   overlay(p, ctx) {
     try {
@@ -3201,6 +3918,80 @@ export default {
 
     return applyStyle({ paths }, ins[0]);
   },
+};
+```
+
+## block_field.js
+
+```js
+import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
+
+export default {
+ key:'block_field',name:'Block Field',cat:'gen',group:'geometric',
+ desc:'A real 3D column terrain or scattered cube field. Heights come from coherent Noise or a loaded Image darkness map. Terraces quantizes heights; zero means smooth heights. Cell gap separates columns. Drawing shows visible faces with outlines or paper-spaced hatching and raster hidden-line removal. Mesh contains complete closed blocks, centred and normalized by the standard mesh contract, for Mesh Render, Mesh Slice and 3D Spikes. View angle/elevation change Drawing only; downstream mesh consumers use their own camera. Phase shifts noise in a deterministic loop. Dense hatch counts and line sampling coarsen across the whole field. Image requires a loaded file. Preview uses a fixed bounding envelope across noise motion; Mesh normalization can change as actual bounds change.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('mesh','Mesh')],fileImage:true,
+ params:[
+ {key:'mode',label:'Layout',type:'select',options:['Column terrain','Scattered cubes'],def:'Column terrain'},
+ {key:'heightSource',label:'Heights',type:'select',options:['Noise','Image'],def:'Noise'},
+ {key:'file',label:'Height image',type:'file',showIf:p=>p.heightSource==='Image'},
+ {key:'cols',label:'Columns',type:'slider',min:2,max:30,step:1,def:14},
+ {key:'rows',label:'Rows',type:'slider',min:2,max:30,step:1,def:12},
+ {key:'height',label:'Height × cell',type:'slider',min:.2,max:12,step:.1,def:5},
+ {key:'terraces',label:'Height steps (0 = smooth)',type:'slider',min:0,max:20,step:1,def:7},
+ {key:'noiseSize',label:'Noise size cells',type:'slider',min:1,max:20,step:.5,def:6,showIf:p=>p.heightSource!=='Image'},
+ {key:'phase',label:'Noise phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.heightSource!=='Image'},
+ {key:'gap',label:'Cell gap %',type:'slider',min:0,max:80,step:1,def:8},
+ {key:'occupancy',label:'Occupied cells %',type:'slider',min:5,max:100,step:1,def:70,showIf:p=>p.mode==='Scattered cubes'},
+ {key:'drawing',label:'Drawing',type:'select',options:['Outlines','Face hatch'],def:'Outlines'},
+ {key:'hatch',label:'Hatch gap mm',type:'slider',min:.5,max:4,step:.25,def:1.5,showIf:p=>p.drawing==='Face hatch'},
+ {key:'hidden',label:'Hidden-line removal',type:'check',def:true},
+ {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:35},
+ {key:'elevation',label:'View elevation °',type:'slider',min:5,max:90,step:1,def:32},
+ {key:'size',label:'Preview size mm',type:'slider',min:30,max:420,step:1,def:230},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:15},
+ {key:'seed',label:'Seed',type:'seed',def:19},
+ {key:'layer',label:'Pen',type:'pen',def:0}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ _scene(p,node){
+  const num=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),nx=Math.round(num('cols',14,2,32)),ny=Math.round(num('rows',12,2,32)),height=num('height',5,.1,20),gap=num('gap',8,0,90)/100,terraces=Math.round(num('terraces',7,0,40)),phase=num('phase',0,-1e5,1e5)*Math.PI/180,scale=num('noiseSize',6,.3,80),seed=Math.round(num('seed',19,-2e9,2e9)),img=node?.data?.img;
+  if(p.heightSource==='Image'&&(!img||!Number.isFinite(img.w)||!Number.isFinite(img.h)||img.w<1||img.h<1||img.g?.length!==img.w*img.h))return null;
+  const blocks=[];
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+   if(p.mode==='Scattered cubes'&&hash2(x,y,seed)>num('occupancy',70,0,100)/100)continue;
+   let value;if(p.heightSource==='Image'){const ix=Math.min(img.w-1,Math.floor((x+.5)/nx*img.w)),iy=Math.min(img.h-1,Math.floor((y+.5)/ny*img.h));value=Math.max(0,Math.min(1,+img.g[iy*img.w+ix]||0));}
+   else value=Math.max(0,Math.min(1,noise2(x/scale+Math.cos(phase),y/scale+Math.sin(phase),seed)));
+   if(terraces>0)value=Math.round(value*terraces)/terraces;
+   const z=.15+value*height,cx=x-(nx-1)/2,cy=y-(ny-1)/2,h=.5*(1-gap),bottom=p.mode==='Scattered cubes'?z:0,top=p.mode==='Scattered cubes'?z+2*h:z;
+   blocks.push({lo:[cx-h,cy-h,bottom],hi:[cx+h,cy+h,top]});
+  }
+  return {blocks,nx,ny,height};
+ },
+ compute(ins,p,c,node){
+  const scene=this._scene(p,node);if(!scene||!scene.blocks.length)return [{paths:[]},null];
+  const num=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),{blocks,nx,ny,height}=scene,faces=[],tri=[],edges=new Map(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],pen=Math.round(num('layer',0,0,11));
+  const faceIds=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+  for(const b of blocks){const a=b.lo,z=b.hi,v=[[a[0],a[1],a[2]],[z[0],a[1],a[2]],[z[0],z[1],a[2]],[a[0],z[1],a[2]],[a[0],a[1],z[2]],[z[0],a[1],z[2]],[z[0],z[1],z[2]],[a[0],z[1],z[2]]];
+   for(const q of v)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k]);}
+   for(const ids of faceIds){const f=ids.map(i=>v[i]);faces.push(f);tri.push(...f[0],...f[1],...f[2],...f[0],...f[2],...f[3]);}
+  }
+  const maxDim=Math.max(...hi.map((x,k)=>x-lo[k])),centre=lo.map((x,k)=>(x+hi[k])/2),mesh={kind:'mesh',tri:tri.length/9,v:tri.map((x,i)=>Math.round((x-centre[i%3])/maxDim*1e4)/1e4),dims:hi.map((x,k)=>Math.round((x-lo[k])/maxDim*1e4)/1e4)};
+  const az=num('yaw',35,-3600,3600)*Math.PI/180,el=num('elevation',32,0,90)*Math.PI/180,view=[Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)],project=q=>[-q[0]*Math.sin(az)+q[1]*Math.cos(az),(q[0]*Math.cos(az)+q[1]*Math.sin(az))*Math.sin(el)-(q[2]-(height+1)/2)*Math.cos(el),q[0]*view[0]+q[1]*view[1]+q[2]*view[2]];
+  const env=[];for(const x of [-nx/2,nx/2])for(const y of [-ny/2,ny/2])for(const z of [0,height+1.2])env.push(project([x,y,z]));
+  const eLo=[Math.min(...env.map(q=>q[0])),Math.min(...env.map(q=>q[1]))],eHi=[Math.max(...env.map(q=>q[0])),Math.max(...env.map(q=>q[1]))],m=num('margin',15,0,Math.min(c.W,c.H)/2),size=num('size',230,1,2000),sc=Math.max(0,Math.min(size/Math.max(nx,ny,height+1.2),(c.W-2*m)/(eHi[0]-eLo[0]),(c.H-2*m)/(eHi[1]-eLo[1])));if(sc<=0)return [{paths:[]},mesh];
+  const screen=q=>{const a=project(q);return [c.W/2+(a[0]-(eLo[0]+eHi[0])/2)*sc,c.H/2+(a[1]-(eLo[1]+eHi[1])/2)*sc,a[2]*sc];},projected=faces.map(f=>f.map(screen)),pixel=Math.max(.3,Math.max(c.W,c.H)/1100),bw=Math.ceil(c.W/pixel)+1,bh=Math.ceil(c.H/pixel)+1,depth=new Float32Array(bw*bh).fill(-Infinity);
+  const triangle=(a,b,d)=>{const minX=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0])/pixel)),maxX=Math.min(bw-1,Math.ceil(Math.max(a[0],b[0],d[0])/pixel)),minY=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1])/pixel)),maxY=Math.min(bh-1,Math.ceil(Math.max(a[1],b[1],d[1])/pixel)),den=(b[1]-d[1])*(a[0]-d[0])+(d[0]-b[0])*(a[1]-d[1]);if(Math.abs(den)<1e-10)return;for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){const xx=x*pixel,yy=y*pixel,u=((b[1]-d[1])*(xx-d[0])+(d[0]-b[0])*(yy-d[1]))/den,v=((d[1]-a[1])*(xx-d[0])+(a[0]-d[0])*(yy-d[1]))/den,w=1-u-v;if(u>=-1e-6&&v>=-1e-6&&w>=-1e-6)depth[y*bw+x]=Math.max(depth[y*bw+x],a[2]*u+b[2]*v+d[2]*w);}};
+  if(p.hidden)for(const f of projected){triangle(f[0],f[1],f[2]);triangle(f[0],f[2],f[3]);}
+  const candidates=[];
+  for(let i=0;i<faces.length;i++){
+   const f=faces[i],a=f[0],b=f[1],d=f[2],u=b.map((x,k)=>x-a[k]),v=d.map((x,k)=>x-a[k]),normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],front=normal.reduce((s,x,k)=>s+x*view[k],0)>1e-9;if(p.hidden&&!front)continue;
+   for(let k=0;k<4;k++){const A=f[k],B=f[(k+1)%4],key=[A.join(','),B.join(',')].sort().join('|');if(!edges.has(key)){edges.set(key,true);candidates.push([screen(A),screen(B)]);}}
+   if(p.drawing==='Face hatch'&&front){const count=Math.max(1,Math.min(40,Math.max(2,Math.floor(27000/faces.length)),Math.floor(Math.hypot(...u)*sc/num('hatch',1.5,.5,10))));for(let j=1;j<count;j++){const t=j/count,A=f[0].map((x,k)=>x+(f[1][k]-x)*t),B=f[3].map((x,k)=>x+(f[2][k]-x)*t);candidates.push([screen(A),screen(B)]);}}
+  }
+  const total=candidates.reduce((s,[a,b])=>s+Math.hypot(b[0]-a[0],b[1]-a[1]),0),step=Math.max(pixel*.7,total/Math.max(1000,106000-2*candidates.length)),paths=[];
+  for(const [a,b]of candidates){const N=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));let run=[];const flush=()=>{if(run.length>1)paths.push({pts:run,closed:false,layer:pen});run=[];};for(let i=0;i<=N;i++){const t=i/N,q=a.map((x,k)=>x+(b[k]-x)*t),ix=Math.max(0,Math.min(bw-1,Math.round(q[0]/pixel))),iy=Math.max(0,Math.min(bh-1,Math.round(q[1]/pixel)));if(!p.hidden||q[2]>=depth[iy*bw+ix]-pixel*1.8)run.push(q.slice(0,2));else flush();}flush();}
+  let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<12&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return [out,mesh];
+ }
 };
 ```
 
@@ -4110,6 +4901,95 @@ export default {
     return { paths };
   },
 };
+```
+
+## brushink.js
+
+```js
+import { buildBrushInkJob } from "../../brush-ink-plan.js";
+import { Pin } from "../helpers.js";
+
+export default {key:"brushink",name:"Brush / Ink Decay",cat:"gen",group:"textimg",fileImage:true,imageMax:640,desc:"Physical brush painting with distance-based ink depletion. Source Image converts tones into Raster or Random fixed-length strokes; Placement density changes occupancy, Start density uses real conditioning strokes in the purge tray. Paths: Follow path follows incoming geometry, retaining the final short piece. Along path and Across path place separate straight strokes along the local tangent or normal; Stroke spacing controls their centres. Single, Center Out, Outside In and Full share one stroke generator; Full starts with 100% overlap. Fixed stroke length changes the footprint as overlap changes; Fixed footprint keeps its size. Opposite strokes reload separately. Pressure is relative Z depth, not measured force; choose Per Stroke, Global Footprint or Independent A / B. Simulated density, coverage and width are estimates; imported LUTs apply only at recorded conditions. Calibration and Z calibration make repeatable loaded test strokes. Drying passes keep the brush lifted, compensate the nozzle in machine coordinates and do not consume contact distance. Configure stations, travel height and machine limits before G-code. Keep this node LAST; modified or cropped plans cannot be exported as ordinary drawing G-code. Movement selects Continuous movement or Move–stop–move: contact stops with even or seeded random spacing, offset and dwell, without lifting inside a stroke. Software controls and profile tools are below the preview.",ins:[Pin("paths","Geometry")],outs:[Pin("paths","Brush strokes"),Pin("value","Reloads"),Pin("value","Contact mm")],params:[{"key":"mode","label":"Mode","type":"select","options":["Artwork","Calibration","Z calibration"],"def":"Artwork"},
+{"key":"source","label":"Source","type":"select","options":["Stroke study","Image","Paths"],"def":"Stroke study",showIf:p=>p.mode==='Artwork'},
+{"key":"pathStrokes","label":"Path strokes","type":"select","options":["Follow path","Along path","Across path"],"def":"Follow path",showIf:p=>p.source==='Paths'&&p.mode==='Artwork'},
+{"key":"file","label":"Image","type":"file","def":"",showIf:p=>p.source==='Image'&&p.mode==='Artwork'},
+{"key":"distribution","label":"Distribution","type":"select","options":["Raster","Random"],"def":"Raster",showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"preset","label":"Stroke type","type":"select","options":["Single","Center Out","Outside In","Full","Offset Dual"],"def":"Single",showIf:p=>p.mode==='Artwork'},
+{"key":"sizing","label":"Size control","type":"select","options":["Fixed stroke length","Fixed footprint"],"def":"Fixed stroke length",showIf:p=>p.mode==='Artwork'},
+{"key":"strokeLength","label":"Stroke length mm","type":"slider","min":1,"max":300,"step":1,"def":65,showIf:p=>(p.sizing==='Fixed stroke length'&&p.mode==='Artwork')||p.mode==='Z calibration'},
+{"key":"footprint","label":"Footprint mm","type":"slider","min":1,"max":500,"step":1,"def":120,showIf:p=>p.sizing==='Fixed footprint'&&p.mode==='Artwork'},
+{"key":"overlap","label":"Overlap %","type":"slider","min":0,"max":100,"step":1,"def":100,showIf:p=>p.preset!=='Single'&&p.mode==='Artwork'},
+{"key":"lengthBalance","label":"Length balance","type":"slider","min":-0.8,"max":0.8,"step":0.05,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset==='Offset Dual'},
+{"key":"lateralOffset","label":"Lateral offset mm","type":"slider","min":-30,"max":30,"step":0.5,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset!=='Single'},
+{"key":"inkBalance","label":"Ink balance","type":"slider","min":-0.9,"max":0.9,"step":0.05,"def":0,showIf:p=>p.mode==='Artwork'&&p.preset==='Offset Dual'},
+{"key":"count","label":"Max patterns","type":"slider","min":1,"max":300,"step":1,"def":8,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"spacing","label":"Stroke spacing mm","type":"slider","min":0.5,"max":100,"step":0.5,"def":16},
+{"key":"brushWidth","label":"Brush width mm","type":"slider","min":0.1,"max":50,"step":0.1,"def":6},
+{"key":"angle","label":"Stroke angle °","type":"slider","min":-180,"max":180,"step":1,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"angleVariation","label":"Angle variation °","type":"slider","min":0,"max":180,"step":1,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"lengthVariation","label":"Length variation","type":"slider","min":0,"max":0.9,"step":0.05,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"jitter","label":"Position jitter mm","type":"slider","min":0,"max":100,"step":0.5,"def":0,showIf:p=>p.source!=='Paths'&&p.mode==='Artwork'},
+{"key":"seed","label":"Seed","type":"seed","def":17},
+{"key":"margin","label":"Margin mm","type":"slider","min":0,"max":100,"step":1,"def":12},
+{"key":"toneMapping","label":"Image tone","type":"select","options":["Placement density","Start density"],"def":"Placement density",showIf:p=>p.source==='Image'&&p.mode==='Artwork'},
+{"key":"gamma","label":"Gamma","type":"slider","min":0.1,"max":5,"step":0.05,"def":1,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"contrast","label":"Contrast","type":"slider","min":0,"max":5,"step":0.05,"def":1,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"invert","label":"Invert image","type":"check","def":false,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"cutoff","label":"White cutoff","type":"slider","min":0,"max":0.95,"step":0.01,"def":0.04,showIf:p=>p.mode==='Artwork'&&p.source==='Image'},
+{"key":"curveSource","label":"Ink curve","type":"select","options":["Simulated","Calibration LUT"],"def":"Simulated"},
+{"key":"usefulLength","label":"Simulated decay length mm","type":"slider","min":1,"max":500,"step":1,"def":100,showIf:p=>p.curveSource==='Simulated'},
+{"key":"startDensity","label":"Start ink density","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'},
+{"key":"envelope","label":"Z envelope","type":"select","options":["Constant","Three point","Ramp","Fade","Pulse","Double"],"def":"Three point",showIf:p=>p.mode==='Artwork'},
+{"key":"envelopeScope","label":"Envelope scope","type":"select","options":["Per Stroke","Global Footprint","Independent A / B"],"def":"Per Stroke",showIf:p=>p.preset!=='Single'&&p.mode==='Artwork'},
+{"key":"startPressure","label":"Start pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.2,showIf:p=>p.mode==='Artwork'&&['Three point', 'Ramp', 'Fade', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"middlePressure","label":"Middle pressure","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'&&['Constant', 'Three point', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"endPressure","label":"End pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.1,showIf:p=>p.mode==='Artwork'&&['Three point', 'Ramp'].includes(p.envelope)},
+{"key":"bStart","label":"B start pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.2,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Three point', 'Ramp', 'Fade', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"bMiddle","label":"B middle pressure","type":"slider","min":0,"max":1,"step":0.01,"def":1,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Constant', 'Three point', 'Pulse', 'Double'].includes(p.envelope)},
+{"key":"bEnd","label":"B end pressure","type":"slider","min":0,"max":1,"step":0.01,"def":0.1,showIf:p=>p.mode==='Artwork'&&p.envelopeScope==='Independent A / B'&&p.preset!=='Single'&&['Three point', 'Ramp'].includes(p.envelope)},
+{"key":"pulseCount","label":"Pressure cycles","type":"slider","min":1,"max":30,"step":0.5,"def":3,showIf:p=>p.mode==='Artwork'&&p.envelope==='Pulse'},
+{"key":"depth","label":"Z depth mm","type":"slider","min":0,"max":6,"step":0.05,"def":0.5,showIf:p=>p.mode!=='Z calibration'},
+{"key":"velocity","label":"Stroke speed mm/min","type":"slider","min":60,"max":6000,"step":30,"def":1200},
+{"key":"sampleStep","label":"Sample mm","type":"slider","min":0.1,"max":10,"step":0.1,"def":1},
+{"key":"movement","label":"Movement","type":"select","options":["Continuous movement","Move–stop–move"],"def":"Continuous movement"},
+{"key":"stopPlacement","label":"Stop placement","type":"select","options":["Even","Random"],"def":"Even",showIf:p=>p.movement==='Move–stop–move'},
+{"key":"stopSpacing","label":"Stop spacing mm","type":"slider","min":0.5,"max":100,"step":0.5,"def":10,showIf:p=>p.movement==='Move–stop–move'},
+{"key":"stopOffset","label":"Stop offset mm","type":"slider","min":-100,"max":100,"step":0.5,"def":0,showIf:p=>p.movement==='Move–stop–move'},
+{"key":"stopDwell","label":"Stop dwell ms","type":"slider","min":0,"max":5000,"step":10,"def":100,showIf:p=>p.movement==='Move–stop–move'},
+{"key":"drying","label":"Drying","type":"select","options":["Off","Dedicated pass","Batch pass"],"def":"Off"},
+{"key":"fanSpeed","label":"Fan speed","type":"slider","min":0,"max":1,"step":0.05,"def":0.65,showIf:p=>p.drying!=='Off'},
+{"key":"drySpeed","label":"Drying speed mm/min","type":"slider","min":60,"max":6000,"step":30,"def":1800,showIf:p=>p.drying!=='Off'},
+{"key":"dryPasses","label":"Drying passes","type":"slider","min":1,"max":10,"step":1,"def":1,showIf:p=>p.drying!=='Off'},
+{"key":"nozzleX","label":"Nozzle offset X mm","type":"slider","min":-200,"max":200,"step":0.5,"def":25,showIf:p=>p.drying!=='Off'},
+{"key":"nozzleY","label":"Nozzle offset Y mm","type":"slider","min":-200,"max":200,"step":0.5,"def":0,showIf:p=>p.drying!=='Off'},
+{"key":"dryDelay","label":"Drying delay ms","type":"slider","min":0,"max":60000,"step":100,"def":0,showIf:p=>p.drying!=='Off'},
+{"key":"fanName","label":"Klipper dryer fan","type":"text","def":"ink_dryer",showIf:p=>p.drying!=='Off'},
+{"key":"batchSize","label":"Dry every N strokes","type":"slider","min":1,"max":100,"step":1,"def":4,showIf:p=>p.drying==='Batch pass'},
+{"key":"dryBetweenPair","label":"Dry between paired strokes","type":"check","def":true,showIf:p=>p.drying==='Batch pass'},
+{"key":"calibrationLengths","label":"Test lengths mm","type":"text","def":"25,50,75,100,150,200",showIf:p=>p.mode==='Calibration'},
+{"key":"zTestDepths","label":"Test depths mm","type":"text","def":"0.1,0.2,0.3,0.4,0.5",showIf:p=>p.mode==='Z calibration'},
+{"key":"calibrationRepeats","label":"Calibration repeats","type":"slider","min":1,"max":10,"step":1,"def":3,showIf:p=>p.mode!=='Artwork'},
+{"key":"showSetup","label":"Station / Z setup","type":"check","def":false},
+{"key":"paperZ","label":"Paper surface Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":0,showIf:p=>p.showSetup},
+{"key":"inkX","label":"Ink station X mm","type":"slider","min":0,"max":2000,"step":1,"def":310,showIf:p=>p.showSetup},
+{"key":"inkY","label":"Ink station Y mm","type":"slider","min":0,"max":2000,"step":1,"def":20,showIf:p=>p.showSetup},
+{"key":"inkZ","label":"Ink surface Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":0,showIf:p=>p.showSetup},
+{"key":"inkDepth","label":"Ink loading depth mm","type":"slider","min":0,"max":6,"step":0.05,"def":0.2,showIf:p=>p.showSetup},
+{"key":"inkDwell","label":"Ink loading dwell ms","type":"slider","min":0,"max":60000,"step":50,"def":500,showIf:p=>p.showSetup},
+{"key":"inkRepetitions","label":"Ink loading repetitions","type":"slider","min":1,"max":10,"step":1,"def":1,showIf:p=>p.showSetup},
+{"key":"loadWait","label":"Wait after loading ms","type":"slider","min":0,"max":60000,"step":100,"def":200,showIf:p=>p.showSetup},
+{"key":"travelZ","label":"Travel Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":3,showIf:p=>p.showSetup},
+{"key":"travelSpeed","label":"Travel speed mm/min","type":"slider","min":60,"max":12000,"step":60,"def":1800,showIf:p=>p.showSetup},
+{"key":"zSpeed","label":"Z speed mm/min","type":"slider","min":10,"max":3000,"step":10,"def":120,showIf:p=>p.showSetup},
+{"key":"zMin","label":"Allowed minimum Z mm","type":"slider","min":-20,"max":100,"step":0.1,"def":-2,showIf:p=>p.showSetup},
+{"key":"zMax","label":"Allowed maximum Z mm","type":"slider","min":-20,"max":200,"step":0.1,"def":10,showIf:p=>p.showSetup},
+{"key":"purgeX","label":"Purge origin X mm","type":"slider","min":0,"max":2000,"step":1,"def":220,showIf:p=>p.showSetup},
+{"key":"purgeY","label":"Purge origin Y mm","type":"slider","min":0,"max":2000,"step":1,"def":45,showIf:p=>p.showSetup},
+{"key":"purgeWidth","label":"Purge width mm","type":"slider","min":1,"max":500,"step":1,"def":100,showIf:p=>p.showSetup},
+{"key":"purgeHeight","label":"Purge height mm","type":"slider","min":1,"max":1000,"step":1,"def":170,showIf:p=>p.showSetup},
+{"key":"purgeGap","label":"Purge lane gap mm","type":"slider","min":0,"max":30,"step":0.5,"def":2,showIf:p=>p.showSetup},
+{"key":"purgeEnabled","label":"Enable purge conditioning","type":"check","def":true,showIf:p=>p.showSetup},
+{"key":"layer","label":"Preview pen","type":"pen","def":0}],overlay(p,c){return [{kind:"rect",x:p.margin,y:p.margin,w:Math.max(0,c.W-2*p.margin),h:Math.max(0,c.H-2*p.margin)}];},compute(ins,p,c,node){const ps=buildBrushInkJob({params:p,ctx:c,image:node?.data?.img,input:ins[0],profile:node?.data?.brushProfile});return [ps,ps.brushInk.stats?.reloads||0,ps.brushInk.stats?.contactDistance||0];}};
 ```
 
 ## burr_cluster.js
@@ -5436,6 +6316,96 @@ export default {
       return applyStyle({ paths: out }, ins[0]);
     },
   
+};
+```
+
+## cell_strands.js
+
+```js
+import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
+
+export default {
+ key:'cell_strands',name:'Cell Strands',cat:'gen',group:'geometric',
+ desc:'Parallel strands travel through a shared distorted cell network. Hex strands routes edge bundles through convex hexagons; Ribbon cells uses square cells. Every shared edge uses the same stations, so adjacent bundles meet exactly when both routes reach it. Carry adds routes to otherwise unused cell edges; Density leaves some cells empty. Cell edges is an optional separate pen. Displacement is uniformly reduced until all cells remain convex and inside the margin. Phase moves the deformation in a repeatable loop. Hex weave pairs opposite edges into three bundles. Local over/under priorities rotate by cell; exact intersections cut clearance gaps from lower strands. Bundle width controls edge coverage and Bundle pens colours route families; priorities are local, not a global alternating knot. Curve affects bundle bowing. Original strand modes keep their crossing behaviour.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing')],
+ params:[
+ {key:'bandwidth',label:'Bundle width %',type:'slider',min:5,max:80,step:1,def:30,showIf:p=>p.mode==='Hex weave'},
+ {key:'underGap',label:'Underpass clearance mm',type:'slider',min:.2,max:5,step:.1,def:1,showIf:p=>p.mode==='Hex weave'},
+ {key:'weavePens',label:'Bundle pens',type:'slider',min:1,max:4,step:1,def:3,showIf:p=>p.mode==='Hex weave'},
+ {key:'mode',label:'Cells',type:'select',options:['Hex strands','Ribbon cells','Hex weave'],def:'Hex strands'},
+ {key:'cell',label:'Cell size mm',type:'slider',min:8,max:60,step:1,def:25},
+ {key:'strands',label:'Strands per bundle',type:'slider',min:1,max:18,step:1,def:7},
+ {key:'deform',label:'Displacement %',type:'slider',min:0,max:100,step:1,def:45},
+ {key:'fieldSize',label:'Field size mm',type:'slider',min:10,max:180,step:1,def:55,showIf:p=>p.deform>0},
+ {key:'phase',label:'Field phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.deform>0},
+ {key:'curve',label:'Curve %',type:'slider',min:0,max:100,step:1,def:65},
+ {key:'density',label:'Occupied cells %',type:'slider',min:0,max:100,step:1,def:80},
+ {key:'carry',label:'Extra routes %',type:'slider',min:0,max:100,step:1,def:35,showIf:p=>p.mode!=='Hex weave'},
+ {key:'edges',label:'Cell edges',type:'check',def:true},
+ {key:'edgePen',label:'Edge pen',type:'pen',def:7,showIf:p=>p.edges},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:15},
+ {key:'seed',label:'Seed',type:'seed',def:31},
+ {key:'layer',label:'Strand pen',type:'pen',def:0}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ _weave(ins,p,c){
+  const net=this._network(p,c);if(!net)return {paths:[]};const {vertices:v,cells,n}=net,paths=[],seen=new Set(),pens=Math.max(1,Math.min(4,Math.round(+p.weavePens||1))),pen=Math.max(0,Math.min(11,Math.round(+p.layer||0))),width=Math.max(.05,Math.min(.8,(+p.bandwidth||30)/100)),clearance=Math.max(.2,Math.min(5,+p.underGap||1));
+  const cross=(a,b)=>a[0]*b[1]-a[1]*b[0],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+  for(let i=0;i<cells.length;i++){
+   const ids=cells[i];if(p.edges)for(let e=0;e<6;e++){const a=ids[e],b=ids[(e+1)%6],k=[a,b].sort((a,b)=>a-b).join(',');if(!seen.has(k)){seen.add(k);paths.push({pts:[v[a],v[b]],closed:false,layer:Math.max(0,Math.min(11,Math.round(+p.edgePen||0)))});}}
+   if(hash2(i,7,+p.seed||0)>Math.max(0,Math.min(1,(+p.density||0)/100)))continue;
+   const at=(e,t)=>{const a=v[ids[e]],b=v[ids[(e+1)%6]];return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];},center=ids.reduce((a,id)=>[a[0]+v[id][0]/6,a[1]+v[id][1]/6],[0,0]),routes=[],curve=Math.max(0,Math.min(1,(+p.curve||0)/100));
+   for(let j=0;j<3;j++)for(let k=0;k<n;k++){const t=.5+((k+.5)/n-.5)*width,a=at(j,t),b=at(j+3,1-t),c1=a.map((x,h)=>x+(center[h]-x)*curve),c2=b.map((x,h)=>x+(center[h]-x)*curve),pts=Array.from({length:25},(_,h)=>{const t=h/24,u=1-t;return a.map((x,z)=>u*u*u*x+3*u*u*t*c1[z]+3*u*t*t*c2[z]+t*t*t*b[z]);});routes.push({j,k,pts});}
+   const priority=j=>(j+i)%3;
+   for(const r of routes){const cuts=[],lengths=[0];for(let h=1;h<r.pts.length;h++)lengths.push(lengths[h-1]+Math.hypot(...sub(r.pts[h],r.pts[h-1])));
+    for(const top of routes){if(priority(top.j)<=priority(r.j))continue;for(let h=1;h<r.pts.length;h++)for(let z=1;z<top.pts.length;z++){const a=r.pts[h-1],d=sub(r.pts[h],a),b=top.pts[z-1],e=sub(top.pts[z],b),det=cross(d,e);if(Math.abs(det)<1e-9)continue;const ab=sub(b,a),t=cross(ab,e)/det,u=cross(ab,d)/det;if(t>1e-7&&t<=1&&u>=0&&u<=1){const at=lengths[h-1]+t*(lengths[h]-lengths[h-1]),half=clearance/2;cuts.push([at-half,at+half]);}}}
+    cuts.sort((a,b)=>a[0]-b[0]);const merged=[];for(const q of cuts){const last=merged.at(-1);if(last&&q[0]<=last[1])last[1]=Math.max(last[1],q[1]);else merged.push(q.slice());}
+    const total=lengths.at(-1),bounds=[0,...merged.flat().map(v=>Math.max(0,Math.min(total,v))),total],point=d=>{let h=1;while(h<lengths.length-1&&lengths[h]<d)h++;const t=(d-lengths[h-1])/(lengths[h]-lengths[h-1]||1);return r.pts[h-1].map((v,k)=>v+t*(r.pts[h][k]-v));};
+    for(let h=0;h<bounds.length;h+=2){const a=bounds[h],b=bounds[h+1];if(!(b-a>.01))continue;const pts=[point(a)];for(let z=1;z<lengths.length-1;z++)if(lengths[z]>a&&lengths[z]<b)pts.push(r.pts[z]);pts.push(point(b));paths.push({pts,closed:false,layer:(pen+(r.j+(pens===4?i%2:0))%pens)%12});}
+   }
+  }
+  let out=applyStyle({paths},ins[0]);if(out.paths.reduce((n,q)=>n+q.pts.length,0)>118000&&p.cell<200)return this._weave(ins,{...p,cell:(+p.cell||25)*1.4},c);return out;
+ },
+ _network(p,c){
+  const num=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=num('margin',15,0,Math.min(c.W,c.H)/2),w=c.W-2*m,h=c.H-2*m;if(w<2||h<2)return null;
+  const n=Math.round(num('strands',7,1,24)),size=Math.max(num('cell',25,4,200),Math.sqrt(w*h*n*70/85000)),base=[],index=new Map(),cells=[],key=q=>q.map(x=>Math.round(x*1e6)).join(','),vertex=q=>{const k=key(q);if(!index.has(k)){index.set(k,base.length);base.push(q);}return index.get(k);};
+  if(p.mode==='Ribbon cells'){
+   const cols=Math.max(1,Math.floor(w/size)),rows=Math.max(1,Math.floor(h/size)),dx=w/cols,dy=h/rows;
+   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)cells.push([[m+x*dx,m+y*dy],[m+(x+1)*dx,m+y*dy],[m+(x+1)*dx,m+(y+1)*dy],[m+x*dx,m+(y+1)*dy]].map(vertex));
+  }else{
+   const R=Math.min(size/Math.sqrt(3),w/Math.sqrt(3),h/2),dx=Math.sqrt(3)*R,dy=1.5*R,cols=Math.ceil(w/dx),rows=Math.ceil(h/dy);
+   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const cx=m+dx/2+x*dx+(y%2)*dx/2,cy=m+R+y*dy,pts=Array.from({length:6},(_,k)=>[cx+R*Math.cos(Math.PI/6+k*Math.PI/3),cy+R*Math.sin(Math.PI/6+k*Math.PI/3)]);
+    if(pts.every(q=>q[0]>=m-1e-7&&q[0]<=c.W-m+1e-7&&q[1]>=m-1e-7&&q[1]<=c.H-m+1e-7))cells.push(pts.map(vertex));
+   }
+  }
+  if(!cells.length)return null;
+  const phase=num('phase',0,-1e5,1e5)*Math.PI/180,sc=num('fieldSize',55,1,500),amp=size*num('deform',45,0,200)/100,seed=num('seed',31,-2e9,2e9),shift=base.map(q=>{const fade=Math.min(1,Math.max(0,Math.min(q[0]-m,c.W-m-q[0],q[1]-m,c.H-m-q[1]))/size);return [(2*noise2(q[0]/sc+Math.cos(phase),q[1]/sc+Math.sin(phase),seed)-1)*amp*fade,(2*noise2(q[0]/sc+11+Math.cos(phase),q[1]/sc+Math.sin(phase),seed+13)-1)*amp*fade];});
+  const build=f=>base.map((q,i)=>q.map((x,k)=>x+shift[i][k]*f));let vertices=build(1),factor=1;
+  const convex=v=>cells.every(ids=>ids.every((id,i)=>{const A=v[id],B=v[ids[(i+1)%ids.length]],C=v[ids[(i+2)%ids.length]];return (B[0]-A[0])*(C[1]-B[1])-(B[1]-A[1])*(C[0]-B[0])>1e-6&&A[0]>=m-1e-6&&A[0]<=c.W-m+1e-6&&A[1]>=m-1e-6&&A[1]<=c.H-m+1e-6;}));
+  while(!convex(vertices)&&factor>1e-6){factor*=.8;vertices=build(factor);}
+  return {vertices,cells,n,m,factor};
+ },
+ compute(ins,p,c){
+  if(p.mode==='Hex weave')return this._weave(ins,p,c);
+  const net=this._network(p,c);if(!net)return {paths:[]};const {vertices:v,cells,n}=net,paths=[],edges=new Set(),seed=Math.round(+p.seed||0),layer=Math.max(0,Math.min(11,Math.round(+p.layer||0))),edgeLayer=Math.max(0,Math.min(11,Math.round(+p.edgePen||0))),density=Math.max(0,Math.min(1,+p.density/100||0)),carry=Math.max(0,Math.min(1,+p.carry/100||0)),curve=Math.max(0,Math.min(1,+p.curve/100||0));
+  const station=(a,b,k)=>{if(a>b)[a,b]=[b,a];const t=(k+.5)/n;return [v[a][0]+(v[b][0]-v[a][0])*t,v[a][1]+(v[b][1]-v[a][1])*t];};
+  for(let i=0;i<cells.length;i++){
+   const ids=cells[i],N=ids.length,center=ids.reduce((a,id)=>[a[0]+v[id][0]/N,a[1]+v[id][1]/N],[0,0]);
+   if(p.edges)for(let j=0;j<N;j++){const a=ids[j],b=ids[(j+1)%N],key=a<b?a+','+b:b+','+a;if(!edges.has(key)){edges.add(key);paths.push({pts:[v[a],v[b]],closed:false,layer:edgeLayer});}}
+   if(hash2(i,7,seed)>density)continue;
+   const order=Array.from({length:N},(_,j)=>j).sort((a,b)=>hash2(i,a+21,seed)-hash2(i,b+21,seed));
+   const pairs=p.mode==='Ribbon cells'?[[order[0],order[1]],[order[2],order[3]]]:[[order[0],order[1]],[order[2],order[3]],[order[4],order[5]]];
+   for(let j=0;j<pairs.length;j++){
+    if(j>0&&hash2(i,j+44,seed)>carry)continue;const [ea,eb]=pairs[j];
+    const aa=station(ids[ea],ids[(ea+1)%N],0),bb=station(ids[eb],ids[(eb+1)%N],0),bc=station(ids[eb],ids[(eb+1)%N],n-1),reverse=Math.hypot(aa[0]-bc[0],aa[1]-bc[1])<Math.hypot(aa[0]-bb[0],aa[1]-bb[1]);
+    for(let k=0;k<n;k++){
+     const a=station(ids[ea],ids[(ea+1)%N],k),b=station(ids[eb],ids[(eb+1)%N],reverse?n-1-k:k),c1=[a[0]+(center[0]-a[0])*curve,a[1]+(center[1]-a[1])*curve],c2=[b[0]+(center[0]-b[0])*curve,b[1]+(center[1]-b[1])*curve],pts=Array.from({length:13},(_,j)=>{const t=j/12,u=1-t;return [u*u*u*a[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*b[0],u*u*u*a[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*b[1]];});paths.push({pts,closed:false,layer});
+    }
+   }
+  }
+  let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<12&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return out;
+ }
 };
 ```
 
@@ -6976,43 +7946,63 @@ export default {
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
-  key: "circpack",
-    name: "Circle Packing", cat: "gen", group: "geometric", ins: [Pin("style", "Style")], outs: [Pin("paths")],
-    params: [
-      { key: "attempts", label: "Attempts", type: "slider", min: 50, max: 3000, step: 50, def: 800 },
-      { key: "minR", label: "Min R mm", type: "slider", min: 0.5, max: 15, step: 0.25, def: 1.5 },
-      { key: "maxR", label: "Max R mm", type: "slider", min: 2, max: 60, step: 0.5, def: 18 },
-      { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
-      { key: "seed", label: "Seed", type: "seed", def: 14 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 },
-    ],
-    compute(ins, p, ctx) {
-      const { W, H } = ctx;
-      const rng = mulberry32(p.seed * 271 + 91);
-      const circles = [];
-      for (let a = 0; a < p.attempts; a++) {
-        const x = p.margin + rng() * (W - 2 * p.margin);
-        const y = p.margin + rng() * (H - 2 * p.margin);
-        let r = Math.min(p.maxR, x - p.margin, W - p.margin - x, y - p.margin, H - p.margin - y);
-        for (const c of circles) {
-          const d = Math.hypot(x - c[0], y - c[1]) - c[2];
-          if (d < r) r = d;
-          if (r < p.minR) break;
+  key: "circpack", name: "Circle Packing", cat: "gen", group: "geometric",
+  desc: "Pack non-overlapping circles, optionally inside a wired closed Region with even-odd holes. Fill chooses original Outline, one open Spiral per circle, or nested Rings. Pitch is the radial spacing in millimetres and stays the same in small and large circles. Clearance separates neighbouring circles and keeps them off the region boundary. Colour by Size puts small-to-large circles on the selected pens; Sequence cycles the circles. Dense fills reduce curve sampling detail uniformly while preserving physical pitch. If the minimum ring samples still exceed the budget, fewer seeded packing attempts are used across the whole page. Outline with no region and zero clearance preserves the original drawing. Very detailed regions above 4000 points are rejected; simplify them first.",
+  ins: [Pin("style", "Style"), Pin("paths", "Region")], outs: [Pin("paths")],
+  params: [
+    {key:"fill",label:"Fill",type:"select",options:["Outline","Spiral","Rings"],def:"Outline"},
+    {key:"pitch",label:"Pitch mm",type:"slider",min:.3,max:8,step:.1,def:1.2,showIf:p=>p.fill!=="Outline"},
+    {key:"clearance",label:"Clearance mm",type:"slider",min:0,max:6,step:.1,def:0},
+    {key:"attempts",label:"Attempts",type:"slider",min:50,max:3000,step:50,def:800},
+    {key:"minR",label:"Min R mm",type:"slider",min:.5,max:15,step:.25,def:1.5},
+    {key:"maxR",label:"Max R mm",type:"slider",min:2,max:60,step:.5,def:18},
+    {key:"colours",label:"Colours",type:"slider",min:1,max:4,step:1,def:1},
+    {key:"colourBy",label:"Colour by",type:"select",options:["Size","Sequence"],def:"Size",showIf:p=>p.colours>1},
+    {key:"layer",label:"Pen 1",type:"pen",def:0},
+    ...[2,3,4].map((n)=>({key:"pen"+n,label:"Pen "+n,type:"pen",def:n===2?1:n===3?2:6,showIf:p=>p.colours>=n})),
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:10},
+    {key:"seed",label:"Seed",type:"seed",def:14}
+  ],
+  overlay(p,c,ins){const ps=ins?.[1]?.paths?.filter(q=>q.closed)||[];return ps.length?ps.slice(0,80).map(q=>({kind:"poly",pts:[...q.pts,q.pts[0]]})):[{kind:"rect",x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
+  _pack(ins,p,c){
+    const num=(v,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+v)?+v:d));
+    const m=num(p.margin,10,0,Math.min(c.W,c.H)/2),min=num(p.minR,1.5,.25,300),max=Math.max(min,num(p.maxR,18,.25,600)),gap=num(p.clearance,0,0,100),count=Math.round(num(p.attempts,800,0,6000));
+    if(c.W<=2*m||c.H<=2*m)return [];
+    const region=(ins?.[1]?.paths||[]).filter(q=>q.closed&&q.pts?.length>=3);if(region.reduce((a,q)=>a+q.pts.length,0)>4000)return [];
+    const edges=region.flatMap(q=>q.pts.map((a,i)=>[a,q.pts[(i+1)%q.pts.length]]));
+    const inside=(x,y)=>{let b=false;for(const [a,d]of edges)if((a[1]>y)!==(d[1]>y)&&x<(d[0]-a[0])*(y-a[1])/(d[1]-a[1])+a[0])b=!b;return b;};
+    const rng=mulberry32((Number.isFinite(+p.seed)?+p.seed:14)*271+91),circles=[];
+    for(let a=0;a<count;a++){
+      const x=m+rng()*(c.W-2*m),y=m+rng()*(c.H-2*m);if(edges.length&&!inside(x,y))continue;
+      let r=Math.min(max,x-m,c.W-m-x,y-m,c.H-m-y);
+      for(const [u,v]of edges){const dx=v[0]-u[0],dy=v[1]-u[1],t=Math.max(0,Math.min(1,((x-u[0])*dx+(y-u[1])*dy)/(dx*dx+dy*dy||1)));r=Math.min(r,Math.hypot(x-u[0]-t*dx,y-u[1]-t*dy)-gap);}
+      for(const q of circles){r=Math.min(r,Math.hypot(x-q[0],y-q[1])-q[2]-gap);if(r<min)break;}
+      if(r>=min)circles.push([x,y,r]);
+    }return circles;
+  },
+  compute(ins,p,c){
+    let circles=this._pack(ins,p,c);const pitch=Math.max(.3,Math.min(50,+p.pitch||1.2)),fill=p.fill||"Outline",nc=Math.max(1,Math.min(4,Math.round(+p.colours||1))),pens=[p.layer??0,p.pen2??1,p.pen3??2,p.pen4??6].map(v=>((Math.round(+v||0)%12)+12)%12),paths=[];
+    let attempts=Math.max(0,Math.min(6000,Math.round(+p.attempts||0)));
+    for(let pass=0;pass<8;pass++){
+      const minimum=circles.reduce((n,q)=>n+(fill==='Rings'?12*Math.ceil(q[2]/pitch):fill==='Outline'?Math.min(64,Math.max(12,Math.ceil(q[2]*2.5))):13),0),limit=fill==='Rings'?42000:105000;
+      if(minimum<=limit)break;attempts=Math.max(1,Math.floor(attempts*limit/minimum*.85));circles=this._pack(ins,{...p,attempts},c);
+    }
+    const radii=circles.map(q=>q[2]),lo=Math.min(...radii),hi=Math.max(...radii);
+    const length=circles.reduce((a,q)=>a+(fill==="Outline"?2*Math.PI*q[2]:Math.PI*q[2]*q[2]/pitch+2*Math.PI*q[2]),0),step=Math.max(.55,length/42000);
+    for(let i=0;i<circles.length;i++){
+      const [x,y,r]=circles[i],idx=p.colourBy==="Sequence"?i%nc:Math.min(nc-1,Math.floor((r-lo)/(hi-lo||1)*nc)),layer=pens[idx];
+      if(fill==="Spiral"){
+        const turn=r/pitch*2*Math.PI,N=Math.max(12,Math.ceil((Math.PI*r*r/pitch)/step)),pts=[];
+        for(let k=0;k<=N;k++){const a=turn*k/N,rr=r*k/N;pts.push([x+Math.cos(a)*rr,y+Math.sin(a)*rr]);}paths.push({pts,closed:false,layer});
+      }else{
+        const rings=fill==="Rings"?Math.max(1,Math.ceil(r/pitch)):1;
+        for(let j=0;j<rings;j++){const rr=r-j*pitch;if(rr<.05)continue;
+          const n=fill==="Outline"?Math.min(64,Math.max(12,Math.ceil(rr*2.5))):Math.max(12,Math.ceil(2*Math.PI*rr/step)),pts=[];
+          for(let k=0;k<n;k++){const a=k/n*2*Math.PI;pts.push([x+Math.cos(a)*rr,y+Math.sin(a)*rr]);}paths.push({pts,closed:true,layer});
         }
-        if (r >= p.minR) circles.push([x, y, r]);
       }
-      const paths = circles.map(([x, y, r]) => {
-        const n = Math.min(64, Math.max(12, Math.ceil(r * 2.5)));
-        const pts = [];
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2;
-          pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
-        }
-        return { pts, closed: true, layer: Math.round(p.layer) };
-      });
-      return applyStyle({ paths }, ins[0]);
-    },
-  
+    }return applyStyle({paths},ins?.[0]);
+  }
 };
 ```
 
@@ -7408,6 +8398,7 @@ export default {
 
 ```js
 import { Pin, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "clockface",
@@ -7418,6 +8409,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "hours", label: "Hours", type: "slider", min: 2, max: 24, step: 1, def: 12 },
     { key: "diameter", label: "Diameter mm", type: "slider", min: 10, max: 400, step: 1, def: 120 },
     { key: "cx", label: "Center X %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
@@ -7522,7 +8514,7 @@ export default {
     }
     /* rim ring */
     if (p.rim) circle(X, Y, Math.max(0.5, (R * p.rimR) / 100), LH);
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
   },
 };
 ```
@@ -7679,7 +8671,7 @@ export default {
     const placed = [];
     let guard = 0;
     while (placed.length < nC && guard++ < nC * 60) {
-      const w = Math.max(14, p.size * (1 - p.sizeVar * rng()));
+      const w = Math.max(14, Math.min(p.size * (1 - p.sizeVar * rng()), (W - 2 * m - 2) / 1.3));
       const h = w * 0.42;
       const we = w * 1.3; /* lobes + creases can poke past w/2, reserve room */
       if (W - 2 * m < we + 2) continue;
@@ -8471,6 +9463,119 @@ export default {
 };
 ```
 
+## colour_neighbours.js
+
+```js
+import { Pin, EMPTY } from "../helpers.js";
+
+export default {
+  key: "colour_neighbours",
+  name: "Colour Neighbours",
+  cat: "mod",
+  group: "penout",
+  desc: "Assign pens to closed shapes, trying to give touching or overlapping neighbours different colours. Feed closed Cells from Adaptive Grid, tiles or other region shapes into Regions. Touch distance mm also treats nearby borders as neighbours. Open paths keep their original pen. Colored preserves the exact input geometry and path order; Conflicts draws links between any neighbours that still share a pen, for cases with too few distinct pens or a colouring the heuristic cannot resolve. Choose up to six pens. For very large inputs (over 2200 regions or 50000 vertices), the node passes paths through unchanged rather than silently colouring only part of the drawing.",
+  ins: [Pin("paths", "Regions")],
+  outs: [Pin("paths", "Colored"), Pin("paths", "Conflicts")],
+  params: [
+    { key: "colors", label: "Pens in use", type: "slider", min: 2, max: 6, step: 1, def: 4 },
+    { key: "touch", label: "Touch distance mm", type: "slider", min: 0, max: 8, step: 0.1, def: 0.4 },
+    { key: "pen1", label: "Pen 1", type: "pen", def: 0 },
+    { key: "pen2", label: "Pen 2", type: "pen", def: 1 },
+    { key: "pen3", label: "Pen 3", type: "pen", def: 2, showIf: p => +p.colors >= 3 },
+    { key: "pen4", label: "Pen 4", type: "pen", def: 3, showIf: p => +p.colors >= 4 },
+    { key: "pen5", label: "Pen 5", type: "pen", def: 4, showIf: p => +p.colors >= 5 },
+    { key: "pen6", label: "Pen 6", type: "pen", def: 5, showIf: p => +p.colors >= 6 },
+    { key: "conflictPen", label: "Conflict pen", type: "pen", def: 2 },
+  ],
+  overlay(p, ctx, ins) {
+    const paths = ins?.[0]?.paths || [];
+    return paths.filter(q => q?.closed && Array.isArray(q.pts) && q.pts.length >= 3).slice(0, 12)
+      .map(q => ({ kind: "poly", pts: q.pts }));
+  },
+  compute(ins, p) {
+    const src = ins?.[0]?.paths;
+    if (!Array.isArray(src) || src.length === 0) return [EMPTY, EMPTY];
+    const finite = v => Number.isFinite(+v);
+    const n = (v, lo, hi, d) => finite(v) ? Math.max(lo, Math.min(hi, +v)) : d;
+    const max = Math.round(n(p.colors, 2, 6, 4)), gap = n(p.touch, 0, 8, 0.4);
+    const palette = [];
+    for (let i = 1; i <= max; i++) {
+      const pen = Math.round(n(p["pen" + i], 0, 11, i - 1));
+      if (!palette.includes(pen)) palette.push(pen);
+    }
+    const regions = [];
+    let vertices = 0;
+    for (let i = 0; i < src.length; i++) {
+      const q = src[i], pts = q?.pts;
+      if (!q?.closed || !Array.isArray(pts) || pts.length < 3 || !pts.every(v => Array.isArray(v) && finite(v[0]) && finite(v[1]))) continue;
+      vertices += pts.length;
+      if (regions.length >= 2200 || vertices > 50000) return [{ paths: src }, EMPTY];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const v of pts) { x0 = Math.min(x0, +v[0]); x1 = Math.max(x1, +v[0]); y0 = Math.min(y0, +v[1]); y1 = Math.max(y1, +v[1]); }
+      regions.push({ index: i, pts, box: [x0, y0, x1, y1], cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
+    }
+    if (!regions.length) return [{ paths: src }, EMPTY];
+    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const pointSegment = (q, a, b) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], d = dx * dx + dy * dy;
+      const t = d > 0 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / d)) : 0;
+      return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+    };
+    const segmentsNear = (a, b, c, d) => {
+      if (Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])) > Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) + gap ||
+          Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])) > Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1])) + gap) return false;
+      const ab1 = cross(a, b, c), ab2 = cross(a, b, d), cd1 = cross(c, d, a), cd2 = cross(c, d, b);
+      if (ab1 * ab2 <= 0 && cd1 * cd2 <= 0) return true;
+      return Math.min(pointSegment(a, c, d), pointSegment(b, c, d), pointSegment(c, a, b), pointSegment(d, a, b)) <= gap + 1e-9;
+    };
+    const inside = (pt, poly) => {
+      let yes = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j];
+        if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) yes = !yes;
+      }
+      return yes;
+    };
+    const adjacent = (a, b) => {
+      const A = a.box, B = b.box;
+      if (A[0] > B[2] + gap || B[0] > A[2] + gap || A[1] > B[3] + gap || B[1] > A[3] + gap) return false;
+      if (inside(a.pts[0], b.pts) || inside(b.pts[0], a.pts)) return true;
+      for (let i = 0; i < a.pts.length; i++) {
+        const p0 = a.pts[i], p1 = a.pts[(i + 1) % a.pts.length];
+        for (let j = 0; j < b.pts.length; j++) if (segmentsNear(p0, p1, b.pts[j], b.pts[(j + 1) % b.pts.length])) return true;
+      }
+      return false;
+    };
+    const links = regions.map(() => new Set());
+    for (let i = 0; i < regions.length; i++) for (let j = i + 1; j < regions.length; j++) {
+      if (adjacent(regions[i], regions[j])) { links[i].add(j); links[j].add(i); }
+    }
+    const assignment = Array(regions.length).fill(null), usage = new Map(palette.map(q => [q, 0]));
+    for (let step = 0; step < regions.length; step++) {
+      let best = -1, bestSat = -1, bestDegree = -1;
+      for (let i = 0; i < regions.length; i++) {
+        if (assignment[i] !== null) continue;
+        const sat = new Set([...links[i]].map(j => assignment[j]).filter(q => q !== null)).size;
+        const degree = links[i].size;
+        if (sat > bestSat || sat === bestSat && degree > bestDegree) { best = i; bestSat = sat; bestDegree = degree; }
+      }
+      const conflicts = pen => [...links[best]].filter(j => assignment[j] === pen).length;
+      const pen = [...palette].sort((a, b) => conflicts(a) - conflicts(b) || usage.get(a) - usage.get(b) || palette.indexOf(a) - palette.indexOf(b))[0];
+      assignment[best] = pen; usage.set(pen, usage.get(pen) + 1);
+    }
+    const colored = [...src];
+    for (let i = 0; i < regions.length; i++) colored[regions[i].index] = { ...src[regions[i].index], layer: assignment[i] };
+    const conflictPen = Math.round(n(p.conflictPen, 0, 11, 2)), conflicts = [];
+    for (let i = 0; i < regions.length; i++) for (const j of links[i]) if (j > i && assignment[i] === assignment[j]) {
+      const a = regions[i], b = regions[j];
+      const pts = a.cx === b.cx && a.cy === b.cy ? [[a.cx - 1, a.cy - 1], [a.cx + 1, a.cy + 1]] : [[a.cx, a.cy], [b.cx, b.cy]];
+      conflicts.push({ pts, closed: false, layer: conflictPen });
+    }
+    return [{ paths: colored }, { paths: conflicts }];
+  },
+};
+```
+
 ## colour_scribble.js
 
 ```js
@@ -8686,7 +9791,8 @@ export default {
       const K = p.style === "Minimal" ? 1 : Math.round(p.tailLines);
       for (let i = 0; i < N; i++) {
         const r = (p.size / 2) * (0.6 + rng() * 0.6);
-        const tl = p.tailLen * (0.6 + rng() * 0.5);
+        const fitTail = Math.min(p.tailLen, Math.max(10, Math.min(x1 - x0, y1 - y0) * 0.45));
+        const tl = fitTail * (0.6 + rng() * 0.5);
         const ta = ((p.sunAng + 180) * Math.PI) / 180 + (rng() - 0.5) * 0.35; /* tail away from sun */
         /* keep ball + tail box inside margins */
         const pad = r * 2 + 2;
@@ -9694,6 +10800,33 @@ export default {
     }
     return { paths };
   },
+};
+```
+
+## continuous_fill.js
+
+```js
+import { fermatFill } from "../fermat-fill.js";
+import { Pin, applyStyle } from "../helpers.js";
+
+export default {
+ key:'continuous_fill',name:'Continuous Fill',cat:'mod',group:'fillstyle',
+ desc:'Fermat spiral fills regions with two interleaved offset-following spiral arms and an inner U-turn. Pitch is the nominal contour spacing; holes, islands and offset splits may require multiple strokes. This bounded contour-based variant clips every segment to the region and does not promise a single path or exact spacing at topology changes. Angle affects the lattice modes only. Tree walk and Scan rows fill on a sampled lattice. Tree walk draws one closed, retraced depth-first walk per connected lattice component; every tree edge is drawn twice, so ink can build up. Pitch is the lattice spacing, not uniform hatch spacing. Scan rows makes boustrophedon runs and only joins neighbouring runs when the complete connector lies inside the region. Holes and detached islands may need extra routes. Output Route count and Lifts describe the actual result; there is no universal one-line guarantee. Angle rotates the lattice, not the source. Region borders are tested exactly along connectors; very thin areas between lattice centres can be missed. The lattice coarsens uniformly above 18k samples. No outside shortcut and no cross-pen join is introduced. Source is not included.',
+ ins:[Pin('paths','Region'),Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('value','Route count'),Pin('value','Lifts')],params:[
+ {key:'route',label:'Routing',type:'select',options:['Tree walk','Scan rows','Fermat spiral'],def:'Tree walk'},
+ {key:'pitch',label:'Fill pitch mm',type:'slider',min:.5,max:12,step:.1,def:3},
+ {key:'angle',label:'Angle °',type:'slider',min:-180,max:180,step:1,def:0},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+ {key:'layer',label:'Pen',type:'pen',def:0}
+ ],
+ overlay(p,c,ins){return (ins?.[0]?.paths||[]).filter(q=>q.closed).slice(0,100).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]}));},
+ compute(ins,p,c){if(p.route==='Fermat spiral'){const out=applyStyle(fermatFill(ins[0],p,c),ins[1]);return [out,out.paths.length,Math.max(0,out.paths.length-1)];}const ps=(ins[0]?.paths||[]).filter(q=>q.closed&&q.pts.length>2);if(!ps.length)return [{paths:[]},0,0];if(ps.reduce((s,q)=>s+q.pts.length,0)>5000)return [{paths:[]},0,0];const m=Math.max(0,+p.margin||0),a=(+p.angle||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),to=q=>[q[0]*co+q[1]*si,-q[0]*si+q[1]*co],from=q=>[q[0]*co-q[1]*si,q[0]*si+q[1]*co],polys=ps.map(q=>q.pts.map(to));let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of polys)for(const [x,y]of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const pitch=Math.max(.5,+p.pitch||3,Math.sqrt((x1-x0)*(y1-y0)/18000)),nx=Math.max(1,Math.floor((x1-x0)/pitch)),ny=Math.max(1,Math.floor((y1-y0)/pitch));if(nx*ny>20000)return [{paths:[]},0,0];
+  const inside=q=>{const w=from(q);if(w[0]<m||w[0]>c.W-m||w[1]<m||w[1]>c.H-m)return false;let hit=false;for(const ps of polys)for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;},cross=(a,b)=>a[0]*b[1]-a[1]*b[0],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],safe=(a,b)=>{if(!inside(a)||!inside(b))return false;const d=sub(b,a),ts=[0,1];for(const ps of polys)for(let k=0;k<ps.length;k++){const c=ps[k],e=sub(ps[(k+1)%ps.length],c),den=cross(d,e);if(Math.abs(den)<1e-10)continue;const h=sub(c,a),t=cross(h,e)/den,u=cross(h,d)/den;if(t>0&&t<1&&u>=0&&u<=1)ts.push(t);}ts.sort((a,b)=>a-b);for(let k=1;k<ts.length;k++){const t=(ts[k-1]+ts[k])/2;if(!inside([a[0]+t*d[0],a[1]+t*d[1]]))return false;}return true;},at=k=>[x0+(k%nx+.5)*pitch,y0+(Math.floor(k/nx)+.5)*pitch],active=new Uint8Array(nx*ny),seen=new Uint8Array(nx*ny),paths=[],pen=Math.max(0,Math.min(11,Math.round(+p.layer||0)));
+  for(let k=0;k<active.length;k++)active[k]=+inside(at(k));
+  if(p.route==='Scan rows'){let run=[];const flush=()=>{if(run.length>=2)paths.push({pts:run.map(from),closed:false,layer:pen});run=[];};for(let y=0;y<ny;y++)for(let j=0;j<nx;j++){const x=y%2?nx-1-j:j,k=y*nx+x;if(!active[k]){flush();continue;}const q=at(k);if(run.length&&!safe(run.at(-1),q))flush();run.push(q);}flush();}
+  else for(let k=0;k<active.length;k++){if(!active[k]||seen[k])continue;seen[k]=1;const pts=[at(k)],stack=[{k,next:0}];while(stack.length){const f=stack.at(-1),x=f.k%nx,y=Math.floor(f.k/nx),ns=[x+1<nx?f.k+1:-1,y+1<ny?f.k+nx:-1,x>0?f.k-1:-1,y>0?f.k-nx:-1];if(f.next>=4){stack.pop();if(stack.length)pts.push(at(stack.at(-1).k));continue;}const n=ns[f.next++];if(n<0||!active[n]||seen[n]||!safe(at(f.k),at(n)))continue;seen[n]=1;pts.push(at(n));stack.push({k:n,next:0});}if(pts.length>2){pts.pop();paths.push({pts:pts.map(from),closed:true,layer:pen});}}
+  const out=applyStyle({paths},ins[1]);return [out,out.paths.length,Math.max(0,out.paths.length-1)];
+ }
 };
 ```
 
@@ -10759,6 +11892,52 @@ export default {
       return [{ kind: "rect", x: m, y: m, w: Math.max(0, W - 2 * m), h: Math.max(0, H - 2 * m) }];
     } catch (e) { return []; }
   },
+};
+```
+
+## crystal_growth.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+ key:'crystal_growth',name:'Crystal Growth',cat:'gen',group:'nature',
+ desc:'Grow seeded faceted crystal clusters in real 3D. Quartz has broad hexagonal shafts and pointed terminations; Needles narrows the shafts. Branching adds lateral daughter crystals. Competition shortens stems whose tips enter the exclusion radius of older stems, with shared roots allowed near the base. Count is the number of primary crystals. Manual Growth or Timeline reconstructs a repeatable growth prefix; keep Seed and structure fixed. Drawing uses a fixed mature frame so growth does not zoom. Mesh is centred and normalized independently per frame for the existing mesh contract: use Drawing for fixed-size growth, or animate the downstream renderer size if needed. Connect Mesh to Mesh Render for hidden lines, illumination and shadows, or 3D Spikes for surface bristles. Preview shows the wire structure, including back edges.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('mesh','Mesh')],
+ params:[
+  {key:'mode',label:'Crystal',type:'select',options:['Quartz','Needles'],def:'Quartz'},
+  {key:'count',label:'Primary crystals',type:'slider',min:1,max:70,step:1,def:20},
+  {key:'length',label:'Length',type:'slider',min:.2,max:2,step:.05,def:1},
+  {key:'width',label:'Width',type:'slider',min:.02,max:.3,step:.01,def:.1},
+  {key:'spread',label:'Cluster spread',type:'slider',min:.1,max:1,step:.05,def:.5},
+  {key:'lean',label:'Lean °',type:'slider',min:0,max:75,step:1,def:30},
+  {key:'branch',label:'Branching %',type:'slider',min:0,max:100,step:1,def:25},
+  {key:'compete',label:'Competition',type:'check',def:true},
+  {key:'motion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+  {key:'growth',label:'Growth %',type:'slider',min:0,max:100,step:1,def:100,showIf:p=>p.motion!=='Timeline'},
+  {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:25},
+  {key:'elevation',label:'View elevation °',type:'slider',min:5,max:90,step:1,def:28},
+  {key:'size',label:'Preview size mm',type:'slider',min:20,max:350,step:1,def:165},
+  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+  {key:'seed',label:'Seed',type:'seed',def:37},
+  {key:'layer',label:'Pen',type:'pen',def:0}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ compute(ins,p,c){
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),rng=mulberry32(Math.round(n('seed',37,-2e9,2e9))),stems=[],count=Math.round(n('count',20,1,70)),baseWidth=n('width',.1,.01,.4)*(p.mode==='Needles'?.3:1),spread=n('spread',.5,.05,2);
+  for(let i=0;i<count;i++){
+   const a=rng()*Math.PI*2,r=Math.sqrt(rng())*spread*.5,b=[Math.cos(a)*r,Math.sin(a)*r,-.4],az=rng()*Math.PI*2,lean=rng()*n('lean',30,0,85)*Math.PI/180,axis=[Math.cos(az)*Math.sin(lean),Math.sin(az)*Math.sin(lean),Math.cos(lean)],L=n('length',1,.1,3)*(.45+rng()*.75),w=baseWidth*(.6+rng()*.7),birth=rng()*.4;stems.push({b,axis,L,w,birth,spin:rng()*Math.PI});
+   if(rng()<n('branch',25,0,100)/100){const z=.3+rng()*.35,aa=az+(rng()>.5?1:-1)*.8,le=Math.min(1.4,lean+.45);stems.push({b:b.map((v,k)=>v+axis[k]*L*z),axis:[Math.cos(aa)*Math.sin(le),Math.sin(aa)*Math.sin(le),Math.cos(le)],L:L*.55,w:w*.65,birth:Math.min(.75,birth+.25),spin:rng()*Math.PI});}
+  }
+  if(p.compete)for(let i=0;i<stems.length;i++){const s=stems[i];for(let t=.3;t<=1;t+=.04){const q=s.b.map((v,k)=>v+s.axis[k]*s.L*t);let hit=false;for(let j=0;j<i;j++){const a=stems[j],d=q.map((v,k)=>v-a.b[k]),u=Math.max(0,Math.min(a.L,d.reduce((v,x,k)=>v+x*a.axis[k],0))),dd=Math.hypot(...d.map((v,k)=>v-a.axis[k]*u));if(u>a.L*.2&&dd<(s.w+a.w)*.7){hit=true;break;}}if(hit){s.L*=Math.max(.25,t-.04);break;}}}
+  const meshAt=t=>{const v=[];const tri=(a,b,c)=>v.push(...a,...b,...c);for(const s of stems){const g=Math.max(0,Math.min(1,(t-s.birth)/(1-s.birth)));if(g<=0)continue;const a=s.axis,ref=Math.abs(a[2])<.95?[0,0,1]:[0,1,0],u=[a[1]*ref[2]-a[2]*ref[1],a[2]*ref[0]-a[0]*ref[2],a[0]*ref[1]-a[1]*ref[0]],ul=Math.hypot(...u);for(let k=0;k<3;k++)u[k]/=ul;const vv=[a[1]*u[2]-a[2]*u[1],a[2]*u[0]-a[0]*u[2],a[0]*u[1]-a[1]*u[0]],ring=z=>Array.from({length:6},(_,i)=>s.b.map((b,k)=>b+a[k]*s.L*g*z+(u[k]*Math.cos(i*Math.PI/3+s.spin)+vv[k]*Math.sin(i*Math.PI/3+s.spin))*s.w*.5*Math.sqrt(g))),bot=ring(0),top=ring(.76),tip=s.b.map((b,k)=>b+a[k]*s.L*g);for(let i=0;i<6;i++){const j=(i+1)%6;tri(bot[i],bot[j],top[j]);tri(bot[i],top[j],top[i]);tri(top[i],top[j],tip);tri(s.b,bot[j],bot[i]);}}return v;};
+  const mature=meshAt(1),t=p.motion==='Timeline'&&c.frameCount>1?Math.max(0,Math.min(1,c.frameIdx/(c.frameCount-1))):n('growth',100,0,100)/100,v=meshAt(t);if(!v.length)return [EMPTY,null];
+  const bounds=arr=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<arr.length;i+=3)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],arr[i+k]);hi[k]=Math.max(hi[k],arr[i+k]);}return {lo,hi,center:lo.map((x,k)=>(x+hi[k])/2),dim:Math.max(...lo.map((x,k)=>hi[k]-x))};},b=bounds(v),full=bounds(mature),nv=v.map((x,i)=>Math.round((x-b.center[i%3])/Math.max(1e-9,b.dim)*10000)/10000),mesh={kind:'mesh',tri:v.length/9,v:nv,dims:b.lo.map((x,k)=>Math.round((b.hi[k]-x)/Math.max(1e-9,b.dim)*10000)/10000)};
+  const az=n('yaw',25,-3600,3600)*Math.PI/180,el=n('elevation',28,5,90)*Math.PI/180,project=q=>{const x=q[0]-full.center[0],y=q[1]-full.center[1],z=q[2]-full.center[2];return [-x*Math.sin(az)+y*Math.cos(az),(x*Math.cos(az)+y*Math.sin(az))*Math.sin(el)-z*Math.cos(el)];};
+  let radius=0;for(let i=0;i<mature.length;i+=3)radius=Math.max(radius,Math.hypot(...project(mature.slice(i,i+3))));const m=n('margin',12,0,Math.min(c.W,c.H)/2),sc=Math.max(0,Math.min(n('size',165,10,1000)/Math.max(1e-9,full.dim),(c.W-2*m)/(2*radius),(c.H-2*m)/(2*radius))),edges=new Map(),pen=Math.round(n('layer',0,0,11));
+  for(let i=0;i<v.length;i+=9)for(let j=0;j<3;j++){const a=v.slice(i+j*3,i+j*3+3),b=v.slice(i+(j+1)%3*3,i+(j+1)%3*3+3),key=[a.map(x=>x.toFixed(6)).join(','),b.map(x=>x.toFixed(6)).join(',')].sort().join('|');if(!edges.has(key))edges.set(key,{pts:[a,b].map(q=>{const z=project(q);return [c.W/2+z[0]*sc,c.H/2+z[1]*sc];}),closed:false,layer:pen});}
+  const paths=[...edges.values()];let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return [out.paths.reduce((n,q)=>n+q.pts.length,0)<=118000?out:EMPTY,mesh];
+ }
 };
 ```
 
@@ -12140,25 +13319,40 @@ export default {
 
 ```js
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
+import { boundedLineGrowth, lineGrowthRegion } from "../line-growth.js";
 
 export default {
   key: "diffgrowth",
     name: "Differential Growth",
     cat: "gen",
     group: "organic",
-    ins: [Pin("style", "Style")],
+    desc: "Classic keeps the original circle simulation. Bounded grows a final line inside the Boundary input or a built-in Circle/Canvas. Closed Boundary paths use even-odd holes. Auto start uses wired Start paths or a small circle; Circle and Line start in the roomiest region. Growth % reveals simulation progress; Steps sets full growth and Spacing mm controls the repulsion reach and density, not a guaranteed physical nib clearance. Max points caps total detail. Seed and Chaos vary repeatable growth. Wired starts are clipped at the boundary and holes; disconnected pieces stay separate, while crossing or touching starts are refused. One accepted starting strand stays one stroke; several strands need pen lifts. Output includes only the final grown strands, without guides or growth history. Boundary and segment contact checks prevent new crossings; the simulation holds back invalid moves. Degenerate or oversized inputs return empty. Complex growth may take a few seconds; increasing Growth reuses the same simulation. Keep Seed and forces fixed when animating. Bounded mode uses adapted MIT Line Growth by Gilbert Chen (2026).",
+    ins: [Pin("style", "Style"), Pin("paths", "Boundary"), Pin("paths", "Start")],
     outs: [Pin("paths")],
     params: [
-      { key: "iters", label: "Iterations (wire LFO)", type: "slider", min: 0, max: 400, step: 5, def: 150 },
-      { key: "repel", label: "Repulsion radius mm", type: "slider", min: 2, max: 15, step: 0.5, def: 6 },
-      { key: "edge", label: "Edge length mm", type: "slider", min: 1, max: 6, step: 0.25, def: 2.5 },
+      { key: "mode", label: "Mode", type: "select", options: ["Classic", "Bounded"], def: "Classic" },
+      { key: "boundary", label: "Boundary", type: "select", options: ["Auto", "Circle", "Canvas", "Wired"], def: "Auto", showIf: p => p.mode === "Bounded" },
+      { key: "start", label: "Start", type: "select", options: ["Auto", "Circle", "Line", "Wired"], def: "Auto", showIf: p => p.mode === "Bounded" },
+      { key: "startSize", label: "Start size %", type: "slider", min: 1, max: 80, step: 1, def: 20, showIf: p => p.mode === "Bounded" && p.start !== "Wired" },
+      { key: "growth", label: "Growth %", type: "slider", min: 0, max: 100, step: 1, def: 100, showIf: p => p.mode === "Bounded" },
+      { key: "steps", label: "Steps", type: "slider", min: 100, max: 6000, step: 100, def: 2200, showIf: p => p.mode === "Bounded" },
+      { key: "spacing", label: "Spacing mm", type: "slider", min: .5, max: 15, step: .1, def: 3.9, showIf: p => p.mode === "Bounded" },
+      { key: "maxPoints", label: "Max points", type: "slider", min: 200, max: 12000, step: 200, def: 3600, showIf: p => p.mode === "Bounded" },
+      { key: "iters", label: "Iterations (wire LFO)", type: "slider", min: 0, max: 400, step: 5, def: 150, showIf: p => p.mode !== "Bounded" },
+      { key: "repel", label: "Repulsion radius mm", type: "slider", min: 2, max: 15, step: 0.5, def: 6, showIf: p => p.mode !== "Bounded" },
+      { key: "edge", label: "Edge length mm", type: "slider", min: 1, max: 6, step: 0.25, def: 2.5, showIf: p => p.mode !== "Bounded" },
       { key: "chaos", label: "Chaos", type: "slider", min: 0, max: 1, step: 0.05, def: 0.3 },
-      { key: "r0", label: "Seed circle mm", type: "slider", min: 5, max: 60, step: 1, def: 18 },
+      { key: "r0", label: "Seed circle mm", type: "slider", min: 5, max: 60, step: 1, def: 18, showIf: p => p.mode !== "Bounded" },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 17 },
       { key: "layer", label: "Pen", type: "pen", def: 0 }
     ],
+    overlay(p, ctx, ins) {
+      if (p.mode !== "Bounded") return [];
+      return (lineGrowthRegion(p, ctx, ins?.[1]) || []).map(pts => ({ kind: "poly", pts: [...pts, pts[0]] }));
+    },
     compute(ins, p, ctx) {
+      if (p.mode === "Bounded") return applyStyle(boundedLineGrowth(ins, p, ctx), ins[0]);
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
@@ -12478,18 +13672,27 @@ export default {
 
 ```js
 import { Pin, PENS, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
+import { drawFullDisc, fullDiscFrame } from "../double-pendulum-disc.js";
 
 export default {
   key: "double_pendulum",
   name: "Double Pendulum",
   cat: "gen",
   group: "scientific",
-  desc: "A real double pendulum drawing its chaotic trace \u2014 two arms under gravity, integrated with fixed-step RK4, fully deterministic from the parameters. Trace picks what draws: the classic Bob 2 tip, Bob 1, Both, or the arm Midpoint. Traces runs several pendulums side by side with a tiny angle offset (Perturb, degrees) between them: chaos tears the bundle apart \u2014 the butterfly effect on paper \u2014 optionally one pen per trace. Arm 1/2 are millimetres (the trace provably stays inside their sum around the Pivot), Mass 2 skews the dynamics, Gravity scales tempo, Damping bleeds energy so the line spirals into rest for a finite drawing (0 = endless chaos, cut by Time). Start angles set the drop; Detail decimates the trace by distance. Tip: Traces 6, Perturb 0.05, pen per trace, Damping 0.05 is the poster.",
+  desc: "Mode Full disc is a driven drawing extension that distributes one continuous stroke around the whole disc instead of letting gravity settle it at the bottom. Fill centre removes the unequal-arm inner hole; equal arms already reach the centre. Slow radial breathing spreads circular turning points. Bounce % blends in seeded irregular flights between the rim and centre: 0 keeps the original orbit, 70–100 gives stronger radial bouncing, and Seed changes the repeatable route. Corners are rounded; all flights still share Avoid retracing and Traces. At 100 the random flights replace the arm dynamics; Gravity controls their tempo. Avoid retracing is on by default in this mode: Line spacing mm sets the clearance from older near-parallel ink (including opposite directions), sharp backtracking is refused, and checked smooth detours can rejoin a later free part of the motion. Crossings at other angles remain possible. The route can stop before the requested duration when the bounded search finds no continuation; it never lifts to restart. Traces adds 1–8 successive perturbed runs to the same continuous driven route for a denser result, with Time per run and Perturb deg gradually changing the second arm phase. The whole route shares the same retracing protection and bounded point budget, so crowding can limit the effective density. Trace and Pen per trace are unused in Full disc, which always has one path and one pen before Style. A dashed Style can split it. Fit canvas fits the complete circle and its guide to the sheet without rescaling the clearance afterwards. Physical nib width, pressure, paper and repeated crossings still affect wear. Mode Gravity retains the original simulation: A real double pendulum drawing its chaotic trace \u2014 two arms under gravity, integrated with fixed-step RK4, fully deterministic from the parameters. Trace picks what draws: the classic Bob 2 tip, Bob 1, Both, or the arm Midpoint. Traces runs several pendulums side by side with a tiny angle offset (Perturb, degrees) between them: chaos tears the bundle apart \u2014 the butterfly effect on paper \u2014 optionally one pen per trace. Arm 1/2 are millimetres (the trace provably stays inside their sum around the Pivot), Mass 2 skews the dynamics, Gravity scales tempo, Damping bleeds energy so the line spirals into rest for a finite drawing (0 = endless chaos, cut by Time). Start angles set the drop; Detail decimates the trace by distance. Tip: Traces 6, Perturb 0.05, pen per trace, Damping 0.05 is the poster.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "motion", label: "Mode", type: "select", options: ["Gravity", "Full disc"], def: "Gravity" },
+    { key: "bounce", label: "Bounce %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => p.motion === "Full disc" },
+    { key: "seed", label: "Seed", type: "seed", def: 1, showIf: p => p.motion === "Full disc" && p.bounce > 0 },
+    { key: "fillCentre", label: "Fill centre", type: "check", def: true, showIf: p => p.motion === "Full disc" },
+    { key: "noRetrace", label: "Avoid retracing", type: "check", def: true, showIf: p => p.motion === "Full disc" },
+    { key: "lineGap", label: "Line spacing mm", type: "slider", min: .2, max: 3, step: .1, def: .6, showIf: p => p.motion === "Full disc" && p.noRetrace !== false },
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "trace", label: "Trace", type: "select",
-      options: ["Bob 2", "Bob 1", "Both", "Midpoint"], def: "Bob 2" },
+      options: ["Bob 2", "Bob 1", "Both", "Midpoint"], def: "Bob 2", showIf: p => p.motion !== "Full disc" },
     { key: "traces", label: "Traces", type: "slider", min: 1, max: 8, step: 1, def: 1 },
     { key: "perturb", label: "Perturb deg", type: "slider", min: 0.001, max: 2, step: 0.001, def: 0.05 },
     { key: "l1", label: "Arm 1 mm", type: "slider", min: 10, max: 80, step: 0.5, def: 40 },
@@ -12503,10 +13706,14 @@ export default {
     { key: "detail", label: "Detail mm", type: "slider", min: 0.3, max: 2, step: 0.05, def: 0.6 },
     { key: "cx", label: "Pivot X %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "cy", label: "Pivot Y %", type: "slider", min: 0, max: 100, step: 1, def: 42 },
-    { key: "penEach", label: "Pen per trace", type: "check", def: false },
+    { key: "penEach", label: "Pen per trace", type: "check", def: false, showIf: p => p.motion !== "Full disc" },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
   overlay(p, ctx) {
+    if (p.motion === "Full disc") {
+      const { x, y, radius } = fullDiscFrame(p, ctx);
+      return [{ kind: "point", x, y }, { kind: "circle", cx: x, cy: y, r: radius }];
+    }
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
     return [
       { kind: "point", x: X, y: Y },
@@ -12566,6 +13773,11 @@ export default {
       return s.map((v, i) => v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
     };
 
+    if (p.motion === "Full disc") {
+      const pts = drawFullDisc(p, ctx, step);
+      return applyStyle({ paths: pts.length > 1 ? [{ pts, closed: false, layer: (basePen + PENS.length) % PENS.length }] : [] }, ins[0]);
+    }
+
     for (let k = 0; k < nT; k++) {
       const layer = p.penEach ? (basePen + k) % PENS.length : basePen;
       let s = [
@@ -12601,7 +13813,7 @@ export default {
       }
       for (const r of runs) push(r, layer);
     }
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
   },
 };
 ```
@@ -12609,38 +13821,93 @@ export default {
 ## drape.js
 
 ```js
-import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
+import { Pin, EMPTY, mulberry32, noise2, applyStyle, resample, pathLength } from "../helpers.js";
+import { renderFlyingCloth } from "../flying-cloth.js";
 
 export default {
   key: "drape",
   name: "Drape",
   cat: "gen",
   group: "structural",
-  desc: "A mesh cloth laid over hidden objects. Seeded spheres, boxes, cones or a mix sit on a table; a grid sheet is dropped over them and relaxed with Tension until it rests on the tops and sags smoothly in between, with optional Wrinkles in the folds. Wire your own objects instead: closed paths on the Objects input become flat-topped blocks with a soft edge, open paths become round ridges, and a triangle mesh on the Mesh input (Blob Mesh, or anything Mesh Slice would take) is rasterised from above into the height field — a wired input replaces the seeded objects. The result is turned in 3D with Yaw, Elevation and Perspective and drawn with true hidden-line removal, so the far side of every bump disappears behind it; Lock size scales by the sheet's rotation-invariant bounding circle so Yaw turns the drape without changing its size, and Sheet Round makes the cloth a disc whose outline does not change with Yaw at all (Square and Fit are rectangles). Styles: Wire (the grid), Weave (warp and weft break alternately at every crossing, like a woven net), Contour (height contours of the draped surface projected in 3D) and Hatch (grid lines that thicken away from Light angle, plus the silhouette). Density sets the mesh count in both directions; Size and Height scale the objects, Count how many. Shrink-only fit keeps the drawing inside the margins.",
-  ins: [Pin("style", "Style"), Pin("paths", "Objects"), Pin("mesh", "Mesh")],
+  desc: "Flying turns text or any drawing on Cloth artwork into a floating, waving sheet. Movement Flutter keeps the original wind motion; Roll winds and unwinds the whole sheet through up to 540 degrees, Loop keeps a moving open coil, and Corkscrew makes a complete helical twist. Motion amount blends the profile with Flutter; Motion along selects Width or Length. These profiles combine with Wave height, Wavelength, Direction, Twist and Edge curl. Attachment chooses Free, Corners, Top edge, Left edge or Centre. Artwork is the default: no cloth grid is drawn. Time source Timeline loops exactly with integer Loops per timeline; Manual Phase freezes a plottable pose. Camera and Hidden lines project the folded surface; fixed framing prevents animation breathing. Flying is a periodic deformation, without collision simulation. Draped preserves the original mesh cloth laid over hidden objects. Hanging and Flag use a separate deterministic pinned mass-spring sheet: choose attachment, gravity, elasticity, damping, wind and a pull point. Cloth artwork maps the new fourth input onto the sheet; source coordinates use the whole canvas as UV. Grid, Threads and Weave are optional. Timeline reconstructs a periodic wind pose on every frame; manual Phase can be wired. This solver does not collide with the Objects/Mesh inputs or solve cloth self-collision. Hidden lines uses a two-sided depth buffer. Framing is fixed over wind phase; output clips to Margin. In Draped mode: Seeded spheres, boxes, cones or a mix sit on a table; a grid sheet is dropped over them and relaxed with Tension until it rests on the tops and sags smoothly in between, with optional Wrinkles in the folds. Wire your own objects instead: closed paths on the Objects input become flat-topped blocks with a soft edge, open paths become round ridges, and a triangle mesh on the Mesh input (Blob Mesh, or anything Mesh Slice would take) is rasterised from above into the height field — a wired input replaces the seeded objects. The result is turned in 3D with Yaw, Elevation and Perspective and drawn with true hidden-line removal, so the far side of every bump disappears behind it; Lock size scales by the sheet's rotation-invariant bounding circle so Yaw turns the drape without changing its size, and Sheet Round makes the cloth a disc whose outline does not change with Yaw at all (Square and Fit are rectangles). Styles: Wire (the grid), Weave (warp and weft break alternately at every crossing, like a woven net), Contour (height contours of the draped surface projected in 3D) and Hatch (grid lines that thicken away from Light angle, plus the silhouette). Density sets the mesh count in both directions; Size and Height scale the objects, Count how many. Shrink-only fit keeps the drawing inside the margins.",
+  ins: [Pin("style", "Style"), Pin("paths", "Objects"), Pin("mesh", "Mesh"), Pin("paths", "Cloth artwork")],
   outs: [Pin("paths", "Lines")],
   params: [
-    { key: "style", label: "Style", type: "select", options: ["Wire", "Weave", "Contour", "Hatch"], def: "Wire" },
-    { key: "sheet", label: "Sheet", type: "select", options: ["Fit", "Square", "Round"], def: "Fit" },
-    { key: "shapes", label: "Objects", type: "select", options: ["Mixed", "Spheres", "Boxes", "Cones"], def: "Mixed" },
-    { key: "count", label: "Count", type: "slider", min: 1, max: 12, step: 1, def: 4 },
-    { key: "size", label: "Object size %", type: "slider", min: 5, max: 60, step: 1, def: 28 },
-    { key: "height", label: "Height %", type: "slider", min: 5, max: 100, step: 1, def: 45 },
-    { key: "tension", label: "Tension", type: "slider", min: 0, max: 60, step: 1, def: 18 },
-    { key: "wrinkles", label: "Wrinkles %", type: "slider", min: 0, max: 100, step: 1, def: 15 },
-    { key: "density", label: "Density", type: "slider", min: 8, max: 90, step: 1, def: 36 },
+    {key:'physicsMode',label:'Surface',type:'select',options:['Draped','Hanging','Flag','Flying'],def:'Draped'},
+    {key:'clothDensity',label:'Cloth detail',type:'slider',min:8,max:45,step:1,def:28,showIf:p=>['Hanging','Flag','Flying'].includes(p.physicsMode)},
+    {key:'clothContent',label:'Cloth drawing',type:'select',options:['Grid','Threads','Artwork','Artwork + grid'],def:'Grid',showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'flightContent',label:'Cloth drawing',type:'select',options:['Artwork','Artwork + grid','Grid','Threads'],def:'Artwork',showIf:p=>p.physicsMode==='Flying'},
+    {key:'flightMotion',label:'Movement',type:'select',options:['Flutter','Roll','Loop','Corkscrew'],def:'Flutter',showIf:p=>p.physicsMode==='Flying'},
+    {key:'motionAmount',label:'Motion amount %',type:'slider',min:0,max:100,step:1,def:100,showIf:p=>p.physicsMode==='Flying'&&['Roll','Loop','Corkscrew'].includes(p.flightMotion)},
+    {key:'motionAxis',label:'Motion along',type:'select',options:['Width','Length'],def:'Width',showIf:p=>p.physicsMode==='Flying'&&['Roll','Loop','Corkscrew'].includes(p.flightMotion)},
+    {key:'flightPin',label:'Attachment',type:'select',options:['Free','Corners','Top edge','Left edge','Centre'],def:'Free',showIf:p=>p.physicsMode==='Flying'},
+    {key:'waveHeight',label:'Wave height %',type:'slider',min:0,max:40,step:1,def:12,showIf:p=>p.physicsMode==='Flying'},
+    {key:'wavelength',label:'Wavelength %',type:'slider',min:30,max:250,step:1,def:140,showIf:p=>p.physicsMode==='Flying'},
+    {key:'waveDirection',label:'Wave direction °',type:'slider',min:0,max:360,step:1,def:20,showIf:p=>p.physicsMode==='Flying'},
+    {key:'twist',label:'Twist °',type:'slider',min:-180,max:180,step:1,def:30,showIf:p=>p.physicsMode==='Flying'},
+    {key:'edgeCurl',label:'Edge curl °',type:'slider',min:-270,max:270,step:1,def:100,showIf:p=>p.physicsMode==='Flying'},
+    {key:'flightSpeed',label:'Loops per timeline',type:'slider',min:0,max:8,step:1,def:1,showIf:p=>p.physicsMode==='Flying'&&p.motion==='Timeline'},
+    {key:'pin',label:'Attachment',type:'select',options:['Auto','Top edge','Top corners','Left edge'],def:'Auto',showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'weave',label:'Weave crossings',type:'check',def:false,showIf:p=>(p.physicsMode==='Hanging'||p.physicsMode==='Flag')&&p.clothContent!=='Artwork'&&p.clothContent!=='Threads'},
+    {key:'clothGravity',label:'Gravity %',type:'slider',min:0,max:100,step:1,def:70,showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'elasticity',label:'Elasticity %',type:'slider',min:0,max:80,step:1,def:20,showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'damping',label:'Damping %',type:'slider',min:0,max:80,step:1,def:12,showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'wind',label:'Wind %',type:'slider',min:0,max:100,step:1,def:35,showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'motion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual',showIf:p=>['Hanging','Flag','Flying'].includes(p.physicsMode)},
+    {key:'phase',label:'Phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>['Hanging','Flag','Flying'].includes(p.physicsMode)},
+    {key:'pull',label:'Pull point',type:'check',def:false,showIf:p=>p.physicsMode==='Hanging'||p.physicsMode==='Flag'},
+    {key:'pullX',label:'Pull X %',type:'slider',min:0,max:100,step:1,def:65,showIf:p=>(p.physicsMode==='Hanging'||p.physicsMode==='Flag')&&p.pull},
+    {key:'pullY',label:'Pull Y %',type:'slider',min:0,max:100,step:1,def:65,showIf:p=>(p.physicsMode==='Hanging'||p.physicsMode==='Flag')&&p.pull},
+    {key:'pullDepth',label:'Pull depth mm',type:'slider',min:-100,max:100,step:1,def:35,showIf:p=>(p.physicsMode==='Hanging'||p.physicsMode==='Flag')&&p.pull},
+    {key:'pullRadius',label:'Pull radius %',type:'slider',min:5,max:100,step:1,def:25,showIf:p=>(p.physicsMode==='Hanging'||p.physicsMode==='Flag')&&p.pull},
+    { key: "style", label: "Style", type: "select", options: ["Wire", "Weave", "Contour", "Hatch"], def: "Wire", showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "sheet", label: "Sheet", type: "select", options: ["Fit", "Square", "Round"], def: "Fit", showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "shapes", label: "Objects", type: "select", options: ["Mixed", "Spheres", "Boxes", "Cones"], def: "Mixed", showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "count", label: "Count", type: "slider", min: 1, max: 12, step: 1, def: 4, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "size", label: "Object size %", type: "slider", min: 5, max: 60, step: 1, def: 28, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "height", label: "Height %", type: "slider", min: 5, max: 100, step: 1, def: 45, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "tension", label: "Tension", type: "slider", min: 0, max: 60, step: 1, def: 18, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "wrinkles", label: "Wrinkles %", type: "slider", min: 0, max: 100, step: 1, def: 15, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "density", label: "Density", type: "slider", min: 8, max: 90, step: 1, def: 36, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
     { key: "yaw", label: "Yaw °", type: "slider", min: -180, max: 180, step: 1, def: 25 },
     { key: "pitch", label: "Elevation °", type: "slider", min: 8, max: 90, step: 1, def: 50 },
     { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
     { key: "hidden", label: "Hidden lines", type: "check", def: true },
-    { key: "lock", label: "Lock size", type: "check", def: true },
-    { key: "light", label: "Light angle", type: "slider", min: 0, max: 360, step: 1, def: 315, showIf: (p) => p.style === "Hatch" },
+    { key: "lock", label: "Lock size", type: "check", def: true, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
+    { key: "light", label: "Light angle", type: "slider", min: 0, max: 360, step: 1, def: 315, showIf: (p) => (!p.physicsMode||p.physicsMode==='Draped')&&p.style === "Hatch" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
-    { key: "seed", label: "Seed", type: "seed", def: 4 },
+    { key: "seed", label: "Seed", type: "seed", def: 4, showIf:p=>!p.physicsMode||p.physicsMode==='Draped' },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
 
+  _cloth(ins,p,c){
+    const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),W=c.W,H=c.H,m=n('margin',10,0,Math.min(W,H)/2);if(W<=2*m||H<=2*m)return EMPTY;
+    const nx=Math.round(n('clothDensity',28,8,45)),asp=Math.max(.4,Math.min(1.5,H/W)),ny=Math.max(8,Math.round(nx*asp)),at=(i,j)=>j*(nx+1)+i,N=(nx+1)*(ny+1),pos=Array.from({length:N},(_,k)=>[k%(nx+1)/nx-.5,0,asp/2-Math.floor(k/(nx+1))/ny*asp]),rest=pos.map(q=>q.slice()),prev=pos.map(q=>q.slice()),pinned=new Uint8Array(N),links=[];
+    const pin=p.pin==='Auto'?(p.physicsMode==='Flag'?'Left edge':'Top edge'):p.pin||'Top edge';for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)pinned[at(i,j)]=pin==='Left edge'?i===0:pin==='Top corners'?j===0&&(i===0||i===nx):j===0;
+    for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)for(const [di,dj,f]of [[1,0,1],[0,1,1],[1,1,.65],[-1,1,.65],[2,0,.15],[0,2,.15]])if(i+di>=0&&i+di<=nx&&j+dj<=ny){const a=at(i,j),b=at(i+di,j+dj);links.push([a,b,Math.hypot(...rest[a].map((v,k)=>v-rest[b][k])),f]);}
+    const phase=n('phase',0,-1e6,1e6)*Math.PI/180+(p.motion==='Timeline'&&c.frameCount>1?c.frameIdx/c.frameCount*Math.PI*2:0),wind=n('wind',30,0,100)/100,gravity=n('clothGravity',70,0,100)/100,drag=1-n('damping',12,0,80)/100,stiff=1-n('elasticity',20,0,80)*.0075,px=n('pullX',65,0,100)/100,py=n('pullY',65,0,100)/100,pk=at(Math.round(px*nx),Math.round(py*ny)),pull=n('pullDepth',35,-100,100)/Math.max(40,Math.min(W,H)),pullRadius=n('pullRadius',25,5,100)/100;
+    for(let step=0;step<90;step++){
+      for(let k=0;k<N;k++){if(pinned[k]){pos[k]=rest[k].slice();continue;}const q=pos[k],old=q.slice(),u=k%(nx+1)/nx,v=Math.floor(k/(nx+1))/ny,wave=Math.sin(phase+step*.06+u*5+v*3);for(let a=0;a<3;a++)q[a]+=(q[a]-prev[k][a])*drag;prev[k]=old;q[2]-=.00035*gravity;q[1]+=.0007*wind*(.35+wave);q[0]+=.00012*wind*Math.sin(phase+v*8+step*.04);if(p.pull)q[1]+=.0005*pull*Math.exp(-((u-px)**2+(v-py)**2)/(pullRadius*pullRadius));}
+      for(let iter=0;iter<5;iter++){for(const [a,b,L,f]of links){const A=pos[a],B=pos[b],dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],length=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-9,den=(pinned[a]?0:1)+(pinned[b]?0:1);if(!den)continue;const correction=(length-L)/length*stiff*f/den;if(!pinned[a]){A[0]+=dx*correction;A[1]+=dy*correction;A[2]+=dz*correction;}if(!pinned[b]){B[0]-=dx*correction;B[1]-=dy*correction;B[2]-=dz*correction;}}if(p.pull&&!pinned[pk])pos[pk]=[rest[pk][0],pull,rest[pk][2]];}
+    }
+    const az=n('yaw',25,-3600,3600)*Math.PI/180,el=n('pitch',50,1,90)*Math.PI/180,eye=[Math.sin(az)*Math.cos(el),-Math.cos(az)*Math.cos(el),Math.sin(el)],right=[Math.cos(az),Math.sin(az),0],up=[-Math.sin(az)*Math.sin(el),Math.cos(az)*Math.sin(el),Math.cos(el)],dot=(a,b)=>a.reduce((s,v,k)=>s+v*b[k],0),persp=n('persp',.35,0,1),view=q=>{const depth=dot(q,eye),f=1/Math.max(.35,1-persp*.55*depth);return [dot(q,right)*f,-dot(q,up)*f,depth];};
+    const extent=.12+wind*.2+(p.pull?Math.abs(pull):0),corners=[];for(const x of [-.6,.6])for(const y of [-extent,extent])for(const z of [-asp*.6-.12,asp*.6])corners.push(view([x,y,z]));const bx=Math.max(...corners.map(q=>Math.abs(q[0]))),by=Math.max(...corners.map(q=>Math.abs(q[1]))),scale=Math.min((W-2*m)/(2*bx),(H-2*m)/(2*by)),project=q=>{const s=view(q);return [W/2+s[0]*scale,H/2+s[1]*scale,s[2]];},screen=pos.map(project);
+    const resolution=180,gw=resolution,gh=Math.max(50,Math.round(resolution*H/W)),buffer=new Float32Array(gw*gh).fill(-Infinity),raster=(A,B,D)=>{const a=[(A[0]-m)/(W-2*m)*gw,(A[1]-m)/(H-2*m)*gh,A[2]],b=[(B[0]-m)/(W-2*m)*gw,(B[1]-m)/(H-2*m)*gh,B[2]],d=[(D[0]-m)/(W-2*m)*gw,(D[1]-m)/(H-2*m)*gh,D[2]],det=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)<1e-12)return;for(let j=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1])));j<=Math.min(gh-1,Math.ceil(Math.max(a[1],b[1],d[1])));j++)for(let i=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0])));i<=Math.min(gw-1,Math.ceil(Math.max(a[0],b[0],d[0])));i++){const x=i+.5,y=j+.5,u=((b[0]-x)*(d[1]-y)-(d[0]-x)*(b[1]-y))/det,v=((d[0]-x)*(a[1]-y)-(a[0]-x)*(d[1]-y))/det,w=1-u-v;if(u>=0&&v>=0&&w>=0)buffer[j*gw+i]=Math.max(buffer[j*gw+i],u*a[2]+v*b[2]+w*d[2]);}};
+    if(p.hidden)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=screen[at(i,j)],b=screen[at(i+1,j)],d=screen[at(i+1,j+1)],e=screen[at(i,j+1)];raster(a,b,d);raster(a,d,e);}
+    const surface=(u,v)=>{u=Math.max(0,Math.min(1,u))*nx;v=Math.max(0,Math.min(1,v))*ny;const i=Math.min(nx-1,Math.floor(u)),j=Math.min(ny-1,Math.floor(v)),s=u-i,t=v-j,A=pos[at(i,j)],B=pos[at(i+1,j)],D=pos[at(i+1,j+1)],E=pos[at(i,j+1)];return project(A.map((x,k)=>x*(1-s)*(1-t)+B[k]*s*(1-t)+D[k]*s*t+E[k]*(1-s)*t));};
+    const visible=q=>{if(!p.hidden)return true;const i=Math.max(0,Math.min(gw-1,Math.floor((q[0]-m)/(W-2*m)*gw))),j=Math.max(0,Math.min(gh-1,Math.floor((q[1]-m)/(H-2*m)*gh)));return q[2]>=buffer[j*gw+i]-.02-2/Math.min(nx,ny);},clip=(A,B)=>{let lo=0,hi=1;const dx=B[0]-A[0],dy=B[1]-A[1];for(const [a,b]of [[-dx,A[0]-m],[dx,W-m-A[0]],[-dy,A[1]-m],[dy,H-m-A[1]]]){if(Math.abs(a)<1e-10){if(b<0)return null;}else{const t=b/a;if(a<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}}return [[A[0]+lo*dx,A[1]+lo*dy],[A[0]+hi*dx,A[1]+hi*dy]];};
+    const paths=[],pen=Math.round(n('layer',0,0,11)),emit=(uv,closed,layer)=>{const ps=uv.map(q=>surface(q[0],q[1]));if(ps.every(q=>visible(q)&&q[0]>=m&&q[0]<=W-m&&q[1]>=m&&q[1]<=H-m)){if(ps.length>=(closed?3:2))paths.push({pts:ps.map(q=>q.slice(0,2)),closed,layer});return;}let cur=[];for(let i=0;i<ps.length-(closed?0:1);i++){const a=ps[i],b=ps[(i+1)%ps.length],s=visible(a)&&visible(b)?clip(a,b):null;if(s){if(cur.length&&Math.hypot(cur.at(-1)[0]-s[0][0],cur.at(-1)[1]-s[0][1])<1e-6)cur.push(s[1]);else{if(cur.length>1)paths.push({pts:cur,closed:false,layer});cur=s;}}else{if(cur.length>1)paths.push({pts:cur,closed:false,layer});cur=[];}}if(cur.length>1)paths.push({pts:cur,closed:false,layer});};
+    const content=p.clothContent||'Grid';if(content==='Grid'||content==='Threads'||content==='Artwork + grid'){
+      for(let i=0;i<=nx;i++){if(p.weave&&content!=='Threads')for(let j=0;j<ny;j++){const a=j+(i+j)%2*.14,b=j+1-(1-(i+j)%2)*.14;emit(Array.from({length:5},(_,k)=>[i/nx,(a+(b-a)*k/4)/ny]),false,pen);}else emit(Array.from({length:ny*3+1},(_,j)=>[i/nx,j/(ny*3)]),false,pen);}
+      if(content!=='Threads')for(let j=0;j<=ny;j++){if(p.weave)for(let i=0;i<nx;i++){const a=i+(1-(i+j)%2)*.14,b=i+1-(i+j)%2*.14;emit(Array.from({length:5},(_,k)=>[(a+(b-a)*k/4)/nx,j/ny]),false,pen);}else emit(Array.from({length:nx*3+1},(_,i)=>[i/(nx*3),j/ny]),false,pen);}
+    }
+    if(content==='Artwork'||content==='Artwork + grid'){const src=ins[3]||EMPTY,total=src.paths.reduce((v,q)=>v+q.pts.length,0);if(total>120000||src.paths.length>12000)return EMPTY;const L=src.paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=Math.max(.6,L/Math.max(1,90000-src.paths.length*2));for(const q of src.paths)emit(resample(q.pts,q.closed,step).map(([x,y])=>[x/W,y/H]),q.closed,q.layer);}
+    let style=ins[0],out=applyStyle({paths},style);for(let i=0;i<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;i++){style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};out=applyStyle({paths},style);}return out.paths.reduce((n,q)=>n+q.pts.length,0)<=118000?out:EMPTY;
+  },
+
   compute(ins, p, ctx, node) {
+    if(p.physicsMode==='Flying')return renderFlyingCloth(ins,p,ctx);
+    if(p.physicsMode==='Hanging'||p.physicsMode==='Flag')return this._cloth(ins,p,ctx);
     const W = ctx.W, H = ctx.H;
     const seed = Math.round(Number(p.seed) || 0);
     const pen = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
@@ -12969,10 +14236,292 @@ export default {
       const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
       const m = Math.max(0, Number(p.margin) || 0);
       const g = [{ kind: "rect", x: m, y: m, w: Math.max(0, W - 2 * m), h: Math.max(0, H - 2 * m) }];
+      if(p.physicsMode==='Hanging'||p.physicsMode==='Flag')return g;
       const src = ins && ins[1] && ins[1].paths ? ins[1].paths : [];
       src.slice(0, 40).forEach((q) => { if (q.pts && q.pts.length >= 2) g.push({ kind: "poly", pts: q.pts }); });
       return g;
     } catch (e) { return []; }
+  },
+};
+```
+
+## drawn_path.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+// Smooth along travel distance before spline interpolation. Dense freehand
+// samples otherwise have such short segments that changing the spline alone
+// barely changes the visible stroke.
+export function filterStroke(points, closed, amount, radius) {
+  if (amount <= 0 || radius <= 0 || points.length < 3) return points;
+  const n = points.length, reach = radius * 3;
+  return points.map((p, i) => {
+    if (!closed && (i === 0 || i === n - 1)) return p;
+    let sx = p[0], sy = p[1], total = 1;
+    for (const direction of [-1, 1]) {
+      let previous = p, distance = 0;
+      const limit = closed ? Math.floor((n - 1) / 2) : n - 1;
+      for (let step = 1; step <= limit; step++) {
+        const j = i + direction * step;
+        if (!closed && (j < 0 || j >= n)) break;
+        const q = points[(j + n) % n];
+        distance += Math.hypot(q[0] - previous[0], q[1] - previous[1]);
+        if (distance > reach) break;
+        const weight = Math.exp(-.5 * (distance / radius) ** 2);
+        sx += q[0] * weight; sy += q[1] * weight; total += weight;
+        previous = q;
+      }
+    }
+    return [p[0] * (1 - amount) + sx / total * amount,
+      p[1] * (1 - amount) + sy / total * amount];
+  });
+}
+
+export default {
+  key: "drawn_path",
+  name: "Draw Path",
+  cat: "gen",
+  group: "textimg",
+  desc: "Draw an open line or a closed shape directly in the node. Click to place and drag control points, or switch the editor to Freehand and draw a stroke. Smoothness removes small wobbles from dense freehand strokes and rounds the curve; zero preserves straight point-to-point segments. Margin keeps the result away from the paper edge. The result is ordinary paths, ready for Barbed Wire, Hatch Fill, Seamless Tile and any other path node. Freehand input is stored with the patch and does not change between frames.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Drawing")],
+  params: [
+    { key: "points", label: "Draw", type: "drawpath", def: [[.1,.68],[.28,.26],[.52,.53],[.75,.23],[.9,.56]] },
+    { key: "closed", label: "Closed shape", type: "check", def: false },
+    { key: "smoothness", label: "Smoothness %", type: "slider", min: 0, max: 100, step: 1, def: 70 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  overlay(p, ctx) {
+    const W = Number(ctx?.W), H = Number(ctx?.H);
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return [];
+    const m = Math.max(0, Math.min(Math.min(W, H) / 2, Number.isFinite(+p.margin) ? +p.margin : 12));
+    return [{ kind: "rect", x: m, y: m, w: W - 2 * m, h: H - 2 * m }];
+  },
+  compute(ins, p, ctx) {
+    const W = Number(ctx?.W), H = Number(ctx?.H);
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return EMPTY;
+    const m = Math.max(0, Math.min(Math.min(W, H) / 2, Number.isFinite(+p.margin) ? +p.margin : 12));
+    if (W - 2 * m <= 0 || H - 2 * m <= 0) return EMPTY;
+    const raw = Array.isArray(p.points) ? p.points : [];
+    const pts = [];
+    for (const q of raw.slice(0, 256)) {
+      if (!Array.isArray(q) || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) continue;
+      const x = m + Math.max(0, Math.min(1, q[0])) * (W - 2 * m);
+      const y = m + Math.max(0, Math.min(1, q[1])) * (H - 2 * m);
+      if (!pts.length || Math.hypot(x - pts.at(-1)[0], y - pts.at(-1)[1]) > .02) pts.push([x, y]);
+    }
+    const closed = !!p.closed;
+    if (closed && pts.length > 2 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) <= .02) pts.pop();
+    if (pts.length < (closed ? 3 : 2)) return EMPTY;
+    const smooth = Math.max(0, Math.min(1, (Number.isFinite(+p.smoothness) ? +p.smoothness : 70) / 100));
+    const filtered = filterStroke(pts, closed, smooth, Math.min(W - 2 * m, H - 2 * m) * .075 * smooth);
+    const segs = closed ? filtered.length : filtered.length - 1;
+    const maxPerSegment = Math.max(1, Math.floor(100000 / segs));
+    const output = [];
+    for (let i = 0; i < segs; i++) {
+      const a = filtered[i], b = filtered[(i + 1) % filtered.length];
+      const prev = filtered[closed ? (i - 1 + filtered.length) % filtered.length : Math.max(0, i - 1)];
+      const next = filtered[closed ? (i + 2) % filtered.length : Math.min(filtered.length - 1, i + 2)];
+      const steps = Math.min(maxPerSegment, Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.2)));
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps, t2 = t * t, t3 = t2 * t;
+        const q = [0, 1].map(k => {
+          const linear = a[k] + (b[k] - a[k]) * t;
+          const m0 = (b[k] - prev[k]) * .5, m1 = (next[k] - a[k]) * .5;
+          const curve = (2*t3 - 3*t2 + 1)*a[k] + (t3 - 2*t2 + t)*m0 + (-2*t3 + 3*t2)*b[k] + (t3 - t2)*m1;
+          return Math.max(m, Math.min((k === 0 ? W : H) - m, linear * (1 - smooth) + curve * smooth));
+        });
+        output.push(q);
+      }
+    }
+    if (!closed) output.push(filtered.at(-1).slice());
+    const layer = Math.max(0, Math.min(11, Math.round(Number.isFinite(+p.layer) ? +p.layer : 0)));
+    return applyStyle({ paths: [{ pts: output, closed, layer }] }, ins?.[0]);
+  },
+};
+```
+
+## drip.js
+
+```js
+import { Pin, EMPTY, mulberry32, signedArea } from "../helpers.js";
+
+export default {
+  key: "drip", name: "Drip", cat: "mod", group: "deform",
+  desc: "Grow hanging ink drips from any incoming path drawing. Open strokes drip along their length; closed shapes drip from the edges facing Flow direction by default. Round makes a narrow-necked, bulb-ended contour; Pointed makes a sharp tapered drip; Thread makes a single flowing line. Cross hatch fills Round or Pointed drops with two clipped line directions; spacing, angle, inset and an optional separate pen control the fill. Spacing, Density, Length, Variation, Width, Sway and Seed shape the rhythm. Keep source includes the original paths in Result; Drips outputs only the new marks for further effects. Clip to margin bounds the added drips without changing the incoming drawing.",
+  ins: [Pin("paths", "Source")],
+  outs: [Pin("paths", "Result"), Pin("paths", "Drips")],
+  params: [
+    { key: "style", label: "Drip shape", type: "select", options: ["Round", "Pointed", "Thread"], def: "Round" },
+    { key: "edge", label: "Closed shape edge", type: "select", options: ["Facing flow", "All edges"], def: "Facing flow" },
+    { key: "spacing", label: "Spacing mm", type: "slider", min: 4, max: 40, step: .5, def: 12 },
+    { key: "density", label: "Density %", type: "slider", min: 0, max: 100, step: 1, def: 88 },
+    { key: "length", label: "Length mm", type: "slider", min: 3, max: 100, step: 1, def: 28 },
+    { key: "variation", label: "Length variation %", type: "slider", min: 0, max: 100, step: 1, def: 65 },
+    { key: "width", label: "Width mm", type: "slider", min: .5, max: 16, step: .5, def: 5, showIf: p => p.style !== "Thread" },
+    { key: "fill", label: "Drop fill", type: "select", options: ["None", "Cross hatch"], def: "None", showIf: p => p.style !== "Thread" },
+    { key: "hatchSpacing", label: "Hatch spacing mm", type: "slider", min: .5, max: 8, step: .1, def: 1.7, showIf: p => p.style !== "Thread" && p.fill === "Cross hatch" },
+    { key: "hatchAngle", label: "Hatch angle °", type: "slider", min: 0, max: 180, step: 1, def: 45, showIf: p => p.style !== "Thread" && p.fill === "Cross hatch" },
+    { key: "hatchInset", label: "Hatch inset mm", type: "slider", min: 0, max: 2, step: .1, def: .3, showIf: p => p.style !== "Thread" && p.fill === "Cross hatch" },
+    { key: "hatchOwnPen", label: "Separate hatch pen", type: "check", def: false, showIf: p => p.style !== "Thread" && p.fill === "Cross hatch" },
+    { key: "hatchPen", label: "Hatch pen", type: "pen", def: 1, showIf: p => p.style !== "Thread" && p.fill === "Cross hatch" && !!p.hatchOwnPen },
+    { key: "direction", label: "Flow direction °", type: "slider", min: 0, max: 360, step: 1, def: 90 },
+    { key: "sway", label: "Sway mm", type: "slider", min: 0, max: 20, step: .5, def: 3 },
+    { key: "keep", label: "Keep source", type: "check", def: true },
+    { key: "clip", label: "Clip drips to margin", type: "check", def: true },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 8, showIf: p => !!p.clip },
+    { key: "seed", label: "Seed", type: "seed", def: 37 },
+  ],
+  _settings(p, c) {
+    const W = +c?.W, H = +c?.H;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 2 && H > 2)) return null;
+    const n = (key, def, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+p[key]) ? +p[key] : def));
+    const angle = n("direction", 90, -3600, 3600) * Math.PI / 180;
+    const margin = p.clip ? n("margin", 8, 0, Math.max(0, Math.min(W, H) / 2 - 1)) : 0;
+    return { W, H, margin, dx: Math.cos(angle), dy: Math.sin(angle),
+      spacing: n("spacing", 12, 2, 100), density: n("density", 88, 0, 100) / 100,
+      length: n("length", 28, 1, 250), variation: n("variation", 65, 0, 100) / 100,
+      width: n("width", 5, .2, 50), sway: n("sway", 3, 0, 80),
+      hatchSpacing: n("hatchSpacing", 1.7, .35, 20),
+      hatchAngle: n("hatchAngle", 45, -3600, 3600),
+      hatchInset: n("hatchInset", .3, 0, 5),
+      hatchPen: Math.round(n("hatchPen", 1, 0, 11)),
+      seed: Math.round(n("seed", 37, -1e9, 1e9)),
+      style: ["Round", "Pointed", "Thread"].includes(p.style) ? p.style : "Round",
+      edge: p.edge === "All edges" ? "All edges" : "Facing flow" };
+  },
+  overlay(p, c) {
+    const s = this._settings(p, c);
+    if (!s) return [];
+    const x = s.W / 2, y = s.H / 2, out = [];
+    if (p.clip) out.push({ kind: "rect", x: s.margin, y: s.margin, w: s.W - 2 * s.margin, h: s.H - 2 * s.margin });
+    out.push({ kind: "arrow", x1: x - 12 * s.dx, y1: y - 12 * s.dy, x2: x + 12 * s.dx, y2: y + 12 * s.dy });
+    return out;
+  },
+  compute(ins, p, c) {
+    const s = this._settings(p, c), source = ins?.[0] || EMPTY;
+    if (!s || !Array.isArray(source.paths) || source.paths.length > 10000) return [EMPTY, EMPTY];
+    const original = [], drips = [];
+    let inputPoints = 0, dripPoints = 0, dripCount = 0, hatchRows = 0;
+    const crossHatch = p.fill === "Cross hatch" && s.style !== "Thread";
+    const hatchContour = (polygon, sourceLayer) => {
+      const filled = [];
+      const layer = p.hatchOwnPen ? s.hatchPen : sourceLayer;
+      for (const degrees of [s.hatchAngle, s.hatchAngle + 90]) {
+        const angle = degrees * Math.PI / 180, ca = Math.cos(angle), sa = Math.sin(angle);
+        const rotated = polygon.map(([x, y]) => [x * ca + y * sa, -x * sa + y * ca]);
+        let minY = Infinity, maxY = -Infinity;
+        for (const q of rotated) { minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }
+        const start = Math.ceil((minY + 1e-7) / s.hatchSpacing) * s.hatchSpacing;
+        for (let y = start, row = 0; y < maxY - 1e-7; y += s.hatchSpacing, row++) {
+          if (++hatchRows > 60000) return null;
+          const xs = [];
+          for (let i = 0, j = rotated.length - 1; i < rotated.length; j = i++) {
+            const a = rotated[i], b = rotated[j];
+            if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+          }
+          xs.sort((a, b) => a - b);
+          for (let i = 0; i + 1 < xs.length; i += 2) {
+            const x0 = xs[i] + s.hatchInset, x1 = xs[i + 1] - s.hatchInset;
+            if (x1 - x0 < .35) continue;
+            const a = row % 2 ? x1 : x0, b = row % 2 ? x0 : x1;
+            const back = x => [x * ca - y * sa, x * sa + y * ca];
+            filled.push({ pts: [back(a), back(b)], closed: false, layer });
+            if (filled.length > 50000 || dripPoints + filled.length * 2 + (p.keep ? inputPoints : 0) > 118000) return null;
+          }
+        }
+      }
+      return filled;
+    };
+    for (let pi = 0; pi < source.paths.length; pi++) {
+      const path = source.paths[pi];
+      if (!Array.isArray(path?.pts)) return [EMPTY, EMPTY];
+      const pts = path.pts;
+      inputPoints += pts.length;
+      if (inputPoints > 120000) return [EMPTY, EMPTY];
+      if (pts.some(q => !q || !Number.isFinite(+q[0] + +q[1]))) return [EMPTY, EMPTY];
+      const layer = Math.max(0, Math.min(11, Math.round(Number.isFinite(+path.layer) ? +path.layer : 0)));
+      if (p.keep && pts.length >= 2) original.push({ pts: pts.map(q => q.slice()), closed: !!path.closed, layer });
+      if (pts.length < 2 || (path.closed && pts.length < 3)) continue;
+      const closed = !!path.closed;
+      const segmentCount = closed ? pts.length : pts.length - 1;
+      const lengths = [];
+      let total = 0;
+      for (let i = 0; i < segmentCount; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        lengths.push(len); total += len;
+      }
+      if (total > 1e7) return [EMPTY, EMPTY];
+      if (!(total >= s.spacing * .6) || s.density === 0) continue;
+      if (Math.ceil(total / (s.spacing * .68)) + dripCount > 2400) return [EMPTY, EMPTY];
+      const orientation = closed && signedArea(pts) < 0 ? -1 : 1;
+      const rng = mulberry32((s.seed + pi * 1299721) >>> 0);
+      let distance = s.spacing * (.4 + .25 * rng()), seg = 0, before = 0;
+      while (distance < total) {
+        while (seg < lengths.length - 1 && before + lengths[seg] < distance) { before += lengths[seg]; seg++; }
+        const a = pts[seg], b = pts[(seg + 1) % pts.length], len = lengths[seg];
+        if (len > 1e-9) {
+          const tx = (b[0] - a[0]) / len, ty = (b[1] - a[1]) / len;
+          const face = orientation * (ty * s.dx - tx * s.dy);
+          const t = (distance - before) / len, ax = a[0] + (b[0] - a[0]) * t, ay = a[1] + (b[1] - a[1]) * t;
+          const take = rng() < s.density;
+          const lengthRand = rng(), widthRand = rng(), swayRand = rng();
+          if (take && (!closed || s.edge === "All edges" || face > .15) &&
+            (!p.clip || (ax >= s.margin && ax <= s.W - s.margin && ay >= s.margin && ay <= s.H - s.margin))) {
+            if (++dripCount > 2400) return [EMPTY, EMPTY];
+            const L = s.length * (1 - .5 * s.variation + 1.5 * s.variation * Math.pow(lengthRand, 3));
+            const width = s.width * (.8 + .4 * widthRand);
+            const sway = s.sway * (2 * swayRand - 1);
+            const px = -s.dy, py = s.dx;
+            const alignment = tx * px + ty * py >= 0 ? 1 : -1;
+            const point = (u, side, half) => {
+              const drift = sway * u * u * (3 - 2 * u);
+              let x = ax + s.dx * L * u + px * drift;
+              let y = ay + s.dy * L * u + py * drift;
+              if (side) {
+                const blend = Math.min(1, u * 5);
+                const vx = tx * (1 - blend) + px * alignment * blend;
+                const vy = ty * (1 - blend) + py * alignment * blend;
+                const vl = Math.hypot(vx, vy) || 1;
+                x += side * half * vx / vl; y += side * half * vy / vl;
+              }
+              if (p.clip) { x = Math.max(s.margin, Math.min(s.W - s.margin, x)); y = Math.max(s.margin, Math.min(s.H - s.margin, y)); }
+              return [x, y];
+            };
+            let out;
+            if (s.style === "Thread") {
+              out = Array.from({ length: 13 }, (_, i) => point(i / 12, 0, 0));
+            } else {
+              const U = [0,.12,.24,.36,.48,.6,.7,.78,.85,.91,.96,1];
+              const half = u => s.style === "Pointed"
+                ? width * .5 * (1 - u)
+                : width * .5 * (.25 + 1.35 * Math.exp(-Math.pow((u - .82) / .19, 2))) * Math.pow(1 - u, .42);
+              out = U.map(u => point(u, -1, half(u)));
+              for (let i = U.length - 2; i >= 0; i--) out.push(point(U[i], 1, half(U[i])));
+            }
+            const clean = [];
+            for (const q of out) if (!clean.length || Math.hypot(q[0] - clean[clean.length-1][0], q[1] - clean[clean.length-1][1]) > .05) clean.push(q);
+            if (clean.length >= 2) {
+              drips.push({ pts: clean, closed: false, layer }); dripPoints += clean.length;
+              if (crossHatch && clean.length >= 3) {
+                const filled = hatchContour(clean, layer);
+                if (!filled) return [EMPTY, EMPTY];
+                drips.push(...filled);
+                dripPoints += filled.length * 2;
+              }
+            }
+            if (dripPoints + (p.keep ? inputPoints : 0) > 118000) return [EMPTY, EMPTY];
+          }
+        }
+        distance += s.spacing * (.68 + .64 * rng());
+      }
+    }
+    if (dripPoints + (p.keep ? inputPoints : 0) > 118000) return [EMPTY, EMPTY];
+    const dripSet = { paths: drips };
+    return [{ paths: original.concat(drips) }, dripSet];
   },
 };
 ```
@@ -13229,6 +14778,35 @@ export default {
       return { paths };
     }
   
+};
+```
+
+## emblem.js
+
+```js
+import { Pin, applyStyle } from '../helpers.js';
+import { composeEmblem } from '../emblem.js';
+
+export default {
+  key:'emblem',name:'Emblem Composer',cat:'duo',
+  desc:'Compose a plotter emblem inside a shield, oval, diamond or banner. Connect any drawing or imported SVG to Motif; unconnected uses an original star. Place one to four fitted motifs, rotate them, add a double border and divide the field. Every motif and division is clipped to the actual shape. Keep motif pens preserves source colours; otherwise Motif pen assigns one ink. The separate Boundary output can feed Hatch or Continuous Fill. An empty wired motif stays empty while the frame remains. No online image library or external artwork is loaded.',
+  ins:[Pin('paths','Motif'),Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('paths','Boundary')],
+  params:[
+    {key:'shape',label:'Shape',type:'select',options:['Shield','Oval','Diamond','Banner'],def:'Shield'},
+    {key:'width',label:'Width mm',type:'slider',min:20,max:300,step:1,def:100},
+    {key:'height',label:'Height mm',type:'slider',min:20,max:400,step:1,def:120},
+    {key:'division',label:'Field division',type:'select',options:['Plain','Per pale','Per fess','Quartered','Saltire'],def:'Plain'},
+    {key:'doubleBorder',label:'Double border',type:'check',def:true},
+    {key:'copies',label:'Motif copies',type:'slider',min:1,max:4,step:1,def:1},
+    {key:'motifSize',label:'Motif size %',type:'slider',min:5,max:150,step:1,def:65},
+    {key:'rotate',label:'Motif rotation °',type:'slider',min:-180,max:180,step:1,def:0},
+    {key:'keepPens',label:'Keep motif pens',type:'check',def:false},
+    {key:'outlinePen',label:'Border pen',type:'pen',def:0},
+    {key:'motifPen',label:'Motif pen',type:'pen',def:1,showIf:p=>!p.keepPens},
+    {key:'fieldPen',label:'Division pen',type:'pen',def:2,showIf:p=>p.division!=='Plain'},
+    {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12}
+  ],
+  compute(ins,p,ctx){const [drawing,boundary]=composeEmblem(ins[0],p,ctx);return [applyStyle(drawing,ins[1]),boundary];}
 };
 ```
 
@@ -13639,6 +15217,214 @@ export default {
       return { paths };
     },
   
+};
+```
+
+## engrave_image.js
+
+```js
+import { Pin, hash2, pathLength, applyStyle } from "../helpers.js";
+
+export default {
+  key: "engrave_image",
+  name: "Engrave Image",
+  cat: "gen",
+  group: "textimg",
+  fileImage: true,
+  imageMax: 640,
+  desc: "Turn a photo into plotter-ready etched linework. Flow bends long hatch strokes around tonal edges; Straight keeps a disciplined diagonal screen; Facets builds small marks that turn with the image gradient. Darker areas receive a second hatch pass, deep shadows can crosshatch, and lighter tone can receive sparse dots. Contour outlines, main hatch, shadow hatch and dots each have their own pen and separate outputs. Spacing is in paper millimetres; dense requests coarsen over the entire picture so no side is cut off. All processing stays on this device. Choose a clear photo with a simple background, then adjust Contrast, White cutoff and Shadow threshold.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Artwork"), Pin("paths", "Outlines"), Pin("paths", "Hatching"), Pin("paths", "Shadows"), Pin("paths", "Dots")],
+  params: [
+    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
+    { key: "mode", label: "Engraving", type: "select", options: ["Flow", "Straight", "Facets"], def: "Flow" },
+    { key: "spacing", label: "Line spacing mm", type: "slider", min: 0.7, max: 8, step: 0.1, def: 2.2 },
+    { key: "angle", label: "Base angle °", type: "slider", min: -90, max: 90, step: 1, def: -35 },
+    { key: "bend", label: "Flow bend mm", type: "slider", min: 0, max: 10, step: 0.2, def: 4, showIf: p => p.mode === "Flow" },
+    { key: "contrast", label: "Contrast", type: "slider", min: 0.5, max: 2.5, step: 0.05, def: 1.25 },
+    { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.18 },
+    { key: "shadow", label: "Shadow threshold", type: "slider", min: 0.35, max: 0.9, step: 0.01, def: 0.62 },
+    { key: "cross", label: "Crosshatch shadows", type: "check", def: true },
+    { key: "outline", label: "Contour outlines", type: "check", def: true },
+    { key: "outlineTone", label: "Outline tone", type: "slider", min: 0.2, max: 0.85, step: 0.01, def: 0.46, showIf: p => !!p.outline },
+    { key: "dots", label: "Light dots", type: "check", def: true },
+    { key: "wobble", label: "Hand wobble mm", type: "slider", min: 0, max: 1.5, step: 0.05, def: 0.25 },
+    { key: "minStroke", label: "Min stroke mm", type: "slider", min: 0, max: 10, step: 0.5, def: 2 },
+    { key: "outlinePen", label: "Outline pen", type: "pen", def: 0 },
+    { key: "hatchPen", label: "Hatch pen", type: "pen", def: 1 },
+    { key: "shadowPen", label: "Shadow pen", type: "pen", def: 2, showIf: p => !!p.cross },
+    { key: "dotPen", label: "Dot pen", type: "pen", def: 3, showIf: p => !!p.dots },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "seed", label: "Seed", type: "seed", def: 43 },
+  ],
+  overlay(p, ctx, ins, node) {
+    if (!Number.isFinite(ctx?.W) || !Number.isFinite(ctx?.H)) return [];
+    const m = Math.max(0, Math.min(60, Number(p.margin) || 0));
+    const img = node?.data?.img;
+    if (img?.w > 0 && img?.h > 0 && ctx.W > 2 * m && ctx.H > 2 * m) {
+      const sc = Math.min((ctx.W - 2 * m) / img.w, (ctx.H - 2 * m) / img.h);
+      const w = img.w * sc, h = img.h * sc;
+      return [{ kind: "rect", x: (ctx.W - w) / 2, y: (ctx.H - h) / 2, w, h }];
+    }
+    return ctx.W > 2 * m && ctx.H > 2 * m ? [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }] : [];
+  },
+  compute(ins, p, ctx, node) {
+    const empty = [{ paths: [] }, { paths: [] }, { paths: [] }, { paths: [] }, { paths: [] }];
+    const img = node?.data?.img;
+    const W = ctx?.W, H = ctx?.H;
+    if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 ||
+      !img || !Number.isInteger(img.w) || !Number.isInteger(img.h) || img.w < 2 || img.h < 2 ||
+      img.w * img.h > 2560000 || !img.g || img.g.length !== img.w * img.h) return empty;
+    const n = (v, lo, hi, fallback) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fallback;
+    const margin = n(p.margin, 0, 60, 12);
+    if (W - 2 * margin < 2 || H - 2 * margin < 2) return empty;
+    const sc = Math.min((W - 2 * margin) / img.w, (H - 2 * margin) / img.h);
+    const iw = img.w * sc, ih = img.h * sc, x0 = (W - iw) / 2, y0 = (H - ih) / 2;
+    const x1 = x0 + iw, y1 = y0 + ih, area = iw * ih;
+    const contrast = n(p.contrast, 0.5, 2.5, 1.25);
+    const cutoff = n(p.cutoff, 0, 0.5, 0.18);
+    const shadow = n(p.shadow, 0.35, 0.9, 0.62);
+    const seed = Math.round(n(p.seed, -2147483648, 2147483647, 43));
+    const pen = key => Math.round(n(p[key], 0, 11, 0));
+    const outlinePen = pen("outlinePen"), hatchPen = pen("hatchPen"), shadowPen = pen("shadowPen"), dotPen = pen("dotPen");
+    const minStroke = n(p.minStroke, 0, 10, 2);
+    const inside = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    const dark = (x, y) => {
+      if (!inside(x, y)) return 0;
+      const u = Math.max(0, Math.min(img.w - 1, (x - x0) / sc - 0.5));
+      const v = Math.max(0, Math.min(img.h - 1, (y - y0) / sc - 0.5));
+      const ix = Math.floor(u), iy = Math.floor(v), fx = u - ix, fy = v - iy;
+      const at = (a, b) => { const q = Number(img.g[Math.min(img.h - 1, b) * img.w + Math.min(img.w - 1, a)]); return Number.isFinite(q) ? Math.max(0, Math.min(1, q)) : 0; };
+      const tone = at(ix, iy) * (1 - fx) * (1 - fy) + at(ix + 1, iy) * fx * (1 - fy) + at(ix, iy + 1) * (1 - fx) * fy + at(ix + 1, iy + 1) * fx * fy;
+      return Math.max(0, Math.min(1, (tone - 0.5) * contrast + 0.5));
+    };
+    const outlines = [], hatching = [], shadows = [], dots = [];
+    const pathLength = pts => pts.reduce((sum, q, i) => i ? sum + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : sum, 0);
+    const pushStroke = (target, pts, layer) => {
+      if (pts.length >= 2 && pathLength(pts) >= minStroke) target.push({ pts, closed: false, layer });
+    };
+    const reqPitch = n(p.spacing, 0.7, 8, 2.2);
+    const passes = 2 + (p.cross ? 1 : 0);
+    const pitch = Math.max(reqPitch, Math.sqrt(area * passes / (65000 * 0.75)));
+    const step = Math.max(0.8, pitch * 0.75);
+    const angle = n(p.angle, -90, 90, -35) * Math.PI / 180;
+    const wobble = n(p.wobble, 0, 1.5, 0.25);
+    const mode = ["Flow", "Straight", "Facets"].includes(p.mode) ? p.mode : "Flow";
+    const bend = mode === "Flow" ? n(p.bend, 0, 10, 4) : 0;
+    const centerX = (x0 + x1) / 2, centerY = (y0 + y1) / 2;
+    const radius = Math.hypot(iw, ih) / 2 + bend + 2;
+    const family = (a, offset, threshold, target, layer, familyId) => {
+      const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
+      const count = Math.min(800, Math.ceil(2 * radius / pitch));
+      const samples = Math.min(3000, Math.ceil(2 * radius / step));
+      for (let i = 0; i <= count; i++) {
+        const v = -radius + i * pitch + offset, jitter = (hash2(i + 31, familyId + 11, seed) - 0.5) * 0.08;
+        let run = [];
+        const flush = () => { pushStroke(target, run, layer); run = []; };
+        for (let j = 0; j <= samples; j++) {
+          const u = -radius + j * 2 * radius / samples;
+          const bx = centerX + dx * u + nx * v, by = centerY + dy * u + ny * v;
+          const tone = bend ? dark(bx, by) : 0;
+          const edge = bend ? dark(bx + nx * 4, by + ny * 4) - dark(bx - nx * 4, by - ny * 4) : 0;
+          const flow = bend * (0.6 * Math.sin(u / 19 + i * 0.16) * Math.sqrt(tone) + 0.9 * edge);
+          const hand = wobble * (Math.sin(u * 0.19 + i * 1.31 + seed * 0.03) + 0.4 * Math.sin(u * 0.47 + i * 0.59 + seed * 0.07)) / 1.4;
+          const x = bx + nx * (flow + hand), y = by + ny * (flow + hand);
+          if (inside(x, y) && dark(x, y) >= threshold + jitter) run.push([x, y]);
+          else flush();
+        }
+        flush();
+      }
+    };
+    if (mode === "Facets") {
+      const cell = Math.max(reqPitch * 1.5, Math.sqrt(area / 17000));
+      const cols = Math.ceil(iw / cell), rows = Math.ceil(ih / cell);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const cx = x0 + (x + 0.5) * iw / cols, cy = y0 + (y + 0.5) * ih / rows;
+        const tone = dark(cx, cy);
+        if (tone <= cutoff) continue;
+        const gx = dark(cx + cell * 0.4, cy) - dark(cx - cell * 0.4, cy);
+        const gy = dark(cx, cy + cell * 0.4) - dark(cx, cy - cell * 0.4);
+        const axis = Math.hypot(gx, gy) > 0.03 ? Math.atan2(gy, gx) + Math.PI / 2 : angle;
+        const strokes = Math.min(3, Math.ceil((tone - cutoff) * 3.2));
+        for (let k = 0; k < strokes; k++) {
+          const h = hash2(x * 7 + k * 13, y * 11 + 2, seed);
+          const v = hash2(x * 7 + k * 17, y * 11 + 5, seed);
+          const px = cx + (h - 0.5) * cell * 0.55, py = cy + (v - 0.5) * cell * 0.55;
+          const theta = axis + (hash2(x + k * 23, y + 9, seed) - 0.5) * 0.55;
+          const len = cell * (0.45 + 0.35 * tone), ux = Math.cos(theta) * len / 2, uy = Math.sin(theta) * len / 2;
+          if (inside(px - ux, py - uy) && inside(px + ux, py + uy)) pushStroke(hatching, [[px - ux, py - uy], [px + ux, py + uy]], hatchPen);
+        }
+      }
+    } else {
+      family(angle, 0, cutoff + 0.03, hatching, hatchPen, 1);
+      family(angle, pitch / 2, cutoff + 0.27, hatching, hatchPen, 2);
+    }
+    if (p.cross) family(angle + Math.PI * 0.38, pitch / 3, shadow, shadows, shadowPen, 3);
+    if (p.dots) {
+      const dotPitch = Math.max(reqPitch * 1.7, Math.sqrt(area / 4000));
+      const cols = Math.ceil(iw / dotPitch), rows = Math.ceil(ih / dotPitch);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const cx = x0 + (x + 0.5) * iw / cols, cy = y0 + (y + 0.5) * ih / rows;
+        const tone = dark(cx, cy);
+        if (tone <= cutoff * 0.75 || tone >= shadow) continue;
+        const chance = 0.12 + 0.5 * Math.min(1, tone / Math.max(shadow, 0.01));
+        if (hash2(x + 91, y + 27, seed) >= chance) continue;
+        const r = Math.min(0.3, dotPitch * 0.1);
+        if (cx - r < x0 || cx + r > x1 || cy - r < y0 || cy + r > y1) continue;
+        dots.push({ pts: Array.from({ length: 6 }, (_, k) => [cx + r * Math.cos(k * Math.PI / 3), cy + r * Math.sin(k * Math.PI / 3)]), closed: true, layer: dotPen });
+      }
+    }
+    if (p.outline) {
+      const level = n(p.outlineTone, 0.2, 0.85, 0.46);
+      const grid = Math.max(1.2, Math.sqrt(area / 30000));
+      const nx = Math.max(2, Math.ceil(iw / grid)), ny = Math.max(2, Math.ceil(ih / grid));
+      const val = new Float32Array((nx + 1) * (ny + 1));
+      for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) val[y * (nx + 1) + x] = dark(x0 + x * iw / nx, y0 + y * ih / ny);
+      const points = new Map(), links = new Map();
+      const join = (a, b) => {
+        if (!links.has(a)) links.set(a, []);
+        if (!links.has(b)) links.set(b, []);
+        links.get(a).push(b); links.get(b).push(a);
+      };
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+        const a = val[y * (nx + 1) + x], b = val[y * (nx + 1) + x + 1];
+        const c = val[(y + 1) * (nx + 1) + x + 1], d = val[(y + 1) * (nx + 1) + x];
+        const e = [];
+        const cross = (s, t) => (s >= level) !== (t >= level);
+        const put = (id, px, py) => { e.push(id); points.set(id, [px, py]); };
+        const lerp = (s, t) => Math.max(0, Math.min(1, (level - s) / (t - s)));
+        if (cross(a, b)) put(`h:${x}:${y}`, x0 + (x + lerp(a, b)) * iw / nx, y0 + y * ih / ny);
+        if (cross(b, c)) put(`v:${x + 1}:${y}`, x0 + (x + 1) * iw / nx, y0 + (y + lerp(b, c)) * ih / ny);
+        if (cross(d, c)) put(`h:${x}:${y + 1}`, x0 + (x + lerp(d, c)) * iw / nx, y0 + (y + 1) * ih / ny);
+        if (cross(a, d)) put(`v:${x}:${y}`, x0 + x * iw / nx, y0 + (y + lerp(a, d)) * ih / ny);
+        if (e.length === 2) join(e[0], e[1]);
+        else if (e.length === 4) {
+          const highCenter = (a + b + c + d) / 4 >= level;
+          if (highCenter) { join(e[0], e[1]); join(e[2], e[3]); }
+          else { join(e[0], e[3]); join(e[1], e[2]); }
+        }
+      }
+      const visited = new Set(), edgeKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
+      const trace = start => {
+        const pts = [], first = start;
+        let at = start, closed = false;
+        for (let count = 0; count < 40000; count++) {
+          pts.push(points.get(at));
+          const next = (links.get(at) || []).find(q => !visited.has(edgeKey(at, q)));
+          if (!next) break;
+          visited.add(edgeKey(at, next));
+          at = next;
+          if (at === first) { closed = true; break; }
+        }
+        if (pts.length >= (closed ? 3 : 2) && pathLength(pts) >= minStroke && pts.every(q => q && inside(q[0], q[1])))
+          outlines.push({ pts, closed, layer: outlinePen });
+      };
+      for (const [key, adjacent] of links) if (adjacent.length === 1 && adjacent.some(q => !visited.has(edgeKey(key, q)))) trace(key);
+      for (const [key, adjacent] of links) if (adjacent.some(q => !visited.has(edgeKey(key, q)))) trace(key);
+    }
+    const artwork = applyStyle({ paths: [...outlines, ...hatching, ...shadows, ...dots] }, ins[0]);
+    return [artwork, { paths: outlines }, { paths: hatching }, { paths: shadows }, { paths: dots }];
+  },
 };
 ```
 
@@ -15057,8 +16843,19 @@ import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "flow",
-    name: "Flow Field", cat: "gen", group: "organic", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Flow Field", cat: "gen", group: "organic", ins: [Pin("style", "Style"), Pin("paths", "Poles")], outs: [Pin("paths")],
+    desc: "Trace a noise field, or choose Vortex, Sinks or Mixed poles. Even spacing grows lines forwards and backwards, stopping them near existing traces. Separation mm controls density; Steps and Trails remain upper limits. Wire closed marker centres or open path starts to Poles; otherwise a ring supplies them. Poles phase turns the fallback ring. Dots marks each trace with real tiny circles. Seed and phase are repeatable; wire Frame rot degrees to Poles phase for motion.",
     params: [
+      {key:'field',label:'Field',type:'select',options:['Noise','Vortex','Sinks','Mixed poles'],def:'Noise'},
+      {key:'placement',label:'Line placement',type:'select',options:['Random starts','Even spacing'],def:'Random starts'},
+      {key:'separation',label:'Separation mm',type:'slider',min:1,max:12,step:.25,def:3,showIf:p=>p.placement==='Even spacing'},
+      {key:'poles',label:'Fallback poles',type:'slider',min:1,max:12,step:1,def:4,showIf:p=>p.field&&p.field!=='Noise'},
+      {key:'ring',label:'Pole ring mm',type:'slider',min:0,max:120,step:1,def:45,showIf:p=>p.field&&p.field!=='Noise'},
+      {key:'core',label:'Pole core mm',type:'slider',min:1,max:30,step:.5,def:8,showIf:p=>p.field&&p.field!=='Noise'},
+      {key:'phase',label:'Poles phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.field&&p.field!=='Noise'},
+      {key:'marks',label:'Marks',type:'select',options:['Lines','Dots'],def:'Lines'},
+      {key:'dotPitch',label:'Dot pitch mm',type:'slider',min:1,max:12,step:.25,def:3,showIf:p=>p.marks==='Dots'},
+      {key:'dotSize',label:'Dot diameter mm',type:'slider',min:.1,max:2,step:.05,def:.35,showIf:p=>p.marks==='Dots'},
       { key: "count", label: "Trails", type: "slider", min: 5, max: 300, step: 5, def: 80 },
       { key: "steps", label: "Length", type: "slider", min: 10, max: 300, step: 5, def: 90 },
       { key: "scale", label: "Field scale", type: "slider", min: 0.005, max: 0.08, step: 0.005, def: 0.02 },
@@ -15067,7 +16864,30 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 3 },
       { key: "layer", label: "Pen", type: "pen", def: 2 },
     ],
+    _poles(ins,p,c) {
+      const src=ins?.[1]?.paths||[],centres=src.slice(0,24).filter(q=>q.pts?.length).map(q=>q.closed?q.pts.reduce((a,b)=>[a[0]+b[0]/q.pts.length,a[1]+b[1]/q.pts.length],[0,0]):q.pts[0].slice(0,2));
+      if(src.length)return centres;
+      const N=Math.max(1,Math.min(12,Math.round(+p.poles||4))),r=Math.max(0,Math.min(+p.ring||0,Math.min(c.W,c.H)*.4)),a=(+p.phase||0)*Math.PI/180;
+      return Array.from({length:N},(_,i)=>[c.W/2+r*Math.cos(a+i*2*Math.PI/N),c.H/2+r*Math.sin(a+i*2*Math.PI/N)]);
+    },
+    overlay(p,c,ins){const m=Math.max(0,+p.margin||0),g=[{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];if(p.field&&p.field!=='Noise')g.push(...this._poles(ins,p,c).map(q=>({kind:'circle',cx:q[0],cy:q[1],r:Math.max(1,+p.core||8)})));return g;},
+    _fieldDrawing(ins,p,c){
+      const num=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=num('margin',12,0,Math.min(c.W,c.H)/2),even=p.placement==='Even spacing',sep=num('separation',3,1,30),step=even?Math.min(.8,sep*.22):1.2,N=Math.round(num('count',80,1,300)),steps=Math.round(num('steps',90,10,600)),maxLength=steps*1.6,core=num('core',8,1,100),rng=mulberry32(num('seed',3,-2e9,2e9)*1013+77),poles=this._poles(ins,p,c),inside=q=>q[0]>=m&&q[0]<=c.W-m&&q[1]>=m&&q[1]<=c.H-m;
+      if(c.W<=2*m||c.H<=2*m)return {paths:[]};
+      const vector=q=>{let x=0,y=0;if(!p.field||p.field==='Noise'){const a=noise2(q[0]*num('scale',.02,.001,1),q[1]*num('scale',.02,.001,1),p.seed)*Math.PI*2*num('curl',2,.1,10);return [Math.cos(a),Math.sin(a)];}for(let i=0;i<poles.length;i++){const dx=q[0]-poles[i][0],dy=q[1]-poles[i][1],f=1/(dx*dx+dy*dy+core*core);if(p.field==='Sinks'||p.field==='Mixed poles'&&i%2){x-=dx*f;y-=dy*f;}else{const sign=i%2?-1:1;x-=dy*f*sign;y+=dx*f*sign;}}const l=Math.hypot(x,y);return l>1e-10?[x/l,y/l]:[0,0];};
+      const hash=new Map(),cell=sep,key=(x,y)=>x+','+y,near=(q,limit)=>{const ix=Math.floor(q[0]/cell),iy=Math.floor(q[1]/cell);for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)for(const a of hash.get(key(x,y))||[])if(Math.hypot(q[0]-a[0],q[1]-a[1])<limit)return true;return false;},insert=q=>{const k=key(Math.floor(q[0]/cell),Math.floor(q[1]/cell));if(!hash.has(k))hash.set(k,[]);hash.get(k).push(q);};
+      const queue=[[c.W/2,c.H/2]],traces=[];let used=0,tries=0;
+      while(traces.length<N&&tries++<N*100){const start=queue.length&&tries%5!==0?queue.shift():[m+rng()*(c.W-2*m),m+rng()*(c.H-2*m)];if(!inside(start)||even&&near(start,sep))continue;
+       const local=new Map(),localCell=sep*.5,localNear=(q,idx)=>{const ix=Math.floor(q[0]/localCell),iy=Math.floor(q[1]/localCell);for(let x=ix-2;x<=ix+2;x++)for(let y=iy-2;y<=iy+2;y++)for(const a of local.get(key(x,y))||[])if(Math.abs(idx-a.i)>Math.ceil(sep/step)*3&&Math.hypot(q[0]-a.q[0],q[1]-a.q[1])<sep*.7)return true;return false;};
+       const trace=sign=>{let q=start.slice(),pts=[];for(let j=0;j<Math.min(Math.ceil(maxLength/step),Math.max(10,Math.floor(40000/(2*N))));j++){const v=vector(q),mid=[q[0]+v[0]*step*sign/2,q[1]+v[1]*step*sign/2],w=vector(mid),next=[q[0]+w[0]*step*sign,q[1]+w[1]*step*sign],idx=sign*(j+1);if(!inside(next)||Math.hypot(...w)<.5||even&&(near(next,sep)||localNear(next,idx)))break;const k=key(Math.floor(next[0]/localCell),Math.floor(next[1]/localCell));if(!local.has(k))local.set(k,[]);local.get(k).push({q:next,i:idx});pts.push(next);q=next;used++;}return pts;};
+       const back=trace(-1).reverse(),front=trace(1),pts=[...back,start,...front];if(pts.length<Math.max(5,Math.ceil(even?sep*6/step:5)))continue;traces.push(pts);if(even){pts.forEach(insert);const stride=Math.max(1,Math.floor(sep*2/step));for(let i=1;i<pts.length-1;i+=stride){const a=pts[i-1],b=pts[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;for(const s of [-1,1])queue.push([pts[i][0]-(b[1]-a[1])/l*sep*1.05*s,pts[i][1]+(b[0]-a[0])/l*sep*1.05*s]);}if(queue.length>6000)queue.splice(6000);}
+      }
+      const layer=Math.round(num('layer',2,0,11));let paths=traces.map(pts=>({pts,closed:false,layer}));
+      if(p.marks==='Dots'){const total=traces.reduce((n,q)=>n+q.length*step,0),pitch=Math.max(num('dotPitch',3,.4,50),total/10000),r=num('dotSize',.35,.1,4)/2;paths=[];for(const trace of traces){let d=pitch;for(let i=1;i<trace.length;i++){const a=trace[i-1],b=trace[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);while(d<=l){const t=d/l,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;if(x-r>=m&&x+r<=c.W-m&&y-r>=m&&y+r<=c.H-m)paths.push({pts:Array.from({length:8},(_,k)=>[x+r*Math.cos(k*Math.PI/4),y+r*Math.sin(k*Math.PI/4)]),closed:true,layer});d+=pitch;}d-=l;}}}
+      let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return out;
+    },
     compute(ins, p, ctx) {
+      if(p.field&&p.field!=='Noise'||p.placement==='Even spacing'||p.marks==='Dots')return this._fieldDrawing(ins,p,ctx);
       const { W, H } = ctx;
       const rng = mulberry32(p.seed * 1013 + 77);
       const paths = [];
@@ -15321,26 +17141,35 @@ export default {
   name: "FM Rose",
   cat: "gen",
   group: "geometric",
-  desc: "FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen.",
+  desc: "Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "fc", label: "Carrier", type: "slider", min: 1, max: 16, step: 1, def: 5 },
-    { key: "fm", label: "Modulator", type: "slider", min: 1, max: 16, step: 1, def: 3 },
-    { key: "index", label: "FM index", type: "slider", min: 0, max: 10, step: 0.1, def: 2 },
-    { key: "depth", label: "Depth", type: "slider", min: 0, max: 1, step: 0.02, def: 0.5 },
+    {key:"mode",label:"Curve",type:"select",options:["FM","Maurer"],def:"FM"},
+    {key:"petals",label:"Rose n",type:"slider",min:1,max:30,step:1,def:6,showIf:p=>p.mode==="Maurer"},
+    {key:"angleStep",label:"Angular step °",type:"slider",min:1,max:359,step:1,def:71,showIf:p=>p.mode==="Maurer"},
+    {key:"outline",label:"Rose outline",type:"check",def:false,showIf:p=>p.mode==="Maurer"},
+    { key: "fc", label: "Carrier", type: "slider", min: 1, max: 16, step: 1, def: 5,showIf:p=>p.mode!=="Maurer" },
+    { key: "fm", label: "Modulator", type: "slider", min: 1, max: 16, step: 1, def: 3,showIf:p=>p.mode!=="Maurer" },
+    { key: "index", label: "FM index", type: "slider", min: 0, max: 10, step: 0.1, def: 2,showIf:p=>p.mode!=="Maurer" },
+    { key: "depth", label: "Depth", type: "slider", min: 0, max: 1, step: 0.02, def: 0.5,showIf:p=>p.mode!=="Maurer" },
     { key: "rings", label: "Rings", type: "slider", min: 1, max: 16, step: 1, def: 1 },
     { key: "pens", label: "Ring pens (cycle)", type: "slider", min: 1, max: 12, step: 1, def: 1 },
     { key: "rot", label: "Rotate deg / ring", type: "slider", min: 0, max: 90, step: 1, def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "layer", label: "Pen", type: "pen", def: 0 }
   ],
+  overlay(p,c){return [{kind:"circle",cx:c.W/2,cy:c.H/2,r:Math.max(0,Math.min(c.W,c.H)/2-(+p.margin||0))}];},
   compute(ins, p, ctx) {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
     const R = Math.min(W, H) / 2 - m;
     if (R < 5) return applyStyle({ paths: [] }, ins[0]);
     const cx = W / 2, cy = H / 2;
+    if(p.mode==="Maurer"){
+      const n=Math.max(1,Math.min(30,Math.round(+p.petals||6))),d=Math.max(1,Math.min(359,+p.angleStep||71))*Math.PI/180,K=Math.max(1,Math.min(16,Math.round(+p.rings||1))),NP=Math.max(1,Math.min(12,Math.round(+p.pens||1))),paths=[];
+      for(let k=0;k<K;k++){const off=(+p.rot||0)*Math.PI/180*k,point=t=>{const r=R*(K-k)/K*Math.sin(n*t);return [cx+r*Math.cos(t+off),cy+r*Math.sin(t+off)];};paths.push({pts:Array.from({length:360},(_,i)=>point(i*d)),closed:true,layer:((+p.layer||0)+k%NP)%12});if(p.outline)paths.push({pts:Array.from({length:720},(_,i)=>point(i/720*Math.PI*2)),closed:true,layer:((+p.layer||0)+k%NP)%12});}return applyStyle({paths},ins[0]);
+    }
     const fc = Math.max(1, Math.round(p.fc)), fm = Math.max(1, Math.round(p.fm));
     const depth = Math.max(0, Math.min(1, p.depth));
     const K = Math.max(1, Math.min(24, Math.round(p.rings)));
@@ -15353,7 +17182,7 @@ export default {
       const pts = [];
       for (let i = 0; i < NPTS; i++) {
         const th = (i / NPTS) * Math.PI * 2;
-        /* FM synthesis as a polar curve: r follows the modulated carrier */
+        /* Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: r follows the modulated carrier */
         const r = (1 + depth * Math.sin(fc * th + p.index * Math.sin(fm * th))) / (1 + depth);
         const rr = R * scale * Math.max(0.02, r);
         pts.push([cx + Math.cos(th + off) * rr, cy + Math.sin(th + off) * rr]);
@@ -15362,6 +17191,41 @@ export default {
     }
     return applyStyle({ paths }, ins[0]);
   }
+};
+```
+
+## focal_point.js
+
+```js
+import { Pin } from "../helpers.js";
+
+export default {
+  key: "focal_point",
+  name: "Focal Point",
+  cat: "math",
+  desc: "One shared focus for several nodes. Wire X % and Y % to their Focus or Center percentage controls; Adaptive Grid, Portrait, Spiral Image and other nodes then move together. X mm and Y mm expose the same point in paper millimetres for nodes that use absolute coordinates. Radius mm can drive an influence radius. The selected node shows a point and radius guide; the guides do not plot. All controls can be animated with Frame.",
+  ins: [],
+  outs: [Pin("value", "X %"), Pin("value", "Y %"), Pin("value", "X mm"), Pin("value", "Y mm"), Pin("value", "Radius mm")],
+  params: [
+    { key: "x", label: "X %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
+    { key: "y", label: "Y %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
+    { key: "radius", label: "Radius mm", type: "slider", min: 0, max: 300, step: 1, def: 95 },
+  ],
+  overlay(p, ctx) {
+    const W = +ctx?.W, H = +ctx?.H;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return [];
+    const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
+    const x = W * n(p.x, 0, 100, 50) / 100, y = H * n(p.y, 0, 100, 50) / 100;
+    const r = n(p.radius, 0, 300, 95);
+    return r > 0 ? [{ kind: "point", x, y }, { kind: "circle", cx: x, cy: y, r }] : [{ kind: "point", x, y }];
+  },
+  compute(ins, p, ctx) {
+    const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
+    const x = n(p.x, 0, 100, 50), y = n(p.y, 0, 100, 50), r = n(p.radius, 0, 300, 95);
+    const W = Number.isFinite(+ctx?.W) && +ctx.W > 0 ? +ctx.W : 0;
+    const H = Number.isFinite(+ctx?.H) && +ctx.H > 0 ? +ctx.H : 0;
+    return [x, y, W * x / 100, H * y / 100, r];
+  },
 };
 ```
 
@@ -15616,6 +17480,42 @@ export default {
       return { paths };
     }
   
+};
+```
+
+## fragment_layout.js
+
+```js
+import { Pin, pathLength } from "../helpers.js";
+
+export default {
+ key:'fragment_layout',name:'Fragment Layout',cat:'mod',group:'transform',
+ desc:'Rearrange existing fragments without losing their internal contours. Group by explicit path.group identifiers, closed-outline containment, or individual paths. Containment assigns a path only when all its vertices and edge samples lie in an outer outline; crossing fragments stay separate. Explicit groups are the reliable option for overlapping illustrations. Row shelves and Columns use physical gap; Radial places groups on separated concentric rings. Sort by bounding area, total path length, direction or original order. Keep size leaves geometry at original millimetres and reports overflow; Fit page uniformly shrinks the complete arrangement when needed. Blend 0 preserves original coordinates, Blend 100 completes the layout; intermediate positions may overlap. Pen layers, path direction and extra point components are preserved.',
+ ins:[Pin('paths','Fragments')],outs:[Pin('paths','Drawing'),Pin('value','Groups'),Pin('value','Overflow')],params:[
+ {key:'groupBy',label:'Group by',type:'select',options:['Closed containment','Explicit group','Each path'],def:'Closed containment'},
+ {key:'layout',label:'Layout',type:'select',options:['Row shelves','Columns','Radial'],def:'Row shelves'},
+ {key:'sort',label:'Sort by',type:'select',options:['Original','Area','Length','Direction'],def:'Area'},
+ {key:'descending',label:'Descending',type:'check',def:true,showIf:p=>p.sort!=='Original'},
+ {key:'gap',label:'Gap mm',type:'slider',min:0,max:30,step:.5,def:6},
+ {key:'sizing',label:'Sizing',type:'select',options:['Keep size','Fit page'],def:'Fit page'},
+ {key:'blend',label:'Blend %',type:'slider',min:0,max:100,step:1,def:100},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ _groups(src,p){
+  const paths=src.filter(q=>q.pts?.length>=2),box=ps=>{let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;for(const q of ps)for(const a of q.pts){x=Math.min(x,a[0]);y=Math.min(y,a[1]);X=Math.max(X,a[0]);Y=Math.max(Y,a[1]);}return {x,y,w:X-x,h:Y-y};},poly=(q,ps)=>{let on=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])on=!on;}return on;},groups=[],map=new Map();
+  if(p.groupBy==='Explicit group'){paths.forEach((q,i)=>{const k=q.group===undefined?'path:'+i:typeof q.group+':'+String(q.group);if(!map.has(k)){const g=[];map.set(k,g);groups.push(g);}map.get(k).push(q);});}
+  else if(p.groupBy==='Each path')groups.push(...paths.map(q=>[q]));
+  else {const bs=paths.map(q=>box([q])),order=paths.map((_,i)=>i).sort((a,b)=>bs[b].w*bs[b].h-bs[a].w*bs[a].h);for(const i of order){const q=paths[i],b=bs[i];let group=null;for(const g of groups){const outer=g[0],bb=box([outer]);if(!outer.closed||b.x<bb.x-1e-7||b.y<bb.y-1e-7||b.x+b.w>bb.x+bb.w+1e-7||b.y+b.h>bb.y+bb.h+1e-7)continue;const samples=[];for(let k=0;k<q.pts.length;k++){const a=q.pts[k],d=q.pts[(k+1)%q.pts.length];samples.push(a);if(k<q.pts.length-1||q.closed)for(let j=1;j<8;j++)samples.push([a[0]+(d[0]-a[0])*j/8,a[1]+(d[1]-a[1])*j/8]);}if(samples.every(a=>poly(a,outer.pts))){group=g;break;}}if(group)group.push(q);else groups.push([q]);}}
+  return groups.map((ps,id)=>{const b=box(ps),q=ps[0],a=q.pts[0],d=q.pts.at(-1);return {ps,id,...b,area:b.w*b.h,length:ps.reduce((s,q)=>s+pathLength(q.pts,q.closed),0),direction:Math.atan2(d[1]-a[1],d[0]-a[0])};});
+ },
+ compute(ins,p,c){const source=ins[0]?.paths||[];if(!source.length)return [{paths:[]},0,0];const groups=this._groups(source,p),m=Math.max(0,+p.margin||0),W=c.W-2*m,H=c.H-2*m,gap=Math.max(0,+p.gap||0),blend=Math.max(0,Math.min(1,(+p.blend||0)/100));if(blend===0)return [{paths:source.map(q=>({...q,pts:q.pts.map(a=>a.slice())}))},groups.length,+(source.some(q=>q.pts.some(a=>a[0]<m||a[0]>c.W-m||a[1]<m||a[1]>c.H-m)))];if(!(W>0&&H>0))return [{paths:[]},groups.length,1];const order=groups.slice(),sort=p.sort==='Area'?'area':p.sort==='Length'?'length':p.sort==='Direction'?'direction':null;if(sort)order.sort((a,b)=>(p.descending?-1:1)*(a[sort]-b[sort])||a.id-b.id);
+  let x=0,y=0,row=0,maxX=0,maxY=0;
+  if(p.layout==='Radial'){let radius=0,used=0,ringSize=0;for(const g of order){const r=Math.hypot(g.w,g.h)/2+gap/2;if(radius===0){g.tx=-g.w/2;g.ty=-g.h/2;radius=r;continue;}const R=radius+r;if(used+2*Math.asin(Math.min(1,r/Math.max(r,R)))>Math.PI*2){radius+=2*ringSize;used=0;ringSize=0;}const rr=radius+r,angle=2*Math.asin(Math.min(1,r/rr));used+=angle/2;g.tx=Math.cos(used)*rr-g.w/2;g.ty=Math.sin(used)*rr-g.h/2;used+=angle/2;ringSize=Math.max(ringSize,r);}}
+  else for(const g of order){const a=p.layout==='Columns'?g.h:g.w,b=p.layout==='Columns'?g.w:g.h,limit=p.layout==='Columns'?H:W;if(x>0&&x+a>limit){x=0;y+=row+gap;row=0;}g.tx=p.layout==='Columns'?y:x;g.ty=p.layout==='Columns'?x:y;x+=a+gap;row=Math.max(row,b);}
+  let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;for(const g of groups){loX=Math.min(loX,g.tx);loY=Math.min(loY,g.ty);hiX=Math.max(hiX,g.tx+g.w);hiY=Math.max(hiY,g.ty+g.h);}maxX=hiX-loX;maxY=hiY-loY;const fit=p.sizing==='Fit page'?Math.min(1,W/Math.max(.001,maxX),H/Math.max(.001,maxY)):1,ox=m+(W-maxX*fit)/2,oy=m+(H-maxY*fit)/2,paths=[];
+  for(const g of groups)for(const q of g.ps)paths.push({...q,pts:q.pts.map(a=>{const b=a.slice();b[0]=a[0]*(1-blend)+(ox+(g.tx-loX+a[0]-g.x)*fit)*blend;b[1]=a[1]*(1-blend)+(oy+(g.ty-loY+a[1]-g.y)*fit)*blend;return b;})});const overflow=+(paths.some(q=>q.pts.some(a=>a[0]<m-1e-6||a[0]>c.W-m+1e-6||a[1]<m-1e-6||a[1]>c.H-m+1e-6)));return [{paths},groups.length,overflow];
+ }
 };
 ```
 
@@ -17567,6 +19467,354 @@ export default {
 };
 ```
 
+## gif_gcode.js
+
+```js
+import GifReceipt from "./gif_receipt.js";
+import { Pin, EMPTY, hash2, applyStyle } from "../helpers.js";
+
+export default {
+ ...GifReceipt,
+ key:"gif_gcode",name:"GIF to G-code",cat:"gen",group:"textimg",
+ desc:"Turn every GIF frame into genuine pen-plotter paths. Choose Contours, Hatching, Contours + hatching, Crosshatching or Stipple. Contours join tonal boundaries into closed polylines, including holes; Simplify and Min path length reduce tiny machine moves. Line spacing is physical millimetres, with stable tonal levels and a fixed page-anchored screen across the animation. Crosshatching adds a second direction in shadows. Stipple draws real little closed circles, with fixed seeded density or tone-sized rings. These are actual XY strokes, without raster stroke-width tricks. Load a GIF to set ANIMATE Frames, then Play or select a Manual source frame. Every source frame visits each frame once with matching counts, Phase 0 and Cycles 1; Original timing samples the GIF delays. Scale, Rotation, offsets, Contain/Cover and Keep aspect ratio place the image; unlock for independent stretch. Channel, levels, brightness, contrast, gamma and inversion tune colour conversion. Dense requests coarsen the complete grid uniformly using a frame-independent bound. All frames are retained and saved with the project. Select the Drawing output and use GENERATE G-CODE for a still or ANIMATE G-code × N for a ZIP with one complete program per frame; SVG/DXF also work. Machine settings control the actual pen lift, speed and origin. Exporting does not run the machine. Auto starts with a 24-frame colour demo. GIF limits match GIF to Receipt: 20 MB / 240 frames / 4 million source canvas pixels, uniformly downsampled to at most 6 million frozen RGB pixels in total.",
+ ins:[Pin("style","Style")],outs:[Pin("paths","Drawing"),Pin("paths","Contours"),Pin("paths","Shading")],
+ params:[
+  {key:"file",label:"GIF animation",type:"file",def:""},
+  {key:"source",label:"Source",type:"select",options:["Auto","GIF file","Colour demo"],def:"Auto"},
+  {key:"time",label:"Time source",type:"select",options:["Timeline","Manual"],def:"Timeline"},
+  {key:"frame",label:"Source frame (0 = first)",type:"slider",min:0,max:239,step:1,def:0,showIf:p=>p.time==="Manual"},
+  {key:"timing",label:"Timing",type:"select",options:["Every source frame","Original timing"],def:"Every source frame",showIf:p=>p.time!=="Manual"},
+  {key:"phase",label:"Phase °",type:"slider",min:0,max:360,step:1,def:0,showIf:p=>p.time!=="Manual"},
+  {key:"loops",label:"Cycles",type:"slider",min:0,max:8,step:1,def:1,showIf:p=>p.time!=="Manual"},
+  {key:"drawing",label:"Drawing",type:"select",options:["Contours + hatching","Contours","Hatching","Crosshatching","Stipple"],def:"Contours + hatching"},
+  {key:"contour",label:"Contour threshold %",type:"slider",min:1,max:99,step:1,def:50,showIf:p=>["Contours","Contours + hatching"].includes(p.drawing)},
+  {key:"simplify",label:"Simplify mm",type:"slider",min:0,max:2,step:.05,def:.2,showIf:p=>["Contours","Contours + hatching"].includes(p.drawing)},
+  {key:"outlinePen",label:"Contour pen",type:"pen",def:0,showIf:p=>["Contours","Contours + hatching"].includes(p.drawing)},
+  {key:"pitch",label:"Line / dot spacing mm",type:"slider",min:.4,max:12,step:.1,def:1.5,showIf:p=>p.drawing!=="Contours"},
+  {key:"hatchAngle",label:"Hatch angle °",type:"slider",min:-180,max:180,step:1,def:-35,showIf:p=>!["Contours","Stipple"].includes(p.drawing)},
+  {key:"levels",label:"Tone levels",type:"slider",min:1,max:8,step:1,def:4,showIf:p=>!["Contours","Stipple"].includes(p.drawing)},
+  {key:"shadow",label:"Crosshatch shadow %",type:"slider",min:0,max:99,step:1,def:60,showIf:p=>p.drawing==="Crosshatching"},
+  {key:"serpentine",label:"Alternate line direction",type:"check",def:true,showIf:p=>!["Contours","Stipple"].includes(p.drawing)},
+  {key:"cutoff",label:"White cutoff %",type:"slider",min:0,max:95,step:1,def:12,showIf:p=>p.drawing!=="Contours"},
+  {key:"dotTone",label:"Stipple tone",type:"select",options:["Density","Size"],def:"Density",showIf:p=>p.drawing==="Stipple"},
+  {key:"dotDiameter",label:"Dot diameter mm",type:"slider",min:.2,max:3,step:.1,def:.6,showIf:p=>p.drawing==="Stipple"},
+  {key:"seed",label:"Seed",type:"seed",def:73,showIf:p=>p.drawing==="Stipple"&&p.dotTone!=="Size"},
+  {key:"minLength",label:"Min path length mm",type:"slider",min:0,max:10,step:.1,def:.6},
+  {key:"columns",label:"Sampling (columns)",type:"slider",min:32,max:384,step:1,def:256},
+  {key:"fit",label:"Initial fit",type:"select",options:["Contain","Cover"],def:"Contain"},
+  {key:"scale",label:"Scale %",type:"slider",min:5,max:300,step:1,def:100},
+  {key:"aspect",label:"Keep aspect ratio",type:"check",def:true},
+  {key:"scaleX",label:"Stretch X %",type:"slider",min:10,max:300,step:1,def:100,showIf:p=>!p.aspect},
+  {key:"scaleY",label:"Stretch Y %",type:"slider",min:10,max:300,step:1,def:100,showIf:p=>!p.aspect},
+  {key:"angle",label:"Rotation °",type:"slider",min:-180,max:180,step:1,def:0},
+  {key:"x",label:"Offset X mm",type:"slider",min:-200,max:200,step:1,def:0},
+  {key:"y",label:"Offset Y mm",type:"slider",min:-300,max:300,step:1,def:0},
+  {key:"channel",label:"Colour channel",type:"select",options:["Luminance","Average","Red","Green","Blue","Darkest channel"],def:"Luminance"},
+  {key:"brightness",label:"Brightness %",type:"slider",min:-100,max:100,step:1,def:0},
+  {key:"contrast",label:"Contrast",type:"slider",min:.2,max:4,step:.05,def:1},
+  {key:"gamma",label:"Gamma",type:"slider",min:.2,max:3,step:.05,def:1},
+  {key:"black",label:"Black point %",type:"slider",min:0,max:90,step:1,def:0},
+  {key:"white",label:"White point %",type:"slider",min:10,max:100,step:1,def:100},
+  {key:"invert",label:"Invert image",type:"check",def:false},
+  {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:12},
+  {key:"layer",label:"Shading pen",type:"pen",def:0,showIf:p=>p.drawing!=="Contours"}
+ ],
+ _plotLayout(p,ctx,S){
+  const F=this._layout(p,ctx,S);if(!F)return null;
+  const hasContour=p.drawing==="Contours"||p.drawing==="Contours + hatching",onlyContour=p.drawing==="Contours",budget=onlyContour?105000:44000;
+  if(hasContour){while(F.cols>1&&2*(F.cols+1)*(F.rows+1)>budget){F.cols--;F.rows=Math.max(1,Math.round(F.cols*F.fh/F.fw));}if(2*(F.cols+1)*(F.rows+1)>budget)return null;F.dx=F.fw/F.cols;F.dy=F.fh/F.rows;}
+  const diagonal=Math.hypot(F.fw,F.fh),families=p.drawing==="Crosshatching"?2:1,shadeBudget=hasContour?65000:108000;
+  let pitch=this._n(p.pitch,1.5,.05,1000),step;
+  if(p.drawing==="Stipple"){
+   while(12*Math.floor(F.fw/pitch)*Math.floor(F.fh/pitch)>shadeBudget)pitch*=1.025;
+  }else{
+   for(let i=0;i<1000;i++){step=Math.max(.15,pitch*.3);if(families*(Math.ceil(diagonal/pitch)+2)*(Math.ceil(diagonal/step)+3)<=shadeBudget)break;pitch*=1.025;}
+  }
+  return {...F,pitch,step,diagonal};
+ },
+ _sample(tones,F,x,y){
+  const u=(x-F.m)/F.dx-.5,v=(y-F.m)/F.dy-.5,ix=Math.floor(u),iy=Math.floor(v),fx=u-ix,fy=v-iy;
+  const at=(a,b)=>a<0||b<0||a>=F.cols||b>=F.rows?1:tones.values[b*F.cols+a];
+  return at(ix,iy)*(1-fx)*(1-fy)+at(ix+1,iy)*fx*(1-fy)+at(ix,iy+1)*(1-fx)*fy+at(ix+1,iy+1)*fx*fy;
+ },
+ _length(pts,closed=false){let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(closed&&pts.length>1)L+=Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1]);return L;},
+ _simplify(pts,tolerance,closed){
+  if(tolerance<=0||pts.length<4)return pts;
+  const rdp=points=>{
+   const keep=new Uint8Array(points.length);keep[0]=keep[points.length-1]=1;const stack=[[0,points.length-1]],tol2=tolerance*tolerance;
+   while(stack.length){const [a,b]=stack.pop(),A=points[a],B=points[b],dx=B[0]-A[0],dy=B[1]-A[1],l=dx*dx+dy*dy;let best=tol2,index=-1;
+    for(let i=a+1;i<b;i++){const P=points[i],t=l?Math.max(0,Math.min(1,((P[0]-A[0])*dx+(P[1]-A[1])*dy)/l)):0,d=(P[0]-A[0]-t*dx)**2+(P[1]-A[1]-t*dy)**2;if(d>best){best=d;index=i;}}
+    if(index>=0){keep[index]=1;stack.push([a,index],[index,b]);}
+   }return points.filter((_,i)=>keep[i]);
+  };
+  if(!closed)return rdp(pts);
+  let far=1,dist=-1;for(let i=1;i<pts.length;i++){const d=(pts[i][0]-pts[0][0])**2+(pts[i][1]-pts[0][1])**2;if(d>dist){dist=d;far=i;}}
+  const a=rdp(pts.slice(0,far+1)),b=rdp([...pts.slice(far),pts[0]]);return [...a.slice(0,-1),...b.slice(0,-1)];
+ },
+ _contours(p,tones,F){
+  const threshold=this._n(p.contour,50,1,99)/100,vertices=new Map(),segments=[],adj=new Map(),C=F.cols,R=F.rows;
+  const at=(x,y)=>x<0||y<0||x>=C||y>=R?1:tones.values[y*C+x],pos=(x,y)=>[x<0?F.m:x>=C?F.m+F.fw:F.m+(x+.5)*F.dx,y<0?F.m:y>=R?F.m+F.fh:F.m+(y+.5)*F.dy];
+  const point=(x,y,edge,v)=>{
+   const pairs=[[[x,y],[x+1,y]],[[x+1,y],[x+1,y+1]],[[x,y+1],[x+1,y+1]],[[x,y],[x,y+1]]],indices=[[0,1],[1,2],[3,2],[0,3]],ids=['h:'+x+':'+y,'v:'+(x+1)+':'+y,'h:'+x+':'+(y+1),'v:'+x+':'+y],id=ids[edge];
+   if(!vertices.has(id)){const [a,b]=pairs[edge],[ia,ib]=indices[edge],A=pos(...a),B=pos(...b),t=Math.max(0,Math.min(1,(threshold-v[ia])/(v[ib]-v[ia])));vertices.set(id,[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);}return id;
+  };
+  const link=(a,b)=>{const i=segments.length;segments.push([a,b]);for(const id of [a,b]){if(!adj.has(id))adj.set(id,[]);adj.get(id).push(i);}};
+  for(let y=-1;y<R;y++)for(let x=-1;x<C;x++){
+   const v=[at(x,y),at(x+1,y),at(x+1,y+1),at(x,y+1)],code=v.reduce((n,t,i)=>n|(t<threshold?1<<i:0),0);let pairs=[];
+   if([1,14].includes(code))pairs=[[3,0]];else if([2,13].includes(code))pairs=[[0,1]];else if([3,12].includes(code))pairs=[[3,1]];else if([4,11].includes(code))pairs=[[1,2]];else if([6,9].includes(code))pairs=[[0,2]];else if([7,8].includes(code))pairs=[[3,2]];
+   else if(code===5||code===10){const center=v.reduce((a,b)=>a+b,0)/4<threshold;pairs=(code===5?center:!center)?[[0,1],[2,3]]:[[3,0],[1,2]];}
+   for(const [a,b]of pairs)link(point(x,y,a,v),point(x,y,b,v));
+  }
+  const used=new Uint8Array(segments.length),paths=[],tolerance=this._n(p.simplify,.2,0,10),minimum=this._n(p.minLength,.6,0,1000),layer=Math.round(this._n(p.outlinePen,0,0,11));
+  for(let i=0;i<segments.length;i++)if(!used[i]){
+   const start=segments[i][0];let id=start,edge=i,closed=false;const pts=[vertices.get(id)];
+   while(edge!==undefined&&!used[edge]){used[edge]=1;const [a,b]=segments[edge];id=id===a?b:a;if(id===start){closed=true;break;}const P=vertices.get(id);if(Math.hypot(P[0]-pts.at(-1)[0],P[1]-pts.at(-1)[1])>1e-9)pts.push(P);edge=adj.get(id)?.find(j=>!used[j]);}
+   if(closed&&pts.length>1&&Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<1e-9)pts.pop();
+   const simple=this._simplify(pts,tolerance,closed);if(simple.length>=(closed?3:2)&&this._length(simple,closed)>=minimum)paths.push({pts:simple,closed,layer});
+  }return paths;
+ },
+ _hatches(p,tones,F){
+  const paths=[],families=p.drawing==="Crosshatching"?2:1,levels=Math.round(this._n(p.levels,4,1,8)),cutoff=this._n(p.cutoff,12,0,95)/100,shadow=Math.max(cutoff,this._n(p.shadow,60,0,99)/100),minimum=this._n(p.minLength,.6,0,1000),layer=Math.round(this._n(p.layer,0,0,11));
+  const rows=Math.ceil(F.diagonal/F.pitch)+1,cx=F.W/2,cy=F.H/2;
+  for(let family=0;family<families;family++){
+   const angle=(this._n(p.hatchAngle,-35,-1e9,1e9)+family*90)*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle),nx=-dy,ny=dx;
+   for(let i=0;i<rows;i++){
+    const offset=(i-(rows-1)/2)*F.pitch,ox=cx+nx*offset,oy=cy+ny*offset,base=family?shadow:cutoff,limit=base+(1-base)*(i%levels)/levels;
+    let lo=-F.diagonal/2,hi=F.diagonal/2;
+    for(const [o,d,min,max]of [[ox,dx,F.m,F.m+F.fw],[oy,dy,F.m,F.m+F.fh]]){if(Math.abs(d)<1e-12){if(o<min||o>max){lo=1;hi=0;break;}}else{const a=(min-o)/d,b=(max-o)/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}}
+    if(hi<=lo)continue;const samples=Math.max(1,Math.ceil((hi-lo)/F.step)),map=t=>[Math.max(F.m,Math.min(F.m+F.fw,ox+dx*t)),Math.max(F.m,Math.min(F.m+F.fh,oy+dy*t))],value=t=>1-this._sample(tones,F,...map(t))-limit;
+    let previous=lo,prev=value(lo),start=prev>0?lo:null;
+    const push=end=>{if(start!==null&&end-start>=Math.max(.002,minimum)){const pts=[map(start),map(end)];if(p.serpentine!==false&&i%2)pts.reverse();paths.push({pts,closed:false,layer});}start=null;};
+    for(let j=1;j<=samples;j++){const t=lo+(hi-lo)*j/samples,v=value(t);if((prev>0)!==(v>0)){const edge=previous+(t-previous)*prev/(prev-v);if(v>0)start=edge;else push(edge);}previous=t;prev=v;}
+    if(start!==null)push(hi);
+   }
+  }return paths;
+ },
+ _stipple(p,tones,F){
+  const paths=[],cols=Math.floor(F.fw/F.pitch),rows=Math.floor(F.fh/F.pitch),x0=F.W/2-cols*F.pitch/2,y0=F.H/2-rows*F.pitch/2,cutoff=this._n(p.cutoff,12,0,95)/100,radius=Math.min(F.pitch*.45,this._n(p.dotDiameter,.6,.05,20)/2),seed=Math.round(this._n(p.seed,73,-2147483648,2147483647)),minimum=this._n(p.minLength,.6,0,1000),layer=Math.round(this._n(p.layer,0,0,11));
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+   const cx=x0+(x+.5)*F.pitch,cy=y0+(y+.5)*F.pitch,density=Math.max(0,Math.min(1,(1-this._sample(tones,F,cx,cy)-cutoff)/(1-cutoff)));if(!density)continue;
+   let r=radius;if(p.dotTone==="Size")r*=Math.sqrt(density);else if(density<=hash2(x,y,seed))continue;
+   if(r<.01)continue;
+   const pts=Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];});if(this._length(pts,true)>=minimum)paths.push({pts,closed:true,layer});
+  }return paths;
+ },
+ compute(ins,p,ctx,node){
+  const empty=()=>[EMPTY,EMPTY,EMPTY],S=this._sequence(p,node);if(!S)return empty();const F=this._plotLayout(p,ctx,S);if(!F)return empty();const sourceFrame=this._index(p,ctx,S),rgb=this._rgb(S,sourceFrame);if(!rgb)return empty();
+  const tones=this._tones(p,S,rgb,F),contours=["Contours","Contours + hatching"].includes(p.drawing)?this._contours(p,tones,F):[],shading=p.drawing==="Stipple"?this._stipple(p,tones,F):p.drawing==="Contours"?[]:this._hatches(p,tones,F),paths=[...contours,...shading];
+  if(paths.reduce((n,q)=>n+q.pts.length,0)>120000)return empty();
+  const styled=applyStyle({paths},ins?.[0]),outline=applyStyle({paths:contours},ins?.[0]),tone=applyStyle({paths:shading},ins?.[0]);if(styled.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return empty();
+  return [{...styled,sourceFrame,sourceFrames:S.frames.length,effectiveSpacing:F.pitch,effectiveColumns:F.cols,rows:F.rows},outline,tone];
+ }
+
+};
+```
+
+## gif_receipt.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+ key:"gif_receipt",name:"GIF to Receipt",cat:"gen",group:"textimg",
+ fileBinary:true,fileAnimation:true,fileLabel:"Choose animated GIF…",fileAccept:".gif,image/gif",
+ desc:"Open an animated GIF and turn every frame into monochrome receipt linework. Loading a file sets ANIMATE Frames to its source frame count. Timeline with Every source frame exports each source frame once when those counts match; Original timing samples the GIF delays. Manual selects a still. Scale and Rotation place the image; Keep aspect ratio preserves its proportions, with independent Stretch X/Y available when unlocked. Position offsets and Margin crop the image to the paper. Conversion offers stable Bayer screens, Floyd–Steinberg, Atkinson or Threshold; Channel, Brightness, Contrast, Gamma, Black/White points, Threshold and Invert tune colour-to-black reproduction. Ordered screens stay fixed during motion; error diffusion can change neighbouring dots between frames. Detail sets requested columns; a fixed whole-page budget can lower it uniformly for every frame. Native receipt strokes use the same dot size as preview/SVG. Drawing → Outlines leaves white areas for colouring by hand; Ink amount lightens halftones. Press Play, then Receipt × N for separate registered frames or Receipt strip × N for one continuous paper strip. The strip has no cuts or extra feeds between frames; the Cut setting applies only at its end. Downloads do not print. Auto starts with a 24-frame colour demo before a file is chosen. GIF file explicitly requires a file. All decoded frames are kept, with uniform downsampling if needed. GIF parsing follows the GIF89a image-frame format; browser decoding happens only on import, and the frozen RGB frames travel in the saved project.",
+ ins:[Pin("style","Style")],outs:[Pin("paths","Drawing")],
+ params:[
+  {key:"file",label:"GIF animation",type:"file",def:""},
+  {key:"source",label:"Source",type:"select",options:["Auto","GIF file","Colour demo"],def:"Auto"},
+  {key:"time",label:"Time source",type:"select",options:["Timeline","Manual"],def:"Timeline"},
+  {key:"frame",label:"Source frame (0 = first)",type:"slider",min:0,max:239,step:1,def:0,showIf:p=>p.time==="Manual"},
+  {key:"timing",label:"Timing",type:"select",options:["Every source frame","Original timing"],def:"Every source frame",showIf:p=>p.time!=="Manual"},
+  {key:"phase",label:"Phase °",type:"slider",min:0,max:360,step:1,def:0,showIf:p=>p.time!=="Manual"},
+  {key:"loops",label:"Cycles",type:"slider",min:0,max:8,step:1,def:1,showIf:p=>p.time!=="Manual"},
+  {key:"fit",label:"Initial fit",type:"select",options:["Contain","Cover"],def:"Contain"},
+  {key:"scale",label:"Scale %",type:"slider",min:5,max:300,step:1,def:100},
+  {key:"aspect",label:"Keep aspect ratio",type:"check",def:true},
+  {key:"scaleX",label:"Stretch X %",type:"slider",min:10,max:300,step:1,def:100,showIf:p=>!p.aspect},
+  {key:"scaleY",label:"Stretch Y %",type:"slider",min:10,max:300,step:1,def:100,showIf:p=>!p.aspect},
+  {key:"angle",label:"Rotation °",type:"slider",min:-180,max:180,step:1,def:0},
+  {key:"x",label:"Offset X mm",type:"slider",min:-200,max:200,step:1,def:0},
+  {key:"y",label:"Offset Y mm",type:"slider",min:-300,max:300,step:1,def:0},
+  {key:"render",label:"Drawing",type:"select",options:["Halftone","Outlines","Outlines + light tone"],def:"Halftone"},
+  {key:"ink",label:"Ink amount %",type:"slider",min:0,max:100,step:1,def:100,showIf:p=>p.render!=="Outlines"},
+  {key:"edge",label:"Outline threshold %",type:"slider",min:1,max:100,step:1,def:18,showIf:p=>p.render!=="Halftone"},
+  {key:"channel",label:"Colour channel",type:"select",options:["Luminance","Average","Red","Green","Blue","Darkest channel"],def:"Luminance"},
+  {key:"mode",label:"Monochrome",type:"select",options:["Bayer 8×8","Bayer 4×4","Floyd–Steinberg","Atkinson","Threshold"],def:"Bayer 8×8",showIf:p=>p.render!=="Outlines"},
+  {key:"brightness",label:"Brightness %",type:"slider",min:-100,max:100,step:1,def:0},
+  {key:"contrast",label:"Contrast",type:"slider",min:.2,max:4,step:.05,def:1},
+  {key:"gamma",label:"Gamma",type:"slider",min:.2,max:3,step:.05,def:1},
+  {key:"black",label:"Black point %",type:"slider",min:0,max:90,step:1,def:0},
+  {key:"white",label:"White point %",type:"slider",min:10,max:100,step:1,def:100},
+  {key:"threshold",label:"Threshold %",type:"slider",min:0,max:100,step:1,def:50,showIf:p=>p.render!=="Outlines"},
+  {key:"dither",label:"Dither strength %",type:"slider",min:0,max:100,step:1,def:100,showIf:p=>p.render!=="Outlines"&&p.mode!=="Threshold"},
+  {key:"serpentine",label:"Alternating scan direction",type:"check",def:true,showIf:p=>p.render!=="Outlines"&&["Floyd–Steinberg","Atkinson"].includes(p.mode)},
+  {key:"invert",label:"Invert image",type:"check",def:false},
+  {key:"columns",label:"Detail (columns)",type:"slider",min:24,max:512,step:1,def:192},
+  {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:3},
+  {key:"layer",label:"Pen",type:"pen",def:0}
+ ],
+ _n(v,d,lo,hi){return Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));},
+ _bytes(data){
+  const s=String(data),b64=s.startsWith("data:")?s.slice(s.indexOf(",")+1):s;
+  if(b64.length>28000000)throw Error("GIF is too large (maximum 20 MB)");
+  let bin;try{bin=atob(b64);}catch{throw Error("Invalid GIF file data");}
+  if(bin.length>20000000)throw Error("GIF is too large (maximum 20 MB)");
+  return Uint8Array.from(bin,c=>c.charCodeAt(0));
+ },
+ _meta(b){
+  let p=0;const need=n=>{if(p+n>b.length)throw Error("Truncated GIF");},byte=()=>{need(1);return b[p++];},word=()=>byte()|(byte()<<8),take=n=>{need(n);const a=b.slice(p,p+n);p+=n;return a;};
+  const signature=String.fromCharCode(...take(6));if(!["GIF87a","GIF89a"].includes(signature))throw Error("Choose a GIF87a or GIF89a image");
+  const w=word(),h=word(),flags=byte(),background=byte();byte();
+  if(!w||!h||w>8192||h>8192||w*h>4000000)throw Error("GIF canvas is too large (maximum 4 million pixels)");
+  const global=flags&128?take(3*(1<<((flags&7)+1))):null,frames=[];let gce={delay:100,dispose:0,transparent:-1},trailer=false,work=0;
+  const blocks=()=>{while(true){const n=byte();if(!n)break;take(n);}};
+  while(p<b.length){
+   const tag=byte();if(tag===59){trailer=true;break;}
+   if(tag===33){const label=byte();
+    if(label===249){if(byte()!==4)throw Error("Invalid GIF frame control");const f=byte(),delay=word()*10,index=byte();if(byte()!==0||(f>>2&7)>3)throw Error("Invalid GIF disposal control");gce={delay:Math.max(10,delay||100),dispose:f>>2&7,transparent:f&1?index:-1};}
+    else{blocks();if(label===1)gce={delay:100,dispose:0,transparent:-1};}
+    continue;
+   }
+   if(tag!==44)throw Error("Invalid GIF block");
+   const x=word(),y=word(),fw=word(),fh=word(),f=byte();if(!fw||!fh||fw*fh>4000000||(work+=fw*fh)>120000000)throw Error("GIF decoded pixel budget exceeded");
+   const palette=f&128?take(3*(1<<((f&7)+1))):global;if(!palette)throw Error("GIF colour table missing");
+   const start=p,code=byte();if(code<2||code>8)throw Error("Invalid GIF image code size");blocks();
+   frames.push({x,y,w:fw,h:fh,interlace:!!(f&64),palette,data:b.slice(start,p),...gce});if(frames.length>240)throw Error("GIF has more than 240 frames");gce={delay:100,dispose:0,transparent:-1};
+  }
+  if(!trailer||!frames.length)throw Error("Incomplete GIF animation");
+  const scale=Math.min(1,1024/Math.max(w,h),Math.sqrt(6000000/(w*h*frames.length))),dw=Math.max(1,Math.floor(w*scale)),dh=Math.max(1,Math.floor(h*scale));
+  return {w,h,dw,dh,global,background,frames,duration:frames.reduce((n,f)=>n+f.delay,0)};
+ },
+ _canvas(w,h){const c=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(w,h):Object.assign(document.createElement("canvas"),{width:w,height:h});const g=c.getContext("2d",{willReadFrequently:true});if(!g)throw Error("Canvas decoding is unavailable");g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";return {c,g};},
+ _encodeRGB(rgba){let s="";const rgb=new Uint8Array(rgba.length/4*3);for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];}for(let i=0;i<rgb.length;i+=8192)s+=String.fromCharCode(...rgb.subarray(i,i+8192));return btoa(s);},
+ async _decodeNative(bytes,meta){
+  const D=globalThis.ImageDecoder;if(!D||D.isTypeSupported&&!await D.isTypeSupported("image/gif"))return null;
+  const decoder=new D({data:bytes,type:"image/gif",preferAnimation:true}),{c,g}=this._canvas(meta.dw,meta.dh),frames=[];
+  try{await decoder.tracks.ready;if(decoder.tracks.selectedTrack?.frameCount!==meta.frames.length)throw Error("GIF frame count did not decode completely");
+   for(let i=0;i<meta.frames.length;i++){
+    const {image}=await decoder.decode({frameIndex:i,completeFramesOnly:true});
+    try{g.fillStyle="white";g.fillRect(0,0,c.width,c.height);g.drawImage(image,0,0,c.width,c.height);frames.push({delay:meta.frames[i].delay,rgb:this._encodeRGB(g.getImageData(0,0,c.width,c.height).data)});}finally{image.close();}
+   }return frames;
+  }finally{decoder.close();}
+ },
+ _patchGif(f){
+  const size=Math.round(Math.log2(f.palette.length/3))-1,lo=v=>v&255,hi=v=>v>>8&255;
+  const head=new Uint8Array([71,73,70,56,57,97,lo(f.w),hi(f.w),lo(f.h),hi(f.h),128|112|size,0,0,...f.palette,33,249,4,f.transparent>=0?1:0,0,0,Math.max(0,f.transparent),0,44,0,0,0,0,lo(f.w),hi(f.w),lo(f.h),hi(f.h),f.interlace?64:0]),out=new Uint8Array(head.length+f.data.length+1);out.set(head);out.set(f.data,head.length);out[out.length-1]=59;return out;
+ },
+ async _decodePatches(bytes,meta){
+  if(typeof createImageBitmap!=="function")throw Error("This browser cannot decode GIF animation");
+  const {c,g}=this._canvas(meta.w,meta.h),small=this._canvas(meta.dw,meta.dh),frames=[];
+  // Browser GIF canvases start transparent; disposal 2 clears to transparency,
+  // including files whose logical-screen background palette entry is coloured.
+  const clear=f=>g.clearRect(f.x,f.y,f.w,f.h);
+  g.clearRect(0,0,c.width,c.height);let previous=null,saved=null;
+  for(const f of meta.frames){
+   if(previous?.dispose===2)clear(previous);else if(previous?.dispose===3&&saved)g.putImageData(saved,0,0);
+   saved=f.dispose===3?g.getImageData(0,0,c.width,c.height):null;
+   const bitmap=await createImageBitmap(new Blob([this._patchGif(f)],{type:"image/gif"}));try{g.drawImage(bitmap,f.x,f.y);}finally{bitmap.close();}
+   small.g.fillStyle="white";small.g.fillRect(0,0,small.c.width,small.c.height);small.g.drawImage(c,0,0,small.c.width,small.c.height);
+   frames.push({delay:f.delay,rgb:this._encodeRGB(small.g.getImageData(0,0,small.c.width,small.c.height).data)});previous=f;
+  }return frames;
+ },
+ async onFile(data){
+  const bytes=this._bytes(data),meta=this._meta(bytes);let frames;
+  try{frames=await this._decodeNative(bytes,meta);}catch{frames=null;}
+  if(!frames)frames=await this._decodePatches(bytes,meta);
+  if(frames.length!==meta.frames.length)throw Error("GIF animation was not fully decoded");
+  return {kind:"gif-receipt-v1",w:meta.dw,h:meta.dh,sourceW:meta.w,sourceH:meta.h,frames,frameCount:frames.length,duration:meta.duration,summary:meta.w+" × "+meta.h+" · "+frames.length+" frames · "+(meta.duration/1000).toFixed(2)+" s"};
+ },
+ _sequence(p,node){
+  const data=node?.data?.svg;
+  if(p.source!=="Colour demo"&&data?.kind==="gif-receipt-v1"){
+   if(!Number.isInteger(data.w)||!Number.isInteger(data.h)||data.w<1||data.h<1||data.w>1024||data.h>1024||!Array.isArray(data.frames)||!data.frames.length||data.frames.length>240||data.w*data.h*data.frames.length>6000000||!Number.isFinite(data.sourceW)||!Number.isFinite(data.sourceH)||data.sourceW<=0||data.sourceH<=0)return null;
+   if(!data.frames.every(f=>typeof f.rgb==="string"&&f.rgb.length===data.w*data.h*4&&Number.isFinite(f.delay)&&f.delay>=10&&f.delay<=655350))return null;
+   return data;
+  }
+  if(p.source==="GIF file"||(p.source!=="Colour demo"&&p.file))return null;
+  return {demo:true,w:128,h:96,sourceW:128,sourceH:96,frames:Array.from({length:24},()=>({delay:100})),duration:2400};
+ },
+ _index(p,ctx,S){
+  const n=this._n,N=S.frames.length;if(p.time==="Manual")return Math.round(n(p.frame,0,0,N-1));
+  const count=Math.max(1,Math.round(n(ctx?.frameCount,24,1,100000))),loops=Math.round(n(p.loops,1,0,32));let t=n(ctx?.frameIdx,0,-1e9,1e9)/count*loops+n(p.phase,0,-1e12,1e12)/360;t-=Math.floor(t);
+  if(p.timing==="Original timing"){let time=t*S.frames.reduce((a,f)=>a+f.delay,0);for(let i=0;i<N;i++){time-=S.frames[i].delay;if(time< -1e-7)return i;}return N-1;}
+  return Math.min(N-1,Math.floor(t*N+1e-9));
+ },
+ _rgb(S,index){
+  if(S.demo){const rgb=new Uint8Array(S.w*S.h*3),a=index/24*Math.PI*2,cx=.5+.26*Math.cos(a),cy=.43+.18*Math.sin(a);
+   for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++){
+    const u=(x+.5)/S.w,v=(y+.5)/S.h,k=(y*S.w+x)*3;let c=[255,255,255];
+    if(Math.hypot((u-cx)/.19,(v-cy)/.25)<1)c=[35,85,225];
+    if(u>.18&&u<.42&&v>.18&&v<.65)c=[235,75,40];
+    if(v>.8&&v<.92&&u>.08&&u<.92){const g=(u-.08)/.84;c=[255,Math.round(255*g),Math.round(255*g)];}
+    rgb.set(c,k);
+   }return rgb;
+  }
+  try{const s=atob(S.frames[index].rgb);if(s.length!==S.w*S.h*3)return null;return Uint8Array.from(s,c=>c.charCodeAt(0));}catch{return null;}
+ },
+ _layout(p,ctx,S){
+  const n=this._n,W=Number(ctx?.W),H=Number(ctx?.H),m=n(p.margin,3,0,100000);if(!Number.isFinite(W)||!Number.isFinite(H)||W>100000||H>100000||W-2*m<2||H-2*m<2)return null;
+  const fw=W-2*m,fh=H-2*m,base=(p.fit==="Cover"?Math.max:Math.min)(fw/S.sourceW,fh/S.sourceH),scale=n(p.scale,100,.1,10000)/100,sx=base*scale*(p.aspect!==false?1:n(p.scaleX,100,1,10000)/100),sy=base*scale*(p.aspect!==false?1:n(p.scaleY,100,1,10000)/100);
+  const w=S.sourceW*sx,h=S.sourceH*sy,a=n(p.angle,0,-1e9,1e9)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),cx=W/2+n(p.x,0,-100000,100000),cy=H/2+n(p.y,0,-100000,100000);
+  let cols=Math.round(n(p.columns,192,1,512)),rows=Math.max(1,Math.round(cols*fh/fw));
+  while(cols>1&&2*Math.ceil(cols/2)*rows>100000){cols--;rows=Math.max(1,Math.round(cols*fh/fw));}
+  if(2*Math.ceil(cols/2)*rows>110000||fh/rows>10)return null;
+  const map=(x,y)=>[cx+x*c-y*s,cy+x*s+y*c];return {W,H,m,fw,fh,w,h,c,s,cx,cy,cols,rows,dx:fw/cols,dy:fh/rows,quad:[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(q=>map(...q))};
+ },
+ _tones(p,S,rgb,F){
+  const n=this._n,values=new Float32Array(F.cols*F.rows).fill(1),mask=new Uint8Array(values.length),black=n(p.black,0,0,98)/100,white=Math.max(black+1/255,n(p.white,100,1,100)/100),gamma=n(p.gamma,1,.1,5),contrast=n(p.contrast,1,.05,8),bright=n(p.brightness,0,-100,100)/100;
+  const at=(x,y,k)=>rgb[(Math.max(0,Math.min(S.h-1,y))*S.w+Math.max(0,Math.min(S.w-1,x)))*3+k]/255;
+  for(let y=0;y<F.rows;y++)for(let x=0;x<F.cols;x++){
+   const X=F.m+(x+.5)*F.dx-F.cx,Y=F.m+(y+.5)*F.dy-F.cy,u=(X*F.c+Y*F.s)/F.w+.5,v=(-X*F.s+Y*F.c)/F.h+.5;if(u<0||u>=1||v<0||v>=1)continue;
+   const px=u*S.w-.5,py=v*S.h-.5,ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy,c=[];
+   for(let k=0;k<3;k++)c.push(at(ix,iy,k)*(1-fx)*(1-fy)+at(ix+1,iy,k)*fx*(1-fy)+at(ix,iy+1,k)*(1-fx)*fy+at(ix+1,iy+1,k)*fx*fy);
+   let lum=p.channel==="Red"?c[0]:p.channel==="Green"?c[1]:p.channel==="Blue"?c[2]:p.channel==="Average"?(c[0]+c[1]+c[2])/3:p.channel==="Darkest channel"?Math.min(...c):.2126*c[0]+.7152*c[1]+.0722*c[2];
+   lum=Math.max(0,Math.min(1,(lum-black)/(white-black)))**(1/gamma);lum=Math.max(0,Math.min(1,(lum-.5)*contrast+.5+bright));if(p.invert)lum=1-lum;
+   const i=y*F.cols+x;mask[i]=1;values[i]=lum;
+  }return {values,mask};
+ },
+ _monochrome(p,tones,F){
+  const n=this._n,out=new Uint8Array(F.cols*F.rows),values=Float32Array.from(tones.values),amount=n(p.dither,100,0,100)/100,threshold=n(p.threshold,50,0,100)/100;
+  let bayer=[[0,2],[3,1]];const size=p.mode==="Bayer 4×4"?4:8;
+  while(bayer.length<size){const old=bayer,N=old.length;bayer=Array.from({length:N*2},(_,y)=>Array.from({length:N*2},(_,x)=>4*old[y%N][x%N]+[[0,2],[3,1]][Math.floor(y/N)][Math.floor(x/N)]));}
+  const error=(x,y,e)=>{if(x>=0&&y>=0&&x<F.cols&&y<F.rows&&tones.mask[y*F.cols+x])values[y*F.cols+x]+=e;};
+  const diffuse=p.mode==="Floyd–Steinberg"||p.mode==="Atkinson";
+  for(let y=0;y<F.rows;y++){
+   const sign=diffuse&&p.serpentine!==false&&y%2?-1:1;
+   for(let k=0;k<F.cols;k++){
+    const x=sign===1?k:F.cols-1-k,i=y*F.cols+x;if(!tones.mask[i])continue;const v=Math.max(0,Math.min(1,values[i]));
+    const limit=p.mode?.startsWith("Bayer")?Math.max(0,Math.min(1,threshold+((bayer[y%size][x%size]+.5)/(size*size)-.5)*amount)):threshold;
+    const value=v<limit?0:1;out[i]=1-value;
+    if(diffuse){const e=(v-value)*amount;if(p.mode==="Atkinson"){for(const [dx,dy]of [[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]])error(x+dx*sign,y+dy,e/8);}else{error(x+sign,y,e*7/16);error(x-sign,y+1,e*3/16);error(x,y+1,e*5/16);error(x+sign,y+1,e/16);}}
+   }
+  }return out;
+ },
+ overlay(p,ctx,ins,node){const S=this._sequence(p,node);if(!S)return [];const F=this._layout(p,ctx,S);return F?[{kind:"poly",pts:[...F.quad,F.quad[0]]},{kind:"rect",x:F.m,y:F.m,w:F.fw,h:F.fh}]:[];},
+ compute(ins,p,ctx,node){
+  const S=this._sequence(p,node);if(!S)return EMPTY;const F=this._layout(p,ctx,S);if(!F)return EMPTY;const frame=this._index(p,ctx,S),rgb=this._rgb(S,frame);if(!rgb)return EMPTY;
+  const tones=this._tones(p,S,rgb,F),ink=this._n(p.ink,100,0,100)/100;
+  const light={mask:tones.mask,values:Float32Array.from(tones.values,v=>1-(1-v)*ink)};
+  const bitmap=p.render==="Outlines"?new Uint8Array(F.cols*F.rows):this._monochrome(p,light,F),paths=[],pen=Math.round(this._n(p.layer,0,0,11));
+  if(p.render==="Outlines"||p.render==="Outlines + light tone"){
+   const at=(x,y)=>x<0||y<0||x>=F.cols||y>=F.rows?1:tones.values[y*F.cols+x],limit=this._n(p.edge,18,1,100)/100;
+   for(let y=0;y<F.rows;y++)for(let x=0;x<F.cols;x++){
+    const gx=-at(x-1,y-1)+at(x+1,y-1)-2*at(x-1,y)+2*at(x+1,y)-at(x-1,y+1)+at(x+1,y+1);
+    const gy=-at(x-1,y-1)-2*at(x,y-1)-at(x+1,y-1)+at(x-1,y+1)+2*at(x,y+1)+at(x+1,y+1);
+    if(tones.mask[y*F.cols+x]&&Math.hypot(gx,gy)/4>=limit)bitmap[y*F.cols+x]=1;
+   }
+  }
+  for(let y=0;y<F.rows;y++){
+   let start=-1;for(let x=0;x<=F.cols;x++){
+    const black=x<F.cols&&bitmap[y*F.cols+x];if(black&&start<0)start=x;
+    if(!black&&start>=0){const yy=F.m+(y+.5)*F.dy,a=F.m+(start+.5)*F.dx,b=F.m+(x-.5)*F.dx,e=x-start===1?F.dx*.001:0;paths.push({pts:[[a-e,yy],[b+e,yy]],closed:false,layer:pen,strokeWidth:F.dy,receiptStrokeWidth:F.dy});start=-1;}
+   }
+  }
+  const result=applyStyle({paths},ins?.[0]);if(result.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  return {...result,sourceFrame:frame,sourceFrames:S.frames.length,effectiveColumns:F.cols,rows:F.rows};
+ }
+};
+```
+
 ## girih.js
 
 ```js
@@ -17913,32 +20161,81 @@ export default {
   cat: "gen",
   group: "textimg",
   fileImage: true,
-  desc: "A designer's halftone: a grid where each cell renders its darkness as a glyph — a filled dot, a donut ring, a cluster of mini dots, a stack of stripes, or a stacked chevron. Source is either a seeded noise field (create from nothing) or an imported image (PNG/JPG, fitted to the margin box). Type by Value assigns glyphs by darkness band (clusters in light areas through to filled dots in dark ones, like classic poster halftones); Random picks freely per cell. Big cells merges some cells into 2×2 giants for scale contrast, Size jitter loosens the grid, Pens used sprays glyphs across several pens starting from the base pen. Fill pitch is the concentric-fill line spacing — match it to your pen width for solid blacks.",
-  ins: [Pin("style", "Style")],
+  desc: "A designer's halftone: a grid where each cell renders its darkness as a glyph — a filled dot, a donut ring, a cluster of mini dots, a stack of stripes, or a stacked chevron. Source is either a seeded noise field (create from nothing) or an imported image (PNG/JPG, fitted to the margin box). Type by Value assigns glyphs by darkness band (clusters in light areas through to filled dots in dark ones, like classic poster halftones); Random picks freely per cell. Big cells merges some cells into 2×2 giants for scale contrast, Size jitter loosens the grid, Pens used sprays glyphs across several pens starting from the base pen. Select Motifs: Wired motif and connect any drawing to the second input to replace the built-in marks. Size maps darkness to motif area; Occupancy keeps fixed-size motifs and varies their count. Tone gradient aligns to tonal contours. Keep motif pens preserves every source pen, or Cell pen assigns the whole motif to one pen. Each cell is one explicit group. Complex motifs enlarge the cell spacing over the whole page; a motif above 108,000 points is refused rather than truncated. Fill pitch is the concentric-fill line spacing — match it to your pen width for solid blacks.",
+  ins: [Pin("style", "Style"), Pin("paths", "Motif")],
   outs: [Pin("paths")],
   params: [
+    { key: "motifMode", label: "Motifs", type: "select", options: ["Built-in glyphs", "Wired motif"], def: "Built-in glyphs" },
+    { key: "motifTone", label: "Tone changes", type: "select", options: ["Size", "Occupancy"], def: "Size", showIf: p => p.motifMode === "Wired motif" },
+    { key: "motifOrientation", label: "Motif orientation", type: "select", options: ["Fixed", "Tone gradient"], def: "Fixed", showIf: p => p.motifMode === "Wired motif" },
+    { key: "motifAngle", label: "Motif angle °", type: "slider", min: -180, max: 180, step: 1, def: 0, showIf: p => p.motifMode === "Wired motif" },
+    { key: "motifPens", label: "Motif pens", type: "select", options: ["Cell pen", "Keep motif pens"], def: "Cell pen", showIf: p => p.motifMode === "Wired motif" },
     { key: "source", label: "Source", type: "select", options: ["Noise", "Image"], def: "Noise" },
-    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
+    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "", showIf: p => p.source === "Image" },
     { key: "cell", label: "Cell mm", type: "slider", min: 3, max: 20, step: 0.5, def: 6 },
-    { key: "gDot", label: "Dots", type: "check", def: true },
-    { key: "gRing", label: "Rings", type: "check", def: true },
-    { key: "gClu", label: "Clusters", type: "check", def: true },
-    { key: "gStr", label: "Stripes", type: "check", def: true },
-    { key: "gChe", label: "Chevrons", type: "check", def: false },
-    { key: "typeby", label: "Type by", type: "select", options: ["Value", "Random"], def: "Value" },
-    { key: "big", label: "Big cells", type: "slider", min: 0, max: 1, step: 0.01, def: 0.25 },
+    { key: "gDot", label: "Dots", type: "check", def: true, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "gRing", label: "Rings", type: "check", def: true, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "gClu", label: "Clusters", type: "check", def: true, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "gStr", label: "Stripes", type: "check", def: true, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "gChe", label: "Chevrons", type: "check", def: false, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "typeby", label: "Type by", type: "select", options: ["Value", "Random"], def: "Value", showIf: p => p.motifMode !== "Wired motif" },
+    { key: "big", label: "Big cells", type: "slider", min: 0, max: 1, step: 0.01, def: 0.25, showIf: p => p.motifMode !== "Wired motif" },
     { key: "jitter", label: "Size jitter", type: "slider", min: 0, max: 1, step: 0.01, def: 0.3 },
     { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.6, step: 0.01, def: 0.08 },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
     { key: "invert", label: "Invert", type: "check", def: false },
     { key: "nscale", label: "Field scale", type: "slider", min: 0.003, max: 0.05, step: 0.001, def: 0.012 },
-    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.3, max: 2, step: 0.05, def: 0.6 },
-    { key: "pens", label: "Pens used", type: "slider", min: 1, max: 12, step: 1, def: 1 },
+    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.3, max: 2, step: 0.05, def: 0.6, showIf: p => p.motifMode !== "Wired motif" },
+    { key: "pens", label: "Pens used", type: "slider", min: 1, max: 12, step: 1, def: 1, showIf: p => p.motifMode !== "Wired motif" || p.motifPens !== "Keep motif pens" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-    { key: "seed", label: "Seed", type: "seed", def: 29 },
-    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "seed", label: "Seed", type: "seed", def: 29, showIf: p => p.motifMode !== "Wired motif" || p.source === "Noise" || p.jitter > 0 || p.motifTone === "Occupancy" || p.motifPens !== "Keep motif pens" },
+    { key: "layer", label: "Pen", type: "pen", def: 0, showIf: p => p.motifMode !== "Wired motif" || p.motifPens !== "Keep motif pens" },
   ],
+  _motifCompute(ins,p,ctx,node) {
+    const number=(v,d,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));
+    const W=number(ctx.W,297,1,100000),H=number(ctx.H,210,1,100000),margin=number(p.margin,12,0,Math.min(W,H)/2);
+    const w=W-2*margin,h=H-2*margin;if(w<=0||h<=0)return EMPTY;
+    const source=ins?.[1]?.paths||[],motif=source.filter(q=>Array.isArray(q?.pts)&&q.pts.length>=2&&q.pts.every(a=>Array.isArray(a)&&Number.isFinite(a[0])&&Number.isFinite(a[1])));
+    if(!motif.length)return EMPTY;
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const q of motif)for(const [x,y]of q.pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+    const cx=(x0+x1)/2,cy=(y0+y1)/2;let radius=0;
+    for(const q of motif)for(const [x,y]of q.pts)radius=Math.max(radius,Math.hypot(x-cx,y-cy));
+    if(!(radius>1e-9&&Number.isFinite(radius)))return EMPTY;
+    const cost=motif.reduce((s,q)=>s+q.pts.length,0),stamps=Math.floor(108000/cost);if(!stamps)return EMPTY;
+    const cell=Math.max(number(p.cell,6,2,1000),Math.sqrt(w*h/stamps));
+    const cols=Math.floor(w/cell),rows=Math.floor(h/cell);if(!cols||!rows)return EMPTY;
+    const ox=margin+(w-cols*cell)/2,oy=margin+(h-rows*cell)/2;
+    const seed=Math.round(number(p.seed,29,-2147483648,2147483647)),gamma=number(p.gamma,1,.1,8),cutoff=number(p.cutoff,.08,0,1),jitter=number(p.jitter,.3,0,1);
+    const img=node?.data?.img,usesImage=p.source==='Image';
+    if(usesImage&&(!img||!Number.isInteger(img.w)||!Number.isInteger(img.h)||img.w<1||img.h<1||img.w*img.h>2560000||img.g?.length!==img.w*img.h))return EMPTY;
+    const scale=usesImage?Math.min(w/img.w,h/img.h):1,ix=usesImage?(W-img.w*scale)/2:0,iy=usesImage?(H-img.h*scale)/2:0;
+    const dark=(x,y)=>{
+      let v=0;
+      if(usesImage){
+        const u=(x-ix)/scale-.5,t=(y-iy)/scale-.5;if(u<-.5||t<-.5||u>img.w-.5||t>img.h-.5)return 0;
+        const a=Math.floor(u),b=Math.floor(t),fx=u-a,fy=t-b;
+        const at=(c,r)=>number(img.g[Math.max(0,Math.min(img.h-1,r))*img.w+Math.max(0,Math.min(img.w-1,c))],0,0,1);
+        v=at(a,b)*(1-fx)*(1-fy)+at(a+1,b)*fx*(1-fy)+at(a,b+1)*(1-fx)*fy+at(a+1,b+1)*fx*fy;
+      }else{let amp=1,tot=0,fq=1;const ns=number(p.nscale,.012,.00001,1);for(let o=0;o<3;o++){v+=amp*noise2(x*ns*fq,y*ns*fq,seed+o*7);tot+=amp;amp*=.5;fq*=2;}v/=tot;}
+      return Math.pow(p.invert?1-v:v,gamma);
+    };
+    const pens=Math.round(number(p.pens,1,1,12)),base=Math.round(number(p.layer,0,0,11)),paths=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      const x=ox+(c+.5)*cell,y=oy+(r+.5)*cell,d=dark(x,y);if(d<=cutoff)continue;
+      const h1=hash2(c*7+1,r*13+5,seed*3+11);
+      if(p.motifTone==='Occupancy'&&h1>=d)continue;
+      const magnify=(p.motifTone==='Occupancy'?1:Math.sqrt(d))*(1-jitter*hash2(c+19,r+3,seed));
+      let angle=number(p.motifAngle,0,-36000,36000)*Math.PI/180;
+      if(p.motifOrientation==='Tone gradient'){const e=cell*.5,gx=dark(x+e,y)-dark(x-e,y),gy=dark(x,y+e)-dark(x,y-e);if(Math.hypot(gx,gy)>1e-7)angle+=Math.atan2(gy,gx)+Math.PI/2;}
+      const co=Math.cos(angle),si=Math.sin(angle),sc=cell*.45/radius*magnify,pen=(base+Math.min(pens-1,Math.floor(hash2(c+37,r+23,seed+17)*pens)))%12;
+      for(const q of motif)paths.push({...q,group:'motif:'+r+':'+c,closed:!!q.closed,layer:p.motifPens==='Keep motif pens'?Math.round(number(q.layer,0,0,11)):pen,pts:q.pts.map(a=>{const u=(a[0]-cx)*sc,v=(a[1]-cy)*sc;return [x+u*co-v*si,y+u*si+v*co,...a.slice(2)];})});
+    }
+    return applyStyle({paths},ins[0]);
+  },
+  overlay(p,ctx) {if(p.motifMode!=="Wired motif")return [];const m=Math.max(0,Math.min(+p.margin||0,Math.min(ctx.W,ctx.H)/2));return [{kind:"rect",x:m,y:m,w:ctx.W-2*m,h:ctx.H-2*m}];},
   compute(ins, p, ctx, node) {
+    if(p.motifMode === "Wired motif")return this._motifCompute(ins,p,ctx,node);
     const { W, H } = ctx;
     const seed = Math.round(p.seed) || 1;
     const cell = Math.max(2, p.cell);
@@ -18140,7 +20437,7 @@ export default {
 ## gravity.js
 
 ```js
-import { Pin, EMPTY, hash2, noise2, applyStyle } from "../helpers.js";
+import { Pin, EMPTY, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
   /* Gravity - a regular grid of stamps lets go from the bottom up.
@@ -18162,32 +20459,47 @@ export default {
   name: "Gravity",
   cat: "gen",
   group: "geometric",
-  desc: "A regular grid of stamps lets go from the bottom up: rows below the Release line detach, fall, and pile into a heap on the floor of the margin box while the top of the grid stays intact. Stamp is a Dot, Ring, Square, Diamond or Cross, or the wired Stamp paths normalised and repeated in every cell (Stamp size × cell). Release sets how much of the sheet has let go, Softness blurs the line, Clumps adds a noise field that frees clusters higher up. Progress is the share of released elements that have already landed; the rest hang mid-fall, most of them just below the line, and along the fall Drift moves it sideways with noise, Spin rotates it, Size mod shrinks or grows it; Spin / size apply to chooses whether those two ramp with the fall (Fallen only) or every element, intact ones included, carries its own hashed spin and size (All); Grid jitter shakes the intact elements near the line. Pile Heap stacks landed elements into a height field that rolls like sand (Pile spread pulls landings toward the middle, Packing sets stacking density), Floor lays them on the floor line, None drops them off the sheet. Palette 1 to 4 pens assigned by Diagonal (the i + j pattern of the classic print), Rows, Columns or Random; the colour travels with the element. Seed moves only the released elements and the jitter.",
-  ins: [Pin("paths", "Stamp (optional)"), Pin("style", "Style")],
+  desc: "Rigid bodies treats each input path as an independent convex envelope, or repeats the whole input as one motif. It simulates translation, rotation, contact impulses, bounce and friction in a walled tray. Concave shapes use conservative convex envelopes (at most twelve supporting directions), and holes are not combined across paths; thin paths use an envelope width. Maximum 64 bodies / 118k source points. Motif copies shrink to fit their initial grid. Unwired mode provides 20 boxes. Timeline reconstructs a deterministic fixed-step prefix; the loop restarts rather than cycling seamlessly. Output clips to the tray; extreme initial overlaps or oversized bodies may remain unresolved. Falling grid keeps the original behaviour: a regular grid of stamps lets go from the bottom up: rows below the Release line detach, fall, and pile into a heap on the floor of the margin box while the top of the grid stays intact. Stamp is a Dot, Ring, Square, Diamond or Cross, or the wired Stamp paths normalised and repeated in every cell (Stamp size × cell). Release sets how much of the sheet has let go, Softness blurs the line, Clumps adds a noise field that frees clusters higher up. Progress is the share of released elements that have already landed; the rest hang mid-fall, most of them just below the line, and along the fall Drift moves it sideways with noise, Spin rotates it, Size mod shrinks or grows it; Spin / size apply to chooses whether those two ramp with the fall (Fallen only) or every element, intact ones included, carries its own hashed spin and size (All); Grid jitter shakes the intact elements near the line. Pile Heap stacks landed elements into a height field that rolls like sand (Pile spread pulls landings toward the middle, Packing sets stacking density), Floor lays them on the floor line, None drops them off the sheet. Palette 1 to 4 pens assigned by Diagonal (the i + j pattern of the classic print), Rows, Columns or Random; the colour travels with the element. Seed moves only the released elements and the jitter.",
+  ins: [Pin("paths", "Stamp / bodies (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "cols", label: "Cols", type: "slider", min: 2, max: 80, step: 1, def: 24 },
-    { key: "rows", label: "Rows", type: "slider", min: 2, max: 80, step: 1, def: 16 },
-    { key: "stamp", label: "Stamp", type: "select", options: ["Dot", "Ring", "Square", "Diamond", "Cross"], def: "Dot" },
-    { key: "stampSize", label: "Stamp size", type: "slider", min: 0.1, max: 1, step: 0.01, def: 0.5 },
-    { key: "release", label: "Release", type: "slider", min: 0, max: 1, step: 0.01, def: 0.55 },
-    { key: "softness", label: "Softness", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
-    { key: "clumps", label: "Clumps", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
-    { key: "progress", label: "Progress (landed share)", type: "slider", min: 0, max: 1, step: 0.01, def: 0.55 },
-    { key: "drift", label: "Drift mm", type: "slider", min: 0, max: 60, step: 0.5, def: 8 },
-    { key: "spin", label: "Spin deg", type: "slider", min: 0, max: 720, step: 5, def: 0 },
-    { key: "sizeMod", label: "Size mod", type: "slider", min: -1, max: 1, step: 0.05, def: 0 },
-    { key: "modulate", label: "Spin / size apply to", type: "select", options: ["Fallen only", "All"], def: "Fallen only" },
-    { key: "gridJitter", label: "Grid jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.15 },
-    { key: "pile", label: "Pile", type: "select", options: ["Heap", "Floor", "None"], def: "Heap" },
-    { key: "spread", label: "Pile spread", type: "slider", min: 0.05, max: 1, step: 0.05, def: 0.6, showIf: (p) => p.pile === "Heap" },
-    { key: "packing", label: "Packing", type: "slider", min: 0.5, max: 1.5, step: 0.05, def: 0.9, showIf: (p) => p.pile === "Heap" },
-    { key: "palette", label: "Palette", type: "slider", min: 1, max: 4, step: 1, def: 4 },
-    { key: "assign", label: "Assign", type: "select", options: ["Diagonal", "Rows", "Columns", "Random"], def: "Diagonal", showIf: (p) => p.palette > 1 },
-    { key: "penA", label: "Pen A", type: "pen", def: 1 },
-    { key: "penB", label: "Pen B", type: "pen", def: 2, showIf: (p) => p.palette > 1 },
-    { key: "penC", label: "Pen C", type: "pen", def: 11, showIf: (p) => p.palette > 2 },
-    { key: "penD", label: "Pen D", type: "pen", def: 10, showIf: (p) => p.palette > 3 },
+    {key:'physicsMode',label:'Mode',type:'select',options:['Falling grid','Rigid bodies'],def:'Falling grid'},
+    {key:'bodyPen',label:'Fallback pen',type:'pen',def:0,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'bodySource',label:'Bodies',type:'select',options:['Input paths','Motif copies'],def:'Input paths',showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'bodyCount',label:'Motif copies',type:'slider',min:1,max:64,step:1,def:20,showIf:p=>p.physicsMode==='Rigid bodies'&&p.bodySource==='Motif copies'},
+    {key:'bodySize',label:'Copy size mm',type:'slider',min:2,max:100,step:1,def:20,showIf:p=>p.physicsMode==='Rigid bodies'&&p.bodySource==='Motif copies'},
+    {key:'bodyScale',label:'Input size %',type:'slider',min:5,max:200,step:1,def:100,showIf:p=>p.physicsMode==='Rigid bodies'&&p.bodySource!=='Motif copies'},
+    {key:'collisionWidth',label:'Thin body width mm',type:'slider',min:.2,max:10,step:.2,def:1,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'bodyMotion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual',showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'time',label:'Time seconds',type:'slider',min:0,max:8,step:.1,def:5,showIf:p=>p.physicsMode==='Rigid bodies'&&p.bodyMotion!=='Timeline'},
+    {key:'duration',label:'Duration seconds',type:'slider',min:.1,max:8,step:.1,def:5,showIf:p=>p.physicsMode==='Rigid bodies'&&p.bodyMotion==='Timeline'},
+    {key:'bodyGravity',label:'Gravity mm/s²',type:'slider',min:0,max:1500,step:10,def:450,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'bodySpin',label:'Initial spin °/s',type:'slider',min:0,max:360,step:5,def:40,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'bounce',label:'Bounce %',type:'slider',min:0,max:90,step:1,def:15,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'friction',label:'Friction %',type:'slider',min:0,max:100,step:1,def:50,showIf:p=>p.physicsMode==='Rigid bodies'},
+    {key:'floor',label:'Floor %',type:'slider',min:30,max:100,step:1,def:100,showIf:p=>p.physicsMode==='Rigid bodies'},
+    { key: "cols", label: "Cols", type: "slider", min: 2, max: 80, step: 1, def: 24, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "rows", label: "Rows", type: "slider", min: 2, max: 80, step: 1, def: 16, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "stamp", label: "Stamp", type: "select", options: ["Dot", "Ring", "Square", "Diamond", "Cross"], def: "Dot", showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "stampSize", label: "Stamp size", type: "slider", min: 0.1, max: 1, step: 0.01, def: 0.5, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "release", label: "Release", type: "slider", min: 0, max: 1, step: 0.01, def: 0.55, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "softness", label: "Softness", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "clumps", label: "Clumps", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "progress", label: "Progress (landed share)", type: "slider", min: 0, max: 1, step: 0.01, def: 0.55, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "drift", label: "Drift mm", type: "slider", min: 0, max: 60, step: 0.5, def: 8, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "spin", label: "Spin deg", type: "slider", min: 0, max: 720, step: 5, def: 0, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "sizeMod", label: "Size mod", type: "slider", min: -1, max: 1, step: 0.05, def: 0, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "modulate", label: "Spin / size apply to", type: "select", options: ["Fallen only", "All"], def: "Fallen only", showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "gridJitter", label: "Grid jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.15, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "pile", label: "Pile", type: "select", options: ["Heap", "Floor", "None"], def: "Heap", showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "spread", label: "Pile spread", type: "slider", min: 0.05, max: 1, step: 0.05, def: 0.6, showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.pile === "Heap") },
+    { key: "packing", label: "Packing", type: "slider", min: 0.5, max: 1.5, step: 0.05, def: 0.9, showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.pile === "Heap") },
+    { key: "palette", label: "Palette", type: "slider", min: 1, max: 4, step: 1, def: 4, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "assign", label: "Assign", type: "select", options: ["Diagonal", "Rows", "Columns", "Random"], def: "Diagonal", showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.palette > 1) },
+    { key: "penA", label: "Pen A", type: "pen", def: 1, showIf:p=>!p.physicsMode||p.physicsMode==='Falling grid' },
+    { key: "penB", label: "Pen B", type: "pen", def: 2, showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.palette > 1) },
+    { key: "penC", label: "Pen C", type: "pen", def: 11, showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.palette > 2) },
+    { key: "penD", label: "Pen D", type: "pen", def: 10, showIf: (p) => (!p.physicsMode||p.physicsMode==='Falling grid')&&(p.palette > 3) },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
   ],
@@ -18290,7 +20602,42 @@ export default {
     return { F, els, r0, landedCount: landed.length };
   },
 
+  _rigid(ins,p,c){
+    const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),rng=mulberry32(Math.round(n('seed',7,-2e9,2e9))),m=n('margin',12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m,floor=m+H*n('floor',100,30,100)/100,src=ins[0]||EMPTY,all=src.paths||[];if(!(W>0&&H>0)||all.reduce((n,q)=>n+q.pts.length,0)>118000)return EMPTY;
+    const motif=p.bodySource==='Motif copies',count=all.length&&!motif?all.length:motif?Math.round(n('bodyCount',20,1,64)):20;if(count>64)return EMPTY;const groups=all.length?(motif?Array.from({length:count},()=>all):all.map(q=>[q])):Array.from({length:count},()=>[{pts:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],closed:true,layer:Math.round(n('bodyPen',0,0,11))}]);
+    if(groups.reduce((n,g)=>n+g.reduce((s,q)=>s+q.pts.length,0),0)>118000)return EMPTY;
+    const cross=(a,b,d)=>(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]),hull=pts=>{const sorted=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),chain=xs=>{const q=[];for(const a of xs){while(q.length>1&&cross(q.at(-2),q.at(-1),a)<=0)q.pop();q.push(a);}return q;};return [...chain(sorted).slice(0,-1),...chain([...sorted].reverse()).slice(0,-1)];},bodies=[];
+    const cols=Math.max(1,Math.ceil(Math.sqrt(count*W/Math.max(1,H*.45)))),rows=Math.ceil(count/cols);
+    for(let i=0;i<groups.length;i++){const paths=groups[i],pts=paths.flatMap(q=>q.pts);if(!pts.length||pts.some(q=>!Number.isFinite(q[0]+q[1])))return EMPTY;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const cx=(x0+x1)/2,cy=(y0+y1)/2,span=Math.max(.01,x1-x0,y1-y0),copies=motif||!all.length,size=Math.min((motif?n('bodySize',20,2,100):20*n('bodyScale',100,5,200)/100),W/cols*.7,H*.45/rows*.7),scale=copies?size/span:n('bodyScale',100,5,200)/100,local=paths.map(q=>({...q,pts:q.pts.map(([x,y])=>[(x-cx)*scale,(y-cy)*scale])}));let hp=hull(local.flatMap(q=>q.pts));const width=n('collisionWidth',1,.2,10);if(hp.length<3){const a=(x1-x0)*scale/2+width/2,b=(y1-y0)*scale/2+width/2;hp=[[-a,-b],[a,-b],[a,b],[-a,b]];}else if(hp.length>12){
+        const original=hp,rr=Math.max(...hp.map(q=>Math.hypot(...q)))*2+1;hp=[[-rr,-rr],[rr,-rr],[rr,rr],[-rr,rr]];
+        for(let side=0;side<12;side++){const a=side*Math.PI/6,nx=Math.cos(a),ny=Math.sin(a),limit=Math.max(...original.map(q=>q[0]*nx+q[1]*ny)),out=[];for(let z=0;z<hp.length;z++){const A=hp[z],B=hp[(z+1)%hp.length],da=A[0]*nx+A[1]*ny-limit,db=B[0]*nx+B[1]*ny-limit;if(da<=1e-9)out.push(A);if((da<0)!==(db<0)){const t=da/(da-db);out.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);}}hp=out;}
+      }
+      let area=0;for(let k=0;k<hp.length;k++)area+=hp[k][0]*hp[(k+1)%hp.length][1]-hp[k][1]*hp[(k+1)%hp.length][0];area=Math.max(1,Math.abs(area)/2);const dx=Math.max(width,(x1-x0)*scale),dy=Math.max(width,(y1-y0)*scale),mass=area/100;
+      bodies.push({x:copies?m+(i%cols+.5)*W/cols:cx,y:copies?m+(Math.floor(i/cols)+.5)*H*.45/rows:cy,a:copies?(rng()-.5)*.8:0,vx:(rng()-.5)*12,vy:0,omega:(rng()-.5)*2*n('bodySpin',40,0,360)*Math.PI/180,im:1/mass,ii:12/(mass*(dx*dx+dy*dy)),hp,paths:local});
+    }
+    const vertices=b=>{const co=Math.cos(b.a),si=Math.sin(b.a);return b.hp.map(q=>[b.x+q[0]*co-q[1]*si,b.y+q[0]*si+q[1]*co]);},bbox=q=>{let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y]of q){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}return [x0,y0,x1,y1];},sat=(a,b,A,B)=>{let depth=Infinity,normal=null;for(const ps of [A,B])for(let i=0;i<ps.length;i++){const d=[ps[(i+1)%ps.length][0]-ps[i][0],ps[(i+1)%ps.length][1]-ps[i][1]],L=Math.hypot(...d);if(L<1e-9)continue;const nx=-d[1]/L,ny=d[0]/L;let amin=Infinity,amax=-Infinity,bmin=Infinity,bmax=-Infinity;for(const q of A){const v=q[0]*nx+q[1]*ny;amin=Math.min(amin,v);amax=Math.max(amax,v);}for(const q of B){const v=q[0]*nx+q[1]*ny;bmin=Math.min(bmin,v);bmax=Math.max(bmax,v);}const over=Math.min(amax,bmax)-Math.max(amin,bmin);if(over<=0)return null;if(over<depth){depth=over;const sign=(b.x-a.x)*nx+(b.y-a.y)*ny>=0?1:-1;normal=[nx*sign,ny*sign];}}return normal?{depth,normal}:null;};
+    const support=(ps,n,max)=>{let extreme=max?-Infinity:Infinity;for(const q of ps){const d=q[0]*n[0]+q[1]*n[1];extreme=max?Math.max(extreme,d):Math.min(extreme,d);}const qs=ps.filter(q=>Math.abs(q[0]*n[0]+q[1]*n[1]-extreme)<1e-5);return qs.reduce((s,q)=>[s[0]+q[0]/qs.length,s[1]+q[1]/qs.length],[0,0]);},e=n('bounce',15,0,90)/100,fr=n('friction',50,0,100)/100;
+    const impulse=(a,b,normal,contact)=>{const ra=[contact[0]-a.x,contact[1]-a.y],rb=b?[contact[0]-b.x,contact[1]-b.y]:[0,0],vx=(b?b.vx-b.omega*rb[1]:0)-(a.vx-a.omega*ra[1]),vy=(b?b.vy+b.omega*rb[0]:0)-(a.vy+a.omega*ra[0]),vn=vx*normal[0]+vy*normal[1];if(vn>=0)return;const cn=ra[0]*normal[1]-ra[1]*normal[0],dn=rb[0]*normal[1]-rb[1]*normal[0],den=a.im+(b?b.im:0)+cn*cn*a.ii+(b?dn*dn*b.ii:0),J=-(1+e)*vn/den;
+      const apply=(nx,ny,j)=>{a.vx-=nx*j*a.im;a.vy-=ny*j*a.im;a.omega-=(ra[0]*ny-ra[1]*nx)*j*a.ii;if(b){b.vx+=nx*j*b.im;b.vy+=ny*j*b.im;b.omega+=(rb[0]*ny-rb[1]*nx)*j*b.ii;}};apply(normal[0],normal[1],J);const tangent=[-normal[1],normal[0]],ct=ra[0]*tangent[1]-ra[1]*tangent[0],dt=rb[0]*tangent[1]-rb[1]*tangent[0],jt=-(vx*tangent[0]+vy*tangent[1])/(a.im+(b?b.im:0)+ct*ct*a.ii+(b?dt*dt*b.ii:0));apply(tangent[0],tangent[1],Math.max(-fr*J,Math.min(fr*J,jt)));
+    };
+    const time=p.bodyMotion==='Timeline'&&c.frameCount>1?n('duration',5,.1,8)*Math.max(0,Math.min(1,c.frameIdx/(c.frameCount-1))):n('time',5,0,8),steps=Math.round(time*60),dt=1/60,g=n('bodyGravity',450,0,1500);
+    for(let step=0;step<steps;step++){
+      for(const b of bodies){b.vy+=g*dt;b.vx*=.998;b.vy*=.998;b.omega=Math.max(-12,Math.min(12,b.omega*.997));b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.omega*dt;}
+      for(let iteration=0;iteration<5;iteration++){
+        const polygons=bodies.map(vertices),boxes=polygons.map(bbox);
+        for(let i=0;i<bodies.length;i++){const a=bodies[i],A=polygons[i],bb=boxes[i];for(const [depth,normal,max]of [[bb[3]-floor,[0,1],true],[m-bb[0],[-1,0],true],[bb[2]-(c.W-m),[1,0],true]])if(depth>0){const contact=support(A,normal,max);impulse(a,null,normal,contact);a.x-=normal[0]*depth*.9;a.y-=normal[1]*depth*.9;}
+          for(let j=i+1;j<bodies.length;j++){const db=boxes[j];if(bb[0]>=db[2]||bb[2]<=db[0]||bb[1]>=db[3]||bb[3]<=db[1])continue;const b=bodies[j],B=polygons[j],hit=sat(a,b,A,B);if(!hit)continue;const n=hit.normal,pa=support(A,n,true),pb=support(B,n,false),contact=[(pa[0]+pb[0])/2,(pa[1]+pb[1])/2];impulse(a,b,n,contact);const push=Math.max(0,hit.depth-.015)*.75/(a.im+b.im);a.x-=n[0]*push*a.im;a.y-=n[1]*push*a.im;b.x+=n[0]*push*b.im;b.y+=n[1]*push*b.im;}
+        }
+      }
+    }
+    for(const b of bodies){const q=bbox(vertices(b));if(q[2]-q[0]<=W)b.x+=q[0]<m?m-q[0]:q[2]>c.W-m?c.W-m-q[2]:0;if(q[3]>floor)b.y-=q[3]-floor+1e-8;}
+    const clip=(A,B)=>{let lo=0,hi=1,dx=B[0]-A[0],dy=B[1]-A[1];for(const [a,b]of [[-dx,A[0]-m],[dx,c.W-m-A[0]],[-dy,A[1]-m],[dy,floor-A[1]]]){if(Math.abs(a)<1e-10){if(b<0)return null;}else{const t=b/a;if(a<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}}return [[A[0]+lo*dx,A[1]+lo*dy],[A[0]+hi*dx,A[1]+hi*dy]];},paths=[];
+    for(const b of bodies){const co=Math.cos(b.a),si=Math.sin(b.a);for(const q of b.paths){const pts=q.pts.map(([x,y])=>[b.x+x*co-y*si,b.y+x*si+y*co]);if(pts.every(q=>q[0]>=m&&q[0]<=c.W-m&&q[1]>=m&&q[1]<=floor)){paths.push({...q,pts});continue;}let cur=[];for(let i=0;i<pts.length-(q.closed?0:1);i++){const s=clip(pts[i],pts[(i+1)%pts.length]);if(s){if(cur.length&&Math.hypot(cur.at(-1)[0]-s[0][0],cur.at(-1)[1]-s[0][1])<1e-6)cur.push(s[1]);else{if(cur.length>1)paths.push({pts:cur,closed:false,layer:q.layer});cur=s;}}else{if(cur.length>1)paths.push({pts:cur,closed:false,layer:q.layer});cur=[];}}if(cur.length>1)paths.push({pts:cur,closed:false,layer:q.layer});}}
+    let style=ins[1],out=applyStyle({paths},style);for(let i=0;i<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;i++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return out.paths.reduce((n,q)=>n+q.pts.length,0)<=118000?out:EMPTY;
+  },
+
   compute(ins, p, ctx) {
+    if(p.physicsMode==='Rigid bodies')return this._rigid(ins,p,ctx);
     const L = this._layout(p, ctx, ins);
     const { els, F } = L;
     if (!els.length) return EMPTY;
@@ -18331,6 +20678,7 @@ export default {
 
   overlay(p, ctx) {
     try {
+      if(p.physicsMode==='Rigid bodies'){const m=Math.max(0,+p.margin||0),floor=m+(ctx.H-2*m)*Math.max(.3,Math.min(1,(+p.floor||100)/100));return [{kind:'rect',x:m,y:m,w:ctx.W-2*m,h:floor-m}];}
       const F = this && typeof this._frame === "function" ? this._frame(p, ctx) : null;
       if (!F) return [];
       return [
@@ -18642,6 +20990,7 @@ export default {
 
 ```js
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "growth",
@@ -18659,13 +21008,18 @@ export default {
       { key: "boundR", label: "Circle bound Ø mm", type: "slider", min: 20, max: 400, step: 1, def: 170 },
       { key: "rings", label: "History rings", type: "check", def: true },
       { key: "ringEvery", label: "Ring every N iters", type: "slider", min: 5, max: 100, step: 1, def: 24 },
-      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "seed", label: "Seed", type: "seed", def: 149 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     overlay(p, ctx) {
+      if (p.fitCanvas !== false) {
+        const inset = Math.min(12, Math.min(ctx.W, ctx.H) * 0.06);
+        return [{ kind: "rect", x: inset, y: inset, w: ctx.W - 2 * inset, h: ctx.H - 2 * inset }];
+      }
       return p.bound === "Circle"
         ? [{ kind: "circle", cx: p.cx, cy: p.cy, r: p.boundR / 2 }]
         : [{ kind: "rect", x: p.margin, y: p.margin, w: ctx.W - 2 * p.margin, h: ctx.H - 2 * p.margin }];
@@ -18753,9 +21107,120 @@ export default {
         }
       }
       paths.push({ pts, closed: true, layer: L });
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
     },
   
+};
+```
+
+## guilloche.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+import { guillocheFamily, guillocheSamples } from "../guilloche-family.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
+
+export default {
+  key: "guilloche",
+  name: "Guilloché",
+  cat: "gen",
+  group: "geometric",
+  desc: "Engine-turned banknote linework: Rosette makes overlapping loops, Rings makes nested waved contours, Fan makes transverse wavy ribbons, Weave interlaces two mirrored loop families, and Spiral draws one rippled coil. Waves sets the frequency, Copies the line family, Amplitude its depth and Growth the radial spacing. Start with Jitter 0 for precise engraving; add a little for seeded organic variation. Angle rotates the whole plate. Accent assigns complete curves to another pen. Oversized curves clip to the paper; extreme settings reduce sampling to keep the full family within the point budget.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "sampling", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform"], def: "Adaptive" },
+    { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .04, showIf: p => p.sampling === "Adaptive" },
+    { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "mode", label: "Mode", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette" },
+    { key: "radius", label: "Radius mm", type: "slider", min: 20, max: 800, step: 5, def: 80 },
+    { key: "waves", label: "Waves", type: "slider", min: 8, max: 360, step: 1, def: 24 },
+    { key: "copies", label: "Copies", type: "slider", min: 2, max: 96, step: 1, def: 32 },
+    { key: "amplitude", label: "Amplitude", type: "slider", min: 0.02, max: 0.6, step: 0.01, def: 0.22 },
+    { key: "growth", label: "Growth", type: "slider", min: 0, max: 0.06, step: 0.002, def: 0.002, showIf: (p) => p.mode !== "Fan" && p.mode !== "Spiral" },
+    { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
+    { key: "angle", label: "Angle °", type: "slider", min: -180, max: 180, step: 5, def: 0 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
+    { key: "accent", label: "Accent %", type: "slider", min: 0, max: 100, step: 1, def: 0 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "pen2", label: "Accent pen", type: "pen", def: 3, showIf: (p) => p.accent > 0 },
+  ],
+  _layout(p, c) {
+    const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const W = c && Number.isFinite(+c.W) ? +c.W : 0;
+    const H = c && Number.isFinite(+c.H) ? +c.H : 0;
+    if (!(W > 8) || !(H > 8)) return null;
+    const m = num(p.margin, 10, 0, Math.min(W, H) / 2 - 1);
+    // Cap the radius for the wave's full radial excursion (Amplitude × Jitter
+    // wobble) so the base family sits on-sheet; Growth can still carry outer
+    // copies past the edge, which then clips like real security printing.
+    const e = num(p.amplitude, 0.18, 0, 2);
+    const j = num(p.jitter, 0, 0, 5);
+    const fit = (Math.min(W, H) / 2 - m - 1) / (1 + e * (1 + 0.5 * j));
+    const R = Math.min(num(p.radius, 240, 1, 1e6), fit);
+    if (!(R > 1)) return null;
+    return { W, H, m, R, cx: W / 2, cy: H / 2 };
+  },
+  overlay(p, ctx) {
+    try {
+      const L = this._layout(p, ctx);
+      if (!L) return [];
+      const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+      const g = p.mode === "Fan" || p.mode === "Spiral" ? 0 : num(p.growth, 0.012, 0, 1);
+      const e = num(p.amplitude, 0.18, 0, 1);
+      const N = Math.round(num(p.copies, 24, 1, 1000));
+      const ext = L.R * (1 + Math.max(0, N - 1) * g) + L.R * e * 0.6 + 2;
+      return [
+        { kind: "rect", x: L.m, y: L.m, w: L.W - 2 * L.m, h: L.H - 2 * L.m },
+        { kind: "rect", x: L.cx - ext, y: L.cy - ext, w: ext * 2, h: ext * 2 },
+      ];
+    } catch (e2) {
+      return [];
+    }
+  },
+  compute(ins, p, ctx) {
+    const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const L = this._layout(p, ctx);
+    if (!L) return applyStyle(EMPTY, ins[0]);
+    const { W, H, R, cx, cy } = L;
+    const seed = Math.round(num(p.seed, 7, -2147483648, 2147483647));
+    const mode = typeof p.mode === "string" && p.mode ? p.mode : "Rosette";
+    const k = Math.round(num(p.waves, 96, 2, 4000));
+    const N = Math.round(num(p.copies, 24, 1, 4000));
+    const e = num(p.amplitude, 0.18, 0, 2);
+    const g = num(p.growth, 0.012, 0, 1);
+    const jit = num(p.jitter, 0, 0, 5);
+    const rot = num(p.angle, 0, -3600, 3600) * Math.PI / 180;
+    const accentF = num(p.accent, 0, 0, 100) / 100;
+    const layer = Math.max(0, Math.min(11, Math.round(num(p.layer, 0, 0, 11))));
+    const layer2 = Math.max(0, Math.min(11, Math.round(num(p.pen2, 3, 0, 11))));
+
+    const paths = [];
+    // Complete unclipped family from the shared banknote mathematics, then the
+    // node's own sheet clipping, pen mapping and budget policy on top.
+    const fam = guillocheFamily({ mode, waves: k, copies: N, amplitude: e, growth: g, jitter: jit, angle: rot, seed, R, cx, cy, accent: accentF, tolerance:p.sampling === "Adaptive" ? num(p.curveTolerance,.04,.005,.5) : 0, maxCurvePoints:Math.max(16,Math.floor(100000/(mode === "Spiral"?1:N))), samples: Math.min(guillocheSamples(mode, k, N), Math.max(16, Math.floor(100000 / (mode === "Spiral" ? 1 : N)))) });
+    for (const f of fam) {
+      for (const part of clipPolylineToRect(f.pts, f.closed, 0, 0, W, H)) {
+        paths.push({ ...part, layer: f.slot === 1 ? layer2 : layer });
+      }
+    }
+
+    // Point budget: thin the densest curves before any other compromise.
+    const total = () => paths.reduce((n, pa) => n + pa.pts.length, 0);
+    for (let pass = 0; pass < 8 && total() > 110000; pass++) {
+      for (const pa of paths) {
+        if (pa.pts.length > 3) {
+          const out = [pa.pts[0]];
+          for (let s = 2; s < pa.pts.length - 1; s += 2) out.push(pa.pts[s]);
+          out.push(pa.pts[pa.pts.length - 1]);
+          pa.pts = out;
+        }
+      }
+    }
+    while (total() > 110000 && paths.length > 2) paths.pop();
+
+    return applyStyle({ paths }, ins[0]);
+  },
 };
 ```
 
@@ -20048,6 +22513,289 @@ export default {
 };
 ```
 
+## handwriting.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+  key: "handwriting",
+  name: "Handwriting",
+  cat: "gen",
+  group: "textimg",
+  desc: "Original pen-stroke handwriting in Cursive or Print. Case is preserved, including Finnish ä, ö and å. Each occurrence has seeded differences in letter shape, width, height, slant and rhythm; a few letters also have alternate constructions. Variation 0 uses the regular master shapes. Cursive joins connects lowercase bodies within each word; dots, accents and crossbars are written after the word. Capitals, punctuation, spaces and line breaks lift the pen. These are real open pen paths, not a filled outline font. Lowercase height sets the requested x-height; the whole text only shrinks if needed to fit the margin. Wrap breaks at words and splits oversized words. Use | or a newline for explicit lines, up to 1200 characters. Keep Seed fixed for a repeatable hand, or wire it for a newly written version. Unsupported characters get a visible question mark.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Writing")],
+  params: [
+    {key:"text",label:"Text (| = new line; max 1200)",type:"text",def:"Every line is a little different.|Even when the words repeat."},
+    {key:"mode",label:"Hand",type:"select",options:["Cursive","Print"],def:"Cursive"},
+    {key:"size",label:"Lowercase height mm",type:"slider",min:2,max:30,step:0.5,def:7.5},
+    {key:"variation",label:"Variation %",type:"slider",min:0,max:100,step:1,def:55},
+    {key:"slant",label:"Slant °",type:"slider",min:-20,max:35,step:1,def:12},
+    {key:"sway",label:"Baseline sway %",type:"slider",min:0,max:100,step:1,def:22},
+    {key:"joins",label:"Cursive joins",type:"check",def:true,showIf:p=>p.mode==="Cursive"},
+    {key:"tracking",label:"Letter spacing ×",type:"slider",min:0.7,max:1.8,step:0.05,def:1},
+    {key:"wordspace",label:"Word spacing ×",type:"slider",min:0.6,max:2,step:0.05,def:1},
+    {key:"lineh",label:"Line spacing ×",type:"slider",min:2.3,max:4.5,step:0.1,def:3},
+    {key:"wrap",label:"Wrap to paper",type:"check",def:true},
+    {key:"align",label:"Align",type:"select",options:["Left","Center","Right"],def:"Left"},
+    {key:"position",label:"Vertical position %",type:"slider",min:0,max:100,step:1,def:50},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:15},
+    {key:"seed",label:"Seed",type:"seed",def:37},
+    {key:"layer",label:"Pen",type:"pen",def:0},
+  ],
+  overlay(p,ctx) {
+    const m=Number.isFinite(+p.margin)?Math.max(0,Math.min(60,+p.margin)):15;
+    return Number.isFinite(ctx.W)&&Number.isFinite(ctx.H)&&ctx.W>2*m&&ctx.H>2*m
+      ?[{kind:"rect",x:m,y:m,w:ctx.W-2*m,h:ctx.H-2*m}]:[];
+  },
+  _alphabet(mode) {
+    // Authored centreline masters: x-height 1, y up, baseline 0. No font assets.
+    // Each command string is one pen stroke. Only lowercase cursive body 0 joins.
+    const G=(w,...s)=>({w,s});
+    const caps={
+      A:G(1.05,"M .02 0 Q .3 .8 .52 1.52 Q .7 .75 1.02 0","M .23 .53 Q .56 .56 .82 .54"),
+      B:G(.95,"M .1 0 Q .14 .8 .12 1.48 C 1.1 1.63 1.1 .75 .16 .77 C 1.28 .91 1.19 -.15 .1 0"),
+      C:G(1,"M .98 1.27 C .65 1.77 -.03 1.37 .05 .61 C .04 -.03 .74 -.18 1 .22"),
+      D:G(1.05,"M .12 0 Q .14 .8 .12 1.48 C 1.38 1.66 1.37 -.16 .12 0"),
+      E:G(.89,"M .87 1.47 Q .4 1.51 .12 1.46 L .1 .02 Q .45 -.02 .9 .03","M .11 .78 Q .45 .8 .74 .77"),
+      F:G(.87,"M .13 0 Q .16 .81 .13 1.47 Q .5 1.52 .88 1.47","M .14 .79 Q .49 .81 .75 .78"),
+      G:G(1.08,"M .97 1.28 C .66 1.72 -.02 1.39 .04 .65 C .03 -.08 .92 -.24 1.01 .31 L 1.02 .69 L .62 .67"),
+      H:G(1.05,"M .13 1.5 Q .09 .69 .12 0","M .96 1.5 Q .91 .74 .95 0","M .12 .73 Q .6 .77 .94 .74"),
+      I:G(.48,"M .25 1.48 Q .19 .73 .23 0","M .04 1.48 L .46 1.5","M .01 0 L .45 .01"),
+      J:G(.85,"M .78 1.49 Q .82 .7 .73 .23 C .64 -.12 .16 -.07 .05 .24","M .42 1.49 L .94 1.51"),
+      K:G(1,"M .13 1.49 Q .11 .79 .12 0","M .94 1.5 L .14 .63","M .48 .97 Q .76 .4 1.01 .02"),
+      L:G(.86,"M .14 1.5 Q .08 .76 .13 .02 Q .49 -.01 .89 .03"),
+      M:G(1.32,"M .08 0 L .15 1.49 Q .5 .78 .66 .47 Q .94 1.05 1.16 1.5 L 1.26 0"),
+      N:G(1.13,"M .12 0 L .13 1.5 Q .58 .91 1 .01 L .99 1.51"),
+      O:G(1.13,"M .59 1.51 C -.1 1.53 -.11 .04 .54 -.02 C 1.24 -.04 1.29 1.46 .59 1.51"),
+      P:G(.94,"M .12 0 Q .14 .8 .12 1.49 C 1.16 1.69 1.19 .64 .14 .77"),
+      Q:G(1.16,"M .59 1.51 C -.1 1.53 -.11 .04 .54 -.02 C 1.24 -.04 1.29 1.46 .59 1.51","M .67 .29 Q .91 .01 1.2 -.2"),
+      R:G(1.02,"M .12 0 Q .14 .8 .12 1.49 C 1.16 1.69 1.19 .64 .14 .77","M .5 .78 Q .8 .29 1.03 0"),
+      S:G(.98,"M .95 1.27 C .68 1.68 .03 1.56 .07 1.11 C .08 .67 1.04 .83 .99 .3 C .95 -.17 .27 -.13 .03 .21"),
+      T:G(1.05,"M .02 1.48 Q .54 1.51 1.06 1.48","M .56 1.48 Q .49 .68 .53 0"),
+      U:G(1.1,"M .12 1.5 L .1 .4 C .12 -.19 1.03 -.2 1.01 .43 L 1.02 1.5"),
+      V:G(1.05,"M .04 1.48 Q .27 .68 .53 .01 Q .81 .75 1.04 1.5"),
+      W:G(1.52,"M .03 1.5 L .34 0 L .74 1.23 L 1.11 0 L 1.51 1.48"),
+      X:G(1,"M .03 1.5 Q .51 .73 1 0","M .98 1.51 Q .46 .7 .02 0"),
+      Y:G(1.04,"M .02 1.5 L .51 .72 L 1.04 1.5","M .51 .72 Q .49 .34 .51 0"),
+      Z:G(1,"M .03 1.48 Q .54 1.51 1 1.48 L .02 .01 Q .52 -.01 1.03 .02"),
+    };
+    const print={
+      a:G(.78,"M .64 .8 C .27 1.24 -.09 .7 .08 .2 C .3 -.23 .75 .08 .66 .58 L .65 1 L .67 0"),
+      b:G(.8,"M .12 1.62 L .11 .03","M .12 .73 C .67 1.4 1.03 .58 .64 .11 Q .33 -.13 .13 .14"),
+      c:G(.73,"M .7 .82 C .33 1.25 -.06 .81 .09 .3 Q .26 -.17 .73 .17"),
+      d:G(.81,"M .66 .79 C .25 1.24 -.08 .69 .08 .2 C .31 -.23 .73 .07 .66 .61 L .68 1.65 L .68 .01"),
+      e:G(.77,"M .1 .5 L .72 .54 C .78 1.22 .02 1.12 .06 .47 Q .12 -.22 .76 .15"),
+      f:G(.57,"M .21 -.02 L .23 1.28 Q .29 1.79 .68 1.52","M .02 .99 Q .3 1 .58 1.01"),
+      g:G(.8,"M .64 .83 C .25 1.25 -.08 .71 .07 .22 C .29 -.2 .73 .09 .66 .61 L .65 -.35 Q .52 -.86 .05 -.51"),
+      h:G(.81,"M .12 1.63 L .1 0","M .12 .66 C .33 1.24 .74 1.05 .7 .53 L .7 .01"),
+      i:G(.29,"M .14 .96 Q .12 .47 .15 0","M .13 1.36 L .16 1.39"),
+      j:G(.36,"M .25 .97 L .23 -.34 Q .18 -.77 -.18 -.56","M .23 1.36 L .26 1.39"),
+      k:G(.76,"M .11 1.63 L .1 0","M .74 1 L .13 .4","M .39 .66 L .79 0"),
+      l:G(.3,"M .12 1.62 Q .08 .71 .15 0"),
+      m:G(1.17,"M .09 0 L .1 1 L .11 .7 C .29 1.25 .61 1.02 .56 .54 L .56 0","M .57 .68 C .81 1.25 1.09 1.04 1.07 .52 L 1.07 0"),
+      n:G(.8,"M .1 0 L .1 1 L .11 .68 C .35 1.26 .75 1.04 .7 .52 L .71 0"),
+      o:G(.81,"M .42 1.01 C -.09 1.05 -.09 .03 .36 -.02 C .92 -.06 .94 .99 .42 1.01"),
+      p:G(.81,"M .12 -.62 L .12 1","M .13 .75 C .7 1.42 1.02 .51 .62 .1 Q .32 -.12 .13 .16"),
+      q:G(.81,"M .66 .79 C .27 1.23 -.06 .71 .07 .22 C .29 -.21 .73 .06 .66 .58 L .66 1 L .68 -.62"),
+      r:G(.62,"M .12 0 L .12 1 L .12 .67 Q .33 1.13 .66 .94"),
+      s:G(.71,"M .68 .84 C .36 1.17 .03 1 .09 .72 C .15 .44 .75 .6 .7 .23 Q .63 -.16 .04 .13"),
+      t:G(.57,"M .26 1.4 L .24 .21 Q .3 -.12 .63 .1","M .02 .95 L .57 .98"),
+      u:G(.81,"M .1 1 L .1 .29 C .12 -.22 .61 -.09 .69 .38 L .69 1 L .71 0"),
+      v:G(.76,"M .03 1 Q .17 .47 .37 0 Q .62 .52 .77 1"),
+      w:G(1.15,"M .03 1 L .27 0 L .57 .82 L .85 0 L 1.14 1"),
+      x:G(.75,"M .03 1 Q .38 .45 .75 0","M .73 1 Q .33 .43 .02 0"),
+      y:G(.77,"M .03 1 L .35 .03","M .76 1 Q .45 .11 .13 -.62"),
+      z:G(.75,"M .03 .98 L .74 1 L .04 0 L .76 .02"),
+    };
+    const cursive={
+      a:G(.83,"M 0 0 C .19 .2 .21 1.04 .58 1 C .88 .94 .53 -.13 .25 .05 C -.02 .24 .14 1.12 .63 .93 C .56 .53 .55 .05 .83 0"),
+      b:G(.83,"M 0 0 C .24 .38 .59 1.93 .29 1.68 C .02 1.5 .18 .23 .35 .05 C .77 -.28 1.08 .87 .6 .95 Q .33 .97 .28 .56 C .37 .2 .57 -.04 .83 0"),
+      c:G(.76,"M 0 0 C .18 .26 .22 1.07 .65 .99 C .8 .96 .77 .8 .64 .8 C .27 1.11 .08 .36 .26 .12 Q .46 -.12 .76 0"),
+      d:G(.86,"M 0 0 C .15 .3 .25 1.1 .61 .97 C .85 .85 .49 -.15 .23 .06 C -.01 .31 .19 1.09 .64 .95 C .85 2.01 .54 1.92 .55 1.38 C .53 .82 .56 -.06 .86 0"),
+      e:G(.72,"M 0 0 C .17 .24 .76 .74 .56 .92 C .35 1.13 .12 .73 .17 .38 Q .26 -.1 .72 0"),
+      f:G(.72,"M 0 0 C .29 .46 .72 1.96 .4 1.7 C .15 1.51 .28 .2 .26 -.4 C .28 -.85 .69 -.65 .55 -.3 Q .41 -.02 .72 0","M .05 .85 Q .41 .9 .78 .93"),
+      g:G(.84,"M 0 0 C .2 .33 .25 1.07 .61 .96 C .84 .82 .49 -.16 .23 .06 C -.02 .3 .18 1.1 .64 .94 L .56 -.36 C .5 -.94 .02 -.66 .17 -.4 C .31 -.17 .59 -.05 .84 0"),
+      h:G(.86,"M 0 0 C .25 .48 .61 1.95 .29 1.68 C .08 1.46 .19 .39 .2 0 C .43 1.36 .94 1.16 .66 .4 Q .55 -.08 .86 0"),
+      i:G(.45,"M 0 0 Q .21 .46 .24 .98 C .14 .52 .14 -.08 .45 0","M .26 1.34 L .29 1.38"),
+      j:G(.48,"M 0 0 Q .25 .53 .28 .98 L .18 -.36 C .06 -.96 -.37 -.6 -.16 -.39 Q .15 -.14 .48 0","M .3 1.34 L .33 1.38"),
+      k:G(.83,"M 0 0 C .23 .4 .59 1.96 .28 1.68 C .08 1.44 .17 .32 .21 0 C .23 .49 .71 1.2 .7 .82 Q .65 .51 .26 .47 C .72 .52 .41 -.06 .83 0"),
+      l:G(.5,"M 0 0 C .24 .36 .63 1.93 .3 1.67 C .03 1.45 .08 -.08 .5 0"),
+      m:G(1.25,"M 0 0 Q .19 .46 .19 .98 L .16 .08 C .32 1.29 .76 1.23 .57 .35 L .54 .05 C .81 1.32 1.22 1.17 1.04 .37 Q .92 -.08 1.25 0"),
+      n:G(.86,"M 0 0 Q .18 .43 .2 .98 L .16 .05 C .45 1.35 .92 1.17 .67 .36 Q .57 -.08 .86 0"),
+      o:G(.82,"M 0 0 C .15 .3 .22 1.1 .6 1 C 1.01 .87 .56 -.2 .25 .05 C -.04 .3 .19 1.13 .61 .97 C .85 .86 .47 .45 .82 0"),
+      p:G(.87,"M 0 0 Q .2 .39 .22 .97 L .08 -.64 L .25 .64 C .63 1.47 1.08 .64 .65 .11 Q .35 -.13 .26 .2 Q .54 -.03 .87 0"),
+      q:G(.86,"M 0 0 C .16 .31 .27 1.08 .61 .96 C .83 .83 .48 -.16 .24 .06 C .01 .29 .16 1.09 .65 .94 L .53 -.62 Q .49 -.29 .86 0"),
+      r:G(.73,"M 0 0 Q .22 .39 .28 .98 C .32 .73 .6 .72 .63 .95 Q .54 .62 .47 .23 Q .46 -.05 .73 0"),
+      s:G(.74,"M 0 0 C .2 .35 .48 .57 .51 1.02 C .45 .73 .14 .54 .26 .19 C .39 -.16 .7 .08 .63 .33 Q .6 .04 .74 0"),
+      t:G(.59,"M 0 0 Q .23 .56 .36 1.45 C .23 .72 .15 -.12 .59 0","M .03 .92 Q .36 .96 .66 .99"),
+      u:G(.86,"M 0 0 Q .19 .4 .24 1 C .02 .24 .2 -.31 .63 .27 L .74 1 C .55 .47 .52 -.05 .86 0"),
+      v:G(.81,"M 0 0 Q .22 .42 .22 1 C .12 .37 .25 -.1 .45 .04 Q .74 .23 .78 .99 Q .6 .42 .81 0"),
+      w:G(1.17,"M 0 0 Q .17 .35 .21 1 C .01 .27 .17 -.22 .52 .19 L .64 .95 C .49 .25 .56 -.2 .85 .14 Q 1.05 .36 1.1 .99 Q .96 .35 1.17 0"),
+      x:G(.8,"M 0 0 Q .32 .19 .65 1 Q .27 .63 .36 .22 Q .43 -.05 .8 0","M .15 .92 Q .27 .61 .65 .12"),
+      y:G(.86,"M 0 0 Q .19 .41 .24 1 C .04 .27 .17 -.27 .61 .26 L .75 1 L .54 -.38 C .42 -.99 -.04 -.63 .16 -.37 Q .41 -.05 .86 0"),
+      z:G(.78,"M 0 0 Q .15 .36 .2 .95 Q .46 1.06 .65 .91 L .26 .37 C .91 .64 .76 -.38 .35 -.62 C .02 -.8 .12 -.24 .44 -.12 Q .62 -.03 .78 0"),
+    };
+    const common={
+      '0':G(.82,"M .46 1.45 C -.08 1.5 -.1 .04 .36 -.02 C .98 -.09 1.03 1.44 .46 1.45"),
+      '1':G(.57,"M .06 1.12 L .35 1.46 L .3 .01","M .08 .01 L .59 .03"),
+      '2':G(.87,"M .06 1.15 C .12 1.66 .94 1.57 .82 1.02 Q .79 .71 .08 .03 Q .55 -.02 .9 .03"),
+      '3':G(.84,"M .07 1.26 C .58 1.77 1.24 1.01 .41 .8 C 1.27 .8 1.05 -.33 .05 .13"),
+      '4':G(.89,"M .61 1.5 L .03 .48 L .91 .5","M .69 1.5 L .65 0"),
+      '5':G(.86,"M .83 1.45 L .17 1.43 L .12 .78 C 1.12 1.12 1.12 -.32 .03 .13"),
+      '6':G(.86,"M .73 1.45 C .11 1.42 -.16 -.09 .44 -.02 C 1.09 .04 .88 1.08 .23 .71"),
+      '7':G(.88,"M .02 1.46 L .88 1.46 Q .47 .68 .26 0","M .21 .69 L .72 .72"),
+      '8':G(.87,"M .42 .78 C -.29 1.04 .18 1.81 .69 1.36 C 1.08 1.01 .27 .66 .12 .37 C -.2 -.31 1.12 -.11 .78 .45 Q .68 .66 .42 .78"),
+      '9':G(.87,"M .65 .72 C -.05 .32 -.17 1.46 .4 1.48 C 1.14 1.53 .92 .03 .2 -.05"),
+      '.':G(.25,"M .1 .01 L .14 .04"), ',':G(.28,"M .15 .04 Q .21 -.13 .03 -.25"),
+      '!':G(.3,"M .18 1.48 L .13 .37","M .12 .02 L .15 .05"),
+      '?':G(.73,"M .03 1.23 C .13 1.7 .92 1.49 .69 1.02 Q .34 .71 .33 .37","M .31 .02 L .35 .05"),
+      ':':G(.28,"M .12 .77 L .15 .8","M .11 .02 L .14 .05"),
+      ';':G(.28,"M .12 .77 L .15 .8","M .15 .04 Q .21 -.13 .03 -.25"),
+      '-':G(.6,"M .04 .5 Q .3 .52 .59 .5"),
+      '+':G(.8,"M .04 .6 L .79 .62","M .43 1 L .41 .2"),
+      '=':G(.8,"M .04 .78 L .79 .8","M .04 .38 L .79 .4"),
+      '/':G(.65,"M .02 -.14 L .64 1.56"),
+      '(':G(.45,"M .4 1.6 Q -.15 .7 .33 -.3"), ')':G(.45,"M .05 1.6 Q .6 .7 .12 -.3"),
+      "'":G(.24,"M .15 1.48 L .07 1.16"),
+      '"':G(.42,"M .14 1.48 L .06 1.16","M .38 1.48 L .3 1.16"),
+      '&':G(1.1,"M 1.08 .12 C .81 -.1 -.14 .71 .22 1.27 C .51 1.75 .94 1.17 .48 .77 C -.36 .15 .24 -.4 .93 .26 L 1.11 .61"),
+      '@':G(1.35,"M .94 .82 C .38 1.28 .21 .2 .67 .19 Q .94 .2 .95 .88 L .9 .38 C .93 .01 1.44 .37 1.25 .97 C .96 1.81 -.19 1.57 .01 .56 Q .16 -.25 1.14 -.05"),
+    };
+    const selected=mode==="Print"?print:cursive, all={...caps,...selected,...common};
+    // Explicit alternates change construction, in addition to the continuous hand variation.
+    const alternatives=mode==="Print"?{
+      a:G(.78,"M .1 .83 C .3 1.17 .75 1.08 .66 .68 L .65 0","M .65 .62 C -.11 .75 -.06 -.17 .49 .03 Q .63 .09 .65 .28"),
+      g:G(.8,"M .64 .84 C .26 1.25 -.07 .7 .08 .2 C .28 -.22 .73 .09 .66 .6 L .64 -.12 C .12 .05 .05 -.78 .58 -.64 Q .94 -.54 .64 -.12"),
+      t:G(.57,"M .27 1.45 L .23 -.02","M .03 .95 L .59 .98"),
+      r:G(.62,"M .13 0 L .1 .99","M .12 .62 Q .23 1.08 .63 .96"),
+      y:G(.77,"M .08 1 C -.02 .09 .46 -.21 .64 .33 L .73 1 L .62 -.35 Q .49 -.81 .04 -.53"),
+    }:{
+      a:G(.84,"M 0 0 C .25 .28 .17 1.01 .57 .99 C .88 .97 .6 .1 .3 .07 C -.06 .04 .13 .83 .59 .77 L .58 .22 Q .61 -.07 .84 0"),
+      e:G(.72,"M 0 0 C .28 .34 .75 .69 .52 .85 C .27 1.04 .12 .61 .21 .3 Q .34 -.1 .72 0"),
+      r:G(.77,"M 0 0 Q .2 .51 .26 1.05 Q .25 .68 .55 .85 Q .88 1.07 .57 .57 C .39 .15 .48 -.05 .77 0"),
+      s:G(.77,"M 0 0 C .39 .26 .61 .78 .45 .99 C .39 .76 .07 .58 .24 .26 C .45 -.11 .74 .12 .53 .34 Q .56 .05 .77 0"),
+      t:G(.62,"M 0 0 Q .27 .43 .38 1.44 Q .13 .18 .62 0","M .08 .96 Q .39 1 .69 .98"),
+    };
+    return {all,alternatives};
+  },
+  compute(ins,p,ctx) {
+    const val=(key,def,lo,hi)=>Number.isFinite(+p[key])?Math.max(lo,Math.min(hi,+p[key])):def;
+    const W=ctx.W,H=ctx.H,m=val('margin',15,0,60);
+    if(!Number.isFinite(W)||!Number.isFinite(H)||W<=2*m||H<=2*m) return EMPTY;
+    const text=String(p.text??'').normalize('NFC').replace(/\r\n?/g,'\n').replace(/\|/g,'\n').replace(/\t/g,'    ');
+    if(!text.trim()||Array.from(text).length>1200) return EMPTY;
+    const size=val('size',7.5,2,30),v=val('variation',55,0,100)/100;
+    const sway=val('sway',22,0,100)/100,slant=val('slant',12,-20,35)*Math.PI/180;
+    const tracking=val('tracking',1,.7,1.8),ws=val('wordspace',1,.6,2),lh=val('lineh',3,2.3,4.5);
+    const rnd=mulberry32(val('seed',37,-2147483648,2147483647)|0),mode=p.mode==='Print'?'Print':'Cursive';
+    const {all,alternatives}=this._alphabet(mode),canJoin=mode==='Cursive'&&!!p.joins;
+    const gap=(mode==='Cursive'?.08:.2)*tracking,space=.63*ws;
+    const accents={ 'ä':['a','dia'], 'ö':['o','dia'], 'å':['a','ring'], 'Ä':['A','dia'], 'Ö':['O','dia'], 'Å':['A','ring'],
+      'ü':['u','dia'],'Ü':['U','dia'],'é':['e','acute'],'É':['E','acute'],'è':['e','grave'],'È':['E','grave'],
+      'á':['a','acute'],'Á':['A','acute'],'à':['a','grave'],'ó':['o','acute'],'Ó':['O','acute'],'í':['i','acute'],'ú':['u','acute'],
+      'ñ':['n','tilde'],'Ñ':['N','tilde'],'ç':['c','cedilla'],'Ç':['C','cedilla']};
+    const aliases={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','−':'-','…':'...','\u00a0':' '};
+    const chars=Array.from(text).flatMap(c=>Array.from(aliases[c]??c));
+    if(chars.length>1200)return EMPTY;
+    // Random values are allocated per source occurrence, before wrapping or sampling.
+    const items=chars.map(ch=>{
+      if(ch==='\n'||ch===' ') return {ch,advance:ch===' '?space:0};
+      const [base,accent]=accents[ch]||[ch,null],known=all[base]?base:'?';
+      const r=Array.from({length:9},()=>rnd()*2-1);
+      const alt=alternatives[known]&&v>0&&rnd()<v*.7;
+      const glyph=alt?alternatives[known]:all[known];
+      const sx=1+v*r[0]*.1,sy=1+v*r[1]*.09;
+      return {ch,base:known,accent,glyph,sx,sy,r,advance:glyph.w*sx+gap,join:/^[a-z]$/.test(known)};
+    });
+    const limit=(W-2*m)/size,lines=[[]];let width=0;
+    const newline=()=>{lines.push([]);width=0;};
+    // Greedy word wrapping preserves explicit empty lines; an oversized word splits between letters.
+    for(let i=0;i<items.length;){
+      if(items[i].ch==='\n'){newline();i++;continue;}
+      if(items[i].ch===' '){if(!p.wrap||width>0){lines.at(-1).push(items[i]);width+=space;}i++;continue;}
+      let j=i;while(j<items.length&&items[j].ch!==' '&&items[j].ch!=='\n')j++;
+      const word=items.slice(i,j),ww=word.reduce((s,q)=>s+q.advance,0);
+      if(p.wrap&&width>0&&width+ww>limit)newline();
+      for(const item of word){if(p.wrap&&width>0&&width+item.advance>limit)newline();lines.at(-1).push(item);width+=item.advance;}
+      i=j;
+    }
+    // Curve flattening uses the same tolerance for every glyph, raised uniformly if needed.
+    const flatten=(str,step)=>{
+      const t=str.match(/[MLQC]|[-+]?(?:\d*\.\d+|\d+\.?\d*)/g)||[],pts=[];let at=0,x=0,y=0;
+      while(at<t.length){const cmd=t[at++];if(cmd==='M'||cmd==='L'){x=+t[at++];y=+t[at++];pts.push([x,y]);continue;}
+        const x0=x,y0=y,cx=+t[at++],cy=+t[at++];
+        let dx,dy;if(cmd==='C'){dx=+t[at++];dy=+t[at++];}x=+t[at++];y=+t[at++];
+        const length=Math.hypot(cx-x0,cy-y0)+(cmd==='C'?Math.hypot(dx-cx,dy-cy)+Math.hypot(x-dx,y-dy):Math.hypot(x-cx,y-cy));
+        const n=Math.max(2,Math.min(100,Math.ceil(length/step)));
+        for(let k=1;k<=n;k++){const z=k/n,a=1-z;pts.push(cmd==='C'?[a*a*a*x0+3*a*a*z*cx+3*a*z*z*dx+z*z*z*x,a*a*a*y0+3*a*a*z*cy+3*a*z*z*dy+z*z*z*y]:[a*a*x0+2*a*z*cx+z*z*x,a*a*y0+2*a*z*cy+z*z*y]);}
+      }return pts;
+    };
+    const build=step=>{
+      const output=[];let count=0;
+      for(let li=0;li<lines.length;li++){
+        const out=[],deferred=[];let cursor=0,body=null;
+        const flush=()=>{out.push(...deferred.splice(0));body=null;};
+        for(const it of lines[li]){
+          if(!it.glyph){flush();cursor+=it.advance;continue;}
+          const {glyph,r,sx,sy}=it;
+          const angle=v*r[2]*.035,cs=Math.cos(angle),sn=Math.sin(angle),sk=Math.tan(slant+v*r[3]*.07);
+          const base=v*r[4]*.035+sway*.12*Math.sin(cursor*.65+li*.8);
+          const map=([x,y])=>{
+            let xx=x*sx+sk*y*sy+v*.018*(Math.sin(y*3+r[5]*3)-Math.sin(r[5]*3));
+            let yy=y*sy+v*.018*(Math.sin(x*4+r[6]*3)-Math.sin(r[6]*3));
+            return [cursor+xx*cs-yy*sn,li*lh-(xx*sn+yy*cs+base)];
+          };
+          const strokes=glyph.s.map(s=>flatten(s,step).map(map));
+          if(it.accent){
+            const y=/^[A-Z]$/.test(it.base)?1.82:1.34,c=glyph.w*.5;
+            const mark=it.accent==='dia'?[`M ${c-.17} ${y} L ${c-.14} ${y+.035}`,`M ${c+.16} ${y} L ${c+.19} ${y+.035}`]
+              :it.accent==='ring'?[`M ${c} ${y-.1} C ${c-.24} ${y-.1} ${c-.24} ${y+.19} ${c} ${y+.19} C ${c+.24} ${y+.19} ${c+.24} ${y-.1} ${c} ${y-.1}`]
+              :it.accent==='acute'?[`M ${c-.08} ${y-.05} L ${c+.17} ${y+.18}`]
+              :it.accent==='grave'?[`M ${c+.08} ${y-.05} L ${c-.17} ${y+.18}`]
+              :it.accent==='tilde'?[`M ${c-.28} ${y} Q ${c-.12} ${y+.22} ${c+.02} ${y} Q ${c+.16} ${y-.17} ${c+.28} ${y+.04}`]
+              :[`M ${c} -.08 Q ${c+.25} -.42 ${c-.12} -.39`];
+            strokes.push(...mark.map(s=>flatten(s,step).map(map)));
+          }
+          if(canJoin&&it.join){
+            if(body){
+              const a=body.pts.at(-1),b=strokes[0][0],dx=b[0]-a[0],dy=b[1]-a[1];
+              // Gentle baseline bridge; no random point noise or separate join segments.
+              const bridge=flatten(`M ${a[0]} ${a[1]} C ${a[0]+dx*.4} ${a[1]+dy*.15} ${b[0]-dx*.4} ${b[1]-dy*.15} ${b[0]} ${b[1]}`,step);
+              body.pts.push(...bridge.slice(1),...strokes[0].slice(1));
+            }else{body={pts:strokes[0],closed:false,layer:0};out.push(body);}
+            deferred.push(...strokes.slice(1).map(pts=>({pts,closed:false,layer:0})));
+          }else{flush();out.push(...strokes.map(pts=>({pts,closed:false,layer:0})));}
+          cursor+=it.advance;
+        }flush();
+        let x0=Infinity,x1=-Infinity;for(const pth of out)for(const q of pth.pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);}
+        for(const pth of out)count+=pth.pts.length;
+        output.push({paths:out,x0,x1});
+      }
+      return {output,count};
+    };
+    let step=.065,result=build(step);
+    for(let i=0;result.count>110000&&i<5;i++){step*=Math.max(1.3,result.count/100000);result=build(step);}
+    if(result.count>110000)return EMPTY;
+    let y0=Infinity,y1=-Infinity,bw=0;
+    for(const line of result.output){if(line.paths.length)bw=Math.max(bw,line.x1-line.x0);for(const path of line.paths)for(const q of path.pts){y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}}
+    if(!Number.isFinite(y0))return EMPTY;
+    // Keep leading/trailing explicit blank lines as actual vertical space.
+    if(!result.output[0].paths.length)y0=Math.min(y0,-1.7);
+    if(!result.output.at(-1).paths.length)y1=Math.max(y1,(lines.length-1)*lh+.6);
+    const availW=W-2*m,availH=H-2*m,k=Math.min(size,availW/Math.max(.001,bw),availH/Math.max(.001,y1-y0));
+    const top=m+(availH-(y1-y0)*k)*val('position',50,0,100)/100;
+    const align=p.align==='Center'?.5:p.align==='Right'?1:0,layer=Math.round(val('layer',0,0,11)),paths=[];
+    for(const line of result.output){if(!line.paths.length)continue;
+      const left=m+(availW-(line.x1-line.x0)*k)*align;
+      for(const path of line.paths)paths.push({pts:path.pts.map(([x,y])=>[left+(x-line.x0)*k,top+(y-y0)*k]),closed:false,layer});
+    }
+    return applyStyle({paths},ins[0]);
+  },
+};
+```
+
 ## harmonograph.js
 
 ```js
@@ -20244,11 +22992,13 @@ export default {
 
 ```js
 import { Pin, applyStyle, SFONT } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "hersheytext",
     name: "Text", cat: "gen", group: "textimg", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
       { key: "text", label: "Text (| = new line)", type: "text", def: "MUUSIA" },
       { key: "size", label: "Size mm (cap height)", type: "slider", min: 2, max: 80, step: 0.5, def: 20 },
       { key: "track", label: "Tracking %", type: "slider", min: 50, max: 250, step: 1, def: 100 },
@@ -20299,7 +23049,7 @@ export default {
           x += (g.w + 2) * sc * tr;
         }
       });
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
     },
   
 };
@@ -20494,6 +23244,45 @@ export default {
 };
 ```
 
+## hitomezashi.js
+
+```js
+import { Pin, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+ key:'hitomezashi',name:'Hitomezashi',cat:'gen',group:'geometric',
+ desc:'Alternating horizontal and vertical stitches form Hitomezashi patterns. Each row and column has a binary phase: Seeded picks repeatable phases, Alternating makes a regular rhythm, and Binary strings repeats your 0/1 sequences. Pitch sets the physical grid spacing; Angle rotates the grid before exact clipping to Margin and an optional closed Region, including even-odd holes. Colours 1 uses Pen 1; 2 separates horizontal and vertical; 3 or 4 alternates pens along each axis. Stitch ratio below 100 leaves a gap at each stitch end. Large pages and tiny pitches automatically raise the effective grid pitch to keep the whole page within a bounded stitch count. Seed never changes during animation unless you wire it.',
+ ins:[Pin('style','Style'),Pin('paths','Region')],outs:[Pin('paths','Drawing')],
+ params:[
+ {key:'phase',label:'Phase rule',type:'select',options:['Seeded','Alternating','Binary strings'],def:'Seeded'},
+ {key:'rows',label:'Row bits',type:'text',def:'001011',showIf:p=>p.phase==='Binary strings'},
+ {key:'cols',label:'Column bits',type:'text',def:'101100',showIf:p=>p.phase==='Binary strings'},
+ {key:'pitch',label:'Pitch mm',type:'slider',min:1,max:20,step:.25,def:4},
+ {key:'ratio',label:'Stitch ratio %',type:'slider',min:10,max:100,step:1,def:100},
+ {key:'angle',label:'Angle °',type:'slider',min:-180,max:180,step:1,def:0},
+ {key:'colours',label:'Colours',type:'slider',min:1,max:4,step:1,def:2},
+ {key:'layer',label:'Pen 1',type:'pen',def:0},
+ ...[2,3,4].map(n=>({key:'pen'+n,label:'Pen '+n,type:'pen',def:n===2?1:n===3?2:6,showIf:p=>p.colours>=n})),
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+ {key:'seed',label:'Seed',type:'seed',def:27,showIf:p=>p.phase==='Seeded'}
+ ],
+ overlay(p,c,ins){const ps=ins?.[1]?.paths?.filter(q=>q.closed)||[];return ps.length?ps.slice(0,80).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]})):[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
+ _segments(p,c,ins){
+ const n=(v,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+v)?+v:d)),m=n(p.margin,12,0,Math.min(c.W,c.H)/2);if(c.W<=m*2||c.H<=m*2)return [];
+ const polys=(ins?.[1]?.paths||[]).filter(q=>q.closed&&q.pts?.length>=3);if(polys.reduce((a,q)=>a+q.pts.length,0)>4000)return [];
+ const boundary=polys.flatMap(q=>q.pts.map((a,i)=>[a,q.pts[(i+1)%q.pts.length]])),inside=q=>{if(q[0]<m-1e-8||q[0]>c.W-m+1e-8||q[1]<m-1e-8||q[1]>c.H-m+1e-8)return false;if(!boundary.length)return true;let b=false;for(const [a,d]of boundary)if((a[1]>q[1])!==(d[1]>q[1])&&q[0]<(d[0]-a[0])*(q[1]-a[1])/(d[1]-a[1])+a[0])b=!b;return b;};
+ const rect=[[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]],edges=[...boundary,...rect.map((q,i)=>[q,rect[(i+1)%4]])],cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+ const clip=(a,b)=>{const d=[b[0]-a[0],b[1]-a[1]],ts=[0,1];for(const [u,v]of edges){const e=[v[0]-u[0],v[1]-u[1]],den=cross(d,e);if(Math.abs(den)<1e-10)continue;const w=[u[0]-a[0],u[1]-a[1]],t=cross(w,e)/den,s=cross(w,d)/den;if(t>0&&t<1&&s>=0&&s<=1)ts.push(t);}ts.sort((a,b)=>a-b);const out=[];for(let i=1;i<ts.length;i++)if(ts[i]-ts[i-1]>1e-8){const t=(ts[i]+ts[i-1])/2;if(inside([a[0]+d[0]*t,a[1]+d[1]*t]))out.push([ts[i-1],ts[i]].map(t=>[a[0]+d[0]*t,a[1]+d[1]*t]));}return out;};
+ const pitch=Math.max(n(p.pitch,4,.5,100),Math.hypot(c.W,c.H)/120),R=Math.ceil(Math.hypot(c.W,c.H)/(2*pitch))+2,ang=n(p.angle,0,-1e6,1e6)*Math.PI/180,co=Math.cos(ang),si=Math.sin(ang),map=(x,y)=>[c.W/2+x*co-y*si,c.H/2+x*si+y*co],rng=mulberry32(n(p.seed,27,-2e9,2e9)),bits=[String(p.rows??'001011').replace(/[^01]/g,'')||'0',String(p.cols??'101100').replace(/[^01]/g,'')||'0'],phases=bits.map((s,axis)=>Array.from({length:2*R+1},(_,i)=>p.phase==='Binary strings'?+s[i%s.length]:p.phase==='Alternating'?(i+axis)%2:Math.floor(rng()*2))),nc=Math.round(n(p.colours,2,1,4)),pens=[p.layer??0,p.pen2??1,p.pen3??2,p.pen4??6].map(v=>Math.round(n(v,0,0,11))),ratio=n(p.ratio,100,10,100)/100,out=[];
+ for(let axis=0;axis<2;axis++)for(let row=-R;row<=R;row++)for(let k=-R;k<R;k++){
+  if(((k+R)%2)!==phases[axis][row+R])continue;const pad=(1-ratio)/2*pitch,a=axis?map(row*pitch,k*pitch+pad):map(k*pitch+pad,row*pitch),b=axis?map(row*pitch,(k+1)*pitch-pad):map((k+1)*pitch-pad,row*pitch),ci=nc===1?0:nc===2?axis:((axis+2*Math.floor((k+R)/2))%nc);
+  for(const pts of clip(a,b))out.push({pts,closed:false,layer:pens[ci]});
+ }return out;
+ },
+ compute(ins,p,c){return applyStyle({paths:this._segments(p,c,ins)},ins?.[0]);}
+};
+```
+
 ## hyperbolic_truchet.js
 
 ```js
@@ -20638,12 +23427,13 @@ export default {
 ## image.js
 
 ```js
+import { centerline } from "../centerline.js";
 import { Pin, EMPTY, PENS, mulberry32, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
   key: "image",
     name: "Image", cat: "gen", group: "textimg", fileImage: true, imageMax: 640,
-    desc: "Turn a photo or a wired drawing into real pen paths. Connect any blue Paths output to Drawing; Auto uses the connected drawing, otherwise the loaded image. Source can force Image (file) or Drawing (wired). Drawing stroke mm sets the width used to interpret source lines, not the output pen width. Fill closed shapes uses even-odd interiors per source pen, preserving nested holes. Open lines stay strokes. Drawing keeps its canvas position and is clipped to Margin; source pen colours supply the image colours. Empty wired drawings stay empty. Dense drawings reduce raster detail across the whole sheet. Organic dots turns tone into varied circles, with Outline, Spiral fill or Concentric rings. Short strokes follows image contours, a flow field or a fixed angle; Shadow passes adds ink in darker areas. Cross stitches makes a woven interpretation. Square weave converts tone into the area of staggered squares, with Outline, Hatch fill or alternating Woven fill. Set Jitter to 0 for regular rows; Square layout also offers an aligned Grid. These four modes support 1–6 selected pens: Source colours chooses the closest ink from your Pens palette, Tone bands assigns light-to-dark ranges (Main pen is lightest). Colours change pen assignments without changing geometry. Spacing, Strength, Gamma and White cutoff tune the image; Jitter loosens the rows. Fill / pen pitch should match your pen width. Very dense settings thin marks across the whole image to stay within the point budget. New images load at up to 640 px; reload an older photo for more detail. Rams contour turns tone into long, ordered lines: tonal transitions bend and gather neighbouring lines. Cell / spacing sets the base line spacing; Contour depth sets the relief in millimetres and Strength scales it. Contour angle rotates the line direction, and Contour smoothing softens fine detail. This is a sculptural interpretation of tones, not a calibrated grayscale reproduction. White cutoff removes light areas unless Keep white background is enabled. Use a well-lit portrait with a plain light background; this is tone-based shaping, not face recognition or automatic background removal. A single selected pen draws every contour. Seed is not used by Rams contour. The five earlier render modes retain their original geometry and single-pen behavior. No image is uploaded to a server.",
+    desc: "Turn a photo or a wired drawing into real pen paths. Centerline traces the middle of dark raster strokes: use scanned line drawings or handwriting. Threshold selects ink, Trace resolution trades detail for speed, and Min stroke mm removes small fragments. Junctions can need several strokes; there is no one-line promise. Isolated dots are retained at Min stroke 0. A bounded raster may lose details smaller than a pixel.  Connect any blue Paths output to Drawing; Auto uses the connected drawing, otherwise the loaded image. Source can force Image (file) or Drawing (wired). Drawing stroke mm sets the width used to interpret source lines, not the output pen width. Fill closed shapes uses even-odd interiors per source pen, preserving nested holes. Open lines stay strokes. Drawing keeps its canvas position and is clipped to Margin; source pen colours supply the image colours. Empty wired drawings stay empty. Dense drawings reduce raster detail across the whole sheet. Organic dots turns tone into varied circles, with Outline, Spiral fill or Concentric rings. Short strokes follows image contours, a flow field or a fixed angle; Shadow passes adds ink in darker areas. Cross stitches makes a woven interpretation. Square weave converts tone into the area of staggered squares, with Outline, Hatch fill or alternating Woven fill. Set Jitter to 0 for regular rows; Square layout also offers an aligned Grid. These four modes support 1–6 selected pens: Source colours chooses the closest ink from your Pens palette, Tone bands assigns light-to-dark ranges (Main pen is lightest). Colours change pen assignments without changing geometry. Spacing, Strength, Gamma and White cutoff tune the image; Jitter loosens the rows. Fill / pen pitch should match your pen width. Very dense settings thin marks across the whole image to stay within the point budget. New images load at up to 640 px; reload an older photo for more detail. Rams contour turns tone into long, ordered lines: tonal transitions bend and gather neighbouring lines. Cell / spacing sets the base line spacing; Contour depth sets the relief in millimetres and Strength scales it. Contour angle rotates the line direction, and Contour smoothing softens fine detail. This is a sculptural interpretation of tones, not a calibrated grayscale reproduction. White cutoff removes light areas unless Keep white background is enabled. Use a well-lit portrait with a plain light background; this is tone-based shaping, not face recognition or automatic background removal. A single selected pen draws every contour. Seed is not used by Rams contour. The five earlier render modes retain their original geometry and single-pen behavior. Vector dither adds fixed-size vector marks using Bayer 4×4/8×8, a seeded dispersed 16×16 screen or Floyd–Steinberg error diffusion. Tone changes occupancy, not mark size. Cell / spacing and Mark size are physical millimetres; very dense requests enlarge the spacing over the complete image. Dispersed screens stay fixed when the source animates; error diffusion may change neighbours as tone changes. No image is uploaded to a server.",
     // Keep Style at port 0 so existing patches keep their connections.
     ins: [Pin("style", "Style"), Pin("paths", "Drawing")], outs: [Pin("paths")],
     params: [
@@ -20651,12 +23441,20 @@ export default {
       { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
       { key: "drawingWidth", label: "Drawing stroke mm", type: "slider", min: 0.2, max: 12, step: 0.1, def: 1.8, showIf: p => p.source !== "Image (file)" },
       { key: "drawingFill", label: "Fill closed shapes", type: "check", def: false, showIf: p => p.source !== "Image (file)" },
-      { key: "mode", label: "Render", type: "select", options: ["Scanline wave", "Halftone dots", "Hatch levels", "Flow shade", "Contours (trace)", "Organic dots", "Short strokes", "Cross stitches", "Square weave", "Rams contour"], def: "Scanline wave" },
-      { key: "cell", label: "Cell / spacing mm", type: "slider", min: 0.8, max: 12, step: 0.1, def: 2.4 },
-      { key: "strength", label: "Strength", type: "slider", min: 0.1, max: 1, step: 0.05, def: 0.8 },
-      { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
-      { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.06 },
+      { key: "mode", label: "Render", type: "select", options: ["Scanline wave", "Halftone dots", "Hatch levels", "Flow shade", "Contours (trace)", "Organic dots", "Short strokes", "Cross stitches", "Square weave", "Rams contour", "Vector dither", "Centerline"], def: "Scanline wave" },
+      { key: "traceThreshold", label: "Trace threshold", type: "slider", min: .05, max: .95, step: .01, def: .5, showIf: p => p.mode === "Centerline" },
+      { key: "traceResolution", label: "Trace resolution", type: "slider", min: 64, max: 512, step: 32, def: 384, showIf: p => p.mode === "Centerline" },
+      { key: "traceMinLength", label: "Min stroke mm", type: "slider", min: 0, max: 20, step: .1, def: 0, showIf: p => p.mode === "Centerline" },
+      { key: "cell", label: "Cell / spacing mm", type: "slider", min: 0.8, max: 12, step: 0.1, def: 2.4, showIf: p => p.mode !== "Centerline" },
+      { key: "strength", label: "Strength", type: "slider", min: 0.1, max: 1, step: 0.05, def: 0.8, showIf: p => p.mode !== "Centerline" },
+      { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1, showIf: p => p.mode !== "Centerline" },
+      { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.06, showIf: p => p.mode !== "Centerline" },
       { key: "invert", label: "Invert", type: "check", def: false },
+      { key: "ditherScreen", label: "Dither screen", type: "select", options: ["Bayer 4×4", "Bayer 8×8", "Dispersed 16×16", "Floyd–Steinberg"], def: "Bayer 8×8", showIf: p => p.mode === "Vector dither" },
+      { key: "ditherMark", label: "Dither mark", type: "select", options: ["Circle", "Short line", "Outlined cell"], def: "Circle", showIf: p => p.mode === "Vector dither" },
+      { key: "ditherSize", label: "Mark size mm", type: "slider", min: 0.1, max: 8, step: 0.1, def: 0.7, showIf: p => p.mode === "Vector dither" },
+      { key: "ditherThreshold", label: "Dither threshold", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5, showIf: p => p.mode === "Vector dither" },
+      { key: "ditherAngle", label: "Mark angle °", type: "slider", min: -180, max: 180, step: 1, def: 0, showIf: p => p.mode === "Vector dither" && p.ditherMark === "Short line" },
       { key: "ramsAngle", label: "Contour angle °", type: "slider", min: -90, max: 90, step: 1, def: 0, showIf: p => p.mode === "Rams contour" },
       { key: "ramsDepth", label: "Contour depth mm", type: "slider", min: 0, max: 40, step: 0.5, def: 14, showIf: p => p.mode === "Rams contour" },
       { key: "ramsSmooth", label: "Contour smoothing mm", type: "slider", min: 0, max: 6, step: 0.1, def: 1.2, showIf: p => p.mode === "Rams contour" },
@@ -20683,7 +23481,7 @@ export default {
       { key: "pen5", label: "Pen 5", type: "pen", def: 5, showIf: p => ["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode) && p.colours >= 5 },
       { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => ["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode) && p.colours >= 6 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "seed", label: "Seed", type: "seed", def: 139, showIf: p => p.mode !== "Rams contour" },
+      { key: "seed", label: "Seed", type: "seed", def: 139, showIf: p => p.mode !== "Rams contour" && (p.mode !== "Vector dither" || p.ditherScreen === "Dispersed 16×16") },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     _artNumber(v, fallback, lo, hi) {
@@ -21051,9 +23849,68 @@ export default {
       }
       return applyStyle({paths},ins[0]);
     },
+    _ditherCompute(ins, p, ctx, img) {
+      const fit=this._artFit(p,ctx,img); if(!fit)return EMPTY;
+      const n=this._artNumber,{sample}=this._artSampler(img,fit);
+      const circle=p.ditherMark!=="Short line"&&p.ditherMark!=="Outlined cell";
+      const points=circle?12:p.ditherMark==="Short line"?2:4;
+      const cell=Math.max(n(p.cell,2.4,.2,1000),Math.sqrt(fit.w*fit.h*points/100000));
+      const cols=Math.floor(fit.w/cell),rows=Math.floor(fit.h/cell);if(!cols||!rows)return EMPTY;
+      const ox=fit.x+(fit.w-cols*cell)/2,oy=fit.y+(fit.h-rows*cell)/2;
+      const size=Math.min(cell*.9,n(p.ditherSize,.7,.05,100)),gamma=n(p.gamma,1,.1,8);
+      const strength=n(p.strength,.8,0,1),cutoff=n(p.cutoff,.06,0,1),bias=.5-n(p.ditherThreshold,.5,0,1);
+      const seed=Math.round(n(p.seed,139,-2147483648,2147483647)),layer=Math.round(n(p.layer,0,0,11));
+      const angle=n(p.ditherAngle,0,-36000,36000)*Math.PI/180;
+      const tone=(x,y)=>{const d=Math.pow(p.invert?1-sample(x,y):sample(x,y),gamma);return d<=cutoff?0:Math.max(0,Math.min(1,(d+bias)*strength));};
+      const screen=p.ditherScreen||'Bayer 8×8',N=screen==='Bayer 4×4'?4:screen==='Dispersed 16×16'?16:8;
+      let ranks;
+      if(screen==='Dispersed 16×16'){
+        // Toroidal farthest-point ranking. The explicit name describes the
+        // algorithm; it is not advertised as a calibrated blue-noise spectrum.
+        const rng=mulberry32(seed),dist=new Float64Array(N*N).fill(Infinity);
+        const used=new Uint8Array(N*N);ranks=new Uint16Array(N*N);let next=Math.floor(rng()*N*N);
+        for(let rank=0;rank<N*N;rank++){
+          used[next]=1;ranks[next]=rank;let best=-1,bestScore=-1;
+          for(let j=0;j<N*N;j++)if(!used[j]){
+            let dx=Math.abs(j%N-next%N),dy=Math.abs(Math.floor(j/N)-Math.floor(next/N));dx=Math.min(dx,N-dx);dy=Math.min(dy,N-dy);
+            dist[j]=Math.min(dist[j],dx*dx+dy*dy);const score=dist[j]+rng()*.001;
+            if(score>bestScore){bestScore=score;best=j;}
+          }next=best;
+        }
+      }else{
+        ranks=new Uint16Array(N*N);
+        for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+          let rank=0;for(let bit=1,weight=N*N/4;bit<N;bit*=2,weight/=4){const a=(x&bit)?1:0,b=(y&bit)?1:0;rank+=((a^b)*2+b)*weight;}ranks[y*N+x]=rank;
+        }
+      }
+      const diffuse=screen==='Floyd–Steinberg',paths=[];
+      let error=new Float64Array(cols+2),nextError=new Float64Array(cols+2);
+      for(let row=0;row<rows;row++){
+        const reverse=diffuse&&row%2===1,dir=reverse?-1:1;
+        for(let k=0;k<cols;k++){
+          const col=reverse?cols-1-k:k,x=ox+(col+.5)*cell,y=oy+(row+.5)*cell,d=tone(x,y);
+          const v=diffuse?Math.max(0,Math.min(1,d+error[col+1])):d;
+          const on=diffuse?v>=.5:v>(ranks[(row%N)*N+col%N]+.5)/(N*N);
+          if(diffuse){const e=v-(on?1:0);error[col+1+dir]+=e*7/16;nextError[col+1-dir]+=e*3/16;nextError[col+1]+=e*5/16;nextError[col+1+dir]+=e/16;}
+          if(!on)continue;
+          let pts,closed=false;
+          if(circle){pts=Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*size/2,y+Math.sin(i*Math.PI/6)*size/2]);closed=true;}
+          else if(p.ditherMark==='Outlined cell'){pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*size/2,y+b*size/2]);closed=true;}
+          else pts=[[-1],[1]].map(([a])=>[x+a*Math.cos(angle)*size/2,y+a*Math.sin(angle)*size/2]);
+          paths.push({pts,closed,layer});
+        }
+        if(diffuse){error=nextError;nextError=new Float64Array(cols+2);}
+      }
+      return applyStyle({paths},ins[0]);
+    },
     compute(ins, p, ctx, node) {
       const img = this._usesDrawing(p,ins) ? this._drawingImage(p,ctx,ins?.[1]) : node?.data?.img;
       if (!img) return EMPTY;
+      if (p.mode === "Centerline") {
+        const fit=this._artFit(p,ctx,img);if(!fit)return EMPTY;
+        return applyStyle(centerline(img,fit,{threshold:p.traceThreshold,resolution:p.traceResolution,minLength:p.traceMinLength,invert:p.invert,layer:Math.round(p.layer||0)}),ins[0]);
+      }
+      if (p.mode === "Vector dither") return this._ditherCompute(ins,p,ctx,img);
       if (p.mode === "Rams contour") return this._ramsCompute(ins, p, ctx, img);
       if (["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode)) return this._artCompute(ins, p, ctx, img);
       if (p.mode === "Contours (trace)") {
@@ -21252,6 +24109,142 @@ export default {
       return applyStyle({ paths }, ins[0]);
     },
   
+};
+```
+
+## image_compare.js
+
+```js
+import { Pin } from "../helpers.js";
+
+export default {
+  key: "image_compare",
+  name: "Image Compare",
+  cat: "gen",
+  group: "textimg",
+  fileImage: true,
+  fileImageSlots: { file: "img", file2: "img2" },
+  fileButtonLabels: { file: "Choose image A…", file2: "Choose image B…" },
+  imageMax: 400,
+  desc: "Load images A and B to compare them side by side. Two panels show one treatment of each image; Four panels show A and B on the top row and again on the bottom row, so each image can be tried with two styles. The left column uses A and the right column uses B. With only one image loaded, that image fills both columns for a style comparison. Flow curves hatch lines, Straight keeps diagonal lines, Facets uses short directional marks, and Spiral draws one unbroken line within its panel. All panels share contrast and white cutoff. A–D outputs let you continue working with one panel.",
+  ins: [],
+  outs: [Pin("paths", "Sheet"), Pin("paths", "A"), Pin("paths", "B"), Pin("paths", "C"), Pin("paths", "D")],
+  params: [
+    { key: "file", label: "Image A (PNG/JPG)", type: "file", def: "" },
+    { key: "file2", label: "Image B (PNG/JPG)", type: "file", def: "" },
+    { key: "layout", label: "Panels", type: "select", options: ["Two", "Four"], def: "Four" },
+    { key: "styleA", label: "A style", type: "select", options: ["Flow", "Straight", "Facets", "Spiral"], def: "Flow" },
+    { key: "styleB", label: "B style", type: "select", options: ["Flow", "Straight", "Facets", "Spiral"], def: "Flow" },
+    { key: "styleC", label: "C style", type: "select", options: ["Flow", "Straight", "Facets", "Spiral"], def: "Spiral", showIf: p => p.layout === "Four" },
+    { key: "styleD", label: "D style", type: "select", options: ["Flow", "Straight", "Facets", "Spiral"], def: "Spiral", showIf: p => p.layout === "Four" },
+    { key: "spacing", label: "Line spacing mm", type: "slider", min: 0.8, max: 6, step: 0.1, def: 1.7 },
+    { key: "contrast", label: "Contrast", type: "slider", min: 0.5, max: 3, step: 0.05, def: 1.65 },
+    { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.12 },
+    { key: "gutter", label: "Panel gap mm", type: "slider", min: 4, max: 30, step: 1, def: 12 },
+    { key: "frame", label: "Panel frames", type: "check", def: true },
+    { key: "penA", label: "A pen", type: "pen", def: 0 },
+    { key: "penB", label: "B pen", type: "pen", def: 0 },
+    { key: "penC", label: "C pen", type: "pen", def: 0, showIf: p => p.layout === "Four" },
+    { key: "penD", label: "D pen", type: "pen", def: 0, showIf: p => p.layout === "Four" },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 50, step: 1, def: 10 },
+  ],
+  overlay(p, ctx) {
+    const W = ctx?.W, H = ctx?.H;
+    if (!Number.isFinite(W) || !Number.isFinite(H)) return [];
+    const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
+    const m = n(p.margin, 0, 50, 10), g = n(p.gutter, 4, 30, 12), four = p.layout !== "Two";
+    const w = (W - 2 * m - g) / 2, h = four ? (H - 2 * m - g) / 2 : H - 2 * m;
+    if (w <= 0 || h <= 0) return [];
+    return Array.from({ length: four ? 4 : 2 }, (_, i) => ({ kind: "rect", x: m + (i % 2) * (w + g), y: m + Math.floor(i / 2) * (h + g), w, h }));
+  },
+  compute(ins, p, ctx, node) {
+    const empty = Array.from({ length: 5 }, () => ({ paths: [] }));
+    const W = ctx?.W, H = ctx?.H;
+    const validImage = img => img && Number.isInteger(img.w) && Number.isInteger(img.h) && img.w >= 2 && img.h >= 2 &&
+      img.w * img.h <= 2560000 && img.g && img.g.length === img.w * img.h;
+    const imgA = validImage(node?.data?.img) ? node.data.img : null;
+    const imgB = validImage(node?.data?.img2) ? node.data.img2 : null;
+    if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 || (!imgA && !imgB)) return empty;
+    const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
+    const m = n(p.margin, 0, 50, 10), gap = n(p.gutter, 4, 30, 12), four = p.layout !== "Two";
+    const pw = (W - 2 * m - gap) / 2, ph = four ? (H - 2 * m - gap) / 2 : H - 2 * m;
+    if (pw < 20 || ph < 22) return empty;
+    const spacing = n(p.spacing, 0.8, 6, 1.7), contrast = n(p.contrast, 0.5, 3, 1.65), cutoff = n(p.cutoff, 0, 0.5, 0.12);
+    const panels = [];
+    const letters = [
+      [[[3, 8], [6, 1], [9, 8]], [[4, 6], [8, 6]]],
+      [[[3, 1], [3, 8], [7, 8], [9, 7], [9, 5], [7, 4], [3, 4]], [[7, 4], [9, 3], [9, 2], [7, 1], [3, 1]]],
+      [[[9, 2], [7, 1], [4, 1], [3, 3], [3, 6], [4, 8], [7, 8], [9, 7]]],
+      [[[3, 1], [3, 8], [6, 8], [9, 6], [9, 3], [6, 1], [3, 1]]],
+    ];
+    for (let i = 0, count = four ? 4 : 2; i < count; i++) {
+      const img = i % 2 === 0 ? (imgA || imgB) : (imgB || imgA);
+      const x = m + (i % 2) * (pw + gap), y = m + Math.floor(i / 2) * (ph + gap);
+      const pen = Math.round(n(p["pen" + "ABCD"[i]], 0, 11, 0));
+      const style = ["Flow", "Straight", "Facets", "Spiral"].includes(p["style" + "ABCD"[i]]) ? p["style" + "ABCD"[i]] : "Flow";
+      const paths = [];
+      const add = (pts, closed = false) => { if (pts.length >= 2) paths.push({ pts, closed, layer: pen }); };
+      for (const stroke of letters[i]) add(stroke.map(([a, b]) => [x + a, y + b]));
+      if (p.frame) add([[x + 1, y + 11], [x + 1, y + ph - 1], [x + pw - 1, y + ph - 1], [x + pw - 1, y + 11]], false);
+      const inset = 3, bx = x + inset, by = y + 13, bw = pw - 2 * inset, bh = ph - 16;
+      const sc = Math.min(bw / img.w, bh / img.h), iw = img.w * sc, ih = img.h * sc;
+      const ox = bx + (bw - iw) / 2, oy = by + (bh - ih) / 2;
+      const dark = (px, py) => {
+        if (px < ox || py < oy || px > ox + iw || py > oy + ih) return 0;
+        const u = Math.max(0, Math.min(img.w - 1, (px - ox) / sc - 0.5));
+        const v = Math.max(0, Math.min(img.h - 1, (py - oy) / sc - 0.5));
+        const ix = Math.floor(u), iy = Math.floor(v), fx = u - ix, fy = v - iy;
+        const at = (a, b) => n(img.g[Math.min(img.h - 1, b) * img.w + Math.min(img.w - 1, a)], 0, 1, 0);
+        const tone = at(ix, iy) * (1 - fx) * (1 - fy) + at(ix + 1, iy) * fx * (1 - fy) + at(ix, iy + 1) * (1 - fx) * fy + at(ix + 1, iy + 1) * fx * fy;
+        return Math.max(0, Math.min(1, ((tone - 0.5) * contrast + 0.5 - cutoff) / (1 - cutoff)));
+      };
+      if (style === "Spiral") {
+        const cx = ox + iw / 2, cy = oy + ih / 2, rx = iw / 2 - 2, ry = ih / 2 - 2;
+        const turns = Math.max(2, Math.min(90, Math.floor(Math.min(rx, ry) / spacing)));
+        const points = Math.min(24000, Math.max(300, Math.ceil(Math.PI * (rx + ry) * turns / 1.15)));
+        const pts = [];
+        for (let k = 0; k <= points; k++) {
+          const t = k / points, a = -Math.PI / 2 + t * turns * 2 * Math.PI;
+          const ux = Math.cos(a), uy = Math.sin(a), baseX = cx + rx * t * ux, baseY = cy + ry * t * uy;
+          const amp = Math.min(spacing * 0.8, 1.6) * Math.sqrt(dark(baseX, baseY)) * Math.sin(2 * Math.PI * k / Math.max(12, points / (turns * 30)));
+          pts.push([n(cx + (rx * t + amp) * ux, ox, ox + iw, cx), n(cy + (ry * t + amp) * uy, oy, oy + ih, cy)]);
+        }
+        add(pts);
+      } else if (style === "Facets") {
+        const cell = Math.max(spacing * 1.8, Math.sqrt(iw * ih / 5000));
+        const cols = Math.max(1, Math.ceil(iw / cell)), rows = Math.max(1, Math.ceil(ih / cell));
+        for (let iy = 0; iy < rows; iy++) for (let ix = 0; ix < cols; ix++) {
+          const px = ox + (ix + 0.5) * iw / cols, py = oy + (iy + 0.5) * ih / rows, tone = dark(px, py);
+          if (tone < 0.15) continue;
+          const gx = dark(px + cell * 0.4, py) - dark(px - cell * 0.4, py), gy = dark(px, py + cell * 0.4) - dark(px, py - cell * 0.4);
+          const a = Math.hypot(gx, gy) > 0.03 ? Math.atan2(gy, gx) + Math.PI / 2 : -Math.PI / 4;
+          const length = cell * (0.35 + 0.5 * tone), dx = Math.cos(a) * length / 2, dy = Math.sin(a) * length / 2;
+          add([[n(px - dx, ox, ox + iw, px), n(py - dy, oy, oy + ih, py)], [n(px + dx, ox, ox + iw, px), n(py + dy, oy, oy + ih, py)]]);
+        }
+      } else {
+        const angle = -Math.PI / 5, ux = Math.cos(angle), uy = Math.sin(angle), nx = -uy, ny = ux;
+        const radius = Math.hypot(iw, ih) / 2 + 2, cx = ox + iw / 2, cy = oy + ih / 2;
+        const pitch = Math.max(spacing, Math.sqrt(iw * ih / 18000));
+        const lines = Math.min(180, Math.ceil(2 * radius / pitch)), steps = Math.min(550, Math.ceil(2 * radius / Math.max(0.9, pitch * 0.65)));
+        for (let line = 0; line <= lines; line++) {
+          const offset = -radius + line * pitch;
+          let run = [];
+          const flush = () => { if (run.length > 1) add(run); run = []; };
+          for (let j = 0; j <= steps; j++) {
+            const q = -radius + 2 * radius * j / steps, px = cx + ux * q + nx * offset, py = cy + uy * q + ny * offset;
+            const tone = dark(px, py), bend = style === "Flow" ? (2.5 * tone * Math.sin(q / 11 + line * 0.32) + 3 * (dark(px + nx * 2, py + ny * 2) - dark(px - nx * 2, py - ny * 2))) : 0;
+            const sx = px + nx * bend, sy = py + ny * bend;
+            if (sx >= ox && sx <= ox + iw && sy >= oy && sy <= oy + ih && dark(sx, sy) > 0.18) run.push([sx, sy]);
+            else flush();
+          }
+          flush();
+        }
+      }
+      panels.push({ paths });
+    }
+    while (panels.length < 4) panels.push({ paths: [] });
+    return [{ paths: panels.flatMap(q => q.paths) }, ...panels];
+  },
 };
 ```
 
@@ -22553,6 +25546,91 @@ export default {
 };
 ```
 
+## inkdecay.js
+
+```js
+import { Pin } from "../helpers.js";
+import { buildInkDecayJob } from "../../ink-decay.js";
+import { INK_OPTIMIZATION_MODES } from "../../ink-decay-planner.js";
+import { INK_PURGE_LAYOUTS } from "../../ink-decay-layout.js";
+
+const slider = (key, label, min, max, step, def, showIf) => ({ key, label, type: "slider", min, max, step, def, ...(showIf ? { showIf } : {}) });
+const artwork = p => p.mode !== "Calibration";
+const simulated = p => p.curveSource !== "Calibration LUT";
+const purge = p => artwork(p) && p.purgeEnabled;
+
+export default {
+  key: "inkdecay", name: "Stamp / Ink Decay", cat: "gen", group: "textimg", fileImage: true, imageMax: 640,
+  desc: "Physical single-colour stamping with ink depletion. Load an image or connect point paths. Tone Steps selects usable shades from a simulated or measured curve; diameter stays constant. Calibration makes repeated, numbered sequences with one ink load per series. Edit measured densities and save/import/export profiles in the preview panel. Preview uses expected ink density, not changing dot size. Select this node LAST for G-code: the planned artwork, ink loads and purge stamps have a fixed physical order. Toolpath offers Sequential, Distance Priority, Ink Priority and Balanced. Optimization changes operation order while keeping each point and its tone fixed; overlapping stamps retain their original relative order. Balanced weights travel, loading and purge time. Calibration always uses Sequential. The preview panel compares the plan with Sequential and shows nominal print time, XY distance and ink-use statistics. Use the Stamp Z machine profile. Artwork follows the machine origin/Flip Y; ink and purge positions are absolute machine millimetres. Set the station, purge area and Z limits to measured machine values before exporting. Simulation is not a physical measurement. Ink Residue previews the exact purge impressions as a second artwork, with its own millimetre SVG and operation log. Purge layout offers grid, serpentine, spiral, seeded random and phyllotaxis arrangements; capacity is the number of safe positions that fit. The existing Stamp decorator is a separate tool.",
+  ins: [Pin("paths", "Points")], outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Mode", type: "select", options: ["Artwork", "Calibration"], def: "Artwork" },
+    { key: "source", label: "Source", type: "select", options: ["Image", "Points", "Tone ramp"], def: "Image", showIf: artwork },
+    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "", showIf: p => artwork(p) && p.source !== "Tone ramp" },
+    { key: "pointMode", label: "Points from", type: "select", options: ["Vertices", "Path centers"], def: "Vertices", showIf: p => artwork(p) && p.source === "Points" },
+    slider("diameter", "Stamp diameter mm", 1, 30, .1, 6),
+    slider("spacing", "Point spacing mm", 1, 30, .5, 8),
+    slider("margin", "Artwork margin mm", 0, 60, 1, 12),
+    slider("toneSteps", "Tone Steps", 1, 32, 1, 8, artwork),
+    { key: "optimization", label: "Toolpath", type: "select", options: INK_OPTIMIZATION_MODES, def: "Sequential", showIf: artwork },
+    slider("weightTravel", "Travel time weight", 0, 10, .1, 1, p => artwork(p) && p.optimization === "Balanced"),
+    slider("weightReload", "Ink loading weight", 0, 10, .1, 1, p => artwork(p) && p.optimization === "Balanced"),
+    slider("weightPurge", "Purge weight", 0, 10, .1, 1, p => artwork(p) && p.optimization === "Balanced"),
+    { key: "curveSource", label: "Ink curve", type: "select", options: ["Simulated", "Calibration LUT"], def: "Simulated" },
+    slider("maxStampsPerLoad", "Max stamps per load", 1, 200, 1, 20),
+    slider("decayFactor", "Simulated ink retention", .1, 1, .01, .82, simulated),
+    slider("minDensity", "Min density", 0, 1, .01, .08, artwork),
+    slider("maxDensity", "Max density", 0, 1, .01, 1, artwork),
+    slider("gamma", "Gamma", .1, 4, .05, 1, artwork),
+    slider("contrast", "Contrast", .1, 4, .05, 1, artwork),
+    slider("whiteCutoff", "White cutoff", 0, 1, .01, .03, artwork),
+    { key: "invert", label: "Invert", type: "check", def: false, showIf: artwork },
+    slider("calibrationStamps", "Calibration stamps / load", 1, 200, 1, 20, p => !artwork(p)),
+    slider("calibrationRepeats", "Calibration repeats", 1, 50, 1, 3, p => !artwork(p)),
+    slider("calibrationColumns", "Calibration columns", 1, 40, 1, 20, p => !artwork(p)),
+    slider("inkX", "Ink station X (machine)", 0, 2000, .5, 310),
+    slider("inkY", "Ink station Y (machine)", 0, 2000, .5, 20),
+    { key: "purgeEnabled", label: "Enable purge area", type: "check", def: true, showIf: artwork },
+    slider("purgeX", "Purge X (machine)", 0, 2000, .5, 310, purge),
+    slider("purgeY", "Purge Y (machine)", 0, 2000, .5, 40, purge),
+    slider("purgeWidth", "Purge width mm", 1, 500, 1, 12, purge),
+    slider("purgeHeight", "Purge height mm", 1, 2000, 1, 160, purge),
+    slider("purgeSpacing", "Purge spacing mm", 1, 40, .5, 8, purge),
+    slider("purgeCapacity", "Purge maximum stamps", 1, 10000, 1, 1000, purge),
+    { key: "purgeLayout", label: "Purge layout", type: "select", options: INK_PURGE_LAYOUTS, def: "Sequential grid", showIf: purge },
+    { key: "purgeSeed", label: "Purge seed", type: "seed", def: 17, showIf: p => purge(p) && ["Random", "Phyllotaxis"].includes(p.purgeLayout) },
+    slider("stampZ", "Paper surface Z mm", -20, 100, .1, 0),
+    slider("stampDepth", "Stamp depth mm", 0, 5, .05, .2),
+    slider("stampDwell", "Stamp dwell ms", 0, 5000, 10, 150),
+    slider("inkZ", "Ink pad surface Z mm", -20, 100, .1, 0),
+    slider("inkDepth", "Ink loading depth mm", 0, 5, .05, .2),
+    slider("inkDwell", "Ink loading dwell ms", 0, 5000, 10, 500),
+    slider("inkRepetitions", "Ink loading repetitions", 1, 10, 1, 1),
+    slider("loadWait", "Wait after loading ms", 0, 5000, 10, 200),
+    slider("travelZ", "Travel Z mm", 0, 100, .1, 3),
+    slider("travelSpeed", "XY travel mm/min", 60, 12000, 60, 1800),
+    slider("zSpeed", "Z movement mm/min", 10, 3000, 10, 120),
+    slider("zMin", "Allowed minimum Z mm", -20, 100, .1, -2),
+    slider("zMax", "Allowed maximum Z mm", 0, 200, .1, 10),
+    { key: "layer", label: "Preview pen", type: "pen", def: 0 },
+  ],
+  compute(ins, p, ctx, node) {
+    let image = node?.data?.img, points;
+    if (p.source === "Tone ramp") image = { w: 64, h: 32, g: Array.from({ length: 2048 }, (_, i) => 1 - (i % 64) / 63) };
+    if (p.source === "Points") {
+      points = [];
+      for (const path of ins[0]?.paths || []) {
+        const pts = (path.pts || []).filter(q => Number.isFinite(q[0]) && Number.isFinite(q[1]));
+        if (p.pointMode === "Path centers") {
+          if (pts.length) points.push({ x: pts.reduce((a, q) => a + q[0], 0) / pts.length, y: pts.reduce((a, q) => a + q[1], 0) / pts.length, ...(image ? {} : { density: 1 }) });
+        } else for (const q of pts) points.push({ x: q[0], y: q[1], ...(image ? {} : { density: 1 }) });
+      }
+    }
+    return buildInkDecayJob({ image, points, params: p, ctx, profile: node?.data?.inkProfile });
+  },
+};
+```
+
 ## interference.js
 
 ```js
@@ -22864,6 +25942,164 @@ export default {
 };
 ```
 
+## isometric_blocks.js
+
+```js
+import { Pin, hash2, applyStyle } from "../helpers.js";
+
+export default {
+  key: "isometric_blocks",
+  name: "Isometric Blocks",
+  cat: "gen",
+  group: "geometric",
+  desc: "Build a page of separated isometric blocks with an exact 30° top projection. Terraces, Stairs, Wave and Random set quantized heights; Density leaves open cells, and Stagger offsets alternate rows. Top taper 0→1 morphs a cuboid into a tapered block with a 20%-width top: wire Frame wave loop to Top taper to animate its silhouette. Height motion smoothly changes each block's height without moving its base; wire Frame t 0→1 to Motion phase for a seamless Pulse, Sweep or Ripple loop. The shared maximum-height envelope keeps every frame registered on the page. Height, Levels and Cell gap shape the arrangement, which scales as a whole to fit Margin. Edges are drawn once per block. Side hatch shades the two visible faces at different densities; All faces adds a light top hatch. Artwork has the plotted edges and shading; separate closed Top, Left and Right faces are ready for Hatch Fill or other region effects. Face hatches use their own pens. Style changes Artwork only.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Artwork"), Pin("paths", "Top faces"), Pin("paths", "Left faces"), Pin("paths", "Right faces")],
+  params: [
+    { key: "cols", label: "Columns", type: "slider", min: 1, max: 24, step: 1, def: 7 },
+    { key: "rows", label: "Rows", type: "slider", min: 1, max: 16, step: 1, def: 3 },
+    { key: "pattern", label: "Height pattern", type: "select", options: ["Terraces", "Stairs", "Wave", "Random"], def: "Terraces" },
+    { key: "levels", label: "Height levels", type: "slider", min: 1, max: 10, step: 1, def: 5 },
+    { key: "height", label: "Max height × width", type: "slider", min: 0.2, max: 2.5, step: 0.05, def: 1.3 },
+    { key: "taper", label: "Top taper 0–1", type: "slider", min: 0, max: 1, step: 0.01, def: 0 },
+    { key: "motion", label: "Height motion", type: "select", options: ["Still", "Pulse", "Sweep", "Ripple"], def: "Still" },
+    { key: "motionPhase", label: "Motion phase 0–1", type: "slider", min: 0, max: 1, step: 0.01, def: 0, showIf: p => p.motion !== "Still" },
+    { key: "motionAmount", label: "Motion amount %", type: "slider", min: 0, max: 100, step: 1, def: 70, showIf: p => p.motion !== "Still" },
+    { key: "density", label: "Occupied cells %", type: "slider", min: 5, max: 100, step: 1, def: 95 },
+    { key: "stagger", label: "Stagger rows", type: "check", def: true },
+    { key: "gap", label: "Cell gap × width", type: "slider", min: 0, max: 0.8, step: 0.02, def: 0.18 },
+    { key: "shading", label: "Shading", type: "select", options: ["Edges only", "Side hatch", "All faces"], def: "Side hatch" },
+    { key: "hatchGap", label: "Hatch gap mm", type: "slider", min: 0.7, max: 8, step: 0.1, def: 2.2, showIf: p => p.shading !== "Edges only" },
+    { key: "edgePen", label: "Edge pen", type: "pen", def: 0 },
+    { key: "leftPen", label: "Left shade pen", type: "pen", def: 1, showIf: p => p.shading !== "Edges only" },
+    { key: "rightPen", label: "Right shade pen", type: "pen", def: 2, showIf: p => p.shading !== "Edges only" },
+    { key: "topPen", label: "Top shade pen", type: "pen", def: 3, showIf: p => p.shading === "All faces" },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "seed", label: "Seed", type: "seed", def: 29 },
+  ],
+  overlay(p, ctx) {
+    if (!ctx || !Number.isFinite(ctx.W) || !Number.isFinite(ctx.H)) return [];
+    const m = Math.max(0, Math.min(60, Number(p.margin) || 0));
+    if (ctx.W <= 2 * m || ctx.H <= 2 * m) return [];
+    return [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }];
+  },
+  compute(ins, p, ctx) {
+    const W = ctx && ctx.W, H = ctx && ctx.H;
+    const empty = [{ paths: [] }, { paths: [] }, { paths: [] }, { paths: [] }];
+    if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) return empty;
+    const num = (v, lo, hi, fallback) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fallback;
+    const margin = num(p.margin, 0, 60, 12);
+    const bw = W - 2 * margin, bh = H - 2 * margin;
+    if (bw <= 1 || bh <= 1) return empty;
+    const cols = Math.round(num(p.cols, 1, 24, 7));
+    const rows = Math.round(num(p.rows, 1, 16, 3));
+    const levels = Math.round(num(p.levels, 1, 10, 5));
+    const heightRatio = num(p.height, 0.2, 2.5, 1.3);
+    const topScale = 1 - 0.8 * num(p.taper, 0, 1, 0);
+    const motion = ["Pulse", "Sweep", "Ripple"].includes(p.motion) ? p.motion : "Still";
+    const motionPhase = num(p.motionPhase, 0, 1, 0);
+    const motionAmount = num(p.motionAmount, 0, 100, 70) / 100;
+    const animatedHeight = motion !== "Still" && motionAmount > 0;
+    const density = num(p.density, 5, 100, 95) / 100;
+    const gapRatio = num(p.gap, 0, 0.8, 0.18);
+    const stagger = !!p.stagger && rows > 1;
+    const shading = ["Edges only", "Side hatch", "All faces"].includes(p.shading) ? p.shading : "Side hatch";
+    const seed = Math.round(num(p.seed, -2147483648, 2147483647, 29));
+    const pen = key => Math.round(num(p[key], 0, 11, 0));
+    const edgePen = pen("edgePen"), leftPen = pen("leftPen"), rightPen = pen("rightPen"), topPen = pen("topPen");
+    const iso = 1 / Math.sqrt(3);
+    const wByWidth = bw / (cols + (cols - 1) * gapRatio + (stagger ? (1 + gapRatio) / 2 : 0));
+    const wByHeight = bh / (rows * (iso + heightRatio) + (rows - 1) * gapRatio);
+    const width = Math.min(wByWidth, wByHeight);
+    if (!Number.isFinite(width) || width <= 0.05) return empty;
+    const diamondH = width * iso, maxH = width * heightRatio, gap = width * gapRatio;
+    const totalW = cols * width + (cols - 1) * gap + (stagger ? (width + gap) / 2 : 0);
+    const totalH = rows * (diamondH + maxH) + (rows - 1) * gap;
+    const startX = (W - totalW) / 2, startY = (H - totalH) / 2;
+    const art = [], tops = [], lefts = [], rights = [];
+    const proposed = [];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (density < 1 && hash2(x + 101, y + 211, seed + 911) >= density) continue;
+      let value;
+      if (p.pattern === "Stairs") value = (x / Math.max(1, cols - 1) + y / Math.max(1, rows - 1)) / 2;
+      else if (p.pattern === "Wave") value = 0.5 + 0.5 * Math.sin(x * 0.95 + seed * 0.013) * Math.cos(y * 1.1 - seed * 0.017);
+      else if (p.pattern === "Random") value = hash2(x, y, seed + 19);
+      else {
+        const dx = (x - (cols - 1) / 2) / Math.max(1, (cols - 1) / 2);
+        const dy = (y - (rows - 1) / 2) / Math.max(1, (rows - 1) / 2);
+        value = Math.max(0, 1 - Math.hypot(dx, dy) / Math.sqrt(2));
+      }
+      const tier = Math.min(levels - 1, Math.floor(Math.max(0, Math.min(0.999999, value)) * levels));
+      const baseHeight = levels === 1 ? 1 : 0.28 + 0.72 * tier / (levels - 1);
+      let heightFraction = baseHeight;
+      if (animatedHeight) {
+        const nx = (x - (cols - 1) / 2) / Math.max(1, cols - 1);
+        const ny = (y - (rows - 1) / 2) / Math.max(1, rows - 1);
+        const offset = motion === "Sweep" ? x / Math.max(1, cols - 1) * 0.7 + y / Math.max(1, rows - 1) * 0.3
+          : motion === "Ripple" ? Math.hypot(nx, ny) * 0.9 : 0;
+        const wave = 0.5 + 0.5 * Math.cos(2 * Math.PI * (motionPhase - offset));
+        heightFraction = baseHeight * (1 - motionAmount) + (0.18 + 0.82 * wave) * motionAmount;
+      }
+      const h = maxH * heightFraction;
+      proposed.push({ x, y, h });
+    }
+    if (!proposed.length) return empty;
+    const desiredGap = num(p.hatchGap, 0.7, 8, 2.2);
+    const hatchGap = Math.max(desiredGap, proposed.length * width * (shading === "All faces" ? 1.4 : 1.1) / 40000);
+    const point = (x, y) => [x, y];
+    const line = (a, b, layer) => {
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05) art.push({ pts: [a, b], closed: false, layer });
+    };
+    const hatch = (a, b, layer) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      const inset = Math.min(0.4, len * 0.1);
+      if (len > inset * 2 + 0.05) line([a[0] + dx * inset / len, a[1] + dy * inset / len], [b[0] - dx * inset / len, b[1] - dy * inset / len], layer);
+    };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (const { x, y, h } of proposed) {
+      const cx = startX + x * (width + gap) + (stagger && y % 2 ? (width + gap) / 2 : 0) + width / 2;
+      const rowY = startY + y * (diamondH + maxH + gap);
+      const baseY = rowY + maxH;
+      const topY = animatedHeight ? baseY - h : rowY + maxH - h;
+      const midY = topY + diamondH / 2;
+      const T = point(cx, topScale === 1 ? topY : midY - diamondH * topScale / 2);
+      const R = point(cx + width * topScale / 2, midY);
+      const B = point(cx, topScale === 1 ? topY + diamondH : midY + diamondH * topScale / 2);
+      const L = point(cx - width * topScale / 2, midY);
+      const Rp = point(cx + width / 2, animatedHeight ? baseY + diamondH / 2 : midY + h);
+      const Bp = point(cx, animatedHeight ? baseY + diamondH : topY + diamondH + h);
+      const Lp = point(cx - width / 2, animatedHeight ? baseY + diamondH / 2 : midY + h);
+      const layer = edgePen;
+      art.push({ pts: [T, R, Rp, Bp, Lp, L], closed: true, layer });
+      line(L, B, layer); line(B, R, layer); line(B, Bp, layer);
+      tops.push({ pts: [T, R, B, L], closed: true, layer: topPen });
+      lefts.push({ pts: [L, B, Bp, Lp], closed: true, layer: leftPen });
+      rights.push({ pts: [B, R, Rp, Bp], closed: true, layer: rightPen });
+      if (shading !== "Edges only") {
+        const leftCount = Math.floor((width / 2) / (hatchGap * 1.7));
+        const rightCount = Math.floor((width / 2) / hatchGap);
+        for (let j = 1; j <= leftCount; j++) {
+          const t = j / (leftCount + 1), a = mix(L, B, t);
+          hatch(a, topScale === 1 ? [a[0], a[1] + h] : mix(Lp, Bp, t), leftPen);
+        }
+        for (let j = 1; j <= rightCount; j++) {
+          const t = j / (rightCount + 1), a = mix(B, R, t);
+          hatch(a, topScale === 1 ? [a[0], a[1] + h] : mix(Bp, Rp, t), rightPen);
+        }
+        if (shading === "All faces") {
+          const topCount = Math.floor((width / 2) / (hatchGap * 2.2));
+          for (let j = 1; j <= topCount; j++) {
+            const t = j / (topCount + 1);
+            hatch(mix(T, L, t), mix(R, B, t), topPen);
+          }
+        }
+      }
+    }
+    return [applyStyle({ paths: art }, ins[0]), { paths: tops }, { paths: lefts }, { paths: rights }];
+  },
+};
+```
+
 ## jitter.js
 
 ```js
@@ -23147,6 +26383,159 @@ export default {
       return applyStyle({ paths }, ins[0]);
     }
   
+};
+```
+
+## kaisla.js
+
+```js
+import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
+
+const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
+const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+
+export default {
+  key: "kaisla",
+  name: "Kaisla",
+  cat: "gen",
+  group: "nature",
+  desc: "Long reeds for narrow receipt rolls. Stalk length % follows the canvas length; Length variation scatters the tips. Sway and Lean bend across the available paper width without shortening the stalks. Sway repeat, Joint spacing and Leaf spacing are physical millimetres, so the detail repeats along metre-long stems. Stem width tapers into a fine tip using real parallel strokes at Pen pitch. Leaves are pointed outlines with optional veins; Seed head adds Feathery reeds or Cattail clubs. Orientation turns the whole growth horizontally. Every mark stays inside Margin. Dense requests coarsen sampling and feature spacing evenly across all stalks rather than dropping their tips. Pens change colour only; no solid preview-only fills. Search: reed, reeds, rush, kaisla, ruoko, receipt, roll.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "orientation", label: "Orientation", type: "select", options: ["Vertical", "Horizontal"], def: "Vertical" },
+    { key: "count", label: "Stalks", type: "slider", min: 1, max: 40, step: 1, def: 7 },
+    { key: "length", label: "Stalk length %", type: "slider", min: 10, max: 100, step: 1, def: 97 },
+    { key: "lengthVar", label: "Length variation", type: "slider", min: 0, max: 0.8, step: 0.05, def: 0.28 },
+    { key: "width", label: "Stem width mm", type: "slider", min: 0.2, max: 4, step: 0.1, def: 0.7 },
+    { key: "pitch", label: "Pen pitch mm", type: "slider", min: 0.15, max: 1, step: 0.05, def: 0.25 },
+    { key: "taper", label: "Taper", type: "slider", min: 0, max: 1, step: 0.05, def: 0.85 },
+    { key: "lean", label: "Lean mm", type: "slider", min: -60, max: 60, step: 1, def: 5 },
+    { key: "sway", label: "Sway mm", type: "slider", min: 0, max: 40, step: 0.5, def: 6 },
+    { key: "swayLength", label: "Sway repeat mm", type: "slider", min: 40, max: 2000, step: 10, def: 550, showIf: p => p.sway > 0 },
+    { key: "roughness", label: "Roughness", type: "slider", min: 0, max: 1, step: 0.05, def: 0.15 },
+    { key: "joints", label: "Joints", type: "check", def: true },
+    { key: "jointSpacing", label: "Joint spacing mm", type: "slider", min: 30, max: 1000, step: 10, def: 180, showIf: p => !!p.joints },
+    { key: "leaves", label: "Leaves", type: "check", def: true },
+    { key: "leafSpacing", label: "Leaf spacing mm", type: "slider", min: 80, max: 2000, step: 10, def: 420, showIf: p => !!p.leaves },
+    { key: "leafLength", label: "Leaf length mm", type: "slider", min: 10, max: 600, step: 5, def: 120, showIf: p => !!p.leaves },
+    { key: "leafWidth", label: "Leaf width mm", type: "slider", min: 0.5, max: 12, step: 0.5, def: 2.5, showIf: p => !!p.leaves },
+    { key: "leafVeins", label: "Leaf veins", type: "check", def: false, showIf: p => !!p.leaves },
+    { key: "head", label: "Seed head", type: "select", options: ["None", "Feathery", "Cattail"], def: "Feathery" },
+    { key: "headLength", label: "Head length mm", type: "slider", min: 10, max: 240, step: 5, def: 65, showIf: p => p.head !== "None" },
+    { key: "headWidth", label: "Head width mm", type: "slider", min: 1, max: 20, step: 0.5, def: 7, showIf: p => p.head !== "None" },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 30, step: 1, def: 5 },
+    { key: "seed", label: "Seed", type: "seed", def: 17 },
+    { key: "layer", label: "Stem pen", type: "pen", def: 0 },
+    { key: "detailPen", label: "Leaf / head pen", type: "pen", def: 0, showIf: p => p.leaves || p.head !== "None" },
+  ],
+  overlay(p, ctx) {
+    const m = num(p.margin, 5, 0, Math.min(ctx.W, ctx.H) / 2);
+    return [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }];
+  },
+  compute(ins, p, ctx) {
+    const W = num(ctx.W, 0, 0, 100000), H = num(ctx.H, 0, 0, 100000);
+    const m = num(p.margin, 5, 0, Math.min(W, H) / 2), horizontal = p.orientation === "Horizontal";
+    const across = (horizontal ? H : W) - 2 * m, along = (horizontal ? W : H) - 2 * m;
+    if (across < 2 || along < 10) return EMPTY;
+    const count = Math.round(num(p.count, 7, 1, 60)), seed = num(p.seed, 17, -1e9, 1e9);
+    const pen = Math.round(num(p.layer, 0, 0, 11)), detailPen = Math.round(num(p.detailPen, 0, 0, 11));
+    const width = num(p.width, 0.7, 0.1, Math.min(6, across / 4)), pitch = num(p.pitch, 0.25, 0.15, 1);
+    const passes = Math.max(1, Math.min(25, Math.ceil(width / pitch)));
+    const taper = num(p.taper, 0.85, 0, 1), roughness = num(p.roughness, 0.15, 0, 1);
+    const maxLength = along * num(p.length, 97, 10, 100) / 100;
+    // Reserve independent budgets for full stems and botanical details. The
+    // entire length is sampled for every stem, even on exceptionally long rolls.
+    const step = Math.max(1.2, count * passes * maxLength / 72000);
+    const swayPeriod = Math.max(num(p.swayLength, 550, 40, 10000), step * 24);
+    const jointSpacing = Math.max(num(p.jointSpacing, 180, 30, 10000), count * along / 3000);
+    const leafSpacing = Math.max(num(p.leafSpacing, 420, 80, 10000), count * along / 180);
+    const leafLength = num(p.leafLength, 120, 10, 2000), leafWidth = num(p.leafWidth, 2.5, 0.5, 20);
+    const headLength = num(p.headLength, 65, 10, 500), headWidth = num(p.headWidth, 7, 1, Math.min(30, across / 2));
+    const reserve = Math.min(across * 0.22, Math.max(width / 2 + 0.2, p.head !== "None" ? headWidth / 2 + 0.2 : width));
+    const toXY = (u, s) => horizontal ? [m + s, m + u] : [m + u, H - m - s];
+    const paths = [];
+    const emit = (pts, layer = pen, closed = false) => paths.push({ pts: pts.map(([u, s]) => toXY(u, s)), closed, layer });
+    for (let stalk = 0; stalk < count; stalk++) {
+      const rng = mulberry32(seed * 6151 + stalk * 977 + 3);
+      const base = reserve + ((stalk + 0.5 + (rng() - 0.5) * 0.45) / count) * (across - 2 * reserve);
+      const baseS = Math.min(along * 0.015, 8) * rng();
+      const len = Math.min(along - baseS, maxLength * (1 - num(p.lengthVar, 0.28, 0, 0.8) * rng()));
+      const phase = rng() * Math.PI * 2, lean = num(p.lean, 5, -200, 200) * (0.5 + rng() * 0.5);
+      const sway = num(p.sway, 6, 0, 200) * (0.7 + rng() * 0.3);
+      const stalkWidth = width * (0.7 + rng() * 0.3);
+      const centre = s => {
+        const t = s / len;
+        const raw = lean * smooth(t) + sway * Math.sin(s / swayPeriod * Math.PI * 2 + phase) * smooth(t * 4)
+          + roughness * 0.7 * (noise2(s / Math.max(12, step * 12), stalk * 3.1, seed) - 0.5) * smooth(t * 8);
+        const room = raw >= 0 ? across - reserve - base : base - reserve;
+        // A soft lateral limit preserves the full height instead of shortening
+        // tilted reeds against the receipt's side edges.
+        return [base + room * Math.tanh(raw / Math.max(0.01, room)), baseS + s];
+      };
+      const widthAt = s => stalkWidth * (1 - taper * smooth(s / len));
+      const N = Math.max(2, Math.ceil(len / step));
+      for (let k = 0; k < passes; k++) {
+        const v = passes === 1 ? 0 : k / (passes - 1) - 0.5;
+        const pts = Array.from({ length: N + 1 }, (_, i) => {
+          const s = len * i / N, q = centre(s);
+          return [q[0] + v * widthAt(s), q[1]];
+        });
+        if (k % 2) pts.reverse();
+        emit(pts);
+      }
+      if (p.joints) {
+        for (let s = jointSpacing * (0.6 + rng() * 0.35); s < len * 0.92; s += jointSpacing) {
+          const [u, y] = centre(s), half = Math.min(reserve * 0.9, widthAt(s) * 0.9 + 0.35);
+          emit([[u - half, y], [u, y + Math.min(0.5, len - s)], [u + half, y]]);
+        }
+      }
+      if (p.leaves) {
+        let side = rng() < 0.5 ? -1 : 1;
+        for (let s = leafSpacing * (0.4 + rng() * 0.5); s < len * 0.82; s += leafSpacing) {
+          side *= -1;
+          const [u, y] = centre(s), room = side > 0 ? across - u : u;
+          const wantedWidth = Math.min(leafWidth * (0.6 + rng() * 0.4), room * 0.25);
+          const reach = Math.min(room - wantedWidth, leafLength * (0.14 + rng() * 0.12));
+          const w = Math.min(wantedWidth, reach * 0.8, u * 1.8, (across - u) * 1.8);
+          const rise = Math.min(len - s, leafLength * (0.7 + rng() * 0.3));
+          if (reach < 0.2 || rise < 1) continue;
+          const M = Math.max(8, Math.min(32, Math.ceil(rise / 4)));
+          const leaf = (t, edge) => [u + side * reach * (2 * t - t * t) + edge * w * Math.sin(Math.PI * t) / 2, y + rise * t];
+          const outline = [];
+          for (let i = 0; i <= M; i++) outline.push(leaf(i / M, 1));
+          for (let i = M - 1; i > 0; i--) outline.push(leaf(i / M, -1));
+          emit(outline, detailPen, true);
+          if (p.leafVeins) emit(Array.from({ length: M + 1 }, (_, i) => leaf(i / M, 0)), detailPen);
+        }
+      }
+      const headLen = Math.min(headLength, len * 0.22);
+      const half = Math.min(headWidth / 2, reserve * 0.85);
+      if (p.head === "Cattail") {
+        // Parallel tapered rails draw the club in ink, not as a screen fill.
+        for (let k = 0; k < 7; k++) {
+          const v = k / 6 * 2 - 1, pts = [];
+          for (let i = 0; i <= 32; i++) {
+            const t = i / 32, s = len - headLen + t * headLen, q = centre(s);
+            pts.push([q[0] + v * half * Math.min(1, Math.sin(Math.PI * t) * 4), q[1]]);
+          }
+          emit(pts, detailPen);
+        }
+      } else if (p.head !== "None") {
+        for (let i = 0; i < 18; i++) {
+          const t = (i + 0.5) / 18, s = len - headLen + t * headLen, q = centre(s);
+          const fan = Math.sin(Math.PI * t) ** 0.7 * half;
+          for (const side of [-1, 1]) {
+            const reach = fan * (0.6 + rng() * 0.4), rise = Math.min(len - s, headLen * (0.1 + rng() * 0.13));
+            const mid = [q[0] + side * reach * 0.65, q[1] + rise * 0.4], tip = [q[0] + side * reach, q[1] + rise];
+            emit([q, mid, tip], detailPen);
+            emit([mid, [mid[0] + side * reach * 0.2, mid[1] + rise * 0.5]], detailPen);
+          }
+        }
+      }
+    }
+    return applyStyle({ paths }, ins[0]);
+  },
 };
 ```
 
@@ -24559,6 +27948,7 @@ export default {
 
 ```js
 import { Pin, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "lathe",
@@ -24572,8 +27962,9 @@ export default {
       { key: "rings", label: "Rings", type: "slider", min: 10, max: 300, step: 2, def: 110 },
       { key: "tilt", label: "View tilt", type: "slider", min: 0.05, max: 1, step: 0.05, def: 0.32 },
       { key: "mode", label: "Render", type: "select", options: ["Rings", "Profile", "Both"], def: "Rings" },
-      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
@@ -24618,7 +28009,7 @@ export default {
         paths.push({ pts: left, closed: false, layer: L });
         paths.push({ pts: right, closed: false, layer: L });
       }
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
     },
   
 };
@@ -24837,20 +28228,170 @@ export default {
 };
 ```
 
+## leaf_field.js
+
+```js
+import { Pin, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+  key: "leaf_field",
+  name: "Leaf Field",
+  cat: "gen",
+  group: "nature",
+  desc: "Scatter a page of individual, plotter-ready leaves. Scatter moves from even rows to loose placement; Direction aligns leaves, waves them or turns them around a whirl. Shape selects lance, oval, lobed, serrated or a seeded mix. No overlap keeps whole leaves and their stems apart, with a Gap around each one; when space runs out, fewer leaves are drawn. Size, variation, width, bend, angle spread and vein pairs shape the blades. Artwork combines both pens; Leaves gives closed outlines for Hatch Fill, and Veins gives open details. All marks fit Margin. Style affects Artwork only.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Artwork"), Pin("paths", "Leaves"), Pin("paths", "Veins")],
+  params: [
+    { key: "count", label: "Leaves", type: "slider", min: 1, max: 300, step: 1, def: 70 },
+    { key: "size", label: "Length mm", type: "slider", min: 4, max: 90, step: 1, def: 23 },
+    { key: "sizeVar", label: "Size variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.55 },
+    { key: "width", label: "Width / length", type: "slider", min: 0.15, max: 0.9, step: 0.01, def: 0.46 },
+    { key: "shape", label: "Shape", type: "select", options: ["Mixed", "Lance", "Oval", "Lobed", "Serrated"], def: "Mixed" },
+    { key: "scatter", label: "Scatter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.2 },
+    { key: "noOverlap", label: "No overlap", type: "check", def: false },
+    { key: "gap", label: "Leaf gap mm", type: "slider", min: 0.2, max: 15, step: 0.1, def: 1.5, showIf: p => !!p.noOverlap },
+    { key: "direction", label: "Direction", type: "select", options: ["Aligned", "Wave", "Whorl"], def: "Wave" },
+    { key: "angle", label: "Base angle °", type: "slider", min: 0, max: 360, step: 1, def: 25 },
+    { key: "angleVar", label: "Angle spread °", type: "slider", min: 0, max: 180, step: 1, def: 42 },
+    { key: "bend", label: "Leaf bend", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
+    { key: "veins", label: "Vein pairs", type: "slider", min: 0, max: 10, step: 1, def: 4 },
+    { key: "stems", label: "Stems", type: "check", def: true },
+    { key: "leafPen", label: "Leaf pen", type: "pen", def: 0 },
+    { key: "veinPen", label: "Vein pen", type: "pen", def: 1 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "seed", label: "Seed", type: "seed", def: 42 },
+  ],
+  overlay(p, ctx) {
+    if (!ctx || !Number.isFinite(ctx.W) || !Number.isFinite(ctx.H)) return [];
+    const m = Math.max(0, Math.min(60, Number(p.margin) || 0));
+    if (ctx.W <= 2 * m || ctx.H <= 2 * m) return [];
+    return [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }];
+  },
+  compute(ins, p, ctx) {
+    const W = ctx && ctx.W, H = ctx && ctx.H;
+    const empty = [{ paths: [] }, { paths: [] }, { paths: [] }];
+    if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) return empty;
+    const clamp = (v, lo, hi, fallback) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fallback;
+    const margin = clamp(p.margin, 0, 60, 12);
+    const x0 = margin, y0 = margin, x1 = W - margin, y1 = H - margin;
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw < 3 || bh < 3) return empty;
+    const count = Math.round(clamp(p.count, 1, 300, 70));
+    const size = clamp(p.size, 4, 90, 23);
+    const sizeVar = clamp(p.sizeVar, 0, 1, 0.55);
+    const width = clamp(p.width, 0.15, 0.9, 0.46);
+    const scatter = clamp(p.scatter, 0, 1, 0.2);
+    const noOverlap = !!p.noOverlap;
+    const gap = clamp(p.gap, 0.2, 15, 1.5);
+    const bend = clamp(p.bend, 0, 1, 0.35);
+    const angle = clamp(p.angle, 0, 360, 25) * Math.PI / 180;
+    const angleVar = clamp(p.angleVar, 0, 180, 42) * Math.PI / 180;
+    const veins = Math.round(clamp(p.veins, 0, 10, 4));
+    const leafPen = Math.round(clamp(p.leafPen, 0, 11, 0));
+    const veinPen = Math.round(clamp(p.veinPen, 0, 11, 1));
+    const seed = Math.trunc(clamp(p.seed, -2147483648, 2147483647, 42));
+    const cols = Math.max(1, Math.round(Math.sqrt(count * bw / bh)));
+    const rows = Math.ceil(count / cols);
+    const outlines = [], details = [], occupied = [];
+    const shapes = ["Lance", "Oval", "Lobed", "Serrated"];
+
+    for (let i = 0; i < count; i++) {
+      const rng = mulberry32((seed + i * 2654435761) | 0);
+      const gx = x0 + (i % cols + 0.5) * bw / cols;
+      const gy = y0 + (Math.floor(i / cols) + 0.5) * bh / rows;
+      const cx0 = gx + (x0 + rng() * bw - gx) * scatter;
+      const cy0 = gy + (y0 + rng() * bh - gy) * scatter;
+      const L = Math.max(2, Math.min(size * (1 + (rng() - 0.5) * sizeVar), Math.min(bw, bh) * 0.85));
+      const shape = p.shape === "Mixed" ? shapes[Math.floor(rng() * shapes.length)] : (shapes.includes(p.shape) ? p.shape : "Mixed");
+      const curve = (rng() - 0.5) * 2 * bend * L * 0.12;
+      const angleJitter = (rng() - 0.5) * 2 * angleVar;
+      const halfWidth = t => {
+        const s = Math.max(0, Math.sin(Math.PI * Math.max(0, Math.min(1, t))));
+        let w = Math.pow(s, shape === "Oval" ? 0.72 : 1.08);
+        if (shape === "Lance") w *= 1.17 - 0.34 * t;
+        if (shape === "Lobed") w *= 0.83 + 0.17 * Math.cos(8 * Math.PI * t);
+        if (shape === "Serrated") w *= 0.86 + 0.14 * (1 - ((t * 9) % 1));
+        return (L * width / 2) * w;
+      };
+      const local = (t, side) => [(t - 0.5) * L, curve * Math.sin(Math.PI * t) + side * halfWidth(t)];
+      const contours = [];
+      const n = 72;
+      for (let j = 0; j <= n; j++) contours.push(local(j / n, 1));
+      for (let j = n - 1; j >= 1; j--) contours.push(local(j / n, -1));
+      const veinPaths = [];
+      if (p.stems) veinPaths.push([[-0.62 * L, 0], ...Array.from({ length: 15 }, (_, j) => local(j / 14, 0))]);
+      else veinPaths.push(Array.from({ length: 15 }, (_, j) => local(j / 14, 0)));
+      for (let k = 0; k < veins; k++) {
+        const t0 = 0.16 + (k + 0.5) * 0.66 / veins;
+        const t1 = Math.min(0.94, t0 + 0.14);
+        for (const side of [-1, 1]) {
+          const branch = [];
+          for (let j = 0; j <= 4; j++) {
+            const f = j / 4, t = t0 + (t1 - t0) * f;
+            branch.push(local(t, side * f * 0.93));
+          }
+          veinPaths.push(branch);
+        }
+      }
+      const all = [contours, ...veinPaths];
+      const placeRng = noOverlap ? mulberry32((seed ^ Math.imul(i + 1, 2246822519)) | 0) : null;
+      for (let trial = 0; trial < (noOverlap ? 40 : 1); trial++) {
+        const cx = trial ? x0 + placeRng() * bw : cx0;
+        const cy = trial ? y0 + placeRng() * bh : cy0;
+        let a = angle;
+        if (p.direction === "Wave") a += Math.sin(cx / 37 + cy / 49) * 0.7;
+        else if (p.direction === "Whorl") a += Math.atan2(cy - H / 2, cx - W / 2) + Math.PI / 2;
+        a += angleJitter;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const rotated = all.map(path => path.map(([x, y]) => [cx + x * ca - y * sa, cy + x * sa + y * ca]));
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const path of rotated) for (const [x, y] of path) {
+          minX = Math.min(minX, x); minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        }
+        const fit = Math.min(1, bw / (maxX - minX), bh / (maxY - minY));
+        if (!Number.isFinite(fit) || fit <= 0) continue;
+        const baseX = cx + (minX - cx) * fit, baseY = cy + (minY - cy) * fit;
+        const topX = cx + (maxX - cx) * fit, topY = cy + (maxY - cy) * fit;
+        const dx = baseX < x0 ? x0 - baseX : topX > x1 ? x1 - topX : 0;
+        const dy = baseY < y0 ? y0 - baseY : topY > y1 ? y1 - topY : 0;
+        const box = [baseX + dx, baseY + dy, topX + dx, topY + dy];
+        if (noOverlap && occupied.some(b =>
+          box[0] < b[2] + gap && box[2] > b[0] - gap &&
+          box[1] < b[3] + gap && box[3] > b[1] - gap)) continue;
+        const place = path => path.map(([x, y]) => [Math.max(x0, Math.min(x1, cx + (x - cx) * fit + dx)), Math.max(y0, Math.min(y1, cy + (y - cy) * fit + dy))]);
+        outlines.push({ pts: place(rotated[0]), closed: true, layer: leafPen });
+        for (let j = 1; j < rotated.length; j++) details.push({ pts: place(rotated[j]), closed: false, layer: veinPen });
+        if (noOverlap) occupied.push(box);
+        break;
+      }
+    }
+    const leaves = { paths: outlines }, v = { paths: details };
+    const artwork = applyStyle({ paths: [...outlines, ...details] }, ins[0]);
+    return [artwork, leaves, v];
+  },
+};
+```
+
 ## lens.js
 
 ```js
-import { Pin, EMPTY } from "../helpers.js";
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "lens",
     name: "Lens", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
+    desc: "Bulge preserves the original radial lens. Twist turns the interior with a smooth radial falloff; Vortex winds more tightly near its centre. Twist angle accepts Frame wires. New modes densify paths uniformly before deformation and preserve geometry outside Radius. No fit or crop is applied. Bulge keeps legacy output at default settings.",
     params: [
+      {key:'mode',label:'Mode',type:'select',options:['Bulge','Twist','Vortex'],def:'Bulge'},
+      {key:'twist',label:'Twist angle °',type:'slider',min:-720,max:720,step:1,def:180,showIf:p=>p.mode==='Twist'||p.mode==='Vortex'},
+      {key:'falloff',label:'Falloff',type:'slider',min:.5,max:4,step:.1,def:2,showIf:p=>p.mode==='Twist'||p.mode==='Vortex'},
+      {key:'step',label:'Sample mm',type:'slider',min:.3,max:4,step:.1,def:1,showIf:p=>p.mode==='Twist'||p.mode==='Vortex'},
       { key: "useCenter", label: "Use canvas center", type: "check", def: true },
-      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf:p=>!p.useCenter },
+      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf:p=>!p.useCenter },
       { key: "radius", label: "Radius mm", type: "slider", min: 10, max: 300, step: 1, def: 90 },
-      { key: "strength", label: "Strength (− pinch, + bulge)", type: "slider", min: -0.9, max: 0.9, step: 0.05, def: 0.4 },
+      { key: "strength", label: "Strength (− pinch, + bulge)", type: "slider", min: -0.9, max: 0.9, step: 0.05, def: 0.4, showIf:p=>!p.mode||p.mode==='Bulge' },
     ],
     overlay(p, ctx) {
       const cx = p.useCenter ? ctx.W / 2 : p.cx;
@@ -24858,6 +28399,12 @@ export default {
       return [{ kind: "circle", cx, cy, r: p.radius }, { kind: "point", x: cx, y: cy }];
     },
     compute(ins, p, ctx) {
+
+      if(p.mode==='Twist'||p.mode==='Vortex'){
+        const src=ins[0]||EMPTY,n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d));if(src.paths.length>20000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;const angle=n('twist',180,-1e5,1e5)*Math.PI/180;if(!angle)return src;
+        const cx=p.useCenter?ctx.W/2:n('cx',150,-1e4,1e4),cy=p.useCenter?ctx.H/2:n('cy',100,-1e4,1e4),r=n('radius',90,1,1000),power=n('falloff',2,.5,8),L=src.paths.reduce((n,q)=>n+pathLength(q.pts,q.closed),0),step=Math.max(n('step',1,.3,20),L/Math.max(1,110000-src.paths.length*2));
+        return {paths:src.paths.map(q=>({...q,pts:resample(q.pts,q.closed,step).map(([x,y])=>{const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy);if(d>=r||d<1e-9)return [x,y];const t=Math.pow(1-d/r,power),a=angle*t*(p.mode==='Vortex'?1/(.15+d/r):1),co=Math.cos(a),si=Math.sin(a);return [cx+dx*co-dy*si,cy+dx*si+dy*co];})}))};
+      }
       const src = ins[0] || EMPTY;
       const cx = p.useCenter ? ctx.W / 2 : p.cx;
       const cy = p.useCenter ? ctx.H / 2 : p.cy;
@@ -25509,6 +29056,204 @@ export default {
 };
 ```
 
+## line_drape.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+  key: "line_drape", name: "Line Drape", cat: "mod", group: "deform",
+  desc: "A parallel line field bends through your text or drawing. Connect vector text, outlines or any pen paths to Shape. Filled closed shapes use even-odd holes per pen; open paths always use Stroke width. Turn Fill closed shapes off to treat every path as a stroke. Orientation rotates the background lines; Bend angle sets the direction inside the shape, relative to Orientation. Strength blends the two fields, Softness rounds the transition, and Shift slides the inside field across the outside field. The source defines a mask and is not drawn. Pitch is measured perpendicular to straight background lines; curved transition bands can be closer together. Phase shifts the contour levels and accepts animation wires. Pens cycles complete levels from the base pen. Detail is the requested raster cell size, so very thin features may disappear. Dense jobs uniformly coarsen Detail or Pitch instead of dropping part of the page. At most 120k source points / 30k paths are accepted. All output stays inside Margin. Empty input gives the straight field. Try Type Studio Contour type or Hershey Text with a wider Stroke width.",
+  ins: [Pin("paths", "Shape"), Pin("style", "Style")], outs: [Pin("paths")],
+  params: [
+    {key:"angle",label:"Orientation °",type:"slider",min:-180,max:180,step:1,def:0},
+    {key:"bend",label:"Bend angle °",type:"slider",min:-80,max:80,step:1,def:-42},
+    {key:"strength",label:"Strength %",type:"slider",min:0,max:100,step:1,def:100},
+    {key:"soft",label:"Softness mm",type:"slider",min:0,max:25,step:.5,def:4},
+    {key:"shift",label:"Shift mm",type:"slider",min:-100,max:100,step:.5,def:0},
+    {key:"pitch",label:"Line pitch mm",type:"slider",min:.5,max:12,step:.1,def:1.8},
+    {key:"phase",label:"Phase mm",type:"slider",min:0,max:12,step:.1,def:0},
+    {key:"fill",label:"Fill closed shapes",type:"check",def:true},
+    {key:"stroke",label:"Stroke width mm",type:"slider",min:.5,max:30,step:.5,def:6},
+    {key:"cell",label:"Detail mm",type:"slider",min:.4,max:3,step:.1,def:.8},
+    {key:"pens",label:"Pens",type:"slider",min:1,max:6,step:1,def:1},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:12},
+    {key:"layer",label:"Pen",type:"pen",def:0}
+  ],
+  overlay(p,ctx) {
+    if(!(ctx?.W>0&&ctx?.H>0))return [];
+    const m=Math.max(0,Math.min(Number(p.margin)||0,Math.min(ctx.W,ctx.H)/2)),a=(Number(p.angle)||0)*Math.PI/180,L=Math.min(25,(Math.min(ctx.W,ctx.H)-2*m)/3);
+    return [{kind:"rect",x:m,y:m,w:ctx.W-2*m,h:ctx.H-2*m},{kind:"arrow",x1:ctx.W/2,y1:ctx.H/2,x2:ctx.W/2+Math.cos(a)*L,y2:ctx.H/2+Math.sin(a)*L}];
+  },
+  compute(ins,p,ctx) {
+    const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&isFinite(W)&&isFinite(H)))return EMPTY;
+    const num=(k,d,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+p[k])?+p[k]:d));
+    const m=num("margin",12,0,Math.min(W,H)/2),fw=W-2*m,fh=H-2*m;if(fw<1||fh<1)return EMPTY;
+    const paths=ins?.[0]?.paths||[];if(paths.length>30000||paths.reduce((n,q)=>n+(q.pts?.length||0),0)>120000)return EMPTY;
+    // Uniformly bounded raster; every source component contributes to the mask.
+    const cell=Math.max(num("cell",.8,.4,3),Math.sqrt(fw*fh/100000));
+    const nx=Math.max(2,Math.ceil(fw/cell)),ny=Math.max(2,Math.ceil(fh/cell)),sx=fw/nx,sy=fh/ny,stride=nx+1;
+    let mask=new Float64Array(stride*(ny+1));
+    const stroke=num("stroke",6,.5,30)/2,segments=[],polys=new Map();
+    for(const q of paths){
+      const pts=(q.pts||[]).filter(v=>Array.isArray(v)&&Number.isFinite(v[0])&&Number.isFinite(v[1]));if(pts.length<2)continue;
+      const filled=p.fill!==false&&q.closed&&pts.length>=3;
+      if(filled){const L=Number.isFinite(q.layer)?q.layer:0;if(!polys.has(L))polys.set(L,[]);polys.get(L).push(pts);}
+      else for(let j=1;j<pts.length+(q.closed?1:0);j++)segments.push([pts[j-1],pts[j%pts.length]]);
+    }
+    // Scan-convert closed polygons with parity, separately per pen, then union.
+    for(const list of polys.values()){
+      const hits=Array.from({length:ny+1},()=>[]);
+      for(const pts of list)for(let j=0;j<pts.length;j++){
+        const a=pts[j],b=pts[(j+1)%pts.length];if(a[1]===b[1])continue;
+        const lo=Math.max(0,Math.ceil((Math.min(a[1],b[1])-m)/sy)),hi=Math.min(ny,Math.ceil((Math.max(a[1],b[1])-m)/sy)-1);
+        for(let y=lo;y<=hi;y++){const yy=m+y*sy;hits[y].push(a[0]+(yy-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
+      }
+      for(let y=0;y<=ny;y++){const row=hits[y].sort((a,b)=>a-b);for(let j=0;j+1<row.length;j+=2){const a=Math.max(0,Math.ceil((row[j]-m)/sx)),b=Math.min(nx,Math.floor((row[j+1]-m)/sx));for(let x=a;x<=b;x++)mask[y*stride+x]=1;}}
+    }
+    // Stroke capsules are rasterized directly, keeping arbitrary open paths.
+    for(const [a,b] of segments){
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=dx*dx+dy*dy;
+      const yl=Math.max(0,Math.ceil((Math.min(a[1],b[1])-stroke-m)/sy)),yr=Math.min(ny,Math.floor((Math.max(a[1],b[1])+stroke-m)/sy));
+      const xl=Math.max(0,Math.ceil((Math.min(a[0],b[0])-stroke-m)/sx)),xr=Math.min(nx,Math.floor((Math.max(a[0],b[0])+stroke-m)/sx));
+      for(let y=yl;y<=yr;y++){const yy=m+y*sy,centre=Math.abs(dy)>1e-10?a[0]+(yy-a[1])*dx/dy:0,half=Math.abs(dy)>1e-10?stroke*Math.sqrt(len)/Math.abs(dy):Infinity;
+      const left=Math.max(xl,Math.ceil((centre-half-m)/sx)),right=Math.min(xr,Math.floor((centre+half-m)/sx));
+      for(let x=left;x<=right;x++){const xx=m+x*sx,yy=m+y*sy,t=len?Math.max(0,Math.min(1,((xx-a[0])*dx+(yy-a[1])*dy)/len)):0;if((xx-a[0]-t*dx)**2+(yy-a[1]-t*dy)**2<=stroke*stroke)mask[y*stride+x]=1;}}
+    }
+    // Three separable box filters approximate a smooth Gaussian edge, O(cells).
+    const soft=num("soft",4,0,25);
+    const blur=(data,r,horizontal)=>{
+      if(r<1)return data;const out=new Float64Array(data.length),N=horizontal?nx:ny,rows=horizontal?ny:nx,at=(x,y)=>horizontal?y*stride+x:x*stride+y;
+      for(let y=0;y<=rows;y++){let sum=0;for(let k=-r;k<=r;k++)sum+=data[at(Math.max(0,Math.min(N,k)),y)];for(let x=0;x<=N;x++){out[at(x,y)]=sum/(2*r+1);sum+=data[at(Math.min(N,x+r+1),y)]-data[at(Math.max(0,x-r),y)];}}return out;
+    };
+    if(soft>0)for(let i=0;i<3;i++){mask=blur(mask,Math.max(1,Math.round(soft/sx)),true);mask=blur(mask,Math.max(1,Math.round(soft/sy)),false);}
+    const a=num("angle",0,-3600,3600)*Math.PI/180,b=num("bend",-42,-80,80)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),strength=num("strength",100,0,100)/100,shift=num("shift",0,-100,100);
+    const field=new Float64Array(mask.length);
+    for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){const X=m+x*sx-W/2,Y=m+y*sy-H/2,u=X*ca+Y*sa,v=-X*sa+Y*ca,w=mask[y*stride+x]*strength;field[y*stride+x]=v+w*(v*cb-u*sb+shift-v);}
+    const basePen=Math.round(num("layer",0,0,11)),pens=Math.round(num("pens",1,1,6));
+    // March all intersecting levels in each cell, not the whole page per level.
+    for(let attempt=0;attempt<10;attempt++){
+      const pitch=num("pitch",1.8,.5,12)*Math.pow(1.6,attempt),phase=((num("phase",0,-1e6,1e6)%pitch)+pitch)%pitch,levels=new Map();let count=0,over=false;
+      scan:for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+        const v=[field[y*stride+x],field[y*stride+x+1],field[(y+1)*stride+x+1],field[(y+1)*stride+x]],lo=Math.min(...v),hi=Math.max(...v);
+        for(let k=Math.ceil((lo-phase)/pitch);k<=Math.floor((hi-phase)/pitch);k++){
+          const h=phase+k*pitch,index=(v[0]>h?8:0)+(v[1]>h?4:0)+(v[2]>h?2:0)+(v[3]>h?1:0);if(!index||index===15)continue;
+          const edge=(id)=>{const pairs=[[0,1],[1,2],[3,2],[0,3]],coords=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]],i=pairs[id][0],j=pairs[id][1],t=(h-v[i])/(v[j]-v[i]);return [m+(coords[i][0]+(coords[j][0]-coords[i][0])*t)*sx,m+(coords[i][1]+(coords[j][1]-coords[i][1])*t)*sy];};
+          let pairs;
+          if(index===1||index===14)pairs=[[3,2]];else if(index===2||index===13)pairs=[[2,1]];else if(index===3||index===12)pairs=[[3,1]];else if(index===4||index===11)pairs=[[0,1]];else if(index===6||index===9)pairs=[[0,2]];else if(index===7||index===8)pairs=[[0,3]];
+          else{const q=(v[0]-h)*(v[2]-h)-(v[1]-h)*(v[3]-h);pairs=q>0?[[0,1],[2,3]]:[[0,3],[2,1]];}
+          if(!levels.has(k))levels.set(k,[]);for(const [i,j] of pairs){const A=edge(i),B=edge(j);if(Math.hypot(A[0]-B[0],A[1]-B[1])<1e-9)continue;levels.get(k).push([A,B]);if(++count>85000){over=true;break scan;}}
+        }
+      }
+      if(over)continue;
+      const result=[];
+      for(const [k,segs] of [...levels].sort((a,b)=>a[0]-b[0])){
+        const key=q=>q.map(v=>Math.round(v*1e6)).join(','),adj=new Map(),used=new Uint8Array(segs.length),layer=(basePen+((k%pens)+pens)%pens)%12;
+        segs.forEach((s,i)=>s.forEach(q=>{const id=key(q);if(!adj.has(id))adj.set(id,[]);adj.get(id).push(i);}));
+        const walk=(i,start)=>{const pts=[start],first=key(start);let tail=first;while(!used[i]){used[i]=1;const q=segs[i],next=key(q[0])===tail?q[1]:q[0];pts.push(next);tail=key(next);const j=(adj.get(tail)||[]).find(j=>!used[j]);if(j===undefined)break;i=j;}const closed=tail===first;if(closed)pts.pop();if(pts.length>=(closed?3:2)){
+          const compact=[];for(const q of pts){while(compact.length>=2){const a=compact[compact.length-2],b=compact[compact.length-1],dx=q[0]-a[0],dy=q[1]-a[1];if(Math.abs((b[0]-a[0])*dy-(b[1]-a[1])*dx)>1e-9*Math.max(1,Math.hypot(dx,dy))||(b[0]-a[0])*(q[0]-b[0])+(b[1]-a[1])*(q[1]-b[1])<0)break;compact.pop();}compact.push(q);}result.push({pts:compact,closed,layer});}};
+        for(const [id,ids] of adj)if(ids.length!==2)for(const i of ids)if(!used[i])walk(i,segs[i].find(q=>key(q)===id));for(let i=0;i<segs.length;i++)if(!used[i])walk(i,segs[i][0]);
+      }
+      const styled=applyStyle({paths:result},ins?.[1]);if(styled.paths.reduce((n,q)=>n+q.pts.length,0)<=118000)return styled;
+    }
+    return EMPTY;
+  }
+};
+```
+
+## line_shadows.js
+
+```js
+import { Pin, EMPTY, PENS } from "../helpers.js";
+
+export default {
+  key: "line_shadows",
+  name: "Line Shadows", cat: "mod", group: "fillstyle",
+  desc: "Hatch closed shapes, then fan the line-filled copies around a shared bounding-box edge. A tall rectangle with Line angle 90°, Hinge Bottom, 3 Layers and Fan angle 60° makes three overlapping shadow planes. Foreshorten compresses the tilted planes; turn it off for a pure shear. Holes use even-odd filling across all closed contours, independent of pen or winding; open paths are ignored. Shift / layer slides copies along the hinge. Single pen makes dark overlaps; Cycle pens colours the planes. Fit to margin centres the whole stack and shrinks only if necessary, scaling spacing too; Keep coordinates does not fit or clip. Spacing used mm reports source hatch spacing before projection/fit; Fit scale reports the uniform final scale. Dense requests increase spacing for the whole drawing. Inputs above 24k contour points or requests whose outlines alone exceed 118k output points return empty, rather than dropping later shapes/layers. Start with Container (Draw region on) or filled Lettering. Wire Frame to Fan angle or Shift for movement.",
+  ins: [Pin("paths", "Shapes (closed)")],
+  outs: [Pin("paths", "Drawing"), Pin("value", "Spacing used mm"), Pin("value", "Fit scale %")],
+  params: [
+    {key:"spacing",label:"Line spacing mm",type:"slider",min:.25,max:10,step:.05,def:1.3},
+    {key:"angle",label:"Line angle °",type:"slider",min:0,max:180,step:1,def:90},
+    {key:"layers",label:"Layers",type:"slider",min:1,max:12,step:1,def:3},
+    {key:"fan",label:"Fan angle °",type:"slider",min:-80,max:80,step:1,def:60,showIf:p=>Math.round(+p.layers||1)>1},
+    {key:"hinge",label:"Hinge edge",type:"select",options:["Bottom","Top","Left","Right"],def:"Bottom"},
+    {key:"shorten",label:"Foreshorten",type:"check",def:true,showIf:p=>Math.round(+p.layers||1)>1},
+    {key:"shift",label:"Shift / layer mm",type:"slider",min:-30,max:30,step:.25,def:0,showIf:p=>Math.round(+p.layers||1)>1},
+    {key:"outlines",label:"Draw outlines",type:"check",def:false},
+    {key:"penMode",label:"Pen mode",type:"select",options:["Single pen","Cycle pens"],def:"Single pen"},
+    {key:"pen",label:"First pen",type:"pen",def:0},
+    {key:"pens",label:"Pens used",type:"slider",min:2,max:6,step:1,def:3,showIf:p=>p.penMode==="Cycle pens"&&Math.round(+p.layers||1)>1},
+    {key:"placement",label:"Placement",type:"select",options:["Fit to margin","Keep coordinates"],def:"Fit to margin"},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:15,showIf:p=>p.placement!=="Keep coordinates"}
+  ],
+  _frame(ins,p,ctx){
+    const num=(k,d,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(+p[k])?+p[k]:d));
+    if(!(ctx?.W>0&&ctx?.H>0&&Number.isFinite(ctx.W)&&Number.isFinite(ctx.H)))return null;
+    const regions=[];let points=0,x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const q of ins?.[0]?.paths||[]){
+      if(!q.closed||!Array.isArray(q.pts)||q.pts.length<3||q.pts.some(v=>!Array.isArray(v)||!Number.isFinite(v[0])||!Number.isFinite(v[1])))continue;
+      const pts=q.pts.map(v=>[v[0],v[1]]);if(pts.length>3&&pts[0][0]===pts.at(-1)[0]&&pts[0][1]===pts.at(-1)[1])pts.pop();
+      let noncollinear=false;const a=pts[0];let b=pts.find(v=>Math.hypot(v[0]-a[0],v[1]-a[1])>1e-9);if(!b)continue;
+      for(const v of pts)if(Math.abs((b[0]-a[0])*(v[1]-a[1])-(b[1]-a[1])*(v[0]-a[0]))>1e-9){noncollinear=true;break;}
+      if(!noncollinear)continue;points+=pts.length;if(points>24000)return null;regions.push(pts);
+      for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+    }
+    if(!regions.length||x1-x0<1e-8||y1-y0<1e-8)return null;
+    const count=Math.round(num('layers',3,1,12)),fan=num('fan',60,-80,80)*Math.PI/180,shift=num('shift',0,-1000,1000),hinge=p.hinge||'Bottom';
+    const o=hinge==='Top'?[x0,y0]:hinge==='Left'?[x0,y0]:hinge==='Right'?[x1,y0]:[x0,y1];
+    const t=hinge==='Left'||hinge==='Right'?[0,1]:[1,0],n=hinge==='Left'?[1,0]:hinge==='Right'?[-1,0]:hinge==='Top'?[0,1]:[0,-1];
+    const project=(q,i)=>{const dx=q[0]-o[0],dy=q[1]-o[1],u=dx*t[0]+dy*t[1],v=dx*n[0]+dy*n[1],a=count>1?fan*i/(count-1):0,tu=u+v*Math.sin(a)+i*shift,nv=v*(p.shorten===false?1:Math.cos(a));return [o[0]+t[0]*tu+n[0]*nv,o[1]+t[1]*tu+n[1]*nv];};
+    let bx0=Infinity,by0=Infinity,bx1=-Infinity,by1=-Infinity;
+    for(let i=0;i<count;i++)for(const pts of regions)for(const q of pts){const [x,y]=project(q,i);bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y);}
+    if(![bx0,by0,bx1,by1,bx1-bx0,by1-by0].every(Number.isFinite))return null;
+    const margin=num('margin',15,0,Math.max(0,Math.min(ctx.W,ctx.H)/2-.1));let scale=1,tx=0,ty=0;
+    if(p.placement!=='Keep coordinates'){scale=Math.min(1,(ctx.W-2*margin)/(bx1-bx0),(ctx.H-2*margin)/(by1-by0));tx=ctx.W/2-(bx0+(bx1-bx0)/2)*scale;ty=ctx.H/2-(by0+(by1-by0)/2)*scale;}
+    const map=(q,i)=>{const v=project(q,i);return [v[0]*scale+tx,v[1]*scale+ty];};
+    return {regions,points,count,margin,scale,map,o,t,hingeLength:t[0]?x1-x0:y1-y0,num};
+  },
+  overlay(p,ctx,ins){
+    const f=this._frame(ins,p,ctx);if(!f)return [];
+    const end=[f.o[0]+f.t[0]*f.hingeLength,f.o[1]+f.t[1]*f.hingeLength];
+    const guides=[{kind:'poly',pts:[f.map(f.o,0),f.map(end,0)]}];
+    if(p.placement!=='Keep coordinates')guides.unshift({kind:'rect',x:f.margin,y:f.margin,w:ctx.W-2*f.margin,h:ctx.H-2*f.margin});return guides;
+  },
+  compute(ins,p,ctx){
+    const f=this._frame(ins,p,ctx),empty=()=>[EMPTY,0,100];if(!f)return empty();
+    const reserve=p.outlines?f.points*f.count:0,budget=118000-reserve;if(budget<2*f.count)return empty();
+    const angle=f.num('angle',90,-3600,3600)*Math.PI/180,d=[Math.cos(angle),Math.sin(angle)],n=[-d[1],d[0]],edges=[];
+    let lo=Infinity,hi=-Infinity;
+    for(const pts of f.regions)for(let i=0;i<pts.length;i++){
+      const A=pts[i],B=pts[(i+1)%pts.length],a=[A[0]*d[0]+A[1]*d[1],A[0]*n[0]+A[1]*n[1]],b=[B[0]*d[0]+B[1]*d[1],B[0]*n[0]+B[1]*n[1]];
+      lo=Math.min(lo,a[1]);hi=Math.max(hi,a[1]);if(Math.abs(b[1]-a[1])>1e-10)edges.push(a[1]<b[1]?[a,b]:[b,a]);
+    }
+    if(!(hi>lo))return empty();
+    let spacing=Math.max(f.num('spacing',1.3,.05,10000),(hi-lo)/6000),scan;
+    for(let attempt=0;attempt<24;attempt++){
+      const rows=Math.max(1,Math.floor((hi-lo)/spacing)),first=lo+(hi-lo-(rows-1)*spacing)/2,events=[];let work=0;
+      for(const [a,b]of edges){const start=Math.max(0,Math.ceil((a[1]-first)/spacing-1e-10)),end=Math.min(rows-1,Math.ceil((b[1]-first)/spacing-1e-10)-1);if(start>end)continue;work+=end-start+1;events.push({start,end,a,b});}
+      if(work*f.count<=budget){scan={rows,first,events};break;}
+      if(rows===1)return empty();spacing*=Math.max(1.15,work*f.count/budget*1.05);
+    }
+    if(!scan)return empty();
+    const starts=Array.from({length:scan.rows},()=>[]);for(const e of scan.events)starts[e.start].push(e);
+    let active=[];const base=[];
+    for(let row=0;row<scan.rows;row++){
+      active=active.filter(e=>e.end>=row);active.push(...starts[row]);const v=scan.first+row*spacing;
+      const hits=active.map(({a,b})=>a[0]+(b[0]-a[0])*(v-a[1])/(b[1]-a[1])).sort((a,b)=>a-b);
+      for(let i=0;i+1<hits.length;i+=2)if(hits[i+1]-hits[i]>1e-8){let A=[hits[i]*d[0]+v*n[0],hits[i]*d[1]+v*n[1]],B=[hits[i+1]*d[0]+v*n[0],hits[i+1]*d[1]+v*n[1]];if(row%2)[A,B]=[B,A];base.push([A,B]);}
+    }
+    const paths=[],firstPen=Math.round(f.num('pen',0,0,PENS.length-1)),pens=Math.round(f.num('pens',3,2,PENS.length));
+    for(let i=0;i<f.count;i++){
+      const layer=p.penMode==='Cycle pens'?(firstPen+i%pens)%PENS.length:firstPen;
+      for(const pts of base)paths.push({pts:pts.map(q=>f.map(q,i)),closed:false,layer});
+      if(p.outlines)for(const pts of f.regions)paths.push({pts:pts.map(q=>f.map(q,i)),closed:true,layer});
+    }
+    return [{paths},spacing,f.scale*100];
+  }
+};
+```
+
 ## linezones.js
 
 ```js
@@ -25815,24 +29560,10 @@ export default {
 ## lsystem.js
 
 ```js
-import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+import { Pin, EMPTY, mulberry32, applyStyle, pathLength } from "../helpers.js";
 
-export default {
-  key: "lsystem",
-    name: "L-System", cat: "gen", group: "machines", ins: [Pin("style", "Style")], outs: [Pin("paths")],
-    params: [
-      { key: "preset", label: "Preset", type: "select", options: ["Koch", "Dragon", "Plant", "Sierpinski", "Hilbert", "Lightning", "Custom"], def: "Plant" },
-      { key: "axiom", label: "Axiom (custom)", type: "text", def: "F" },
-      { key: "rules", label: "Rules (custom)", type: "text", def: "F=F+F--F+F" },
-      { key: "iter", label: "Iterations / detail", type: "slider", min: 1, max: 8, step: 1, def: 4 },
-      { key: "angle", label: "Angle ° (custom/branch)", type: "slider", min: 1, max: 120, step: 0.5, def: 60 },
-      { key: "jitter", label: "Jitter / roughness", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
-      { key: "branches", label: "Branches (lightning)", type: "slider", min: 0, max: 15, step: 1, def: 6 },
-      { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
-      { key: "seed", label: "Seed", type: "seed", def: 37 },
-      { key: "layer", label: "Pen", type: "pen", def: 3 },
-    ],
-    compute(ins, p, ctx) {
+// Original paths remain byte-for-byte identical while new controls are neutral.
+function legacy(ins, p, ctx) {
       const { W, H } = ctx;
       const rng = mulberry32(p.seed * 1889 + 7);
 
@@ -25910,7 +29641,10 @@ export default {
       let s = cfg.axiom;
       for (let i = 0; i < Math.round(p.iter); i++) {
         let next = "";
-        for (const ch of s) next += ruleMap[ch] !== undefined ? ruleMap[ch] : ch;
+        for (const ch of s) {
+          next += ruleMap[ch] !== undefined ? ruleMap[ch] : ch;
+          if (next.length > 200000) break;
+        }
         if (next.length > 200000) break;
         s = next;
       }
@@ -25954,8 +29688,128 @@ export default {
         closed: false, layer: Math.round(p.layer),
       }));
       return applyStyle({ paths }, ins[0]);
-    },
-  
+
+}
+
+const ORGANIC = ['Plant','Sparse tree','Bush','Fern'];
+const nonLightning = p => p.preset !== 'Lightning';
+const organic = p => ORGANIC.includes(p.preset);
+const advanced = p => organic(p) || p.preset === 'Custom';
+const num = (p,k,d,lo,hi) => Math.max(lo,Math.min(hi,Number.isFinite(+p[k])?+p[k]:d));
+function layout(p,ctx) {
+  const m=num(p,'margin',15,0,Math.min(ctx.W,ctx.H)/2),forest=p.mode==='Forest'&&nonLightning(p);
+  const count=forest?Math.round(num(p,'count',7,1,36)):1,cols=forest?Math.min(count,Math.round(num(p,'columns',7,1,12))):1,rows=Math.ceil(count/cols);
+  const gap=forest?num(p,'spacing',8,0,40):0,w=(ctx.W-2*m-gap*(cols-1))/cols,h=(ctx.H-2*m-gap*(rows-1))/rows;
+  return {m,forest,count,cols,rows,gap,w,h};
+}
+function reveal(ps,percentage) {
+  if(percentage>=100)return ps;if(percentage<=0)return EMPTY;
+  let left=ps.paths.reduce((n,p)=>n+pathLength(p.pts,p.closed),0)*percentage/100;const paths=[];
+  for(const path of ps.paths){const length=pathLength(path.pts,path.closed);if(left>=length){paths.push(path);left-=length;continue;}if(left<=0)break;
+    const pts=[path.pts[0]];for(let i=1;i<path.pts.length;i++){const a=path.pts[i-1],b=path.pts[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(left>=d){pts.push(b);left-=d;}else{const t=d?left/d:0;pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);left=0;break;}}
+    if(pts.length>1)paths.push({...path,pts,closed:false});break;
+  }return {paths};
+}
+const PRESETS={
+ Koch:{axiom:'F',rules:'F=F+F--F+F',angle:60},Dragon:{axiom:'FX',rules:'X=X+YF+;Y=-FX-Y',angle:90},
+ Plant:{axiom:'X',rules:'X=F+[[X]-X]-F[-FX]+X;F=FF',angle:25},
+ Sierpinski:{axiom:'F-G-G',rules:'F=F-G+F+G-F;G=GG',angle:120},Hilbert:{axiom:'A',rules:'A=-BF+AFA+FB-;B=+AF-BFB-FA+',angle:90},
+ 'Sparse tree':{axiom:'X',rules:'X=FF[+X]F[-X]FX;F=FF',fork:'FF[+X]F[-X]FX'},
+ Bush:{axiom:'X',rules:'X=F[+X][-X][++X][--X];F=FF',fork:'F[+X][-X][++X][--X]'},
+ Fern:{axiom:'X',rules:'X=F[+X]F[-X]+X;F=FF',fork:'F[+X]F[-X]+X'}
+};
+function generate(p,rng,limit) {
+  const cfg=p.preset==='Custom'?{axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000),angle:num(p,'angle',60,1,120)}:(PRESETS[p.preset]||PRESETS.Plant);
+  const stochastic=!!p.stochastic&&advanced(p),map={};
+  for(const rule of cfg.rules.split(';')){const i=rule.indexOf('='),key=rule.slice(0,i).trim(),value=rule.slice(i+1).trim();if(i<0||key.length!==1)continue;
+    const parts=value.split('|'),weighted=parts.every(s=>/^\s*\d+(?:\.\d+)?\s*:/.test(s));
+    const alternatives=weighted?parts.map(s=>{const j=s.indexOf(':');return {weight:Math.max(0,+s.slice(0,j)),text:s.slice(j+1).trim()};}):[{weight:1,text:value}];
+    if(stochastic&&map[key])map[key].push(...alternatives);else map[key]=alternatives;
+  }
+  if(stochastic&&organic(p))map.X=[
+    {weight:num(p,'continueWeight',50,0,100),text:'FX'},
+    {weight:num(p,'branchWeight',35,0,100),text:cfg.fork||cfg.rules.split(';')[0].slice(2)},
+    {weight:num(p,'endWeight',15,0,100),text:'F'}
+  ];
+  let text=cfg.axiom;
+  for(let it=0;it<Math.round(num(p,'iter',4,1,8));it++){
+    let next='',overflow=false;
+    for(const c of text){const choices=map[c];let part=c;
+      if(choices){let selected=choices[0];if(stochastic&&choices.length>1){const total=choices.reduce((n,q)=>n+q.weight,0);if(total<=0)selected={text:'F'};else{let t=rng()*total;for(const q of choices){if(t<q.weight){selected=q;break;}t-=q.weight;}}}part=selected.text;}
+      if(next.length+part.length>limit){overflow=true;break;}next+=part;
+    }
+    if(overflow)break;text=next;
+  }
+  const angle=(organic(p)?num(p,'branchAngle',25,1,120):cfg.angle)*Math.PI/180,scale=advanced(p)?num(p,'branchScale',100,20,100)/100:1;
+  const av=advanced(p)?num(p,'angleVariation',0,0,100)/100:0,lv=advanced(p)?num(p,'lengthVariation',0,0,90)/100:0,jitter=num(p,'jitter',0,0,1);
+  let x=0,y=0,a=-Math.PI/2,length=1;const stack=[],paths=[];let cur=[[0,0]];
+  const flush=()=>{if(cur.length>1)paths.push(cur);cur=[[x,y]];};
+  for(const c of text){
+    if(c==='F'||c==='G'||c==='f'){const step=length*(1+(jitter?(rng()-.5)*jitter*.7:0))*(1+(lv?(rng()-.5)*2*lv:0));if(c==='f')flush();x+=Math.cos(a)*step;y+=Math.sin(a)*step;if(c==='f')cur=[[x,y]];else cur.push([x,y]);}
+    else if(c==='+'||c==='-')a+=(c==='+'?1:-1)*angle*(1+(jitter?(rng()-.5)*2*jitter:0))*(1+(av?(rng()-.5)*2*av:0));
+    else if(c==='['){flush();stack.push([x,y,a,length]);length*=scale;}
+    else if(c===']'){flush();const st=stack.pop();if(st)[x,y,a,length]=st;cur=[[x,y]];}
+  }flush();return paths;
+}
+export default {
+ key:'lsystem',name:'L-System',cat:'gen',group:'machines',
+ desc:'Rewrite turtle instructions into curves or branching plants. Original presets remain unchanged when new controls are neutral. Plant, Sparse tree, Bush and Fern can use Stochastic rules: Continue / Branch / End weights select the next X production with a repeatable Seed. Weights are relative, need not total 100; all zero ends tips. Branch scale shortens each nested branch and restores its parent length on return. Angle variation and Length variation are independent, additional to legacy Jitter. Custom accepts weighted alternatives, e.g. X=50:FX|35:F[+X][-X]|15:F;F=FF; enable Stochastic rules to choose by weight (Off uses the first alternative). Plain Custom rules keep their old syntax. Forest arranges independently seeded plants in cells: Count, Columns and Spacing set the layout; Height variation scales trees down from their cell fit and keeps roots on its baseline. Single fits the complete plant to the sheet. Growth reveals the final drawing in turtle order, per plant in Forest, with fixed full-growth framing; wire Frame through Math to map 0–1 into 0–100. It is a drawing reveal, not a biological growth simulation. Lightning keeps its original generator and can also use Growth. Dense enhanced systems reduce whole rewrite iterations per plant instead of dropping later trees; Style density may coarsen to fit 118k points. Margin guides show cells. Numeric and checkbox controls accept wires.',
+ ins:[Pin('style','Style')],outs:[Pin('paths')],
+ params:[
+  {key:'preset',label:'Preset',type:'select',options:['Koch','Dragon','Plant','Sierpinski','Hilbert','Lightning','Sparse tree','Bush','Fern','Custom'],def:'Plant'},
+  {key:'mode',label:'Composition',type:'select',options:['Single','Forest'],def:'Single',showIf:nonLightning},
+  {key:'axiom',label:'Axiom (custom)',type:'text',def:'F',showIf:p=>p.preset==='Custom'},
+  {key:'rules',label:'Rules (custom)',type:'text',def:'F=F+F--F+F',showIf:p=>p.preset==='Custom'},
+  {key:'iter',label:'Iterations / detail',type:'slider',min:1,max:8,step:1,def:4},
+  {key:'angle',label:'Angle ° (custom/branch)',type:'slider',min:1,max:120,step:.5,def:60,showIf:p=>p.preset==='Custom'||p.preset==='Lightning'},
+  {key:'branchAngle',label:'Branch angle °',type:'slider',min:1,max:120,step:.5,def:25,showIf:organic},
+  {key:'stochastic',label:'Stochastic rules',type:'check',def:false,showIf:advanced},
+  {key:'continueWeight',label:'Continue weight',type:'slider',min:0,max:100,step:1,def:50,showIf:p=>organic(p)&&p.stochastic},
+  {key:'branchWeight',label:'Branch weight',type:'slider',min:0,max:100,step:1,def:35,showIf:p=>organic(p)&&p.stochastic},
+  {key:'endWeight',label:'End weight',type:'slider',min:0,max:100,step:1,def:15,showIf:p=>organic(p)&&p.stochastic},
+  {key:'branchScale',label:'Branch scale %',type:'slider',min:20,max:100,step:1,def:100,showIf:advanced},
+  {key:'angleVariation',label:'Angle variation %',type:'slider',min:0,max:100,step:1,def:0,showIf:advanced},
+  {key:'lengthVariation',label:'Length variation %',type:'slider',min:0,max:90,step:1,def:0,showIf:advanced},
+  {key:'jitter',label:'Jitter / roughness',type:'slider',min:0,max:1,step:.05,def:0},
+  {key:'branches',label:'Branches (lightning)',type:'slider',min:0,max:15,step:1,def:6,showIf:p=>p.preset==='Lightning'},
+  {key:'count',label:'Plants',type:'slider',min:1,max:36,step:1,def:7,showIf:p=>nonLightning(p)&&p.mode==='Forest'},
+  {key:'columns',label:'Columns',type:'slider',min:1,max:12,step:1,def:7,showIf:p=>nonLightning(p)&&p.mode==='Forest'},
+  {key:'spacing',label:'Spacing mm',type:'slider',min:0,max:40,step:1,def:8,showIf:p=>nonLightning(p)&&p.mode==='Forest'},
+  {key:'heightVariation',label:'Height variation %',type:'slider',min:0,max:80,step:1,def:35,showIf:p=>nonLightning(p)&&p.mode==='Forest'},
+  {key:'growth',label:'Growth %',type:'slider',min:0,max:100,step:1,def:100},
+  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:15},
+  {key:'seed',label:'Seed',type:'seed',def:37},
+  {key:'layer',label:'Pen',type:'pen',def:3}
+ ],
+ overlay(p,ctx){if(!(ctx?.W>0&&ctx?.H>0))return [];const f=layout(p,ctx);if(f.w<=0||f.h<=0)return [];const guides=[{kind:'rect',x:f.m,y:f.m,w:ctx.W-2*f.m,h:ctx.H-2*f.m}];if(f.forest)for(let i=0;i<f.count;i++)guides.push({kind:'rect',x:f.m+i%f.cols*(f.w+f.gap),y:f.m+Math.floor(i/f.cols)*(f.h+f.gap),w:f.w,h:f.h});return guides;},
+ compute(ins,p,ctx){
+  const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&Number.isFinite(W)&&Number.isFinite(H)))return EMPTY;
+  const growth=num(p,'growth',100,0,100),f=layout(p,ctx);if(f.w<=0||f.h<=0)return EMPTY;
+  const plain=Object.hasOwn(PRESETS,p.preset)&&!['Sparse tree','Bush','Fern'].includes(p.preset)||p.preset==='Custom'||p.preset==='Lightning';
+  const weightedCustom=p.preset==='Custom'&&/(?:^|[=|])\s*\d+(?:\.\d+)?\s*:/.test(String(p.rules||''));
+  const enhanced=weightedCustom||p.stochastic&&advanced(p)||num(p,'branchScale',100,20,100)!==100&&advanced(p)||num(p,'angleVariation',0,0,100)>0&&advanced(p)||num(p,'lengthVariation',0,0,90)>0&&advanced(p)||organic(p)&&num(p,'branchAngle',25,1,120)!==25;
+  if(p.preset==='Lightning'||plain&&!f.forest&&!enhanced){
+    const safe={...p,iter:Math.round(num(p,'iter',4,1,8)),angle:num(p,'angle',60,1,120),
+      jitter:num(p,'jitter',0,0,1),branches:Math.round(num(p,'branches',6,0,15)),
+      margin:f.m,seed:Math.round(num(p,'seed',37,-2147483648,2147483647)),layer:Math.round(num(p,'layer',3,0,11)),
+      axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000)};
+    return reveal(legacy(ins,safe,{W,H}),growth);
+  }
+  const all=[],layer=Math.round(num(p,'layer',3,0,11)),seed=Math.round(num(p,'seed',37,-2147483648,2147483647)),limit=Math.max(512,Math.floor(50000/f.count));
+  for(let i=0;i<f.count;i++){
+    const raw=generate(p,mulberry32(seed*1889+7+i*104729),limit);if(!raw.length)continue;
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const path of raw)for(const [x,y] of path){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+    const scale=Math.min(f.w/Math.max(.01,x1-x0),f.h/Math.max(.01,y1-y0))*(f.forest?1-num(p,'heightVariation',35,0,80)/100*mulberry32(seed*529+41+i*313)():1);
+    const ox=f.m+i%f.cols*(f.w+f.gap)+f.w/2-(x0+x1)/2*scale;
+    const oy=f.forest?f.m+Math.floor(i/f.cols)*(f.h+f.gap)+f.h-y1*scale:H/2-(y0+y1)/2*scale;
+    const placed={paths:raw.map(pts=>({pts:pts.map(([x,y])=>[ox+x*scale,oy+y*scale]),closed:false,layer}))};all.push(...reveal(placed,growth).paths);
+  }
+  const ps={paths:all};let style=ins?.[0],result=applyStyle(ps,style);
+  for(let n=0;n<12&&result.paths.reduce((n,p)=>n+p.pts.length,0)>118000;n++){
+    style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};result=applyStyle(ps,style);
+  }
+  return result.paths.reduce((n,p)=>n+p.pts.length,0)<=118000?result:EMPTY;
+ }
 };
 ```
 
@@ -26229,10 +30083,67 @@ export default {
 };
 ```
 
+## marbling.js
+
+```js
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
+
+export default {
+ key:'marbling',name:'Marbling',cat:'mod',group:'deform',
+ desc:'Move any drawing like ink on water. Drop pushes ink radially, Rake pulls one flowing current, Comb repeats that pull across parallel tines, and Swirl turns ink around a soft centre. Direction sets the rake/comb axis. Phase animates the force (one full cycle returns to its starting state). Centre uses canvas percentages; Radius is the falloff width, not a hard boundary. Strength 0 preserves the original drawing. Geometry is resampled uniformly before deformation; very dense sources coarsen sampling across all paths. No fit or crop is applied, so displaced ink can leave the sheet. Use Crop or Test crop afterwards. This first version uses repeatable parameter-driven gestures rather than recording mouse strokes. Maximum 20k paths / 120k source points.',
+ ins:[Pin('paths','Drawing')],outs:[Pin('paths')],
+ params:[
+  {key:'mode',label:'Tool',type:'select',options:['Drop','Rake','Comb','Swirl'],def:'Comb'},
+  {key:'cx',label:'Centre X %',type:'slider',min:0,max:100,step:1,def:50},
+  {key:'cy',label:'Centre Y %',type:'slider',min:0,max:100,step:1,def:50},
+  {key:'radius',label:'Radius mm',type:'slider',min:1,max:180,step:1,def:50},
+  {key:'strength',label:'Strength %',type:'slider',min:-100,max:100,step:1,def:65},
+  {key:'angle',label:'Direction °',type:'slider',min:-180,max:180,step:1,def:0,showIf:p=>p.mode==='Rake'||p.mode==='Comb'},
+  {key:'travel',label:'Pull mm',type:'slider',min:0,max:100,step:1,def:35,showIf:p=>p.mode==='Rake'||p.mode==='Comb'},
+  {key:'tines',label:'Comb tines',type:'slider',min:2,max:30,step:1,def:9,showIf:p=>p.mode==='Comb'},
+  {key:'spacing',label:'Tine spacing mm',type:'slider',min:1,max:30,step:.5,def:10,showIf:p=>p.mode==='Comb'},
+  {key:'phase',label:'Phase °',type:'slider',min:0,max:360,step:1,def:0},
+  {key:'step',label:'Sample mm',type:'slider',min:.3,max:4,step:.1,def:1}
+ ],
+ overlay(p,c){const x=c.W*(+p.cx||0)/100,y=c.H*(+p.cy||0)/100,r=Math.max(1,+p.radius||50),a=(+p.angle||0)*Math.PI/180;return [{kind:'circle',cx:x,cy:y,r},{kind:'arrow',x1:x,y1:y,x2:x+Math.cos(a)*r,y2:y+Math.sin(a)*r}];},
+ compute(ins,p,ctx){
+  const src=ins[0]||EMPTY,paths=src.paths||[];if(paths.length>20000||paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d));
+  const s=n('strength',65,-100,100)/100;if(s===0)return src;
+  const x0=ctx.W*n('cx',50,-100,200)/100,y0=ctx.H*n('cy',50,-100,200)/100,r=n('radius',50,1,500),a=n('angle',0,-3600,3600)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+  const phase=n('phase',0,-1e6,1e6)*Math.PI/180,force=s*Math.cos(phase),count=p.mode==='Comb'?Math.round(n('tines',9,2,30)):1,gap=n('spacing',10,1,100),travel=n('travel',35,0,200);
+  const total=paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=Math.max(n('step',1,.3,20),total/Math.max(1,110000-paths.length*2));
+  const warp=([x,y])=>{const dx=x-x0,dy=y-y0,d=Math.hypot(dx,dy),w=Math.exp(-d*d/(r*r));
+   if(p.mode==='Swirl'){const t=force*2*Math.PI*w,c=Math.cos(t),sn=Math.sin(t);return [x0+dx*c-dy*sn,y0+dx*sn+dy*c];}
+   if(p.mode==='Drop'){if(d<1e-9)return [x0,y0];const dd=Math.sqrt(Math.max(.001,d*d+force*r*r*w));return [x0+dx*dd/d,y0+dy*dd/d];}
+   const u=dx*ca+dy*sa,v=-dx*sa+dy*ca,wr=p.mode==='Comb'?Math.max(.5,Math.min(r,gap*.24)):r;let pull=0;
+   for(let i=0;i<count;i++){const q=v-(i-(count-1)/2)*gap;pull+=Math.exp(-q*q/(wr*wr));}
+   pull*=travel*force*Math.exp(-u*u/(4*r*r));return [x+ca*pull,y+sa*pull];
+  };
+  return {paths:paths.map(q=>({...q,pts:resample(q.pts,q.closed,step).map(warp)}))};
+ }
+};
+```
+
 ## mask.js
 
 ```js
 import { Pin, EMPTY, resample } from "../helpers.js";
+
+function pointInMask(mask, x, y) {
+  let inside = false;
+  for (const path of mask.paths || []) {
+    if (!path.closed || path.pts?.length < 3) continue;
+    const pts = path.pts;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
 
 export default {
   key: "mask",
@@ -26475,12 +30386,16 @@ export default {
     ],
     compute(ins, p) {
       const paths = [];
+      const receiptLayers = [], thermalText = [];
       for (let i = 0; i < Math.round(p.count); i++) {
         const src = ins[i] || EMPTY;
         if (!src.paths) continue;
         for (const path of src.paths) paths.push(p.penPer ? { ...path, layer: i % PENS.length } : path);
+        if (src.receiptText) receiptLayers.push(...(src.receiptText.layers || [src.receiptText]));
+        if (Array.isArray(src.thermalText)) thermalText.push(...src.thermalText);
       }
-      return { paths };
+      return { paths, ...(receiptLayers.length ? { receiptText: receiptLayers.length === 1 ? receiptLayers[0] : { layers: receiptLayers } } : {}),
+        ...(thermalText.length ? { thermalText } : {}) };
     },
   
 };
@@ -26538,6 +30453,133 @@ export default {
       return applyStyle({ paths }, ins[0]);
     },
   
+};
+```
+
+## mesh_render.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+ key:'mesh_render',name:'Mesh Render',cat:'mod',group:'deform',
+ fileBinary:true,fileLabel:'Load STL…',fileAccept:'.stl,model/stl,application/sla',
+ desc:'Draw a 3D surface with visible height contours, lit cross-hatching, silhouettes and projected floor shadows. A wired Mesh wins over the local STL; otherwise Sphere or Cube provides a starting object. Mesh output passes the normalized source onward. View angle / Elevation / Perspective share one camera for all drawing layers. Light azimuth and elevation control both face tone and a light-space self-shadow test. Floor shadow projects the mesh onto its base plane and hides it behind visible object pixels. Contour axis chooses the sampled world coordinate. Creases adds strong normal changes, not every triangle edge. Raster detail bounds the approximation and automatically coarsens uniformly for dense meshes; thin features may disappear. Size uses a fixed bounding sphere and shadows clip to Margin, so moving the light does not refit the object. All outputs are ordinary 2D pen strokes; no machine Z motion. STL limit 120k triangles. Very dense output coarsens the whole raster or Style rather than dropping later components.',
+ ins:[Pin('mesh','Mesh'),Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('mesh','Mesh')],
+ params:[
+  {key:'file',label:'STL file',type:'file',def:''},
+  {key:'source',label:'Fallback object',type:'select',options:['Sphere','Cube'],def:'Sphere'},
+  {key:'drawing',label:'Drawing',type:'select',options:['Illustration','Contours','Hatch','Edges'],def:'Illustration'},
+  {key:'contours',label:'Contour count',type:'slider',min:3,max:60,step:1,def:22,showIf:p=>p.drawing==='Illustration'||p.drawing==='Contours'},
+  {key:'axis',label:'Contour axis',type:'select',options:['Z','Y','X'],def:'Z',showIf:p=>p.drawing==='Illustration'||p.drawing==='Contours'},
+  {key:'silhouette',label:'Silhouette',type:'check',def:true,showIf:p=>p.drawing!=='Edges'},
+  {key:'creases',label:'Creases',type:'check',def:false},
+  {key:'crease',label:'Crease angle °',type:'slider',min:5,max:100,step:1,def:35,showIf:p=>p.creases},
+  {key:'pitch',label:'Hatch pitch mm',type:'slider',min:.7,max:6,step:.1,def:2,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'||p.shadow},
+  {key:'angle',label:'Hatch angle °',type:'slider',min:-180,max:180,step:1,def:45,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'||p.shadow},
+  {key:'lightAz',label:'Light azimuth °',type:'slider',min:-180,max:180,step:1,def:-50,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'||p.shadow},
+  {key:'lightEl',label:'Light elevation °',type:'slider',min:10,max:90,step:1,def:55,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'||p.shadow},
+  {key:'ambient',label:'Ambient light %',type:'slider',min:0,max:80,step:1,def:18,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'},
+  {key:'selfShadow',label:'Self shadow',type:'check',def:true,showIf:p=>p.drawing==='Illustration'||p.drawing==='Hatch'},
+  {key:'shadow',label:'Floor shadow',type:'check',def:true},
+  {key:'shadowPen',label:'Shadow pen',type:'pen',def:0,showIf:p=>p.shadow},
+  {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:25},
+  {key:'elevation',label:'View elevation °',type:'slider',min:5,max:90,step:1,def:30},
+  {key:'persp',label:'Perspective',type:'slider',min:0,max:.8,step:.05,def:0},
+  {key:'size',label:'Size mm',type:'slider',min:20,max:350,step:1,def:155},
+  {key:'detail',label:'Raster detail',type:'slider',min:40,max:240,step:10,def:180},
+  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+  {key:'layer',label:'Object pen',type:'pen',def:0}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+  onFile(dataUrl) {
+    const s = String(dataUrl);
+    if (!s.startsWith("data:")) throw new Error("binary intake missing - update the app");
+    const b64 = s.slice(s.indexOf(",") + 1);
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const CAP = 120000;
+    let tris = null;
+    if (u8.length >= 84) {
+      const dv = new DataView(u8.buffer);
+      const nT = dv.getUint32(80, true);
+      if (nT > 0 && 84 + 50 * nT === u8.length) {
+        if (nT > CAP) throw new Error("STL has " + nT + " triangles - decimate below " + CAP + " (Blender: Decimate modifier) and re-export");
+        tris = new Array(nT * 9);
+        for (let t = 0; t < nT; t++) {
+          const o = 84 + t * 50 + 12;
+          for (let k = 0; k < 9; k++) tris[t * 9 + k] = dv.getFloat32(o + k * 4, true);
+        }
+      }
+    }
+    if (!tris) {
+      /* ASCII STL: bin already is the text */
+      if (!/^\s*solid/.test(bin)) throw new Error("not an STL file (no binary header match, no 'solid' keyword)");
+      const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
+      tris = [];
+      let m;
+      while ((m = re.exec(bin))) {
+        tris.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+        if (tris.length > CAP * 9) throw new Error("STL exceeds " + CAP + " triangles - decimate and re-export");
+      }
+      if (tris.length < 9 || tris.length % 9 !== 0) throw new Error("ASCII STL parse failed (" + tris.length / 3 + " vertices, not a multiple of 3)");
+    }
+    const n = tris.length / 9;
+    /* normalize: center at origin, longest dimension = 1, round for compact patches */
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < tris.length; i += 3) {
+      const x = tris[i], y = tris[i + 1], z = tris[i + 2];
+      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) throw new Error("STL contains non-finite coordinates");
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    const dim = Math.max(x1 - x0, y1 - y0, z1 - z0);
+    if (!(dim > 0)) throw new Error("STL is degenerate (zero size)");
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    const v = new Array(tris.length);
+    for (let i = 0; i < tris.length; i += 3) {
+      v[i] = Math.round(((tris[i] - cx) / dim) * 10000) / 10000;
+      v[i + 1] = Math.round(((tris[i + 1] - cy) / dim) * 10000) / 10000;
+      v[i + 2] = Math.round(((tris[i + 2] - cz) / dim) * 10000) / 10000;
+    }
+    return { kind: "mesh", tri: n, v, dims: [Math.round(((x1 - x0) / dim) * 10000) / 10000, Math.round(((y1 - y0) / dim) * 10000) / 10000, Math.round(((z1 - z0) / dim) * 10000) / 10000] };
+  },
+
+ compute(ins,p,c,node){
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m;if(!(W>0&&H>0))return [EMPTY,null];
+  let mesh=ins[0]?.kind==='mesh'?ins[0]:node?.data?.svg?.kind==='mesh'?node.data.svg:null;
+  if(!mesh){const v=[],tri=(a,b,d)=>v.push(...a,...b,...d);if(p.source==='Cube'){const vs=Array.from({length:8},(_,i)=>[(i&1)?.5:-.5,(i&2)?.5:-.5,(i&4)?.5:-.5]);for(const [a,b,d,e]of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]){tri(vs[a],vs[b],vs[d]);tri(vs[a],vs[d],vs[e]);}}else{const at=(i,j)=>{const a=i/32*Math.PI*2,b=j/20*Math.PI;return [.5*Math.sin(b)*Math.cos(a),.5*Math.sin(b)*Math.sin(a),.5*Math.cos(b)];};for(let j=0;j<20;j++)for(let i=0;i<32;i++){if(j>0)tri(at(i,j),at(i+1,j),at(i,j+1));if(j<19)tri(at(i+1,j),at(i+1,j+1),at(i,j+1));}}mesh={kind:'mesh',v,tri:v.length/9,dims:[1,1,1]};}
+  if(!mesh.v?.length||mesh.v.length%9||mesh.v.length>1080000||mesh.v.some(v=>!Number.isFinite(v)))return [EMPTY,null];
+  const vs=mesh.v,triangles=[];let R=0,zmin=Infinity,zmax=-Infinity;for(let i=0;i<vs.length;i+=3){R=Math.max(R,Math.hypot(vs[i],vs[i+1],vs[i+2]));zmin=Math.min(zmin,vs[i+2]);zmax=Math.max(zmax,vs[i+2]);}if(!(R>0))return [EMPTY,mesh];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const L=Math.hypot(...a)||1;return a.map(v=>v/L);},rad=Math.PI/180,az=n('yaw',25,-3600,3600)*rad,el=n('elevation',30,5,90)*rad,eye=[Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)],right=[-Math.sin(az),Math.cos(az),0],up=cross(eye,right),persp=n('persp',0,0,.8),radius=R/Math.max(.2,1-persp*.8*R),scale=Math.min(n('size',155,10,1000),W/(2*radius*1.05),H/(2*radius*1.05));
+  const camera=q=>{const z=dot(q,eye),f=1/Math.max(.2,1-persp*.8*z);return [c.W/2+dot(q,right)*f*scale,c.H/2-dot(q,up)*f*scale,z,f];};
+  for(let i=0;i<vs.length;i+=9){const a=vs.slice(i,i+3),b=vs.slice(i+3,i+6),d=vs.slice(i+6,i+9),normal=norm(cross(b.map((v,k)=>v-a[k]),d.map((v,k)=>v-a[k])));triangles.push({p:[a,b,d],normal:dot(normal,eye)<0?normal.map(v=>-v):normal});}
+  // Raster all triangles. Uniform detail adapts to total projected box work.
+  const raster=(tris,project,box,requested)=>{
+   const projected=tris.map(t=>t.p.map(project));let nx,ny,estimate,detail=requested;do{nx=Math.max(8,Math.round(detail*Math.min(1,box.w/box.h)));ny=Math.max(8,Math.round(detail*Math.min(1,box.h/box.w)));estimate=0;for(const ps of projected){const xx=ps.map(q=>(q[0]-box.x)/box.w*nx),yy=ps.map(q=>(q[1]-box.y)/box.h*ny);estimate+=(Math.max(0,Math.min(nx,Math.max(...xx))-Math.max(0,Math.min(...xx)))+2)*(Math.max(0,Math.min(ny,Math.max(...yy))-Math.max(0,Math.min(...yy)))+2);}detail*=.7;}while(estimate>4000000&&detail>8);
+   const N=nx*ny,z=new Float64Array(N).fill(-Infinity),owner=new Int32Array(N).fill(-1),world=new Float64Array(N*3);
+   for(let t=0;t<tris.length;t++){const ps=projected[t].map(q=>[(q[0]-box.x)/box.w*nx-.5,(q[1]-box.y)/box.h*ny-.5,q[2],q[3]??1]),[A,B,D]=ps,det=(B[0]-A[0])*(D[1]-A[1])-(D[0]-A[0])*(B[1]-A[1]);if(Math.abs(det)<1e-12)continue;const xl=Math.max(0,Math.ceil(Math.min(A[0],B[0],D[0]))),xr=Math.min(nx-1,Math.floor(Math.max(A[0],B[0],D[0]))),yl=Math.max(0,Math.ceil(Math.min(A[1],B[1],D[1]))),yr=Math.min(ny-1,Math.floor(Math.max(A[1],B[1],D[1])));
+    for(let j=yl;j<=yr;j++)for(let i=xl;i<=xr;i++){const a=((B[0]-i)*(D[1]-j)-(D[0]-i)*(B[1]-j))/det,b=((D[0]-i)*(A[1]-j)-(A[0]-i)*(D[1]-j))/det,d=1-a-b;if(a< -1e-8||b< -1e-8||d< -1e-8)continue;const wa=a*A[3],wb=b*B[3],wd=d*D[3],sum=wa+wb+wd,depth=(wa*A[2]+wb*B[2]+wd*D[2])/sum,k=j*nx+i;if(depth>z[k]+1e-9){z[k]=depth;owner[k]=t;for(let h=0;h<3;h++)world[k*3+h]=(wa*tris[t].p[0][h]+wb*tris[t].p[1][h]+wd*tris[t].p[2][h])/sum;}}
+   }return {nx,ny,z,owner,world,box};
+  };
+  const detail=n('detail',180,40,240),image=raster(triangles,camera,{x:m,y:m,w:W,h:H},detail),{nx,ny,owner,world}=image,N=nx*ny,point=(i,j)=>[m+(i+.5)/nx*W,m+(j+.5)/ny*H],la=n('lightAz',-50,-3600,3600)*rad,le=n('lightEl',55,10,90)*rad,L=[Math.cos(la)*Math.cos(le),Math.sin(la)*Math.cos(le),Math.sin(le)],lr=[-Math.sin(la),Math.cos(la),0],lu=cross(L,lr),lightProject=q=>[dot(q,lr),dot(q,lu),dot(q,L),1],lbox={x:-R*1.05,y:-R*1.05,w:R*2.1,h:R*2.1};
+  const shaded=p.drawing==='Illustration'||p.drawing==='Hatch',light=shaded&&p.selfShadow?raster(triangles,lightProject,lbox,detail):null,ambient=n('ambient',18,0,80)/100,dark=new Float64Array(N),mask=new Float64Array(N),height=new Float64Array(N).fill(NaN),axis=p.axis==='X'?0:p.axis==='Y'?1:2;let hmin=Infinity,hmax=-Infinity;for(let i=axis;i<vs.length;i+=3){hmin=Math.min(hmin,vs[i]);hmax=Math.max(hmax,vs[i]);}
+  for(let k=0;k<N;k++)if(owner[k]>=0){mask[k]=1;const q=Array.from(world.slice(k*3,k*3+3)),normal=triangles[owner[k]].normal;let brightness=ambient+(1-ambient)*Math.max(0,dot(normal,L));if(light){const v=lightProject(q),i=Math.floor((v[0]-lbox.x)/lbox.w*light.nx),j=Math.floor((v[1]-lbox.y)/lbox.h*light.ny);if(i>=0&&i<light.nx&&j>=0&&j<light.ny&&light.z[j*light.nx+i]>v[2]+lbox.w/light.nx*1.7)brightness=ambient;}dark[k]=1-brightness;height[k]=(world[k*3+axis]-hmin)/Math.max(1e-9,hmax-hmin);}
+  let shadow=null;if(p.shadow){const floor=zmin-.015,st=triangles.map(t=>({normal:[0,0,1],p:t.p.map(q=>{const d=(q[2]-floor)/L[2];return [q[0]-L[0]*d,q[1]-L[1]*d,floor];})}));shadow=raster(st,camera,{x:m,y:m,w:W,h:H},detail);}
+  const shadowAt=(x,y)=>{if(!shadow)return false;const i=Math.floor((x-m)/W*shadow.nx),j=Math.floor((y-m)/H*shadow.ny);if(i<0||j<0||i>=shadow.nx||j>=shadow.ny)return false;const k=j*shadow.nx+i,ii=Math.max(0,Math.min(nx-1,Math.floor((x-m)/W*nx))),jj=Math.max(0,Math.min(ny-1,Math.floor((y-m)/H*ny)));return shadow.owner[k]>=0&&shadow.z[k]>image.z[jj*nx+ii]+1e-5;};
+  const pen=Math.round(n('layer',0,0,11)),shadowPen=Math.round(n('shadowPen',0,0,11)),paths=[];
+  const chain=(segs,layer)=>{const key=q=>q.map(v=>Math.round(v*1e6)).join(','),adj=new Map(),used=new Uint8Array(segs.length);segs.forEach((s,i)=>s.forEach(q=>{const k=key(q);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i);}));const walk=(i,start)=>{const pts=[start],first=key(start);let tail=first;while(!used[i]){used[i]=1;const q=segs[i],next=key(q[0])===tail?q[1]:q[0];pts.push(next);tail=key(next);const z=(adj.get(tail)||[]).find(z=>!used[z]);if(z===undefined)break;i=z;}const closed=tail===first;if(closed)pts.pop();if(pts.length>=(closed?3:2))paths.push({pts,closed,layer});};for(const [k,ids]of adj)if(ids.length!==2)for(const i of ids)if(!used[i])walk(i,segs[i].find(q=>key(q)===k));for(let i=0;i<segs.length;i++)if(!used[i])walk(i,segs[i][0]);};
+  const march=(field,iso)=>{const segs=[];for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const k=j*nx+i,v=[field[k],field[k+1],field[k+nx+1],field[k+nx]],pos=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],hits=[];if(v.some(x=>!Number.isFinite(x)))continue;for(let e=0;e<4;e++){const f=(e+1)%4;if((v[e]>iso)!==(v[f]>iso)){const t=(iso-v[e])/(v[f]-v[e]);hits.push(pos[e].map((x,k)=>x+(pos[f][k]-x)*t));}}if(hits.length===2)segs.push(hits);else if(hits.length===4)segs.push([hits[0],hits[1]],[hits[2],hits[3]]);}chain(segs,pen);};
+  if(p.silhouette||p.drawing==='Edges')march(mask,.5);
+  if(p.drawing==='Illustration'||p.drawing==='Contours')for(let i=1,count=Math.round(n('contours',22,3,60));i<count;i++)march(height,i/count);
+  if(p.creases){const segs=[],co=Math.cos(n('crease',35,5,100)*rad);for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const k=j*nx+i,a=owner[k];if(a<0)continue;for(const [other,A,B]of [[k+1,point(i+.5,j-.5),point(i+.5,j+.5)],[k+nx,point(i-.5,j+.5),point(i+.5,j+.5)]])if(owner[other]>=0&&dot(triangles[a].normal,triangles[owner[other]].normal)<co)segs.push([A,B]);}chain(segs,pen);}
+  const hatch=(angle,pitch,condition,layer)=>{const ca=Math.cos(angle),sa=Math.sin(angle),u=[],v=[];for(const [x,y]of [[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]]){u.push(x*ca+y*sa);v.push(-x*sa+y*ca);}const step=Math.max(.3,Math.min(W/nx,H/ny)*.6),umin=Math.min(...u),umax=Math.max(...u),vmin=Math.min(...v),vmax=Math.max(...v);let row=0;for(let vv=Math.ceil(vmin/pitch)*pitch;vv<=vmax;vv+=pitch,row++){let first=null,last=null;for(let uu=umin;uu<=umax+step;uu+=step){const x=uu*ca-vv*sa,y=uu*sa+vv*ca,on=x>=m&&x<=c.W-m&&y>=m&&y<=c.H-m&&condition(x,y,row);if(on){if(!first)first=[x,y];last=[x,y];}else if(first){if(Math.hypot(last[0]-first[0],last[1]-first[1])>.1)paths.push({pts:[first,last],closed:false,layer});first=null;}}}};
+  const pitch=n('pitch',2,.7,20),angle=n('angle',45,-3600,3600)*rad,body=(x,y,threshold)=>{const i=Math.min(nx-1,Math.max(0,Math.floor((x-m)/W*nx))),j=Math.min(ny-1,Math.max(0,Math.floor((y-m)/H*ny))),k=j*nx+i;return owner[k]>=0&&dark[k]>threshold;};
+  if(shaded){hatch(angle,pitch,(x,y,r)=>body(x,y,.14+(r%3)*.2),pen);hatch(angle+Math.PI/2,pitch*1.4,(x,y)=>body(x,y,.64),pen);}if(shadow)hatch(angle,pitch,(x,y)=>shadowAt(x,y),shadowPen);
+  let style=ins[1],out=applyStyle({paths},style);for(let i=0;i<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;i++){style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};out=applyStyle({paths},style);}if(out.paths.reduce((n,q)=>n+q.pts.length,0)>118000){if(detail>40)return this.compute(ins,{...p,detail:Math.max(40,Math.floor(detail*.7))},c,node);return [EMPTY,mesh];}return [out,mesh];
+ }
 };
 ```
 
@@ -27271,12 +31313,13 @@ export default {
       const rng = mulberry32(p.seed * 8837 + 5);
       const cx = W / 2, cy = H / 2;
       const rx = (x1 - x0) / 2 * p.spread, ry = (y1 - y0) / 2 * p.spread;
+      const blobSize = Math.min(Math.max(2, p.size), Math.min(x1 - x0, y1 - y0) * 0.22);
       const blobs = [];
       for (let i = 0; i < NB; i++) {
         blobs.push({
           x: cx + (rng() * 2 - 1) * rx,
           y: cy + (rng() * 2 - 1) * ry,
-          r: Math.max(2, p.size) * (0.55 + rng() * 0.9)
+          r: blobSize * (0.55 + rng() * 0.9)
         });
       }
       const field = (x, y) => {
@@ -27556,10 +31599,14 @@ export default {
   name: "Mini Squares",
   cat: "gen",
   group: "geometric",
-  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth.",
+  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    {key:'packing',label:'Packing',type:'select',options:['Squares','Rectangles'],def:'Squares'},
+    {key:'maxWidth',label:'Max width cells',type:'slider',min:1,max:8,step:1,def:4,showIf:p=>p.packing==='Rectangles'},
+    {key:'maxHeight',label:'Max height cells',type:'slider',min:1,max:8,step:1,def:3,showIf:p=>p.packing==='Rectangles'},
+    {key:'corner',label:'Corner radius mm',type:'slider',min:0,max:6,step:.25,def:1,showIf:p=>p.packing==='Rectangles'},
     { key: "cell", label: "Cell (mm)", type: "slider", min: 2, max: 12, step: 0.5, def: 4 },
     { key: "density", label: "Density", type: "slider", min: 0, max: 1, step: 0.01, def: 0.6 },
     { key: "maxsize", label: "Max square (cells)", type: "slider", min: 1, max: 4, step: 1, def: 3 },
@@ -27578,7 +31625,22 @@ export default {
     const m = Math.max(0, p.margin);
     return [{ kind: "rect", x: m, y: m, w: ctx.W - 2 * m, h: ctx.H - 2 * m }];
   },
+  _rectangles(ins,p,c){
+    const m=Math.max(0,Math.min(+p.margin||0,Math.min(c.W,c.H)/2)),cell=Math.max(1,+p.cell||4,Math.sqrt((c.W-2*m)*(c.H-2*m)/3500));if(c.W<=2*m||c.H<=2*m)return {paths:[]};
+    const cols=Math.floor((c.W-2*m)/cell),rows=Math.floor((c.H-2*m)/cell),ox=(c.W-cols*cell)/2,oy=(c.H-rows*cell)/2,occ=new Uint8Array(cols*rows),rng=mulberry32((+p.seed||0)*7919+13),mw=Math.max(1,Math.min(8,Math.round(+p.maxWidth||4))),mh=Math.max(1,Math.min(8,Math.round(+p.maxHeight||3))),gap=Math.max(0,+p.gap||0),radius=Math.max(0,+p.corner||0),paths=[],layer=Math.max(0,Math.min(11,Math.round(+p.layer||0)));
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      if(occ[y*cols+x])continue;let w=1+Math.floor(rng()*mw),h=1+Math.floor(rng()*mh),free=()=>{if(x+w>cols||y+h>rows)return false;for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)if(occ[yy*cols+xx])return false;return true;};while(!free()){if(w>h&&w>1)w--;else if(h>1)h--;else w--;}
+      for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)occ[yy*cols+xx]=1;
+      const patch=Math.max(1,+p.patch||8),density=Math.max(0,Math.min(1,+p.density||0)),u=(x+w/2)/Math.max(1,cols),v=(y+h/2)/Math.max(1,rows),d=p.spread==='Corner'?Math.hypot(u,v)/Math.SQRT2:p.spread==='Center'?Math.hypot(u-.5,v-.5)/.7071:p.spread==='Linear'?u:0,fall=1-Math.max(0,Math.min(1,+p.fade||0))*Math.min(1,d*d*(3-2*d));
+      if(density<1&&noise2(x/patch,y/patch,p.seed)>density*fall)continue;
+      const W=w*cell-gap,H=h*cell-gap;if(W<=.2||H<=.2)continue;const left=ox+x*cell+gap/2,top=oy+y*cell+gap/2,R=Math.min(radius,W/2,H/2),pts=[];
+      if(R<.01)pts.push([left,top],[left+W,top],[left+W,top+H],[left,top+H]);else for(let k=0;k<4;k++){const cx=k===0||k===1?left+W-R:left+R,cy=k===0||k===3?top+R:top+H-R,a=-Math.PI/2+k*Math.PI/2;for(let q=0;q<=4;q++)pts.push([cx+R*Math.cos(a+q*Math.PI/8),cy+R*Math.sin(a+q*Math.PI/8)]);}
+      paths.push({pts,closed:true,layer});
+    }
+    let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<10&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return out;
+  },
   compute(ins, p, ctx) {
+    if(p.packing==='Rectangles')return this._rectangles(ins,p,ctx);
     const W = ctx.W, H = ctx.H;
     const cell = Math.max(0.8, p.cell);
     const margin = Math.max(0, Math.min(p.margin, Math.min(W, H) / 2 - cell));
@@ -27970,6 +32032,7 @@ export default {
 
 ```js
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "moire_disc",
@@ -27980,6 +32043,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "x", label: "X %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
     { key: "y", label: "Y %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
     { key: "radius", label: "Radius mm", type: "slider", min: 5, max: 140, step: 0.5, def: 60 },
@@ -28226,7 +32290,7 @@ export default {
       }
     }
 
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
   },
 };
 ```
@@ -28286,10 +32350,12 @@ export default {
     const frames = Math.max(1, Math.floor(num(ctx.frameCount, 1, 1, 100000)));
     const t = p.motion === "Manual" ? num(p.growth, 70, 0, 100) / 100 : frames > 1 ? num(ctx.frameIdx, 0, 0, frames - 1) / (frames - 1) : 1;
     // A visible germ on the first timeline frame; Manual 0 is truly empty.
-    const growth = p.motion === "Manual" ? t : 0.025 + 0.975 * t;
+    const radius = Math.min(num(p.spread, 70, 5, 300), Math.min(w, h) * 0.44);
+    const germ = Math.min(0.1, Math.max(0.025, 1.5 / Math.max(1, radius)));
+    const growth = p.motion === "Manual" ? t : germ + (1 - germ) * t;
     if (growth <= 0) return EMPTY;
     const seed = num(p.seed, 73, -2147483648, 2147483647) | 0, rng = mulberry32(seed);
-    const n = Math.round(num(p.colonies, 4, 1, 12)), radius = Math.min(num(p.spread, 70, 5, 300), Math.min(w, h) * 0.44);
+    const n = Math.round(num(p.colonies, 4, 1, 12));
     const sites = [];
     for (let i = 0; i < n; i++) {
       const u = rng(), v = rng(), r = radius * (0.8 + rng() * 0.2);
@@ -31037,7 +35103,7 @@ export default {
   name: "Needle Punch",
   cat: "mod",
   group: "penout",
-  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: any modifier after it strips the z component.",
+  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Use the Needle Z machine profile for a maximum 2 mm plunge and a full lift between punches. Start with Depth 0.5 mm. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: any modifier after it strips the z component.",
   ins: [Pin("paths", "Lines")],
   outs: [Pin("paths")],
   params: [
@@ -31049,7 +35115,7 @@ export default {
     { key: "modAmt", label: "Mod amount", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
     { key: "modLen", label: "Mod length (mm)", type: "slider", min: 2, max: 100, step: 1, def: 25 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
-    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: 6, step: 0.1, def: 2 },
+    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: 6, step: 0.1, def: 0.5 },
     { key: "gap", label: "Min gap (mm)", type: "slider", min: 0, max: 5, step: 0.1, def: 0.5 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
@@ -31220,6 +35286,82 @@ export default {
 };
 ```
 
+## needletest.js
+
+```js
+import { Pin, EMPTY } from "../helpers.js";
+
+const number = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
+const mm = v => `${+v.toFixed(3)} mm`;
+
+function layout(p, ctx) {
+  // Invalid depth must never turn into an unintended plunge.
+  if (!Number.isFinite(+p.maxDepth) || +p.maxDepth < .1) return null;
+  const maxDepth = Math.min(3, +p.maxDepth);
+  const rows = Math.round(number(p.depthSteps, 5, 1, 10));
+  const cols = Math.round(number(p.spacingSteps, 5, 1, 10));
+  const dots = Math.round(number(p.dots, 20, 20, 200));
+  const a = number(p.minSpacing, .5, .1, 20), b = number(p.maxSpacing, 3, .1, 20);
+  const minSpacing = Math.min(a, b), maxSpacing = Math.max(a, b);
+  const gap = number(p.gap, 4, 2, 30), margin = number(p.margin, 12, 0, 60);
+  const width = (dots - 1) * maxSpacing;
+  const height = (rows * cols - 1) * gap;
+  const W = number(ctx.W, 0, 0, 10000), H = number(ctx.H, 0, 0, 10000);
+  // Reserve space for preview labels. Never rescale or crop a calibration grid.
+  if (width + 2 * margin + 42 > W || height + 2 * margin + 7 > H) return null;
+  return { rows, cols, dots, gap, maxDepth,
+    x: margin + 42, y: margin + 7,
+    depth: r => maxDepth * (r + 1) / rows,
+    spacing: c => cols === 1 ? maxSpacing : minSpacing + (maxSpacing - minSpacing) * c / (cols - 1),
+  };
+}
+
+export default {
+  key: "needletest",
+  name: "Needle Test",
+  cat: "gen",
+  group: "structural",
+  desc: "Needle puncture calibration in horizontal rows. Each row has one fixed depth and one fixed point spacing, with at least 20 punches at those settings. All combinations of Depth steps and Spacing steps are tested: spacing increases between rows, then the next depth begins. Depth ranges from Max depth / Depth steps to Max depth; one depth step uses Max depth. One spacing step uses Max spacing. Max depth defaults to 0.5 mm and is capped at 3 mm, including wired values. Reversed spacing limits are sorted. Punches per row is at least 20 even for old projects or wired values. Row gap separates rows vertically. Preview labels show each row's depth and spacing, and never export. If the complete sheet does not fit, no punches are emitted: enlarge the canvas or reduce steps, punches, spacing or margin. Distances are never rescaled. Connect directly to output, use the Needle Z profile and export G-code. No Needle Punch or downstream modifiers are needed. SVG/DXF do not preserve depth.",
+  ins: [],
+  outs: [Pin("paths")],
+  params: [
+    { key: "maxDepth", label: "Max depth (mm)", type: "slider", min: .1, max: 3, step: .1, def: .5 },
+    { key: "depthSteps", label: "Depth steps", type: "slider", min: 1, max: 10, step: 1, def: 5 },
+    { key: "minSpacing", label: "Min spacing (mm)", type: "slider", min: .1, max: 20, step: .1, def: .5 },
+    { key: "maxSpacing", label: "Max spacing (mm)", type: "slider", min: .1, max: 20, step: .1, def: 3 },
+    { key: "spacingSteps", label: "Spacing steps", type: "slider", min: 1, max: 10, step: 1, def: 5 },
+    { key: "dots", label: "Punches per row", type: "slider", min: 20, max: 200, step: 1, def: 20 },
+    { key: "gap", label: "Row gap (mm)", type: "slider", min: 2, max: 30, step: 1, def: 4 },
+    { key: "margin", label: "Margin (mm)", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  overlay(p, ctx) {
+    const g = layout(p, ctx);
+    if (!g) return [{ kind: "text", x: 2, y: 5, text: "Needle Test: check canvas size and Max depth", size: 3 }];
+    const guides = [];
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+      const y = g.y + (r * g.cols + c) * g.gap;
+      guides.push({ kind: "text", x: g.x - 41, y: y + .7, text: `D ${mm(g.depth(r))} / S ${mm(g.spacing(c))}`, size: 2.2 });
+    }
+    return guides;
+  },
+  compute(ins, p, ctx) {
+    const g = layout(p, ctx);
+    if (!g) return EMPTY;
+    const paths = [], layer = Math.round(number(p.layer, 0, 0, 11));
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+      const spacing = g.spacing(c), depth = g.depth(r);
+      const py = g.y + (r * g.cols + c) * g.gap;
+      for (let x = 0; x < g.dots; x++) {
+        const px = g.x + x * spacing;
+        paths.push({ pts: [[px, py, depth], [px, py, depth]], closed: false, layer });
+      }
+    }
+    return { paths };
+  },
+};
+```
+
 ## negspace.js
 
 ```js
@@ -31345,6 +35487,7 @@ export default {
 
 ```js
 import { Pin, PENS, pathLength, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "nested_circles",
@@ -31355,6 +35498,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "count", label: "Discs", type: "slider", min: 2, max: 6, step: 1, def: 2 },
     { key: "radius", label: "Disc radius", type: "slider", min: 10, max: 90, step: 0.5, def: 45 },
     { key: "spread", label: "Spread", type: "slider", min: 0, max: 100, step: 0.5, def: 28 },
@@ -31504,7 +35648,7 @@ export default {
         }
       }
     }
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
   },
 };
 ```
@@ -31622,17 +35766,23 @@ export default {
 ## network.js
 
 ```js
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "network",
     name: "Network",
     cat: "gen",
     group: "structural",
-    desc: "A seeded graph laid out by force simulation (nodes repel, edges pull), replayed deterministically for N iterations - wire a value into Iterations to watch it untangle. Nearest-neighbour links plus a few long-range ones give constellation diagrams; node circles can scale by connection count.",
+    desc: "A seeded graph laid out by force simulation (nodes repel, edges pull), replayed deterministically for N iterations - wire a value into Iterations to watch it untangle. Drift instead moves a seeded population through looping noise and rebuilds radius-limited nearest connections each frame. Use Timeline and ANIMATE or wire Drift phase. Nearest-neighbour links plus a few long-range ones give constellation diagrams; node circles can scale by connection count.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
+      {key:'motion',label:'Layout',type:'select',options:['Force layout','Drift'],def:'Force layout'},
+      {key:'radius',label:'Connection radius mm',type:'slider',min:5,max:100,step:1,def:35,showIf:p=>p.motion==='Drift'},
+      {key:'drift',label:'Drift mm',type:'slider',min:0,max:50,step:1,def:16,showIf:p=>p.motion==='Drift'},
+      {key:'phase',label:'Drift phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.motion==='Drift'},
+      {key:'timeSource',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual',showIf:p=>p.motion==='Drift'},
+      {key:'cycles',label:'Cycles',type:'slider',min:1,max:8,step:1,def:1,showIf:p=>p.motion==='Drift'&&p.timeSource==='Timeline'},
       { key: "nodes", label: "Nodes", type: "slider", min: 5, max: 120, step: 1, def: 40 },
       { key: "links", label: "Links per node", type: "slider", min: 1, max: 4, step: 1, def: 2 },
       { key: "longp", label: "Long links", type: "slider", min: 0, max: 0.3, step: 0.01, def: 0.06 },
@@ -31643,7 +35793,20 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 5 },
       { key: "layer", label: "Pen", type: "pen", def: 0 }
     ],
+    overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+    _drift(ins,p,c){
+      const m=Math.max(0,+p.margin||0),w=c.W-2*m,h=c.H-2*m;if(w<=2||h<=2)return {paths:[]};
+      const N=Math.max(3,Math.min(180,Math.round(+p.nodes||40))),rng=mulberry32((+p.seed||0)*9013+3),amp=Math.max(0,Math.min(+p.drift||0,Math.min(w,h)/4)),phase=(p.timeSource==='Timeline'?0:(+p.phase||0)*Math.PI/180)+(p.timeSource==='Timeline'&&c.frameCount>1?c.frameIdx/c.frameCount*2*Math.PI*Math.max(1,Math.min(8,Math.round(+p.cycles||1))):0),positions=[];
+      for(let i=0;i<N;i++){const x=m+amp+rng()*Math.max(0,w-2*amp),y=m+amp+rng()*Math.max(0,h-2*amp),z=rng()*40;positions.push([x+amp*(2*noise2(z+Math.cos(phase),Math.sin(phase),p.seed)-1),y+amp*(2*noise2(z+11+Math.cos(phase),Math.sin(phase),p.seed+7)-1)]);}
+      const maxLinks=Math.max(1,Math.min(12,Math.round(+p.links||2))),radius=Math.max(1,Math.min(300,+p.radius||35)),edges=new Set(),degree=Array(N).fill(0),layer=Math.max(0,Math.min(11,Math.round(+p.layer||0))),paths=[];
+      for(let i=0;i<N;i++){const candidates=positions.map((q,j)=>({j,d:Math.hypot(q[0]-positions[i][0],q[1]-positions[i][1])})).filter(q=>q.j!==i&&q.d<radius).sort((a,b)=>a.d-b.d||a.j-b.j).slice(0,maxLinks);for(const {j}of candidates){const key=i<j?i+','+j:j+','+i;if(!edges.has(key)){edges.add(key);degree[i]++;degree[j]++;}}}
+      const rad=i=>p.dots?(p.degsize?.4+Math.sqrt(degree[i])*.2:.65):0;
+      for(const edge of edges){const [i,j]=edge.split(',').map(Number),a=positions[i],b=positions[j],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d>rad(i)+rad(j)+.01)paths.push({pts:[[a[0]+dx/d*rad(i),a[1]+dy/d*rad(i)],[b[0]-dx/d*rad(j),b[1]-dy/d*rad(j)]],closed:false,layer});}
+      if(p.dots)for(let i=0;i<N;i++){const q=positions[i],r=rad(i);paths.push({pts:Array.from({length:12},(_,k)=>[q[0]+r*Math.cos(k*Math.PI/6),q[1]+r*Math.sin(k*Math.PI/6)]),closed:true,layer});}
+      return applyStyle({paths},ins[0]);
+    },
     compute(ins, p, ctx) {
+      if(p.motion==='Drift')return this._drift(ins,p,ctx);
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const x0 = m, x1 = W - m, y0 = m, y1 = H - m;
@@ -31739,6 +35902,7 @@ export default {
 
 ```js
 import { Pin, EMPTY, applyStyle, fontStrokes } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "numerals",
@@ -31749,6 +35913,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "value", label: "Value", type: "text", def: "2026" },
     { key: "system", label: "System", type: "select", options: ["Western", "Eastern Arabic", "Persian", "Devanagari", "Mongolian", "Chinese", "Roman", "Maya", "Cistercian", "Babylonian", "Counting rods", "Kaktovik", "Braille", "Dot matrix", "7-segment", "14-segment"], def: "Cistercian" },
     { key: "size", label: "Size mm", type: "slider", min: 4, max: 120, step: 1, def: 30 },
@@ -32148,7 +36313,7 @@ export default {
       }
       ly += lh + Math.max(0, p.lineGap);
     });
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { minFill: 0.3 }) }, ins[0]);
   },
 };
 ```
@@ -33232,6 +37397,185 @@ export default {
 };
 ```
 
+## path_bend.js
+
+```js
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
+
+export default {
+ key:'path_bend',name:'Path Bend',cat:'mod',group:'deform',
+ desc:'Bend an entire drawing along one open or closed spine. Drawing X maps to distance along the spine, while Y becomes distance across it; Vertical swaps those roles. Fit to spine stretches the source length to the complete curve; Actual length keeps millimetres. Width scales the transverse direction. Start shifts along the curve, Reverse flips travel, and closed spines can wrap. Spine # chooses a single input path: separate paths are never bridged. Outside an open spine, the drawing continues along the endpoint tangent. Vertex tangents interpolate continuously across the spine. A centreline guide shows the selected spine. This is a geometric bend, so sharp spine corners can fold wide artwork. Source pens and closed paths survive. No crop or refit is applied. Sources above 20k paths / 120k points are rejected; dense sampling coarsens uniformly.',
+ ins:[Pin('paths','Drawing'),Pin('paths','Spine')],outs:[Pin('paths')],
+ params:[
+  {key:'mode',label:'Length',type:'select',options:['Fit to spine','Actual length'],def:'Fit to spine'},
+  {key:'axis',label:'Source axis',type:'select',options:['Horizontal','Vertical'],def:'Horizontal'},
+  {key:'index',label:'Spine #',type:'slider',min:1,max:30,step:1,def:1},
+  {key:'width',label:'Width %',type:'slider',min:1,max:200,step:1,def:100},
+  {key:'offset',label:'Normal offset mm',type:'slider',min:-100,max:100,step:1,def:0},
+  {key:'start',label:'Start %',type:'slider',min:-100,max:100,step:1,def:0},
+  {key:'reverse',label:'Reverse',type:'check',def:false},
+  {key:'wrap',label:'Wrap closed spine',type:'check',def:true},
+  {key:'step',label:'Sample mm',type:'slider',min:.3,max:4,step:.1,def:1}
+ ],
+ overlay(p,c,ins){const ps=ins?.[1]?.paths||[],q=ps[Math.max(0,Math.min(ps.length-1,Math.round(+p.index||1)-1))];return q?.pts?.length>1?[{kind:'poly',pts:q.closed?[...q.pts,q.pts[0]]:q.pts}]:[];},
+ compute(ins,p){
+  const src=ins[0]||EMPTY,sp=ins[1]?.paths||[];if(!src.paths.length||!sp.length||src.paths.length>20000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),q=sp[Math.min(sp.length-1,Math.round(n('index',1,1,1e5))-1)];if(!q||q.pts.length<2)return EMPTY;
+  const base=[];for(const v of q.pts){if(!Number.isFinite(v[0]+v[1]))return EMPTY;if(!base.length||Math.hypot(v[0]-base.at(-1)[0],v[1]-base.at(-1)[1])>1e-9)base.push(v);}if(q.closed&&base.length>1&&Math.hypot(base[0][0]-base.at(-1)[0],base[0][1]-base.at(-1)[1])<1e-9)base.pop();if(base.length<2)return EMPTY;const line=q.closed?[...base,base[0]]:base,cum=[0];for(let i=1;i<line.length;i++)cum.push(cum[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));const L=cum.at(-1);if(!(L>1e-8))return EMPTY;
+  const axis=p.axis==='Vertical'?1:0;let lo=Infinity,hi=-Infinity,v0=Infinity,v1=-Infinity;for(const path of src.paths)for(const pt of path.pts){lo=Math.min(lo,pt[axis]);hi=Math.max(hi,pt[axis]);v0=Math.min(v0,pt[1-axis]);v1=Math.max(v1,pt[1-axis]);}
+  const scale=p.mode==='Actual length'?1:L/Math.max(.001,hi-lo),width=n('width',100,1,500)/100,off=n('offset',0,-1000,1000),start=n('start',0,-1000,1000)/100*L;
+  const directions=line.slice(1).map((q,i)=>{const L=Math.hypot(q[0]-line[i][0],q[1]-line[i][1]);return [(q[0]-line[i][0])/L,(q[1]-line[i][1])/L];}),tangents=line.map((point,i)=>{const a=i===0?(q.closed?directions.at(-1):directions[0]):directions[i-1],b=i===line.length-1?(q.closed?directions[0]:directions.at(-1)):directions[i],x=a[0]+b[0],y=a[1]+b[1],L=Math.hypot(x,y);return L>1e-8?[x/L,y/L]:b;});
+  const at=(d,v)=>{if(q.closed&&p.wrap)d=((d%L)+L)%L;let i=0,j=cum.length-1;while(i+1<j){const m=(i+j)>>1;if(cum[m]<=d)i=m;else j=m;}i=Math.min(line.length-2,i);const a=line[i],b=line[i+1],len=Math.max(1e-10,cum[i+1]-cum[i]),t=(d-cum[i])/len,s=Math.max(0,Math.min(1,t)),ta=tangents[i],tb=tangents[i+1],xx=ta[0]*(1-s)+tb[0]*s,yy=ta[1]*(1-s)+tb[1]*s,norm=Math.hypot(xx,yy)||1,dx=xx/norm,dy=yy/norm;return [a[0]+(b[0]-a[0])*t-dy*v,a[1]+(b[1]-a[1])*t+dx*v];};
+  const total=src.paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=Math.max(n('step',1,.3,20),total/Math.max(1,110000-src.paths.length*2));
+  return {paths:src.paths.map(path=>({...path,pts:resample(path.pts,path.closed,step).map(pt=>{let d=(pt[axis]-lo)*scale;if(p.reverse)d=L-d;return at(d+start,(pt[1-axis]-(v0+v1)/2)*width+off);})}))};
+ }
+};
+```
+
+## pattern_tile.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+  key: "pattern_tile", name: "Pattern Tile", cat: "gen", group: "textimg",
+  desc: "Paint a small grid motif and repeat it across the paper. Drag across cells to draw or erase. Outline merges touching painted cells into contours without internal grid lines. Line draws a straight stroke through each painted cell; Line angle turns it from horizontal (0°) through diagonal to vertical (90°). Strokes that meet across painted cells join without pen lifts. Slash and Cross draw marks in individual cells. Cell size sets the physical pitch, Shift moves the repeat by whole cells, and Margin keeps it inside the page. Pattern is the full page; Tile is one centred repeat unit that can feed Seamless Tile. Both outputs are editable vector paths and are saved with the patch. Large patterns beyond the 120k-point budget return empty rather than a partial drawing.",
+  ins: [Pin("style", "Style")], outs: [Pin("paths", "Pattern"), Pin("paths", "Tile")],
+  params: [
+    { key: "mark", label: "Draw as", type: "select", options: ["Outline", "Line", "Slash", "Cross"], def: "Outline" },
+    { key: "lineAngle", label: "Line angle °", type: "slider", min: 0, max: 180, step: 1, def: 0, showIf: p => p.mark === "Line" },
+    { key: "cells", label: "Paint motif", type: "patterngrid", def: ["00011000","00111100","01100110","11000011","11000011","01100110","00111100","00011000"] },
+    { key: "grid", label: "Grid cells", type: "slider", min: 3, max: 16, step: 1, def: 8 },
+    { key: "cell", label: "Cell size mm", type: "slider", min: 3, max: 24, step: .5, def: 7 },
+    { key: "shiftX", label: "Shift X cells", type: "slider", min: -16, max: 16, step: 1, def: 0 },
+    { key: "shiftY", label: "Shift Y cells", type: "slider", min: -16, max: 16, step: 1, def: 0 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  _grid(p) {
+    const n = Math.max(3, Math.min(16, Math.round(+p.grid || 8)));
+    const raw = Array.isArray(p.cells) ? p.cells.slice(0, 16).filter(v => typeof v === "string") : [];
+    const h = raw.length, w = Math.max(0, ...raw.map(s => Math.min(16, s.length)));
+    const a = Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) =>
+      h && w ? raw[Math.min(h - 1, Math.floor((y + .5) * h / n))]?.[Math.min(w - 1, Math.floor((x + .5) * w / n))] === "1" : false));
+    return { n, a };
+  },
+  overlay(p, c) {
+    const W = +c?.W, H = +c?.H;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return [];
+    const m = Math.max(0, Math.min(Math.min(W, H) / 2, Number.isFinite(+p.margin) ? +p.margin : 12));
+    return [{ kind: "rect", x: m, y: m, w: W - 2 * m, h: H - 2 * m }];
+  },
+  _draw(grid, cols, rows, xAt, yAt, active, mark, layer, lineAngle = 0) {
+    const paths = [], limit = 120000;
+    const add = (pts, closed = false) => { paths.push({ pts, closed, layer }); };
+    if (mark === "Outline") {
+      // Clockwise exposed edges. The rightmost turn preserves separate loops
+      // when two painted regions touch only at a corner.
+      const starts = new Map(), edges = [];
+      const edge = (x0, y0, x1, y1, dir) => {
+        const e = { x0, y0, x1, y1, dir, used: false };
+        edges.push(e);
+        const key = `${x0},${y0}`;
+        if (!starts.has(key)) starts.set(key, []);
+        starts.get(key).push(e);
+      };
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        if (!active(x, y)) continue;
+        if (!active(x, y - 1)) edge(x, y, x + 1, y, 0);
+        if (!active(x + 1, y)) edge(x + 1, y, x + 1, y + 1, 1);
+        if (!active(x, y + 1)) edge(x + 1, y + 1, x, y + 1, 2);
+        if (!active(x - 1, y)) edge(x, y + 1, x, y, 3);
+        if (edges.length > limit) return EMPTY;
+      }
+      for (const first of edges) {
+        if (first.used) continue;
+        const vertices = [[first.x0, first.y0]];
+        let cur = first;
+        while (cur && !cur.used) {
+          cur.used = true;
+          vertices.push([cur.x1, cur.y1]);
+          const choices = (starts.get(`${cur.x1},${cur.y1}`) || []).filter(e => !e.used);
+          choices.sort((a, b) => ((a.dir - cur.dir + 4) % 4) - ((b.dir - cur.dir + 4) % 4));
+          cur = choices[0];
+        }
+        const closed = vertices.length > 2 && vertices[0][0] === vertices.at(-1)[0] && vertices[0][1] === vertices.at(-1)[1];
+        if (closed) vertices.pop();
+        // Remove collinear intermediate points without changing the contour.
+        const v = vertices.filter((pt, i) => {
+          if (!closed && (i === 0 || i === vertices.length - 1)) return true;
+          const a = vertices[(i - 1 + vertices.length) % vertices.length], b = vertices[(i + 1) % vertices.length];
+          return (pt[0] - a[0]) * (b[1] - pt[1]) !== (pt[1] - a[1]) * (b[0] - pt[0]);
+        });
+        if (v.length >= (closed ? 3 : 2)) add(v.map(([x, y]) => [xAt(x), yAt(y)]), closed);
+      }
+    } else if (mark === "Line") {
+      const theta = lineAngle * Math.PI / 180;
+      const dx = Math.cos(theta), dy = Math.sin(theta);
+      const key = pt => `${Math.round(pt[0] * 1e6)},${Math.round(pt[1] * 1e6)}`;
+      const starts = new Map(), segments = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        if (!active(x, y)) continue;
+        const left = xAt(x), right = xAt(x + 1), top = yAt(y), bottom = yAt(y + 1);
+        const cx = (left + right) / 2, cy = (top + bottom) / 2;
+        const t = Math.min(Math.abs(dx) < 1e-9 ? Infinity : (right - left) / (2 * Math.abs(dx)),
+          Math.abs(dy) < 1e-9 ? Infinity : (bottom - top) / (2 * Math.abs(dy)));
+        const segment = { a: [cx - dx * t, cy - dy * t], b: [cx + dx * t, cy + dy * t], used: false };
+        segments.push(segment);
+        const k = key(segment.a);
+        if (!starts.has(k)) starts.set(k, []);
+        starts.get(k).push(segment);
+        if (segments.length * 2 > limit) return EMPTY;
+      }
+      for (const first of segments) {
+        if (first.used) continue;
+        let end = first.b, cur = first;
+        while (cur && !cur.used) {
+          cur.used = true;
+          end = cur.b;
+          cur = (starts.get(key(end)) || []).find(s => !s.used);
+        }
+        add([first.a, end]);
+      }
+    } else {
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        if (!active(x, y)) continue;
+        const x0 = xAt(x), x1 = xAt(x + 1), y0 = yAt(y), y1 = yAt(y + 1);
+        const pad = Math.min(x1 - x0, y1 - y0) * .18;
+        add([[x0 + pad, y1 - pad], [x1 - pad, y0 + pad]]);
+        if (mark === "Cross") add([[x0 + pad, y0 + pad], [x1 - pad, y1 - pad]]);
+        if (paths.length * 2 > limit) return EMPTY;
+      }
+    }
+    if (paths.reduce((sum, q) => sum + q.pts.length, 0) > limit) return EMPTY;
+    return { paths };
+  },
+  compute(ins, p, c) {
+    const W = +c?.W, H = +c?.H;
+    if (!(Number.isFinite(W) && Number.isFinite(H) && W > 0 && H > 0)) return [EMPTY, EMPTY];
+    const m = Math.max(0, Math.min(Math.min(W, H) / 2, Number.isFinite(+p.margin) ? +p.margin : 12));
+    const width = W - 2 * m, height = H - 2 * m;
+    if (width <= 0 || height <= 0) return [EMPTY, EMPTY];
+    const { n, a } = this._grid(p);
+    const pitch = Math.max(3, Math.min(24, Number.isFinite(+p.cell) ? +p.cell : 7));
+    const cols = Math.ceil(width / pitch), rows = Math.ceil(height / pitch);
+    if (cols * rows > 80000) return [EMPTY, EMPTY];
+    const sx = ((Math.round(+p.shiftX || 0) % n) + n) % n;
+    const sy = ((Math.round(+p.shiftY || 0) % n) + n) % n;
+    const on = (x, y) => x >= 0 && x < cols && y >= 0 && y < rows && a[((y + sy) % n + n) % n][((x + sx) % n + n) % n];
+    const layer = Math.max(0, Math.min(11, Math.round(Number.isFinite(+p.layer) ? +p.layer : 0)));
+    const mark = ["Outline", "Line", "Slash", "Cross"].includes(p.mark) ? p.mark : "Outline";
+    const lineAngle = Math.max(0, Math.min(180, Number.isFinite(+p.lineAngle) ? +p.lineAngle : 0));
+    const pattern = this._draw(a, cols, rows, x => Math.min(W - m, m + x * pitch), y => Math.min(H - m, m + y * pitch), on, mark, layer, lineAngle);
+    const tilePitch = Math.min(pitch, width / n, height / n);
+    const ox = (W - n * tilePitch) / 2, oy = (H - n * tilePitch) / 2;
+    const tileOn = (x, y) => a[((y + sy) % n + n) % n][((x + sx) % n + n) % n];
+    const tile = this._draw(a, n, n, x => ox + x * tilePitch, y => oy + y * tilePitch, tileOn, mark, layer, lineAngle);
+    return [applyStyle(pattern, ins?.[0]), applyStyle(tile, ins?.[0])];
+  },
+};
+```
+
 ## patternfill.js
 
 ```js
@@ -33614,6 +37958,42 @@ export default {
       return applyStyle({ paths }, ins[0]);
     }
   
+};
+```
+
+## pdfimport.js
+
+```js
+import { Pin, EMPTY } from "../helpers.js";
+import { placeImportedPaths } from "../import-placement.js";
+
+export default {
+  key: "pdfimport", name: "Import PDF", cat: "gen", group: "textimg",
+  desc: "Import drawn vector paths from a PDF page. Images and text are skipped. Choose a page, then drag, resize or rotate the drawing in Preview.",
+  ins: [Pin("style", "Style")], outs: [Pin("paths")],
+  fileBinary: true, fileAccept: ".pdf,application/pdf", fileLabel: "Choose PDF…",
+  params: [
+    { key: "filename", label: "PDF file", type: "file", def: "" },
+    { key: "page", label: "Page", type: "number", min: 1, max: 100, step: 1, def: 1 },
+    { key: "fit", label: "Fit", type: "select", options: ["Fit to canvas", "Scale %"], def: "Fit to canvas" },
+    { key: "scale", label: "Scale %", type: "slider", min: 1, max: 400, step: 1, def: 100, showIf: p => p.fit === "Scale %" },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
+    { key: "offx", label: "Offset X mm", type: "slider", min: -200, max: 200, step: 0.5, def: 0 },
+    { key: "offy", label: "Offset Y mm", type: "slider", min: -200, max: 200, step: 0.5, def: 0 },
+    { key: "editScale", label: "Size %", type: "slider", min: 1, max: 500, step: 1, def: 100 },
+    { key: "rotation", label: "Rotation °", type: "slider", min: -180, max: 180, step: 1, def: 0 },
+    { key: "colmode", label: "Colors", type: "select", options: ["From PDF colors", "Single pen"], def: "Single pen" },
+    { key: "layer", label: "Pen (if single)", type: "pen", def: 0, showIf: p => p.colmode === "Single pen" },
+  ],
+  async onFile(dataUrl) {
+    const { parsePdfDataUrl } = await import("../pdf-browser.js");
+    return parsePdfDataUrl(dataUrl);
+  },
+  compute(ins, p, ctx, node) {
+    const pdf = node?.data?.svg;
+    const page = pdf?.pages?.[Math.max(0, Math.min(pdf.pages.length - 1, Math.round(Number(p.page) || 1) - 1))];
+    return page ? placeImportedPaths(page, p, ctx, ins[0]) : EMPTY;
+  },
 };
 ```
 
@@ -35175,6 +39555,213 @@ export default {
 };
 ```
 
+## pixel_blast.js
+
+```js
+import { Pin, EMPTY, noise2 } from "../helpers.js";
+
+export default {
+  key: 'pixel_blast', name: 'Pixel Blast', cat: 'gen', group: 'textimg',
+  desc: 'Animated black pixel explosions for receipts and plotters. Firework, Willow, Volley, Mushroom cloud, Ground blast, Shockwave, Collision and Fountain have different growth and debris motion. Mushroom cloud develops from a hot core through a rising stem into rolling billows, then breaks apart. Cloud rise, Cap width and Cap roll control its silhouette and counter-rotating smoke folds. Choose Manual Phase for a still, or Timeline and Play; integer loops repeat with a short empty interval between events. Each frame is reconstructed from Seed, so scrubbing never accumulates ink. Pixel size is physical millimetres on a fixed grid; Pixel fill controls the gaps. Filled pixels use real tightly spaced serpentine strokes, not SVG-only fills; Pixel outlines is lighter. Trails, Gravity, Wind, Smoke and Rings appear where used. Use a 72 × 100 mm canvas for receipts, then ANIMATE → Receipt × N for numbered frames with registration marks in one ZIP. This downloads files; printing is separate. Dense or long canvases uniformly increase pixel size to retain the whole image within work/point limits. Plotting output is ordinary XY paths. This is a graphic particle effect, not a physical blast simulation.',
+  ins: [], outs: [Pin('paths', 'Pixels')],
+  params: [
+    { key: 'effect', label: 'Explosion', type: 'select', options: ['Firework', 'Willow', 'Volley', 'Mushroom cloud', 'Ground blast', 'Shockwave', 'Collision', 'Fountain'], def: 'Firework' },
+    { key: 'motion', label: 'Time source', type: 'select', options: ['Manual', 'Timeline'], def: 'Manual' },
+    { key: 'phase', label: 'Phase %', type: 'slider', min: 0, max: 100, step: 1, def: 45 },
+    { key: 'cycles', label: 'Loops per timeline', type: 'slider', min: 1, max: 6, step: 1, def: 1, showIf: p => p.motion === 'Timeline' },
+    { key: 'pixel', label: 'Pixel size mm', type: 'slider', min: .5, max: 4, step: .05, def: .7 },
+    { key: 'fill', label: 'Pixel fill %', type: 'slider', min: 70, max: 100, step: 1, def: 92 },
+    { key: 'draw', label: 'Draw as', type: 'select', options: ['Filled pixels', 'Pixel outlines'], def: 'Filled pixels' },
+    { key: 'amount', label: 'Particles', type: 'slider', min: 80, max: 1600, step: 20, def: 640, showIf: p => !['Mushroom cloud', 'Shockwave'].includes(p.effect) },
+    { key: 'size', label: 'Blast size %', type: 'slider', min: 15, max: 120, step: 1, def: 90 },
+    { key: 'trails', label: 'Trails %', type: 'slider', min: 0, max: 100, step: 1, def: 60, showIf: p => !['Mushroom cloud', 'Shockwave'].includes(p.effect) },
+    { key: 'gravity', label: 'Gravity %', type: 'slider', min: 0, max: 100, step: 1, def: 45, showIf: p => !['Mushroom cloud', 'Shockwave'].includes(p.effect) },
+    { key: 'wind', label: 'Wind %', type: 'slider', min: -100, max: 100, step: 1, def: 0, showIf: p => p.effect !== 'Shockwave' },
+    { key: 'smoke', label: 'Smoke %', type: 'slider', min: 0, max: 100, step: 1, def: 65, showIf: p => ['Mushroom cloud', 'Ground blast'].includes(p.effect) },
+    { key: 'rise', label: 'Cloud rise %', type: 'slider', min: 50, max: 150, step: 1, def: 100, showIf: p => p.effect === 'Mushroom cloud' },
+    { key: 'spread', label: 'Cap width %', type: 'slider', min: 50, max: 160, step: 1, def: 100, showIf: p => p.effect === 'Mushroom cloud' },
+    { key: 'curl', label: 'Cap roll %', type: 'slider', min: 0, max: 100, step: 1, def: 70, showIf: p => p.effect === 'Mushroom cloud' },
+    { key: 'rings', label: 'Rings', type: 'slider', min: 1, max: 6, step: 1, def: 3, showIf: p => p.effect === 'Shockwave' },
+    { key: 'grain', label: 'Grain %', type: 'slider', min: 0, max: 100, step: 1, def: 22 },
+    { key: 'cx', label: 'Centre X %', type: 'slider', min: 0, max: 100, step: 1, def: 50 },
+    { key: 'cy', label: 'Centre Y %', type: 'slider', min: 0, max: 100, step: 1, def: 56 },
+    { key: 'margin', label: 'Margin mm', type: 'slider', min: 0, max: 40, step: 1, def: 3 },
+    { key: 'seed', label: 'Seed', type: 'seed', def: 17 },
+    { key: 'layer', label: 'Pen', type: 'pen', def: 0 },
+  ],
+  _layout(p, ctx, requested) {
+    const n = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
+    const W = n(ctx?.W, 0, 0, 100000), H = n(ctx?.H, 0, 0, 100000), m = n(p.margin, 3, 0, 100000);
+    const iw = W - 2*m, ih = H - 2*m;
+    if (iw < .5 || ih < .5 || Math.max(iw,ih)/Math.min(iw,ih)>45000) return null;
+    const pitch = Math.min(Math.min(iw, ih), Math.max(n(requested ?? p.pixel, .7, .5, 100000), Math.sqrt(iw*ih/45000)));
+    const cols = Math.max(1, Math.floor(iw/pitch)), rows = Math.max(1, Math.floor(ih/pitch));
+    const x = m + (iw-cols*pitch)/2, y = m + (ih-rows*pitch)/2;
+    return { W, H, m, pitch, cols, rows, x, y, cx: m+iw*n(p.cx,50,0,100)/100, cy: m+ih*n(p.cy,56,0,100)/100, scale: Math.min(iw,ih)*.44*n(p.size,90,15,120)/100 };
+  },
+  _pixels(p, ctx, L) {
+    const n = (v,d,lo,hi) => Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));
+    const choices = this.params[0].options, effect = choices.includes(p.effect) ? p.effect : 'Firework';
+    const cycles = Math.round(n(p.cycles,1,1,6));
+    const frame = p.motion === 'Timeline' && Number.isFinite(ctx?.frameIdx) && ctx.frameCount > 1 ? ctx.frameIdx/ctx.frameCount*cycles : 0;
+    const turns = n(p.phase,45,0,100)/100 + frame;
+    const t = (Math.round(((turns%1+1)%1)*1e12)%1e12)/1e12;
+    const { cols, rows, pitch, x:x0, y:y0, cx, cy, scale:S } = L;
+    const field = new Float32Array(cols*rows), bits = new Uint8Array(cols*rows);
+    if (t < .015 || t > .985) return { bits, t };
+    const seed = Math.round(n(p.seed,17,-2147483648,2147483647));
+    const random = (id,channel=0) => { let h = Math.imul((id|0)^seed,0x45d9f3b)^Math.imul(channel+1,0x27d4eb2d); h = Math.imul(h^(h>>>16),0x45d9f3b); return ((h^(h>>>16))>>>0)/4294967296; };
+    const smooth = v => { v=Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
+    const fade = smooth(t/.055)*smooth((1-t)/.18);
+    const grain = n(p.grain,22,0,100)/100, wind = n(p.wind,0,-100,100)/100;
+    const gravity = n(p.gravity,45,0,100)/100, smoke = n(p.smoke,65,0,100)/100;
+    const count = Math.round(n(p.amount,640,80,1600)), trails = n(p.trails,60,0,100)/100;
+    const put = (x,y,v=1) => { const c=Math.floor((x-x0)/pitch),r=Math.floor((y-y0)/pitch); if(c>=0&&c<cols&&r>=0&&r<rows) { const k=r*cols+c;field[k]=Math.max(field[k],v*fade); } };
+    const dot = (x,y,radius=0,v=1) => {
+      const X=cx+x*S,Y=cy+y*S,R=Math.max(pitch*.55,radius*S);
+      put(X,Y,v);
+      const c0=Math.max(0,Math.floor((X-R-x0)/pitch)),c1=Math.min(cols-1,Math.floor((X+R-x0)/pitch));
+      const r0=Math.max(0,Math.floor((Y-R-y0)/pitch)),r1=Math.min(rows-1,Math.floor((Y+R-y0)/pitch));
+      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)if(Math.hypot(x0+(c+.5)*pitch-X,y0+(r+.5)*pitch-Y)<=R)put(x0+(c+.5)*pitch,y0+(r+.5)*pitch,v);
+    };
+    const puff = (x,y,rx,ry,strength=1,hollow=0) => {
+      const X=cx+x*S,Y=cy+y*S,RX=Math.max(pitch,rx*S),RY=Math.max(pitch,ry*S);
+      for(let r=Math.max(0,Math.floor((Y-RY-y0)/pitch));r<=Math.min(rows-1,Math.floor((Y+RY-y0)/pitch));r++)for(let c=Math.max(0,Math.floor((X-RX-x0)/pitch));c<=Math.min(cols-1,Math.floor((X+RX-x0)/pitch));c++) {
+        const d=Math.hypot((x0+(c+.5)*pitch-X)/RX,(y0+(r+.5)*pitch-Y)/RY);
+        if(d<=1) { const mottled=.22+.78*noise2(c*.19+t*1.2,r*.19-t*.6,seed+31); const edge=hollow?Math.max(.1,1-Math.abs(d-.7)/.65):Math.pow(1-d*d,.18);put(x0+(c+.5)*pitch,y0+(r+.5)*pitch,strength*edge*mottled); }
+      }
+    };
+    const ring = (x,y,rx,ry,v=1,breaks=0) => {
+      const steps=Math.max(24,Math.min(900,Math.ceil(Math.max(rx,ry)*S/pitch*8)));
+      for(let i=0;i<steps;i++) { const a=i/steps*Math.PI*2; if(random(Math.floor(i/3),79)<breaks)continue;dot(x+Math.cos(a)*rx,y+Math.sin(a)*ry,0,v); }
+    };
+    const particle = (fn,age,id,strength=1) => {
+      if(age<0||age>1||random(id,19)>smooth((1-age)/.3))return;
+      const steps=Math.round(trails*14),duration=trails*.23;
+      for(let k=steps;k>=0;k--) { const u=Math.max(0,age-duration*k/Math.max(1,steps)); const q=fn(u); const power=strength*(1-.7*k/Math.max(1,steps));dot(q[0],q[1],0,power); }
+    };
+    const firework = (time,ox=0,oy=0,shrink=1,group=0,total=count,willow=false) => {
+      if(time<=0||time>=1)return;
+      if(time<.2) { const u=time/.2; for(let k=0;k<10;k++) { const y=oy+(1-u)*1.1+k*.025*trails;dot(ox+wind*.08*u,y,.012,1-k*.06); } return; }
+      const age=(time-.2)/.8,rays=Math.max(12,Math.round(Math.sqrt(total)*1.65));
+      if(age<.2)puff(ox,oy,.18*(1-age/.2),.18*(1-age/.2),1.3);
+      for(let i=0;i<total;i++) { const id=i+group*2003,angle=(i%rays)/rays*Math.PI*2+(random(id,1)-.5)*.08,speed=.32+random(id,2)*.9;
+        particle(u=>{const radius=(1-Math.exp(-3.3*u))*speed*shrink;return [ox+Math.cos(angle)*radius+wind*u*u*.4,oy+Math.sin(angle)*radius+(willow?2.4: .65)*gravity*u*u];},age,id,willow?.95:1);
+      }
+    };
+    if(effect==='Firework'||effect==='Willow')firework(t,0,0,1,0,count,effect==='Willow');
+    else if(effect==='Volley')for(let j=0;j<3;j++) { const delay=j*.12;firework((t-delay)/(1-delay),[-.55,.48,0][j],[-.28,-.12,.38][j],.58,j+1,Math.ceil(count/3)); }
+    else if(effect==='Mushroom cloud') {
+      // A fixed Eulerian pixel grid samples moving billows. Texture travels with
+      // each billow, rather than being reseeded at screen positions every frame.
+      const lift=smooth((t-.08)/.78),bloom=smooth((t-.16)/.5),decay=smooth((t-.66)/.32);
+      const rise=n(p.rise,100,50,150)/100,spread=n(p.spread,100,50,160)/100,roll=n(p.curl,70,0,100)/100;
+      const h=(.12+1.62*lift)*rise,w=(.12+.75*bloom+.12*decay)*spread,drift=wind*lift*lift*.48;
+      const born=smooth((t-.025)/.12),lobes=[];
+      const lobe=(x,y,rx,ry,id,spin=0,power=1)=>lobes.push({x,y,rx,ry,id,spin,power});
+      // The central column feeds the cap; its edges develop rising, widening knots.
+      for(let j=0;j<11;j++) {
+        const v=j/10,phase=t*2.6-v*1.2,bulge=.5+.5*Math.sin(phase*Math.PI*2);
+        const bend=Math.sin(v*9-t*5)*.035*lift;
+        lobe(drift*v*v+bend,-h*v,.075+(.07*bulge+.075*(1-v))*lift+.035*decay,.12+.07*lift,j,Math.sin(j*7)*roll*.4,(1-.65*decay)*born);
+      }
+      // A crown of unequal billows lifts first; the two outer rolls turn down
+      // and back in, making the cap visibly overturn instead of just scaling.
+      for(let j=0;j<7;j++) {
+        const a=j/6*Math.PI,id=30+j,r=.22+.07*random(id,2),shoulder=Math.cos(a)*w*.7;
+        lobe(drift+shoulder,-h-Math.sin(a)*(.11+.12*bloom),w*(r+.04*decay),(.12+.22*bloom+.06*decay)*( .88+.22*random(id,3)),id,-Math.sign(shoulder)*roll*t*4.8,born);
+      }
+      for(const side of [-1,1]) {
+        const angle=(t-.16)*roll*5.3,rx=.19+.15*bloom;
+        lobe(drift+side*(w*.66+Math.sin(angle)*rx*.45),-h+.015+.045*(1-Math.cos(angle)),w*.35,.15+.09*bloom,side<0?51:52,-side*angle*1.7,born);
+      }
+      for(const q of lobes) {
+        const X=cx+q.x*S,Y=cy+q.y*S,RX=Math.max(pitch,q.rx*S),RY=Math.max(pitch,q.ry*S);
+        const c0=Math.max(0,Math.floor((X-RX*1.15-x0)/pitch)),c1=Math.min(cols-1,Math.floor((X+RX*1.15-x0)/pitch));
+        const r0=Math.max(0,Math.floor((Y-RY*1.15-y0)/pitch)),r1=Math.min(rows-1,Math.floor((Y+RY*1.15-y0)/pitch));
+        for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++) {
+          const u=(x0+(c+.5)*pitch-X)/RX,v=(y0+(r+.5)*pitch-Y)/RY;
+          const a=Math.atan2(v,u),d=Math.hypot(u,v),ragged=1+.10*(noise2(u*3+q.id,v*3,seed+80)-.5)*2;
+          if(d>ragged)continue;
+          const theta=a-q.spin-roll*(1-d)*3.6,tx=Math.cos(theta)*d,ty=Math.sin(theta)*d;
+          const body=noise2(tx*3.4+q.id*7,ty*3.4,seed+91),fine=noise2(tx*9+q.id*3,ty*9,seed+92);
+          const rim=smooth((d-.67)/.23)*(.72+.24*v),volume=(.28+.72*body)*(.76+.24*v);
+          const edge=1-smooth((d/ragged-.86)/.14),dissolve=smooth((body+fine*.25-decay*.86)/.24);
+          const density=Math.max(rim*(.66+.55*smoke),volume*(.45+.65*smoke))*edge*dissolve*q.power;
+          put(x0+(c+.5)*pitch,y0+(r+.5)*pitch,density);
+        }
+      }
+      // Light seams trace a pair of counter-rotating rolls through the combined
+      // cap, so overlapping puffs cannot hide all of its internal movement.
+      if(bloom>0)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++) {
+        const k=r*cols+c;if(!field[k])continue;
+        const x=(x0+(c+.5)*pitch-cx)/S-drift,y=(y0+(r+.5)*pitch-cy)/S+h;
+        if(Math.abs(x)>w*1.15||Math.abs(y)>.55)continue;
+        let seam=0;
+        for(const side of [-1,1]) {
+          const u=(x-side*w*.48)/(w*.49),v=(y-.025)/(.15+.13*bloom),d=Math.hypot(u,v);
+          const a=Math.atan2(v,u)*side,turn=a+d*5.6-roll*t*7;
+          const groove=smooth((Math.cos(turn)-.72)/.23)*smooth((d-.06)/.18)*(1-smooth((d-.78)/.28));
+          seam=Math.max(seam,groove);
+        }
+        field[k]*=1-seam*roll*bloom*.88;
+      }
+      // Short hot core, then a broad uneven skirt which settles as the cap rises.
+      if(t<.24)puff(0,-.06,.12+.28*smooth(t/.15),.12+.24*smooth(t/.18),1.4*(1-smooth((t-.12)/.12)));
+      const skirt=smooth((t-.06)/.32)*(1-smooth((t-.62)/.25));
+      if(skirt>0)for(let j=0;j<13;j++) { const v=j/12*2-1; puff(v*(.16+t*1.35),.02-Math.sin(j*8)*.025,.09+.08*skirt,.04+.04*skirt,skirt*(.35+.5*smoke)); }
+      ring(0,.045,Math.min(1.16,t*2),.035+.045*lift,(1-smooth((t-.28)/.35))*.75,.22);
+    } else if(effect==='Shockwave') {
+      const rings=Math.round(n(p.rings,3,1,6));
+      for(let j=0;j<rings;j++) { const u=(t-j*.085)/(1-j*.06); if(u>0&&u<1)ring(0,0,.06+u*1.3,.06+u*1.3,(1-u*.65),grain*.42); }
+      if(t<.32)puff(0,0,.5*t,.5*t,1.4);
+      for(let i=0;i<70;i++) { const a=random(i,2)*Math.PI*2,r=t*(.2+random(i,3));dot(Math.cos(a)*r,Math.sin(a)*r,0,.8*(1-t)); }
+    } else if(effect==='Ground blast') {
+      const u=smooth(t/.18);if(t<.25)puff(0,0,.3*u,.17*u,1.4);
+      ring(0,.04,t*1.6,.04+t*.16,.9*(1-t*.7),.12);
+      for(let j=0;j<9;j++)puff((j/8-.5)*t*2.3+wind*t*t*.4,-.1-t*.15,(.15+.12*random(j,3))*u,.12+.16*t,smoke*.95);
+      for(let i=0;i<count;i++){const a=-Math.PI+random(i,2)*Math.PI,speed=.4+random(i,3)*1.35;particle(v=>[Math.cos(a)*speed*v*1.6+wind*v*v*.4,Math.sin(a)*speed*v*1.6+gravity*2.2*v*v],t,i);}
+    } else if(effect==='Collision') {
+      if(t<.3) { const u=t/.3;for(let i=0;i<count;i++){const side=i%2?1:-1,d=(1-u)*1.4+random(i,2)*.5;dot(side*d,(random(i,3)-.5)*(.06+.2*d),0,.9);} }
+      else { const u=(t-.3)/.7;if(u<.2)puff(0,0,.2,.25,1.3);for(let i=0;i<count;i++){const ray=i%24,angle=(ray%2?Math.PI/2:-Math.PI/2)+(Math.floor(ray/2)/11-.5)*1.5+(random(ray,12)-.5)*.08,speed=.2+random(i,3)*1.1;particle(v=>[Math.cos(angle)*speed*v*1.6+wind*v*v*.4,Math.sin(angle)*speed*v*1.6+gravity*.5*v*v],u,i);} }
+    } else if(effect==='Fountain') {
+      for(let i=0;i<count;i++){const jet=i%13,birth=random(i,1)*.42,age=(t-birth)*1.5,speed=.85+random(jet+380,2)*.5,dx=(jet/12-.5)*2;particle(v=>[dx*v+wind*v*v*.4,-speed*3.2*v+(1+gravity*3.2)*v*v],age,i);}
+    }
+    for(let k=0;k<bits.length;k++) { const threshold=.2+grain*.43*random(k,61)+(1-grain)*.16*random(k,62);bits[k]=field[k]>threshold?1:0; }
+    return { bits, t };
+  },
+  _paths(p,L,bits) {
+    const fill=Math.max(.7,Math.min(1,(Number.isFinite(+p.fill)?+p.fill:92)/100)),pen=Math.max(0,Math.min(11,Math.round(Number.isFinite(+p.layer)?+p.layer:0)));
+    const size=L.pitch*fill, inset=(L.pitch-size)/2, paths=[];
+    for(let r=0;r<L.rows;r++)for(let c=0;c<L.cols;c++)if(bits[r*L.cols+c]) {
+      let end=c+1;if(fill===1&&p.draw!=='Pixel outlines')while(end<L.cols&&bits[r*L.cols+end])end++;
+      const x=L.x+c*L.pitch+inset+.15,y=L.y+r*L.pitch+inset+.15,w=(end-c-1)*L.pitch+size-.3,h=size-.3;
+      if(p.draw==='Pixel outlines')paths.push({pts:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],closed:true,layer:pen});
+      else { const rows=Math.max(2,Math.ceil(h/.22)+1),pts=[];for(let j=0;j<rows;j++){const yy=y+h*j/(rows-1);if(j%2)pts.push([x+w,yy],[x,yy]);else pts.push([x,yy],[x+w,yy]);}paths.push({pts,closed:false,layer:pen}); }
+      c=end-1;
+    }
+    return {paths};
+  },
+  compute(_ins,p,ctx) {
+    let pitch;
+    for(let attempt=0;attempt<9;attempt++) {
+      const L=this._layout(p,ctx,pitch);if(!L)return EMPTY;
+      const {bits}=this._pixels(p,ctx,L);
+      const fill=Math.max(.7,Math.min(1,(Number.isFinite(+p.fill)?+p.fill:92)/100));
+      let runs=0;
+      for(let r=0;r<L.rows;r++)for(let c=0;c<L.cols;c++)if(bits[r*L.cols+c]&&(fill!==1||p.draw==='Pixel outlines'||c===0||!bits[r*L.cols+c-1]))runs++;
+      const perRun=p.draw==='Pixel outlines'?4:2*Math.max(2,Math.ceil((L.pitch*fill-.3)/.22)+1);
+      if(runs*perRun>110000){pitch=L.pitch*1.45;continue;}
+      const out=this._paths(p,L,bits);
+      if(out.paths.reduce((n,q)=>n+q.pts.length,0)<=110000)return out;
+      pitch=L.pitch*1.45;
+    }
+    return EMPTY;
+  },
+  overlay(p,ctx) { const L=this._layout(p||{},ctx);return L?[{kind:'rect',x:L.m,y:L.m,w:L.W-2*L.m,h:L.H-2*L.m},{kind:'point',x:L.cx,y:L.cy}]:[]; },
+};
+```
+
 ## plaid.js
 
 ```js
@@ -35535,6 +40122,32 @@ export default {
     }
     return applyStyle({ paths }, ins[0]);
   },
+};
+```
+
+## plot_prepare.js
+
+```js
+import _sort from './travelsort.js';
+import _join from './joinends.js';
+import _simplify from './simplify.js';
+import _cull from './cull.js';
+import { Pin, EMPTY, hash2, pathLength } from "../helpers.js";
+
+export default {
+ key:'plot_prepare',name:'Plot Prepare',cat:'mod',group:'penout',
+ desc:'One preparation stage for culling short paths, simplifying, joining ends and sorting travel. The built-in node reuses Muusia Cull, Simplify, Join Ends and Travel Sort. Groups above 600 paths skip the quadratic join stage. Joins are always same-pen, never cross explicit groups; when Preserve direction is on joins and reversals are disabled. Scope chooses the whole pen set or separate explicit path.group groups. Simplify only open paths so a closed contour cannot collapse to two vertices. All operations default off except pen grouping / travel sorting; no duplicate-removal claim is made. Before / After lifts are path count minus one and Travel saved measures straight pen-up travel from page origin in mm, excluding machine start/end macros and physical pen changes. A negative saving is possible because shortening, grouping or sorting changes path endpoints. Outputs are analysis, not machine time estimates.',
+ ins:[Pin('paths','Drawing')],outs:[Pin('paths','Prepared'),Pin('value','Before lifts'),Pin('value','After lifts'),Pin('value','Travel saved mm')],params:[
+ {key:'scope',label:'Scope',type:'select',options:['Within pen','Within explicit group'],def:'Within pen'},
+ {key:'short',label:'Cull below mm (0 = off)',type:'slider',min:0,max:10,step:.1,def:0},
+ {key:'tol',label:'Simplify mm (0 = off)',type:'slider',min:0,max:1,step:.05,def:0},
+ {key:'preserve',label:'Preserve direction',type:'check',def:true},
+ {key:'join',label:'Join gap mm (0 = off)',type:'slider',min:0,max:5,step:.1,def:0,showIf:p=>!p.preserve},
+ {key:'sort',label:'Sort travel',type:'check',def:true},
+ {key:'rotate',label:'Rotate closed starts',type:'check',def:false,showIf:p=>p.sort&&!p.preserve}
+ ],
+
+ compute(ins,p,c){const paths=ins[0]?.paths||[],travel=ps=>{let d=0,a=[0,0];for(const q of ps){if(!q.pts?.length)continue;d+=Math.hypot(q.pts[0][0]-a[0],q.pts[0][1]-a[1]);a=q.closed?q.pts[0]:q.pts.at(-1);}return d;};const buckets=new Map();paths.forEach((q,i)=>{if(!q.pts?.length)return;const group=q.group===undefined?'ungrouped':typeof q.group+':'+String(q.group),k=q.layer+'|'+group;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(q);});let prepared=[];for(const group of buckets.values()){let out={paths:group};if(p.short>0)out=_cull.compute([out],{mode:'Shorter than',len:Math.max(0,Math.min(10,+p.short)),invert:false});if(p.tol>0)out={paths:out.paths.map(q=>q.closed?q:_simplify.compute([{paths:[q]}],{tol:Math.max(0,Math.min(1,+p.tol))}).paths[0])};if(!p.preserve&&p.join>0&&out.paths.length<=600)out=_join.compute([out],{gap:Math.max(0,Math.min(5,+p.join)),arc:0,angTol:180,samePen:true});const metadata=group[0].group;out.paths=out.paths.map(q=>metadata===undefined?q:{...q,group:metadata});if(p.sort&&p.scope==='Within explicit group')out=_sort.compute([out],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true});prepared.push(...out.paths);}if(p.sort&&p.scope!=='Within explicit group')prepared=_sort.compute([{paths:prepared}],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true}).paths;return [{paths:prepared},Math.max(0,paths.length-1),Math.max(0,prepared.length-1),travel(paths)-travel(prepared)];}
 };
 ```
 
@@ -35964,6 +40577,7 @@ export default {
 
 ```js
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
+import { fitCanvasPathSets } from "../canvas-fit.js";
 
 export default {
   key: "polystudio",
@@ -35974,6 +40588,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Faces"), Pin("paths", "Silhouette"), Pin("mesh", "Mesh")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "shape", label: "Shape", type: "select", options: ["Tetrahedron", "Cube", "Octahedron", "Dodecahedron", "Icosahedron", "Truncated tetrahedron", "Truncated cube", "Truncated octahedron", "Truncated dodecahedron", "Truncated icosahedron", "Cuboctahedron", "Icosidodecahedron", "Rhombicuboctahedron", "Rhombicosidodecahedron", "Rhombic dodecahedron", "Rhombic triacontahedron", "Prism", "Antiprism", "Pyramid", "Bipyramid", "Geodesic sphere"], def: "Icosahedron" },
     { key: "sides", label: "Sides", type: "slider", min: 3, max: 16, step: 1, def: 6, showIf: (p) => p.shape === "Prism" || p.shape === "Antiprism" || p.shape === "Pyramid" || p.shape === "Bipyramid" },
     { key: "freq", label: "Frequency", type: "slider", min: 1, max: 4, step: 1, def: 2, showIf: (p) => p.shape === "Geodesic sphere" },
@@ -36511,8 +41126,8 @@ export default {
       }
     }
 
-    const styled = applyStyle({ paths }, ins[0]);
-    return [styled, applyStyle({ paths: silPaths }, ins[0]), mesh];
+    const [fittedFaces, fittedSilhouette] = p.fitCanvas === false ? [paths, silPaths] : fitCanvasPathSets([paths, silPaths], ctx);
+    return [applyStyle({ paths: fittedFaces }, ins[0]), applyStyle({ paths: fittedSilhouette }, ins[0]), mesh];
   },
 };
 ```
@@ -36522,6 +41137,20 @@ export default {
 ```js
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
+import { fitStringArt } from "../portrait-string-art.js";
+
+// Shared by the guide and the drawing: every turn lands on an exact nail.
+function stringArtFrame(p, { W, H }) {
+  const margin = Math.max(0, p.margin ?? 12);
+  const r = Math.max(0, Math.min(W, H) / 2 - margin);
+  const count = Math.max(24, Math.min(400, Math.round(p.stringNails ?? 250)));
+  const nails = Array.from({ length: count }, (_, i) => {
+    const a = i * Math.PI * 2 / count - Math.PI / 2;
+    return [W / 2 + r * Math.cos(a), H / 2 + r * Math.sin(a)];
+  });
+  return { r, nails };
+}
+
 export default {
   key: "portrait",
   name: "Portrait",
@@ -36530,24 +41159,27 @@ export default {
   fileImage: true,
   faceAnalysis: true,
   fileAccept: ".jpg,.jpeg,.png",
-  desc: "Draws a photo the way a portraitist works. Scribble builds a likeness from one continuous wandering line: irregular loops pile into shadows and thin out across highlights. No Analyze face step is needed. Scribble density controls ink coverage; Loop size sets gesture size; Wander loosens the handwriting; Feature contrast favours dark details over flat skin tone. Gamma and White cutoff tune the source. A plain background works best. Cutoff suppresses loops, but connecting strokes may still cross white areas to keep the line unbroken. One Pen is used; a wired Style with dashes can split the line. The 118k point budget bounds very dense work. Modes Features+tonal and Features only read the frozen face analysis (Analyze face button): landmark chains become smoothed splines pruned in importance order by Line economy (max = all contours, min = just the eyes), the face oval splits into a high-importance jaw arc and an early-dropping upper arc, glasses come from the parsed region behind their own checkbox, and hair is drawn as FLOW, not outline - streamlines seeded in the hair mask along the frozen flow field, density from image darkness. Feature lines take the node's Pen; tonal rounds continue on the next pens with the feature ink already deposited, so shading automatically avoids the lines. Without a valid analysis the feature modes degrade to pure Tonal. Tonal works with no ML at all: several ROUNDS over the same sheet, each hatching only where the image is still darker than the ink already placed (a digital residual), the 'squint' blur narrowing round by round - big masses first, detail last. Round = pen: with Pen assignment Cycle the G-code pauses at every round and you decide at the machine whether to continue. Hatch mode Flow follows tonal contours, Cross-hatch rotates 45/135/90 degrees per round, Mix alternates. Ink strength calibrates the simulated pen darkness (plot a small hatch swatch first). The Focus ellipse multiplies detail weight inside it. Strokes hard-stop at the White cutoff boundary so eye whites and catchlights stay clean. Mode One line is the Picasso portrait: the pruned feature chains are ordered by a small endpoint tour and linked with light arcs bulging over the cheeks and forehead - one unbroken line, requiring an analysis (empty without one). Sketch nerve brings the Tresset look: contours re-stated by nervous slightly-offset passes and shading strokes that wobble - 0 is the clean drawing, bit-identical to before. Modes Spiral and TSP draw the whole image as ONE unbroken line from tone alone. Travel Sort can improve multi-path G-code travel; it does not affect SVG or DXF. Single-line modes already have one route.",
+  desc: "Draws a photo the way a portraitist works. String art winds one continuous thread between adjustable Nails on a circle. Thin anti-aliased coverage builds tones gradually; the fitter refines short route sections and can bridge a locally unhelpful move without lifting. Thread width mm controls simulated ink coverage and the actual preview/SVG stroke width. A fine physical pen is needed to reproduce a thin thread. Ink strength calibrates coverage; Detail sets fitting resolution and Quality improves local route search. Thread lines (100-20000, default 6000) is an upper limit and reveals a fixed route prefix. The photo is centre-cropped to the circle; no face analysis is needed. Gamma, White cutoff, Focus and Seed apply. White areas can be crossed by chords; nail markers are guides only. Scribble builds a likeness from one continuous wandering line: irregular loops pile into shadows and thin out across highlights. No Analyze face step is needed. Scribble density controls ink coverage; Loop size sets gesture size; Wander loosens the handwriting; Feature contrast favours dark details over flat skin tone. Gamma and White cutoff tune the source. A plain background works best. Cutoff suppresses loops, but connecting strokes may still cross white areas to keep the line unbroken. One Pen is used; a wired Style with dashes can split the line. The 118k point budget bounds very dense work. Modes Features+tonal and Features only read the frozen face analysis (Analyze face button): landmark chains become smoothed splines pruned in importance order by Line economy (max = all contours, min = just the eyes), the face oval splits into a high-importance jaw arc and an early-dropping upper arc, glasses come from the parsed region behind their own checkbox, and hair is drawn as FLOW, not outline - streamlines seeded in the hair mask along the frozen flow field, density from image darkness. Feature lines take the node's Pen; tonal rounds continue on the next pens with the feature ink already deposited, so shading automatically avoids the lines. Without a valid analysis the feature modes degrade to pure Tonal. Tonal works with no ML at all: several ROUNDS over the same sheet, each hatching only where the image is still darker than the ink already placed (a digital residual), the 'squint' blur narrowing round by round - big masses first, detail last. Round = pen: with Pen assignment Cycle the G-code pauses at every round and you decide at the machine whether to continue. Hatch mode Flow follows tonal contours, Cross-hatch rotates 45/135/90 degrees per round, Mix alternates. Ink strength calibrates the simulated pen darkness (plot a small hatch swatch first). The Focus ellipse multiplies detail weight inside it. Strokes hard-stop at the White cutoff boundary so eye whites and catchlights stay clean. Mode One line is the Picasso portrait: the pruned feature chains are ordered by a small endpoint tour and linked with light arcs bulging over the cheeks and forehead - one unbroken line, requiring an analysis (empty without one). Sketch nerve brings the Tresset look: contours re-stated by nervous slightly-offset passes and shading strokes that wobble - 0 is the clean drawing, bit-identical to before. Modes Spiral and TSP draw the whole image as ONE unbroken line from tone alone. Travel Sort can improve multi-path G-code travel; it does not affect SVG or DXF. Single-line modes already have one route.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
     { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
-    { key: "mode", label: "Mode", type: "select", options: ["Tonal", "Features+tonal", "Features only", "One line", "Scribble", "Spiral", "TSP"], def: "Tonal" },
+    { key: "mode", label: "Mode", type: "select", options: ["Tonal", "Features+tonal", "Features only", "One line", "Scribble", "String art", "Spiral", "TSP"], def: "Tonal" },
+    { key: "stringNails", label: "Nails", type: "slider", min: 24, max: 400, step: 1, def: 250, showIf: p => p.mode === "String art" },
+    { key: "stringLines", label: "Thread lines", type: "slider", min: 100, max: 20000, step: 100, def: 6000, showIf: p => p.mode === "String art" },
+    { key: "stringWidth", label: "Thread width mm", type: "slider", min: 0.01, max: 0.5, step: 0.005, def: 0.035, showIf: p => p.mode === "String art" },
     { key: "scribbleDensity", label: "Scribble density", type: "slider", min: 0.2, max: 3, step: 0.05, def: 1, showIf: p => p.mode === "Scribble" },
     { key: "scribbleSize", label: "Loop size mm", type: "slider", min: 0.6, max: 18, step: 0.1, def: 5, showIf: p => p.mode === "Scribble" },
     { key: "scribbleWander", label: "Wander", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35, showIf: p => p.mode === "Scribble" },
     { key: "scribbleFeatures", label: "Feature contrast", type: "slider", min: 0, max: 1, step: 0.05, def: 0.55, showIf: p => p.mode === "Scribble" },
-    { key: "economy", label: "Line economy", type: "slider", min: 0, max: 1, step: 0.01, def: 0.7, showIf: p => p.mode !== "Scribble" },
-    { key: "glassesOn", label: "Glasses lines", type: "check", def: true, showIf: p => p.mode !== "Scribble" },
-    { key: "nerve", label: "Sketch nerve", type: "slider", min: 0, max: 1, step: 0.01, def: 0, showIf: p => p.mode !== "Scribble" },
-    { key: "rounds", label: "Rounds", type: "slider", min: 1, max: 8, step: 1, def: 4, showIf: p => p.mode !== "Scribble" },
+    { key: "economy", label: "Line economy", type: "slider", min: 0, max: 1, step: 0.01, def: 0.7, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
+    { key: "glassesOn", label: "Glasses lines", type: "check", def: true, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
+    { key: "nerve", label: "Sketch nerve", type: "slider", min: 0, max: 1, step: 0.01, def: 0, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
+    { key: "rounds", label: "Rounds", type: "slider", min: 1, max: 8, step: 1, def: 4, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5 },
-    { key: "penW", label: "Pen width mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5 },
+    { key: "penW", label: "Pen width mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "String art" },
     { key: "ink", label: "Ink strength", type: "slider", min: 0.2, max: 3, step: 0.05, def: 1 },
-    { key: "hatch", label: "Hatch mode", type: "select", options: ["Flow", "Cross-hatch", "Mix"], def: "Flow", showIf: p => p.mode !== "Scribble" },
+    { key: "hatch", label: "Hatch mode", type: "select", options: ["Flow", "Cross-hatch", "Mix"], def: "Flow", showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
     { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.9, step: 0.01, def: 0.1 },
     { key: "focusX", label: "Focus X %", type: "slider", min: 0, max: 100, step: 0.5, def: 50 },
@@ -36555,7 +41187,7 @@ export default {
     { key: "focusRX", label: "Focus RX %", type: "slider", min: 2, max: 60, step: 0.5, def: 24 },
     { key: "focusRY", label: "Focus RY %", type: "slider", min: 2, max: 60, step: 0.5, def: 16 },
     { key: "focusBoost", label: "Focus boost", type: "slider", min: 0, max: 3, step: 0.05, def: 0 },
-    { key: "penAssign", label: "Pen assignment", type: "select", options: ["Same", "Cycle", "Start+1"], def: "Cycle", showIf: p => p.mode !== "Scribble" },
+    { key: "penAssign", label: "Pen assignment", type: "select", options: ["Same", "Cycle", "Start+1"], def: "Cycle", showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 77 },
@@ -36566,6 +41198,14 @@ export default {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
     const guides = [{ kind: "rect", x: m, y: m, w: Math.max(0, W - 2 * m), h: Math.max(0, H - 2 * m) }];
+    if (p.mode === "String art") {
+      const { r, nails } = stringArtFrame(p, ctx);
+      guides.splice(0, guides.length);
+      if (r >= 2.5) {
+        guides.push({ kind: "circle", cx: W / 2, cy: H / 2, r });
+        for (const [x, y] of nails) guides.push({ kind: "circle", cx: x, cy: y, r: 0.45 });
+      }
+    }
     /* focus ellipse as a 40-pt poly (no ellipse guide kind); same math as focusMul in compute */
     const ex = (W * p.focusX) / 100, ey = (H * p.focusY) / 100;
     const rx = Math.max(1, (W * p.focusRX) / 100), ry = Math.max(1, (H * p.focusRY) / 100);
@@ -36576,6 +41216,7 @@ export default {
     }
     guides.push({ kind: "poly", pts });
     guides.push({ kind: "point", x: ex, y: ey });
+    if (p.mode === "String art") return guides;
     /* frozen analysis as dashed guides - one glance shows whether the
        analysis landed, before any ink (needs the engine's 4th overlay arg) */
     try {
@@ -36622,7 +41263,9 @@ export default {
     if (boxW < 5 || boxH < 5) return applyStyle({ paths: [] }, ins[0]);
 
     /* image fitted to the margin box, aspect preserved (image.js / Stipple convention) */
-    const sc = Math.min(boxW / img.w, boxH / img.h);
+    const sc = p.mode === "String art"
+      ? Math.min(boxW, boxH) / Math.min(img.w, img.h)
+      : Math.min(boxW / img.w, boxH / img.h);
     const iw = img.w * sc, ih = img.h * sc;
     const x0 = (W - iw) / 2, y0 = (H - ih) / 2;
 
@@ -36644,6 +41287,23 @@ export default {
       const d = a + (b - a) * fu + (c - a) * fv + (a - b - c + d0) * fu * fv;
       return Math.pow(Math.max(0, Math.min(1, d)), gamma);
     };
+
+    /* ================= single-line mode: STRING ART ================= */
+    if (p.mode === "String art") {
+      const { r, nails } = stringArtFrame(p, ctx);
+      const width = Math.max(.01, Math.min(.5, p.stringWidth ?? .035));
+      const pts = fitStringArt({
+        nails, radius: r, W, H, width, ink: inkK,
+        darkness: (x, y) => Math.max(0, (darkAt(x, y) - cut) / (1 - cut)),
+        detail: p.detail ?? .5, quality: Math.max(1, Math.min(8, Math.round(p.quality ?? 3))),
+        limit: Math.max(100, Math.min(20000, Math.round(p.stringLines ?? 6000))), seed: p.seed,
+        focus: { x: W * p.focusX / 100, y: H * p.focusY / 100, rx: Math.max(1, W * p.focusRX / 100), ry: Math.max(1, H * p.focusRY / 100), boost: Math.max(0, p.focusBoost) },
+      });
+      const layer = ((Math.round(p.layer) % PENS.length) + PENS.length) % PENS.length;
+      const result = applyStyle({ paths: pts.length > 1 ? [{ pts, closed: false, layer }] : [] }, ins[0]);
+      for (const path of result.paths) path.strokeWidth = width;
+      return result;
+    }
 
     /* ================= single-line mode: SCRIBBLE =================
        Tone-guided irregular loops, joined BEFORE ink deposition. Every bridge
@@ -38712,6 +43372,326 @@ export default {
 };
 ```
 
+## reaction_labyrinth.js
+
+```js
+import { Pin, mulberry32, applyStyle, signedArea } from "../helpers.js";
+
+export default {
+  key: "reaction_labyrinth",
+  name: "Reaction Labyrinth",
+  cat: "gen",
+  group: "organic",
+  desc: "A circular reaction-diffusion drawing in two plotter modes. Continuous path winds one uninterrupted, field-guided line from the rim towards the centre. Separate contours traces the actual closed boundaries of a seeded Gray-Scott field, lifting the pen between loops. Evolution and Pattern scale change the simulated growth; Seed reproduces it. Turns and Meander shape the continuous path; Threshold and Contour bands shape the separate loops. Size and centre place the drawing on the paper. The output is vector pen paths, not a raster effect.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Drawing", type: "select", options: ["Continuous path", "Separate contours"], def: "Continuous path" },
+    { key: "diameter", label: "Diameter mm", type: "slider", min: 20, max: 500, step: 1, def: 175 },
+    { key: "cx", label: "Centre X %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
+    { key: "cy", label: "Centre Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 10 },
+    { key: "scale", label: "Pattern scale", type: "slider", min: 10, max: 30, step: 1, def: 20 },
+    { key: "evolution", label: "Evolution", type: "slider", min: 0, max: 1, step: 0.05, def: 0.65 },
+    { key: "turns", label: "Turns", type: "slider", min: 3, max: 18, step: 1, def: 9, showIf: p => p.mode === "Continuous path" },
+    { key: "meander", label: "Meander", type: "slider", min: 0, max: 1, step: 0.05, def: 0.8, showIf: p => p.mode === "Continuous path" },
+    { key: "threshold", label: "Threshold", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5, showIf: p => p.mode === "Separate contours" },
+    { key: "bands", label: "Contour bands", type: "slider", min: 1, max: 3, step: 1, def: 1, showIf: p => p.mode === "Separate contours" },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "seed", label: "Seed", type: "seed", def: 29 },
+  ],
+  _clamp(x, a, b) { return Math.max(a, Math.min(b, x)); },
+  _number(x, fallback, a, b) {
+    const n = Number(x);
+    return this._clamp(Number.isFinite(n) ? n : fallback, a, b);
+  },
+  _region(p, ctx) {
+    const W = this._number(ctx?.W, 210, 0, 100000), H = this._number(ctx?.H, 297, 0, 100000);
+    const m = this._number(p.margin, 10, 0, Math.min(W, H) / 2);
+    const R = Math.min(this._number(p.diameter, 175, 1, 1000) / 2, Math.max(0, Math.min(W, H) / 2 - m));
+    const cx = this._clamp(W * this._number(p.cx, 50, 0, 100) / 100, m + R, W - m - R);
+    const cy = this._clamp(H * this._number(p.cy, 50, 0, 100) / 100, m + R, H - m - R);
+    return { R, cx, cy };
+  },
+  overlay(p, ctx) {
+    const { R, cx, cy } = this._region(p, ctx);
+    return R > 0 ? [{ kind: "circle", cx, cy, r: R }, { kind: "point", x: cx, y: cy }] : [];
+  },
+  _field(p) {
+    const N = Math.round(this._number(p.scale, 20, 10, 30)) * 6 + 34;
+    const seed = Math.round(this._number(p.seed, 29, -2147483648, 2147483647));
+    const evolution = this._number(p.evolution, 0.65, 0, 1);
+    const key = `${N}:${seed}:${evolution}`;
+    if (this._memo?.key === key) return this._memo.field;
+    const count = N * N, rng = mulberry32(seed);
+    let A = new Float32Array(count).fill(1), B = new Float32Array(count);
+    let nextA = new Float32Array(count), nextB = new Float32Array(count);
+    for (let j = 0; j < Math.round(count / 65); j++) {
+      const x = 3 + rng() * (N - 6), y = 3 + rng() * (N - 6), radius = 0.9 + rng() * 1.4;
+      for (let iy = Math.floor(y - radius); iy <= Math.ceil(y + radius); iy++)
+        for (let ix = Math.floor(x - radius); ix <= Math.ceil(x + radius); ix++) {
+          if (ix <= 0 || iy <= 0 || ix >= N - 1 || iy >= N - 1) continue;
+          if ((ix - x) ** 2 + (iy - y) ** 2 < radius ** 2) {
+            const k = iy * N + ix;
+            A[k] = 0; B[k] = 0.8 + rng() * 0.2;
+          }
+        }
+    }
+    const feed = 0.035, kill = 0.06, steps = Math.round(350 + 900 * evolution);
+    for (let t = 0; t < steps; t++) {
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        const k = y * N + x, a = A[k], b = B[k], reaction = a * b * b;
+        const la = -a + 0.2 * (A[k-1] + A[k+1] + A[k-N] + A[k+N]) +
+          0.05 * (A[k-N-1] + A[k-N+1] + A[k+N-1] + A[k+N+1]);
+        const lb = -b + 0.2 * (B[k-1] + B[k+1] + B[k-N] + B[k+N]) +
+          0.05 * (B[k-N-1] + B[k-N+1] + B[k+N-1] + B[k+N+1]);
+        nextA[k] = this._clamp(a + 0.25 * la - reaction + feed * (1 - a), 0, 1);
+        nextB[k] = this._clamp(b + 0.125 * lb + reaction - (kill + feed) * b, 0, 1);
+      }
+      for (let i = 0; i < N; i++) {
+        nextA[i] = nextA[(N-1)*N+i] = nextA[i*N] = nextA[i*N+N-1] = 1;
+        nextB[i] = nextB[(N-1)*N+i] = nextB[i*N] = nextB[i*N+N-1] = 0;
+      }
+      [A, nextA] = [nextA, A]; [B, nextB] = [nextB, B];
+    }
+    // Fade the finite square reservoir outside the circular plotted region.
+    const span = N - 33;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const radial = Math.hypot(2*x-(N-1), 2*y-(N-1)) / span;
+      const fade = this._clamp((0.98 - radial) / 0.035, 0, 1);
+      B[y*N+x] *= fade * fade * (3 - 2 * fade);
+    }
+    const field = { N, span, values: B };
+    this._memo = { key, field };
+    return field;
+  },
+  _sample(field, x, y) {
+    const { N, span, values: v } = field;
+    const gx = this._clamp((x * span + N - 1) / 2, 0, N - 1.001);
+    const gy = this._clamp((y * span + N - 1) / 2, 0, N - 1.001);
+    const ix = Math.floor(gx), iy = Math.floor(gy), tx = gx - ix, ty = gy - iy;
+    const k = iy * N + ix;
+    return (1-ty) * ((1-tx)*v[k] + tx*v[k+1]) + ty*((1-tx)*v[k+N] + tx*v[k+N+1]);
+  },
+  _contours(field, level) {
+    const { N, values: v } = field, points = new Map(), links = new Map();
+    const join = (a,b) => {
+      if (!links.has(a)) links.set(a, []);
+      if (!links.has(b)) links.set(b, []);
+      links.get(a).push(b); links.get(b).push(a);
+    };
+    for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) {
+      const k = y * N + x, vals = [v[k], v[k+1], v[k+N+1], v[k+N]];
+      const corners = [[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
+      const keys = [2*k, 2*(k+1)+1, 2*(k+N), 2*k+1], hits = [];
+      for (let e = 0; e < 4; e++) {
+        const j = (e + 1) % 4, a = vals[e], b = vals[j];
+        if ((a > level) === (b > level)) continue;
+        const id = keys[e], f = (level - a) / (b - a);
+        if (!points.has(id)) points.set(id, [corners[e][0] + f*(corners[j][0]-corners[e][0]), corners[e][1] + f*(corners[j][1]-corners[e][1])]);
+        hits.push(id);
+      }
+      if (hits.length === 2) join(hits[0], hits[1]);
+      else if (hits.length === 4) {
+        const q = (vals[0]-level)*(vals[2]-level) - (vals[1]-level)*(vals[3]-level);
+        if (q >= 0) { join(hits[0], hits[1]); join(hits[2], hits[3]); }
+        else { join(hits[0], hits[3]); join(hits[1], hits[2]); }
+      }
+    }
+    const seen = new Set(), paths = [];
+    for (const start of links.keys()) {
+      if (seen.has(start)) continue;
+      const pts = []; let cur = start, prev = -1;
+      while (!seen.has(cur)) {
+        seen.add(cur); pts.push(points.get(cur));
+        const next = links.get(cur).find(id => id !== prev);
+        if (next === undefined) break;
+        prev = cur; cur = next;
+      }
+      if (cur === start && pts.length >= 5) paths.push(pts);
+    }
+    return paths;
+  },
+  compute(ins, p, ctx) {
+    const { R, cx, cy } = this._region(p, ctx);
+    if (R < 1) return { paths: [] };
+    const field = this._field(p), layer = Math.round(this._number(p.layer, 0, 0, 11));
+    const paths = [];
+    if (p.mode === "Separate contours") {
+      const bands = Math.round(this._number(p.bands, 1, 1, 3));
+      const level = 0.08 + 0.26 * this._number(p.threshold, 0.5, 0, 1);
+      const loops = [];
+      for (let band = 0; band < bands; band++) loops.push(...this._contours(field, level + 0.025 * band));
+      // If very fine fields produce too many tiny islands, retain them evenly.
+      const routeStride = Math.max(1, Math.ceil(loops.length * 10 / 100000));
+      const kept = loops.filter((_, i) => i % routeStride === 0);
+      let stride = 1;
+      const estimated = s => kept.reduce((n, q) => n + 2 * Math.min(q.length, Math.max(5, Math.ceil(q.length / s))), 0);
+      while (estimated(stride) > 110000) stride++;
+      for (const raw of kept) {
+        const count = Math.min(raw.length, Math.max(5, Math.ceil(raw.length / stride)));
+        const sampled = Array.from({ length: count }, (_, i) => raw[Math.floor(i * raw.length / count)]);
+        const pts = [];
+        for (let i = 0; i < sampled.length; i++) {
+          const a = sampled[i], b = sampled[(i+1) % sampled.length];
+          for (const f of [0.25, 0.75]) {
+            const x = (a[0]*(1-f)+b[0]*f-(field.N-1)/2)*2/field.span;
+            const y = (a[1]*(1-f)+b[1]*f-(field.N-1)/2)*2/field.span;
+            pts.push([cx + R*x, cy + R*y]);
+          }
+        }
+        if (signedArea(pts) < 0) pts.reverse();
+        paths.push({ pts, closed: true, layer });
+      }
+    } else {
+      const turns = Math.round(this._number(p.turns, 9, 3, 18));
+      const meander = this._number(p.meander, 0.8, 0, 1);
+      const outer = R * 0.96, inner = R * 0.12, spacing = (outer - inner) / turns;
+      const samples = Math.min(26000, Math.max(1200, Math.ceil(2*Math.PI*turns*outer/0.65)));
+      const pts = [];
+      for (let i = 0; i <= samples; i++) {
+        const t = i / samples, a = -Math.PI/2 + turns * 2*Math.PI*t;
+        const base = outer + (inner - outer)*t;
+        const sx = base*Math.cos(a)/R, sy = base*Math.sin(a)/R;
+        const b = this._sample(field, sx, sy);
+        const wave = Math.sin(11*a + 1.3*Math.sin(2*a + p.seed*0.01) + 4*t + 2*b);
+        const offset = spacing * meander * (0.38*wave + 0.15*(2*this._clamp(b*3,0,1)-1));
+        const r = base + offset;
+        pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]);
+      }
+      paths.push({ pts, closed: false, layer });
+    }
+    return applyStyle({ paths }, ins[0]);
+  },
+};
+```
+
+## reaction_patterns.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+ key:'reaction_patterns',name:'Reaction Patterns',cat:'gen',group:'organic',
+ desc:'Tonal Turing optionally varies local feed and kill rates using a darkness image, fitted across the simulation margin, or a closed even-odd Tone input. Mid-grey is neutral; Tone influence controls modulation. Seeds and Region keep their original roles. This guides the texture rather than tracing or reproducing every image detail. A seeded Gray–Scott reaction–diffusion surface, drawn as vector contours. Coral branches, Maze stripes and Spots emerge from local chemical exchange rather than a growing outline. Wired Seeds starts the reaction inside closed paths (even-odd holes) or along open strokes; unwired Seeds scatters small germs. Optional Region masks the sampled simulation, including holes; contour boundaries have grid-resolution error. Use Container afterwards for exact clipping. Pattern scale changes the solver grid, Detail sets its longest dimension (bounded to 128 / 12k cells), and Steps sets the mature simulation time. Manual Growth or Timeline deterministically reconstructs the same prefix on every frame; keep Seed, Steps and structural settings fixed. Growth 0 shows the initial germs, not an empty drawing. Level selects chemical concentration, Contours draws neighbouring levels, and pens cycle by level. Boundary wrap connects opposite page edges only. No playback cache or outside service is used.',
+ fileImage:true,
+ ins:[Pin('style','Style'),Pin('paths','Seeds'),Pin('paths','Region'),Pin('paths','Tone')],outs:[Pin('paths')],
+ params:[
+  {key:"tonal",label:"Tonal Turing",type:"check",def:false},
+  {key:"toneImage",label:"Tone image",type:"file",def:"",showIf:p=>p.tonal},
+  {key:"toneAmount",label:"Tone influence %",type:"slider",min:0,max:100,step:1,def:65,showIf:p=>p.tonal},
+  {key:"toneInvert",label:"Invert tone",type:"check",def:false,showIf:p=>p.tonal},
+  {key:'pattern',label:'Pattern',type:'select',options:['Coral','Maze','Spots','Custom'],def:'Coral'},
+  {key:'feed',label:'Feed',type:'slider',min:.01,max:.08,step:.001,def:.04,showIf:p=>p.pattern==='Custom'},
+  {key:'kill',label:'Kill',type:'slider',min:.04,max:.075,step:.001,def:.062,showIf:p=>p.pattern==='Custom'},
+  {key:'detail',label:'Detail',type:'slider',min:32,max:128,step:4,def:80},
+  {key:'scale',label:'Pattern scale',type:'slider',min:.5,max:3,step:.1,def:1},
+  {key:'steps',label:'Mature steps',type:'slider',min:0,max:1600,step:25,def:650},
+  {key:'motion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+  {key:'growth',label:'Growth %',type:'slider',min:0,max:100,step:1,def:100,showIf:p=>p.motion!=='Timeline'},
+  {key:'germs',label:'Fallback germs',type:'slider',min:1,max:80,step:1,def:28},
+  {key:'seedWidth',label:'Seed width mm',type:'slider',min:1,max:20,step:.5,def:12},
+  {key:'level',label:'Contour level',type:'slider',min:.1,max:.7,step:.01,def:.25},
+  {key:'contours',label:'Contours',type:'slider',min:1,max:5,step:1,def:2},
+  {key:'wrap',label:'Boundary wrap',type:'check',def:false},
+  {key:'pens',label:'Pens',type:'slider',min:1,max:6,step:1,def:1},
+  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+  {key:'seed',label:'Seed',type:'seed',def:37},
+  {key:'layer',label:'First pen',type:'pen',def:0}
+ ],
+ overlay(p,c,ins){const ps=ins?.[2]?.paths?.filter(q=>q.closed)||[];return ps.length?ps.slice(0,100).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]})):[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
+ compute(ins,p,c,node){
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m;if(!(W>0&&H>0))return EMPTY;
+  const detail=Math.round(n('detail',80,32,128)/n('scale',1,.5,3));let nx=Math.max(16,Math.min(128,Math.round(detail*Math.min(1,W/H)))),ny=Math.max(16,Math.min(128,Math.round(detail*Math.min(1,H/W))));if(nx*ny>12000){const f=Math.sqrt(12000/(nx*ny));nx=Math.floor(nx*f);ny=Math.floor(ny*f);}const N=nx*ny;
+  const seeds=ins[1]?.paths||[],region=(ins[2]?.paths||[]).filter(q=>q.closed);if([...seeds,...region].reduce((s,q)=>s+q.pts.length,0)>4000)return EMPTY;
+  const poly=(x,y,pts)=>{let b=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],d=pts[j];if((a[1]>y)!==(d[1]>y)&&x<(d[0]-a[0])*(y-a[1])/(d[1]-a[1])+a[0])b=!b;}return b;},inside=(x,y,ps)=>ps.reduce((b,q)=>b!==poly(x,y,q.pts),false);
+  let A=new Float64Array(N).fill(1),B=new Float64Array(N),a2=new Float64Array(N),b2=new Float64Array(N);const mask=new Uint8Array(N),rng=mulberry32(Math.round(n('seed',37,-2e9,2e9))),germs=Array.from({length:Math.round(n('germs',28,1,80))},()=>[.05+rng()*.9,.05+rng()*.9]),closed=seeds.filter(q=>q.closed),open=seeds.filter(q=>!q.closed),radius=n('seedWidth',12,1,50)/2;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=m+i/(nx-1)*W,y=m+j/(ny-1)*H;mask[k]=!region.length||inside(x,y,region);if(!mask[k])continue;let hit=closed.length&&inside(x,y,closed);for(const q of open)for(let z=1;z<q.pts.length&&!hit;z++){const a=q.pts[z-1],b=q.pts[z],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));hit=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)<radius;}if(!seeds.length)hit=germs.some(([gx,gy])=>Math.hypot(x-m-gx*W,y-m-gy*H)<Math.max(radius,1.1*Math.max(W/nx,H/ny)));if(hit){B[k]=.9;A[k]=.1;}}
+  const parameters={Coral:[.0545,.062],Maze:[.029,.057],Spots:[.0367,.0649]},[feed,kill]=parameters[p.pattern]||[n('feed',.04,.005,.1),n('kill',.062,.03,.09)],t=p.motion==='Timeline'&&c.frameCount>1?Math.max(0,Math.min(1,c.frameIdx/(c.frameCount-1))):n('growth',100,0,100)/100,steps=Math.round(n('steps',650,0,1600)*t);
+  const tone=new Float64Array(N).fill(.5),img=node?.data?.img,toneshapes=(ins[3]?.paths||[]).filter(q=>q.closed);if(toneshapes.reduce((s,q)=>s+q.pts.length,0)>4000)return EMPTY;
+  if(p.tonal)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=m+i/(nx-1)*W,y=m+j/(ny-1)*H;let v=toneshapes.length?+inside(x,y,toneshapes):img?.g?.length===img.w*img.h?img.g[Math.min(img.h-1,Math.floor(j/ny*img.h))*img.w+Math.min(img.w-1,Math.floor(i/nx*img.w))]:.5;tone[j*nx+i]=p.toneInvert?1-v:v;}
+  const localFeed=new Float64Array(N),localKill=new Float64Array(N);for(let k=0;k<N;k++){const a=p.tonal?(tone[k]-.5)*n('toneAmount',65,0,100)/100:0;localFeed[k]=Math.max(.005,Math.min(.1,feed+a*.035));localKill[k]=Math.max(.03,Math.min(.09,kill+a*.012));}
+  const left=new Int32Array(N),right=new Int32Array(N),up=new Int32Array(N),down=new Int32Array(N);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;for(const [dst,ii,jj]of [[left,i-1,j],[right,i+1,j],[up,i,j-1],[down,i,j+1]]){const x=p.wrap?(ii+nx)%nx:Math.max(0,Math.min(nx-1,ii)),y=p.wrap?(jj+ny)%ny:Math.max(0,Math.min(ny-1,jj)),v=y*nx+x;dst[k]=mask[v]?v:k;}}
+  for(let it=0;it<steps;it++){for(let k=0;k<N;k++){if(!mask[k]){a2[k]=1;b2[k]=0;continue;}const a=A[k],b=B[k],reaction=a*b*b,la=A[left[k]]+A[right[k]]+A[up[k]]+A[down[k]]-4*a,lb=B[left[k]]+B[right[k]]+B[up[k]]+B[down[k]]-4*b;a2[k]=Math.max(0,Math.min(1,a+.2*la-reaction+localFeed[k]*(1-a)));b2[k]=Math.max(0,Math.min(1,b+.1*lb+reaction-(localKill[k]+localFeed[k])*b));}[A,a2]=[a2,A];[B,b2]=[b2,B];}
+  const paths=[],levels=Math.round(n('contours',2,1,5)),pens=Math.round(n('pens',1,1,6)),pen=Math.round(n('layer',0,0,11));
+  for(let level=0;level<levels;level++){const iso=Math.min(.85,n('level',.25,.05,.75)+level*.065),segs=[];
+   for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const k=j*nx+i,v=[B[k],B[k+1],B[k+nx+1],B[k+nx]],coord=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],hits=[];for(let e=0;e<4;e++){const f=(e+1)%4;if((v[e]>iso)!==(v[f]>iso)){const t=(iso-v[e])/(v[f]-v[e]);hits.push([m+(coord[e][0]+t*(coord[f][0]-coord[e][0]))/(nx-1)*W,m+(coord[e][1]+t*(coord[f][1]-coord[e][1]))/(ny-1)*H]);}}if(hits.length===2)segs.push(hits);else if(hits.length===4){const turn=(v[0]-iso)*(v[2]-iso)-(v[1]-iso)*(v[3]-iso);if(turn>0)segs.push([hits[0],hits[1]],[hits[2],hits[3]]);else segs.push([hits[0],hits[3]],[hits[1],hits[2]]);}}
+   const key=q=>q.map(v=>Math.round(v*1e6)).join(','),adj=new Map(),used=new Uint8Array(segs.length);segs.forEach((s,i)=>s.forEach(q=>{const k=key(q);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i);}));
+   const walk=(i,start)=>{const pts=[start],first=key(start);let tail=first;while(!used[i]){used[i]=1;const q=segs[i],next=key(q[0])===tail?q[1]:q[0];pts.push(next);tail=key(next);const z=(adj.get(tail)||[]).find(z=>!used[z]);if(z===undefined)break;i=z;}const closed=tail===first;if(closed)pts.pop();if(pts.length>=(closed?3:2))paths.push({pts,closed,layer:(pen+level%pens)%12});};
+   for(const [k,ids]of adj)if(ids.length!==2)for(const i of ids)if(!used[i])walk(i,segs[i].find(q=>key(q)===k));for(let i=0;i<segs.length;i++)if(!used[i])walk(i,segs[i][0]);
+  }
+  let style=ins[0],out=applyStyle({paths},style);for(let i=0;i<12&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;i++){style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};out=applyStyle({paths},style);}return out.paths.reduce((n,q)=>n+q.pts.length,0)<=118000?out:EMPTY;
+ }
+};
+```
+
+## receiptascii.js
+
+```js
+import { Pin, mulberry32 } from "../helpers.js";
+import { RECEIPT_FONTS } from "../../receipt-ascii.js";
+import { RECEIPT_MAX_HEIGHT_DOTS } from "../../receipt-format.js";
+
+const num = (value, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+value) ? +value : fallback));
+
+export default {
+  key: "receiptascii", name: "Receipt ASCII", cat: "gen", group: "textimg",
+  desc: "Native receipt-printer character art inspired by a beautiful error print. Error weave makes drifting diagonal groups and denser bands; Waves, Stream and Noise explore other rhythms. Characters takes printable ASCII; spaces make gaps. Character size enlarges native glyphs 1–8× in both directions; columns and row count automatically fit the paper. At 1×, Columns is limited to 56 (Font B) or 42 (Font A). Canvas aspect sets the roll length; Row gap adds space between lines. Seed repeats the same print. Select this node and PRINT ASCII RECEIPT, or DOWNLOAD ESCPOS. The preview uses a substitute monospace font; the printer uses its own Epson font. This output is receipt text, so path modifiers and plotter exports do not apply.",
+  ins: [], outs: [Pin("paths", "Receipt text")],
+  params: [
+    { key: "pattern", label: "Pattern", type: "select", options: ["Error weave", "Waves", "Stream", "Noise"], def: "Error weave" },
+    { key: "characters", label: "Characters", type: "text", def: "01':;|" },
+    { key: "font", label: "Printer font", type: "select", options: ["B", "A"], def: "B" },
+    { key: "size", label: "Character size ×", type: "slider", min: 1, max: 8, step: 1, def: 1 },
+    { key: "cols", label: "Columns", type: "slider", min: 1, max: 56, step: 1, def: 52 },
+    { key: "density", label: "Density", type: "slider", min: 0, max: 1, step: 0.01, def: 0.36 },
+    { key: "repeat", label: "Repeat columns", type: "slider", min: 3, max: 40, step: 0.1, def: 10.5 },
+    { key: "drift", label: "Drift per row", type: "slider", min: -3, max: 3, step: 0.05, def: 0.65 },
+    { key: "wave", label: "Wave", type: "slider", min: 0, max: 12, step: 0.1, def: 3 },
+    { key: "period", label: "Wave rows", type: "slider", min: 4, max: 180, step: 1, def: 42 },
+    { key: "corruption", label: "Corruption", type: "slider", min: 0, max: 1, step: 0.01, def: 0.08 },
+    { key: "gap", label: "Row gap dots", type: "slider", min: 0, max: 36, step: 1, def: 1 },
+    { key: "seed", label: "Seed", type: "seed", def: 3542 },
+  ],
+  compute(_ins, p, ctx) {
+    const font = p.font === "A" ? "A" : "B", metrics = RECEIPT_FONTS[font];
+    const size = Math.round(num(p.size, 1, 1, 8));
+    const cellWidth = metrics.width * size;
+    const cols = Math.round(num(p.cols, 52, 1, Math.floor(512 / cellWidth)));
+    const lineSpacing = metrics.height * size + Math.round(num(p.gap, 1, 0, 36));
+    const height = Math.round(num(ctx.H / ctx.W * 512, 1024, lineSpacing, RECEIPT_MAX_HEIGHT_DOTS));
+    const rows = Math.max(1, Math.floor(height / lineSpacing));
+    const characters = String(p.characters ?? "01':;|").replace(/[^\x20-\x7e]/g, "").slice(0, 256) || "01':;|";
+    const density = num(p.density, 0.36, 0, 1), repeat = num(p.repeat, 10.5, 3, 40);
+    const drift = num(p.drift, 0.65, -3, 3), wave = num(p.wave, 3, 0, 12);
+    const period = num(p.period, 42, 4, 180), corruption = num(p.corruption, 0.08, 0, 1);
+    const rand = mulberry32(num(p.seed, 3542, -2147483648, 2147483647));
+    const phase = rand() * Math.PI * 2, lines = [];
+    // All rows are retained; long rolls add pattern without changing its scale.
+    for (let r = 0; r < rows; r++) {
+      const bend = wave * Math.sin(r / period * Math.PI * 2 + phase);
+      const band = (1 + Math.sin(r / (period * 2.7) * Math.PI * 2 + phase)) / 2;
+      let line = "";
+      for (let c = 0; c < cols; c++) {
+        const x = c - r * drift - bend;
+        const cycle = ((x / repeat % 1) + 1) % 1;
+        const score = p.pattern === "Noise" ? rand()
+          : p.pattern === "Stream" ? ((c + r * (cols + 1)) % repeat) / repeat
+          : p.pattern === "Waves" ? (1 + Math.cos((c - bend) / repeat * Math.PI * 2)) / 2
+          : Math.min(1, cycle + corruption * (0.5 - band));
+        const damage = rand(), glyph = rand();
+        const visible = density >= 1 || (density > 0 && (damage < corruption ? glyph < density : score < density));
+        const index = p.pattern === "Stream" ? (c + r * (cols + 1)) % characters.length
+          : Math.floor((cycle * 0.65 + glyph * 0.35) * characters.length) % characters.length;
+        line += visible ? characters[index] : " ";
+      }
+      lines.push(line);
+    }
+    return { paths: [], receiptText: { font, size, lineSpacing, left: Math.floor((512 - cols * cellWidth) / 2), lines } };
+  },
+};
+```
+
 ## rectcollage.js
 
 ```js
@@ -38818,6 +43798,39 @@ export default {
       return { paths: out };
     }
   
+};
+```
+
+## recursive_structure.js
+
+```js
+import {surfaceDrawing} from '../plotter-utilities.js';
+import { Pin, hash2, applyStyle } from "../helpers.js";
+
+export default {
+key:'recursive_structure',name:'Recursive Structure',cat:'gen',group:'structural',
+ desc:'Recursive octant subdivision with seeded occupancy. Junction beams connects each occupied cell centre to its retained child centres with three axis-aligned beams; Nested boxes draws retained cell cages. Depth is bounded to 4 and occupancy to 75% to keep the complete structure affordable; the complete depth is lowered uniformly if the mesh would exceed 110k triangles. Retained children are a deterministic prefix as Depth increases. Drawing and Mesh share the same normalized object and camera; Mesh Render can supply other surface treatments. Beams are overlapping closed boxes, not a boolean-unioned watertight solid. Hidden-line removal is an approximate depth raster. Size fits the complete bounding sphere inside the margin.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('mesh','Mesh')],params:[
+ {key:'structure',label:'Structure',type:'select',options:['Junction beams','Nested boxes'],def:'Junction beams'},
+ {key:'depth',label:'Recursion depth',type:'slider',min:1,max:4,step:1,def:3},
+ {key:'ratio',label:'Child scale %',type:'slider',min:20,max:48,step:1,def:43},
+ {key:'occupancy',label:'Retained children %',type:'slider',min:15,max:75,step:1,def:52},
+ {key:'beam',label:'Beam width %',type:'slider',min:2,max:20,step:1,def:7},
+ {key:'seed',label:'Seed',type:'seed',def:23}, {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:25},
+ {key:'elevation',label:'View elevation °',type:'slider',min:5,max:85,step:1,def:30},
+ {key:'persp',label:'Perspective',type:'slider',min:0,max:.7,step:.05,def:0},
+ {key:'hidden',label:'Hidden-line removal',type:'check',def:true},
+ {key:'size',label:'Size mm',type:'slider',min:20,max:400,step:1,def:155},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+ {key:'layer',label:'Pen',type:'pen',def:0}],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ _box(a,b){const v=Array.from({length:8},(_,i)=>[i&1?b[0]:a[0],i&2?b[1]:a[1],i&4?b[2]:a[2]]);return [[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3],[0,2,3,1],[4,5,7,6]].map(f=>f.map(i=>v[i]));},
+ compute(ins,p,c){const faces=[],depth=Math.max(1,Math.min(4,Math.round(+p.depth||3))),ratio=Math.max(.2,Math.min(.48,(+p.ratio||43)/100)),occupancy=Math.max(.15,Math.min(.75,(+p.occupancy||52)/100)),beam=Math.max(.02,Math.min(.2,(+p.beam||7)/100));
+ const bar=(a,b,w)=>{const lo=a.map((v,k)=>Math.min(v,b[k])-w/2),hi=a.map((v,k)=>Math.max(v,b[k])+w/2);faces.push(...this._box(lo,hi));};
+ const visit=(center,size,level,id)=>{if(faces.length>55000)return;if(p.structure==='Nested boxes'){const r=size/2,vs=Array.from({length:8},(_,i)=>center.map((v,k)=>v+((i>>k)&1?r:-r)));for(let i=0;i<8;i++)for(let k=0;k<3;k++)if(!(i&(1<<k)))bar(vs[i],vs[i|(1<<k)],size*beam*.35);}
+ if(level>=depth)return;for(let i=0;i<8;i++){if(hash2(id,i,+p.seed||0)>occupancy)continue;const child=center.map((v,k)=>v+((i>>k)&1?1:-1)*size*(1-ratio)/2);if(p.structure!=='Nested boxes'){let a=center.slice();for(let k=0;k<3;k++){const b=a.slice();b[k]=child[k];bar(a,b,size*beam);a=b;}}visit(child,size*ratio,level+1,id*8+i+1);}};
+ visit([0,0,0],1,0,1);if(faces.length>55000&&depth>1)return this.compute(ins,{...p,depth:depth-1},c);return surfaceDrawing(faces,p,c,ins[0]);}
+
 };
 ```
 
@@ -38995,6 +44008,190 @@ export default {
     }
     return applyStyle({ paths }, ins[0]);
   },
+};
+```
+
+## region_hatch.js
+
+```js
+import { Pin, EMPTY, PENS, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+  key: "region_hatch", name: "Region Hatch", cat: "gen", group: "textimg",
+  fileImage: true, imageMax: 480,
+  desc: "Turn an image into separate tonal regions filled with pen lines. Posterize groups adjacent pixels into tone bands; SLIC builds compact, image-following superpixels, then splits disconnected pieces. Resolution is the working grid's long side; Cell size and Compactness affect SLIC only. Smooth removes fine detail; Min region cells absorbs small islands into the closest-tone neighbour. Output 1 is Hatching; output 2 is Region outlines, including holes, as closed paths for other nodes. Regions are cell-grid contours, not smooth vector tracing. Angle mode Region shape follows each region's main axis within the Angle min/max range; Fixed uses Angle min. Spacing follows mean darkness, Pen width and Ink strength, bounded by Min/Max spacing. Ink threshold skips faint regions. Colours selects 1–4 pens; Tone bands assigns light-to-dark bands, Source colours picks the closest selected pen to each region's mean colour. This is one pen per region, not CMYK overprinting. Grey-only older images use tone bands. Hand wobble keeps endpoints fixed and stays inside the original hatch interval. Outlines use each region's pen unless Outline pen is selected. Shared edges belong to both region loops and can be retraced; merging both outputs also draws the outlines. Dense settings widen spacing and coarsen wobble sampling uniformly across all regions to keep work bounded. All processing is local; no image means no output.",
+  ins: [Pin("style", "Style")], outs: [Pin("paths", "Hatching"), Pin("paths", "Region outlines")],
+  params: [
+    {key:"file",label:"Image (PNG/JPG)",type:"file",def:""},
+    {key:"method",label:"Segmentation",type:"select",options:["Posterize","SLIC"],def:"SLIC"},
+    {key:"resolution",label:"Resolution",type:"slider",min:32,max:144,step:4,def:96},
+    {key:"levels",label:"Tone bands",type:"slider",min:2,max:12,step:1,def:5,showIf:p=>p.method==='Posterize'},
+    {key:"cell",label:"Cell size",type:"slider",min:3,max:30,step:1,def:12,showIf:p=>p.method==='SLIC'},
+    {key:"compact",label:"Compactness",type:"slider",min:0.02,max:1,step:0.02,def:0.2,showIf:p=>p.method==='SLIC'},
+    {key:"smooth",label:"Smooth passes",type:"slider",min:0,max:4,step:1,def:1},
+    {key:"minRegion",label:"Min region cells",type:"slider",min:1,max:100,step:1,def:12},
+    {key:"angleMode",label:"Angle mode",type:"select",options:["Region shape","Fixed"],def:"Region shape"},
+    {key:"angleMin",label:"Angle min °",type:"slider",min:0,max:180,step:1,def:15},
+    {key:"angleMax",label:"Angle max °",type:"slider",min:0,max:180,step:1,def:165,showIf:p=>p.angleMode==='Region shape'},
+    {key:"penWidth",label:"Pen width mm",type:"slider",min:0.1,max:1.5,step:0.05,def:0.35},
+    {key:"strength",label:"Ink strength",type:"slider",min:0.2,max:2,step:0.05,def:1},
+    {key:"gamma",label:"Ink gamma",type:"slider",min:0.3,max:3,step:0.1,def:1},
+    {key:"minSpacing",label:"Min spacing mm",type:"slider",min:0.2,max:3,step:0.1,def:0.5},
+    {key:"maxSpacing",label:"Max spacing mm",type:"slider",min:1,max:10,step:0.1,def:4},
+    {key:"cutoff",label:"Ink threshold",type:"slider",min:0,max:0.5,step:0.01,def:0.06},
+    {key:"wobble",label:"Hand wobble mm",type:"slider",min:0,max:2,step:0.05,def:0},
+    {key:"wave",label:"Wobble wave mm",type:"slider",min:1,max:30,step:0.5,def:8,showIf:p=>p.wobble>0},
+    {key:"seed",label:"Wobble seed",type:"seed",def:19,showIf:p=>p.wobble>0},
+    {key:"colours",label:"Colours",type:"slider",min:1,max:4,step:1,def:1},
+    {key:"mapping",label:"Colour mapping",type:"select",options:["Tone bands","Source colours"],def:"Source colours",showIf:p=>p.colours>1},
+    {key:"layer",label:"Pen 1 (lightest)",type:"pen",def:0},
+    {key:"pen2",label:"Pen 2",type:"pen",def:4,showIf:p=>p.colours>=2},
+    {key:"pen3",label:"Pen 3",type:"pen",def:1,showIf:p=>p.colours>=3},
+    {key:"pen4",label:"Pen 4 (darkest)",type:"pen",def:5,showIf:p=>p.colours>=4},
+    {key:"outlines",label:"Outline colours",type:"select",options:["Region pens","Outline pen"],def:"Region pens"},
+    {key:"outlinePen",label:"Outline pen",type:"pen",def:0,showIf:p=>p.outlines==='Outline pen'},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:12}
+  ],
+  _n(v,d,lo,hi){return Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):d));},
+  _fit(p,ctx,img){
+    const n=this._n,W=n(ctx?.W,297,0,100000),H=n(ctx?.H,210,0,100000),m=n(p.margin,12,0,Math.min(W,H)/2);
+    if(!img||!Number.isInteger(img.w)||!Number.isInteger(img.h)||img.w<1||img.h<1||img.w*img.h>230400||!img.g||img.g.length!==img.w*img.h||W-2*m<=0||H-2*m<=0)return null;
+    const scale=Math.min((W-2*m)/img.w,(H-2*m)/img.h);return {x:(W-img.w*scale)/2,y:(H-img.h*scale)/2,w:img.w*scale,h:img.h*scale};
+  },
+  _segment(p,img){
+    const n=this._n,res=Math.round(n(p.resolution,96,32,144)),scale=res/Math.max(img.w,img.h),w=Math.max(1,Math.round(img.w*scale)),h=Math.max(1,Math.round(img.h*scale)),N=w*h;
+    const rgb=img.rgb?.length===img.w*img.h*3?new Float64Array(N*3):null;let g=new Float64Array(N);
+    // Area resampling prevents aliasing away thin high-contrast features.
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const x0=x*img.w/w,x1=(x+1)*img.w/w,y0=y*img.h/h,y1=(y+1)*img.h/h;let sum=0,dark=0,c=[0,0,0];
+      for(let iy=Math.floor(y0);iy<Math.ceil(y1);iy++)for(let ix=Math.floor(x0);ix<Math.ceil(x1);ix++){
+        const a=(Math.min(ix+1,x1)-Math.max(ix,x0))*(Math.min(iy+1,y1)-Math.max(iy,y0)),j=iy*img.w+ix;sum+=a;dark+=a*n(img.g[j],0,0,1);
+        if(rgb)for(let k=0;k<3;k++)c[k]+=a*n(img.rgb[j*3+k],255,0,255)/255;
+      }
+      const i=y*w+x;g[i]=dark/sum;if(rgb)for(let k=0;k<3;k++)rgb[i*3+k]=c[k]/sum;
+    }
+    for(let pass=0;pass<Math.round(n(p.smooth,1,0,4));pass++){
+      const next=new Float64Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=0,b=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const z=(dx===0?2:1)*(dy===0?2:1);a+=g[yy*w+xx]*z;b+=z;}next[y*w+x]=a/b;}g=next;
+    }
+    const labels=new Int32Array(N);
+    if(p.method==='Posterize'){
+      const levels=Math.round(n(p.levels,5,2,12));for(let i=0;i<N;i++)labels[i]=Math.min(levels-1,Math.floor(g[i]*levels));
+    }else{
+      const S=Math.round(n(p.cell,12,3,30)),m=n(p.compact,.2,.02,1),centres=[];
+      for(let y=Math.min(h-1,S/2);y<h;y+=S)for(let x=Math.min(w-1,S/2);x<w;x+=S){const i=Math.floor(y)*w+Math.floor(x);centres.push([x,y,g[i]]);}
+      // Bounded local SLIC distance: tonal error plus normalized spatial error.
+      for(let iter=0;iter<6;iter++){
+        const dist=new Float64Array(N).fill(Infinity);labels.fill(-1);
+        for(let k=0;k<centres.length;k++){
+          const [cx,cy,cg]=centres[k];for(let y=Math.max(0,Math.floor(cy-2*S));y<=Math.min(h-1,Math.ceil(cy+2*S));y++)for(let x=Math.max(0,Math.floor(cx-2*S));x<=Math.min(w-1,Math.ceil(cx+2*S));x++){
+            const i=y*w+x,d=(g[i]-cg)**2+m*m*((x+.5-cx)**2+(y+.5-cy)**2)/(S*S);if(d<dist[i]){dist[i]=d;labels[i]=k;}
+          }
+        }
+        const sums=centres.map(()=>[0,0,0,0]);for(let i=0;i<N;i++){if(labels[i]<0){let best=Infinity;for(let k=0;k<centres.length;k++){const d=(i%w+.5-centres[k][0])**2+(Math.floor(i/w)+.5-centres[k][1])**2;if(d<best){best=d;labels[i]=k;}}}const a=sums[labels[i]];a[0]+=i%w+.5;a[1]+=Math.floor(i/w)+.5;a[2]+=g[i];a[3]++;}for(let k=0;k<centres.length;k++)if(sums[k][3])centres[k]=sums[k].slice(0,3).map(v=>v/sums[k][3]);
+      }
+    }
+    // A label can contain multiple islands. Split first, then absorb small ones.
+    const cc=new Int32Array(N).fill(-1),components=[],queue=new Int32Array(N);
+    for(let i=0;i<N;i++)if(cc[i]<0){const k=components.length,a={count:0,tone:0,adj:new Set()},label=labels[i];let head=0,tail=1;queue[0]=i;cc[i]=k;while(head<tail){const j=queue[head++],x=j%w,y=Math.floor(j/w);a.count++;a.tone+=g[j];for(const q of [x?j-1:-1,x<w-1?j+1:-1,y?j-w:-1,y<h-1?j+w:-1])if(q>=0&&cc[q]<0&&labels[q]===label){cc[q]=k;queue[tail++]=q;}}components.push(a);}
+    for(let i=0;i<N;i++){const x=i%w,y=Math.floor(i/w),a=cc[i];for(const j of [x<w-1?i+1:-1,y<h-1?i+w:-1])if(j>=0&&a!==cc[j]){components[a].adj.add(cc[j]);components[cc[j]].adj.add(a);}}
+    const parent=components.map((_,i)=>i),find=i=>{let k=i;while(parent[k]!==k)k=parent[k];while(parent[i]!==i){const j=parent[i];parent[i]=k;i=j;}return k;};
+    const minimum=Math.round(n(p.minRegion,12,1,100));
+    for(const id of components.map((_,i)=>i).sort((a,b)=>components[a].count-components[b].count||a-b)){
+      const a=find(id),v=components[a];if(a!==id||v.count>=minimum)continue;let best=-1,err=Infinity;
+      for(const neighbour of v.adj){const b=find(neighbour);if(b===a)continue;const diff=Math.abs(v.tone/v.count-components[b].tone/components[b].count);if(diff<err||(diff===err&&b<best)){best=b;err=diff;}}
+      if(best>=0){parent[a]=best;components[best].count+=v.count;components[best].tone+=v.tone;for(const j of v.adj)components[best].adj.add(j);}
+    }
+    const ids=new Map(),regions=[];
+    for(let i=0;i<N;i++){
+      const id=find(cc[i]);if(!ids.has(id)){ids.set(id,regions.length);regions.push({count:0,tone:0,rgb:[0,0,0],sx:0,sy:0,sxx:0,syy:0,sxy:0,edges:[]});}
+      const k=ids.get(id);labels[i]=k;const a=regions[k],x=i%w+.5,y=Math.floor(i/w)+.5;a.count++;a.tone+=g[i];a.sx+=x;a.sy+=y;a.sxx+=x*x;a.syy+=y*y;a.sxy+=x*y;if(rgb)for(let c=0;c<3;c++)a.rgb[c]+=rgb[i*3+c];
+    }
+    // Clockwise cell edges keep material on the right, holes counter-clockwise.
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=labels[y*w+x],e=regions[k].edges;if(y===0||labels[(y-1)*w+x]!==k)e.push([[x,y],[x+1,y]]);if(x===w-1||labels[y*w+x+1]!==k)e.push([[x+1,y],[x+1,y+1]]);if(y===h-1||labels[(y+1)*w+x]!==k)e.push([[x+1,y+1],[x,y+1]]);if(x===0||labels[y*w+x-1]!==k)e.push([[x,y+1],[x,y]]);}
+    for(const a of regions){a.tone/=a.count;a.rgb=a.rgb.map(c=>c/a.count);}
+    return {w,h,labels,regions,hasRGB:!!rgb};
+  },
+  _loops(edges){
+    const key=p=>p[0]+','+p[1],outgoing=new Map(),used=new Set(),loops=[];
+    edges.forEach((e,i)=>{const k=key(e[0]);if(!outgoing.has(k))outgoing.set(k,[]);outgoing.get(k).push(i);});
+    for(let i=0;i<edges.length;i++)if(!used.has(i)){
+      let j=i;const pts=[],start=key(edges[i][0]);
+      while(!used.has(j)){used.add(j);const [a,b]=edges[j];pts.push(a);if(key(b)===start)break;
+        const choices=(outgoing.get(key(b))||[]).filter(k=>!used.has(k));if(!choices.length)break;
+        // At a diagonal touch, right turns keep each material component on right.
+        const dx=b[0]-a[0],dy=b[1]-a[1];choices.sort((u,v)=>{const turn=k=>{const q=edges[k][1],xx=q[0]-b[0],yy=q[1]-b[1];return Math.atan2(dx*yy-dy*xx,dx*xx+dy*yy);};return turn(v)-turn(u)||u-v;});j=choices[0];
+      }
+      // Remove only collinear grid vertices. Corners and winding are exact.
+      const simple=pts.filter((b,k)=>{const a=pts[(k+pts.length-1)%pts.length],c=pts[(k+1)%pts.length];return (b[0]-a[0])*(c[1]-b[1])!==(b[1]-a[1])*(c[0]-b[0]);});if(simple.length>=3)loops.push(simple);
+    }return loops;
+  },
+  _angle(a,p,dx,dy){
+    const lo=this._n(p.angleMin,15,0,180);if(p.angleMode==='Fixed')return lo*Math.PI/180;
+    const hi=this._n(p.angleMax,165,0,180),min=Math.min(lo,hi),max=Math.max(lo,hi),mx=a.sx/a.count,my=a.sy/a.count;
+    const xx=(a.sxx/a.count-mx*mx)*dx*dx,yy=(a.syy/a.count-my*my)*dy*dy,xy=(a.sxy/a.count-mx*my)*dx*dy;
+    let v=(Math.atan2(2*xy,xx-yy)*90/Math.PI+180)%180;if(Math.abs(xx-yy)+Math.abs(xy)<1e-8)v=(min+max)/2;
+    if(v<min||v>max){const distance=(a,b)=>Math.min(Math.abs(a-b),180-Math.abs(a-b));v=distance(v,min)<=distance(v,max)?min:max;}return v*Math.PI/180;
+  },
+  compute(ins,p,ctx,node){
+    const img=node?.data?.img,fit=this._fit(p,ctx,img);if(!fit)return [EMPTY,EMPTY];
+    const n=this._n,{w,h,regions,hasRGB}=this._segment(p,img),dx=fit.w/w,dy=fit.h/h;
+    const count=Math.round(n(p.colours,1,1,4)),pens=[p.layer,p.pen2,p.pen3,p.pen4].slice(0,count).map(v=>Math.round(n(v,0,0,11)));
+    const palette=(ctx.pens||PENS).map(q=>{const s=q?.c||'#000000',c=/^#[0-9a-f]{6}$/i.test(s)?s:'#000000';return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);});
+    const width=n(p.penWidth,.35,.1,1.5),low=n(p.minSpacing,.5,.2,3),high=Math.max(low,n(p.maxSpacing,4,1,10)),gamma=n(p.gamma,1,.3,3),strength=n(p.strength,1,.2,2),cut=n(p.cutoff,.06,0,.5),wobble=n(p.wobble,0,0,2),wave=n(p.wave,8,1,30),outlinePen=Math.round(n(p.outlinePen,0,0,11));
+    const outlines=[],jobs=[];let estimate=0,edgeCount=0;
+    for(const [id,a]of regions.entries()){
+      if(a.tone<=cut)continue;
+      let pi=Math.min(count-1,Math.floor(a.tone*count));if(count>1&&hasRGB&&p.mapping==='Source colours'){
+        let best=Infinity;for(let j=0;j<count;j++){const c=palette[pens[j]],d=c.reduce((s,v,k)=>s+[.299,.587,.114][k]*(v-a.rgb[k])**2,0);if(d<best){best=d;pi=j;}}
+      }
+      const layer=pens[pi],loops=this._loops(a.edges).map(loop=>loop.map(([x,y])=>[fit.x+x*dx,fit.y+y*dy]));
+      for(const pts of loops)outlines.push({pts,closed:true,layer:p.outlines==='Outline pen'?outlinePen:layer});
+      const angle=this._angle(a,p,dx,dy),ca=Math.cos(angle),sa=Math.sin(angle),edges=a.edges.map(e=>e.map(([x,y])=>{x=fit.x+x*dx;y=fit.y+y*dy;return [x*ca+y*sa,-x*sa+y*ca];}));
+      let min=Infinity,max=-Infinity;for(const e of edges)for(const pt of e){min=Math.min(min,pt[1]);max=Math.max(max,pt[1]);}
+      const pitch=Math.max(low,Math.min(high,width/Math.max(.001,strength*a.tone**gamma))),area=a.count*dx*dy;
+      const samples=wobble>0?Math.max(.4,wave/6):Infinity;
+      estimate+=2*(max-min)/pitch+(Number.isFinite(samples)?area/pitch/samples:0);edgeCount+=edges.length*(max-min)/pitch;
+      jobs.push({id,layer,edges,ca,sa,min,max,pitch});
+    }
+    // Uniform coarsening keeps every region/pen. No prefix is silently discarded.
+    let factor=Math.max(1,estimate/85000,edgeCount/(wobble>0?350000:3500000));
+    const render=()=>{const rng=mulberry32(Math.round(n(p.seed,19,-1e9,1e9)));
+    const paths=[];
+    for(const j of jobs){
+      const step=j.pitch*factor,phase=rng()*Math.PI*2;
+      // Centre the rows in each region; even a small region gets a sample row.
+      const rows=Math.max(1,Math.floor((j.max-j.min)/step)),start=(j.min+j.max-(rows-1)*step)/2;
+      for(let row=0;row<rows;row++){
+        const y=start+row*step,xs=[];for(const [a,b]of j.edges)if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));xs.sort((a,b)=>a-b);
+        for(let i=0;i+1<xs.length;i+=2){const x0=xs[i],x1=xs[i+1],len=x1-x0;if(len<.03)continue;
+          const parts=wobble>0?Math.max(2,Math.ceil(len/(Math.max(.4,wave/6)*factor))):1,pts=[];
+          // Vary speed along the exact clipped interval. The geometric line
+          // remains inside its region, while perpendicular wobble is clipped
+          // against that region below using its exact rotated boundary.
+          for(let k=0;k<=parts;k++){
+            const t=k/parts,x=x0+len*t,amp=Math.min(wobble,len*.08)*Math.sin(Math.PI*t),yy=y+amp*Math.sin((x-x0)*Math.PI*2/wave+phase+row*.71);
+            pts.push([x,yy]);
+          }
+          const clipped=[];
+          for(let k=0;k<pts.length-1;k++){
+            const a=pts[k],b=pts[k+1],cuts=[0,1],vx=b[0]-a[0],vy=b[1]-a[1];
+            if(wobble>0)for(const [c,d]of j.edges){const ex=d[0]-c[0],ey=d[1]-c[1],den=vx*ey-vy*ex;if(Math.abs(den)<1e-12)continue;const qx=c[0]-a[0],qy=c[1]-a[1],t=(qx*ey-qy*ex)/den,u=(qx*vy-qy*vx)/den;if(t>1e-9&&t<1-1e-9&&u>=0&&u<=1)cuts.push(t);}
+            cuts.sort((a,b)=>a-b);
+            for(let q=0;q<cuts.length-1;q++){
+              const t0=cuts[q],t1=cuts[q+1];if(t1-t0<1e-9)continue;const t=(t0+t1)/2,x=a[0]+vx*t,y0=a[1]+vy*t;
+              let inside=wobble===0;if(!inside){let hit=false;for(const [c,d]of j.edges)if((c[1]>y0)!==(d[1]>y0)&&x<(d[0]-c[0])*(y0-c[1])/(d[1]-c[1])+c[0])hit=!hit;inside=hit;}
+              if(inside){const point=t=>{const xx=a[0]+vx*t,yy=a[1]+vy*t;return [xx*j.ca-yy*j.sa,xx*j.sa+yy*j.ca];};clipped.push([point(t0),point(t1)]);}
+            }
+          }
+          let run=[];for(const [a,b]of clipped){if(run.length&&Math.hypot(run.at(-1)[0]-a[0],run.at(-1)[1]-a[1])>1e-7){paths.push({pts:run,closed:false,layer:j.layer});run=[];}if(!run.length)run.push(a);run.push(b);}if(run.length>1)paths.push({pts:run,closed:false,layer:j.layer});
+        }
+      }
+    }
+    return paths;};
+    let paths=render();for(let pass=0;pass<8;pass++){const points=paths.reduce((s,a)=>s+a.pts.length,0);if(points<=110000)break;factor*=Math.max(1.3,points/90000);paths=render();}
+    return [applyStyle({paths},ins[0]),applyStyle({paths:outlines},ins[0])];
+  },
+  overlay(p,ctx,ins,node){try{const f=this._fit(p,ctx,node?.data?.img);return f?[{kind:'rect',x:f.x,y:f.y,w:f.w,h:f.h}]:[];}catch{return [];}}
 };
 ```
 
@@ -39254,27 +44451,35 @@ export default {
 
 ```js
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
+import { longRibbon } from "../ribbon-long.js";
 
 export default {
   key: "ribbon",
   name: "Ribbon",
   cat: "gen",
   group: "geometric",
-  desc: "A band of parallel filament lines following a noise-wandering spine, pinching and swelling with Width variation. Shape Line runs the spine left to right across the sheet; Shape Ring closes it into a loop around the canvas center (Ring radius sets the base size, Wander makes the loop breathe) with seamless periodic noise, every filament a closed pen stroke. Angular adds long straight spans and sharp offset corners: Free folds makes a seeded crossing path, Zigzag alternates across the sheet, and Star closes a polygonal star. No crossings grows an open seeded route with mixed left/right turns while checking the whole band and Clearance mm between separate spans; Turns is a maximum, so wide bands may make fewer turns. Clearance scales with width when fitting the page. Sharp joins use mitres, shortened to bevels past Corner limit. Crossings overprint; use Woven Ribbon for over/under gaps. Angular Fill Lines draws individual filaments; Stripes fills 1–6 pen bands with parallel strokes at Pen pitch. Stripe gap leaves white space between bands. Colours also assigns bands to Line and Ring filaments. Angular fits the whole band into Margin, shrinking width and pitch together only when necessary. Dense settings increase pitch to stay within the point budget. Use a pen matching the final pitch for solid-looking stripes; preview colours are opaque and real ink mixing depends on the pens and paper. Organic adds flowing Pleated sheets with edge-on fold seams, or Channels whose filaments bend around pockets. Bends steers the spine, Flares places broad swells, Width variation pinches the bundle, Fine tails narrows its ends and Edge ripple adds a shared waviness. Fold turns twists Pleated sheets; their crossings overprint. Channels leaves pockets Open, outlines them or shades them with real hatching at Pocket pitch. Width is the maximum band width before shrink-only page fitting. Organic fits inside Margin and uses the same 1–6 selected pens. Existing Line, Ring and Angular geometry is unchanged.",
+  desc: "A band of parallel filament lines following a noise-wandering spine, pinching and swelling with Width variation. Shape Line runs the spine left to right across the sheet; Shape Ring closes it into a loop around the canvas center (Ring radius sets the base size, Wander makes the loop breathe) with seamless periodic noise, every filament a closed pen stroke. Angular adds long straight spans and sharp offset corners: Free folds makes a seeded crossing path, Zigzag alternates across the sheet, and Star closes a polygonal star. No crossings grows an open seeded route with mixed left/right turns while checking the whole band and Clearance mm between separate spans; Turns is a maximum, so wide bands may make fewer turns. Clearance scales with width when fitting the page. Sharp joins use mitres, shortened to bevels past Corner limit. Crossings overprint; use Woven Ribbon for over/under gaps. Angular Fill Lines draws individual filaments; Stripes fills 1–6 pen bands with parallel strokes at Pen pitch. Stripe gap leaves white space between bands. Colours also assigns bands to Line and Ring filaments. Angular fits the whole band into Margin, shrinking width and pitch together only when necessary. Dense settings increase pitch to stay within the point budget. Use a pen matching the final pitch for solid-looking stripes; preview colours are opaque and real ink mixing depends on the pens and paper. Organic adds flowing Pleated sheets with edge-on fold seams, or Channels whose filaments bend around pockets. Bends steers the spine, Flares places broad swells, Width variation pinches the bundle, Fine tails narrows its ends and Edge ripple adds a shared waviness. Fold turns twists Pleated sheets; their crossings overprint. Channels leaves pockets Open, outlines them or shades them with real hatching at Pocket pitch. Width is the maximum band width before shrink-only page fitting. Organic fits inside Margin and uses the same 1–6 selected pens. Existing Line, Ring and Angular geometry is unchanged. Shape Long adds roll-paper Line, Pleated and Channels forms in either Orientation. Bend, Swell, Fold and Pocket repeat are physical millimetres; longer canvases add repeated detail. Tail length sets the physical taper distance. Width, Wander and ripple fit the available paper width without shortening the spine. Each filament spans the complete length between margins, with adaptive sampling and evenly coarsened detail under extreme density. Try Help: Ribbon · One metre pleats or One metre channels.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "shape", label: "Shape", type: "select", options: ["Line", "Ring", "Angular", "Organic"], def: "Line" },
+    { key: "shape", label: "Shape", type: "select", options: ["Line", "Ring", "Angular", "Organic", "Long"], def: "Line" },
+    { key: "longForm", label: "Long form", type: "select", options: ["Line", "Pleated", "Channels"], def: "Pleated", showIf: p => p.shape === "Long" },
+    { key: "orientation", label: "Orientation", type: "select", options: ["Vertical", "Horizontal"], def: "Vertical", showIf: p => p.shape === "Long" },
+    { key: "bendLength", label: "Bend repeat mm", type: "slider", min: 20, max: 3000, step: 10, def: 700, showIf: p => p.shape === "Long" && p.wander > 0 },
+    { key: "swellLength", label: "Swell repeat mm", type: "slider", min: 20, max: 3000, step: 10, def: 420, showIf: p => p.shape === "Long" && p.widthVar > 0 },
+    { key: "foldLength", label: "Fold repeat mm", type: "slider", min: 20, max: 3000, step: 10, def: 600, showIf: p => p.shape === "Long" && p.longForm === "Pleated" },
+    { key: "tailLength", label: "Tail length mm", type: "slider", min: 1, max: 1000, step: 1, def: 120, showIf: p => p.shape === "Long" && p.taper > 0 },
+    { key: "pocketSpacing", label: "Pocket repeat mm", type: "slider", min: 20, max: 3000, step: 10, def: 500, showIf: p => p.shape === "Long" && p.longForm === "Channels" },
     { key: "organicForm", label: "Organic form", type: "select", options: ["Pleated", "Channels"], def: "Pleated", showIf: p => p.shape === "Organic" },
     { key: "bends", label: "Bends", type: "slider", min: 1, max: 6, step: 0.25, def: 3, showIf: p => p.shape === "Organic" },
     { key: "flares", label: "Flares", type: "slider", min: 1, max: 7, step: 1, def: 3, showIf: p => p.shape === "Organic" },
     { key: "twist", label: "Fold turns", type: "slider", min: 0, max: 3, step: 0.05, def: 1.1, showIf: p => p.shape === "Organic" && p.organicForm !== "Channels" },
-    { key: "taper", label: "Fine tails", type: "slider", min: 0, max: 1, step: 0.05, def: 0.8, showIf: p => p.shape === "Organic" },
-    { key: "ripple", label: "Edge ripple mm", type: "slider", min: 0, max: 4, step: 0.1, def: 0.6, showIf: p => p.shape === "Organic" },
+    { key: "taper", label: "Fine tails", type: "slider", min: 0, max: 1, step: 0.05, def: 0.8, showIf: p => ["Organic", "Long"].includes(p.shape) },
+    { key: "ripple", label: "Edge ripple mm", type: "slider", min: 0, max: 4, step: 0.1, def: 0.6, showIf: p => ["Organic", "Long"].includes(p.shape) },
     { key: "pockets", label: "Pockets", type: "slider", min: 0, max: 7, step: 1, def: 3, showIf: p => p.shape === "Organic" && p.organicForm === "Channels" },
-    { key: "pocketSize", label: "Pocket size", type: "slider", min: 0.1, max: 0.9, step: 0.05, def: 0.65, showIf: p => p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0 },
-    { key: "pocketFill", label: "Pocket fill", type: "select", options: ["Open", "Outline", "Hatch"], def: "Open", showIf: p => p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0 },
-    { key: "pocketPitch", label: "Pocket pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.3, showIf: p => p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0 && p.pocketFill === "Hatch" },
+    { key: "pocketSize", label: "Pocket size", type: "slider", min: 0.1, max: 0.9, step: 0.05, def: 0.65, showIf: p => p.shape === "Long" && p.longForm === "Channels" || p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0 },
+    { key: "pocketFill", label: "Pocket fill", type: "select", options: ["Open", "Outline", "Hatch"], def: "Open", showIf: p => p.shape === "Long" && p.longForm === "Channels" || p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0 },
+    { key: "pocketPitch", label: "Pocket pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.3, showIf: p => p.pocketFill === "Hatch" && (p.shape === "Long" && p.longForm === "Channels" || p.shape === "Organic" && p.organicForm === "Channels" && p.pockets > 0) },
     { key: "angularLayout", label: "Angular layout", type: "select", options: ["Free folds", "No crossings", "Zigzag", "Star"], def: "Free folds", showIf: p => p.shape === "Angular" },
     { key: "turns", label: "Turns", type: "slider", min: 1, max: 40, step: 1, def: 9, showIf: p => p.shape === "Angular" && p.angularLayout !== "Star" },
     { key: "clearance", label: "Clearance mm", type: "slider", min: 0, max: 40, step: 0.5, def: 6, showIf: p => p.shape === "Angular" && p.angularLayout === "No crossings" },
@@ -39287,7 +44492,7 @@ export default {
     { key: "rotate", label: "Rotate °", type: "slider", min: -180, max: 180, step: 1, def: 0, showIf: p => ["Angular", "Organic"].includes(p.shape) },
     { key: "ringR", label: "Ring radius %", type: "slider", min: 20, max: 100, step: 1, def: 70, showIf: p => p.shape === "Ring" },
     { key: "wander", label: "Wander mm", type: "slider", min: 0, max: 120, step: 1, def: 45, showIf: p => p.shape !== "Angular" },
-    { key: "wscale", label: "Wander scale", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, showIf: p => !["Angular", "Organic"].includes(p.shape) },
+    { key: "wscale", label: "Wander scale", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, showIf: p => !["Angular", "Organic", "Long"].includes(p.shape) },
     { key: "width", label: "Width mm", type: "slider", min: 2, max: 160, step: 0.5, def: 28 },
     { key: "widthVar", label: "Width variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.8, showIf: p => p.shape !== "Angular" },
     { key: "lines", label: "Lines", type: "slider", min: 1, max: 60, step: 1, def: 24, showIf: p => p.shape !== "Angular" || p.angularFill === "Lines" },
@@ -39306,7 +44511,7 @@ export default {
     return [p.layer,p.pen2,p.pen3,p.pen4,p.pen5,p.pen6].slice(0,n).map((v,i)=>Math.round(Math.max(0,Math.min(11,Number.isFinite(+v)?+v:i))));
   },
   overlay(p, ctx) {
-    if(!["Angular","Organic"].includes(p.shape))return [];
+    if(!["Angular","Organic","Long"].includes(p.shape))return [];
     const W=Number.isFinite(+ctx.W)?Math.max(1,+ctx.W):210,H=Number.isFinite(+ctx.H)?Math.max(1,+ctx.H):297;
     const m=Math.max(0,Math.min(Number.isFinite(+p.margin)?+p.margin:12,Math.min(W,H)/2));
     return [{kind:"rect",x:m,y:m,w:W-2*m,h:H-2*m}];
@@ -39557,6 +44762,7 @@ export default {
     return {paths};
   },
   compute(ins, p, ctx) {
+    if (p.shape === "Long") return applyStyle(longRibbon(p, ctx, this._pens(p)), ins[0]);
     if (p.shape === "Organic") return applyStyle(this._organic(p, ctx), ins[0]);
     if (p.shape === "Angular") return applyStyle(this._angular(p, ctx), ins[0]);
     const { W, H } = ctx;
@@ -42108,6 +47314,7 @@ export default {
 
 ```js
 import { Pin, mulberry32, noise2, applyStyle, fontStrokes } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "scan",
@@ -42117,8 +47324,9 @@ export default {
       { key: "size", label: "Size mm", type: "slider", min: 30, max: 300, step: 1, def: 150 },
       { key: "detail", label: "Detail / density", type: "slider", min: 0, max: 1, step: 0.05, def: 0.6 },
       { key: "annotate", label: "Annotations (ticks, scale)", type: "check", def: true },
-      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "annPen", label: "Annotation pen", type: "pen", def: 0 },
       { key: "seed", label: "Seed", type: "seed", def: 157 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -42201,9 +47409,140 @@ export default {
           label("1 S/DIV", x0, y0 + h + 13, 3.5, AP);
         }
 
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.55 }) }, ins[0]);
     },
   
+};
+```
+
+## scanner.js
+
+```js
+import { Pin, mulberry32 } from "../helpers.js";
+
+export default {
+  key: "scanner", name: "Scanner", cat: "mod", group: "deform",
+  desc: "Move a drawing while a virtual scanner reads it. Smooth preserves each complete input stroke; Bands cuts at scan strips and never bridges a jump. Direction sets scan travel. Motion X/Y set the displacement in mm, Speed the motion cycles per scan, Shake a repeatable irregular movement, and Zoom the changing scale. Optional Motion uses the FIRST Draw Path as a recorded gesture, scaled to Motion X/Y; an open gesture plays forwards and backwards. Phase % can be animated. The same spatial scan field affects every stroke, independent of point density. Existing pen, width and Z data survive. Output may leave the page: add Fit or Crop afterwards. This modifies vector paths; convert photos with Portrait or Image Contours first. Excessive input/detail returns empty rather than dropping later paths.",
+  ins: [Pin("paths", "Drawing"), Pin("paths", "Motion")], outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Mode", type: "select", options: ["Smooth", "Bands"], def: "Smooth" },
+    { key: "direction", label: "Scan direction", type: "select", options: ["Left to right", "Right to left", "Top to bottom", "Bottom to top"], def: "Top to bottom" },
+    { key: "motionX", label: "Motion X mm", type: "slider", min: -70, max: 70, step: .5, def: 18 },
+    { key: "motionY", label: "Motion Y mm", type: "slider", min: -70, max: 70, step: .5, def: 0 },
+    { key: "speed", label: "Speed", type: "slider", min: .1, max: 6, step: .1, def: 1.5 },
+    { key: "shake", label: "Shake mm", type: "slider", min: 0, max: 15, step: .25, def: 2 },
+    { key: "zoom", label: "Zoom change %", type: "slider", min: -50, max: 50, step: 1, def: 0 },
+    { key: "band", label: "Band width mm", type: "slider", min: .5, max: 30, step: .5, def: 5, showIf: p => p.mode === "Bands" },
+    { key: "phase", label: "Phase %", type: "slider", min: 0, max: 100, step: 1, def: 0 },
+    { key: "seed", label: "Seed", type: "seed", def: 27 }
+  ],
+  overlay(p, ctx) {
+    const vertical = p.direction === "Top to bottom" || p.direction === "Bottom to top";
+    const reverse = p.direction === "Right to left" || p.direction === "Bottom to top";
+    return [{ kind: "arrow", x1: vertical ? ctx.W / 2 : reverse ? ctx.W : 0, y1: vertical ? reverse ? ctx.H : 0 : ctx.H / 2, x2: vertical ? ctx.W / 2 : reverse ? 0 : ctx.W, y2: vertical ? reverse ? 0 : ctx.H : ctx.H / 2 }];
+  },
+  compute(ins, p, ctx) {
+    const empty = { paths: [] }, source = ins[0]?.paths;
+    if (!Array.isArray(source) || !source.length || source.length > 12000) return empty;
+    const num = (x, d, a, b) => Math.max(a, Math.min(b, Number.isFinite(+x) ? +x : d));
+    const { W, H } = ctx;
+    if (![W, H].every(v => Number.isFinite(v) && v > 0 && v <= 1e6)) return empty;
+    const vertical = p.direction === "Top to bottom" || p.direction === "Bottom to top";
+    const reverse = p.direction === "Right to left" || p.direction === "Bottom to top";
+    const dim = vertical ? H : W, axis = vertical ? 1 : 0;
+    const mx = num(p.motionX, 18, -70, 70), my = num(p.motionY, 0, -70, 70);
+    const shake = num(p.shake, 2, 0, 15), zoom = num(p.zoom, 0, -50, 50) / 100;
+    const speed = num(p.speed, 1.5, .1, 6), phase = num(p.phase, 0, 0, 100) / 100;
+    const band = num(p.band, 5, .5, 30), bands = p.mode === "Bands";
+    let count = 0;
+    for (const path of source) {
+      if (!Array.isArray(path?.pts) || path.pts.length < (path.closed ? 3 : 2)) return empty;
+      count += path.pts.length;
+      if (count > 120000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || q.length > 3 || q.some(v => !Number.isFinite(v)) || Math.abs(q[0]) > 1e6 || Math.abs(q[1]) > 1e6)) return empty;
+    }
+    if (!mx && !my && !shake && !zoom) return { paths: source.map(path => ({ ...path, pts: path.pts.map(q => q.slice()) })) };
+    const rawMotion = ins[1]?.paths;
+    let gesture = null, distances = [], total = 0;
+    if (Array.isArray(rawMotion) && rawMotion.length) {
+      const path = rawMotion[0];
+      if (!Array.isArray(path?.pts) || path.pts.length > 12000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || !q.slice(0, 2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6))) return empty;
+      gesture = path.pts.map(q => q.slice(0, 2));
+      if (path.closed && gesture.length) gesture.push(gesture[0]);
+      if (gesture.length < 2) return empty;
+      distances = [0];
+      for (let i = 1; i < gesture.length; i++) { total += Math.hypot(gesture[i][0] - gesture[i-1][0], gesture[i][1] - gesture[i-1][1]); distances.push(total); }
+      if (!(total > 1e-8) || !Number.isFinite(total)) return empty;
+      const xs = gesture.map(q => q[0]), ys = gesture.map(q => q[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+      gesture = gesture.map(q => [(q[0] - (x0 + x1) / 2) / Math.max(1e-8, (x1-x0)/2), (q[1] - (y0+y1)/2) / Math.max(1e-8, (y1-y0)/2)]);
+    }
+    const rng = mulberry32(Math.round(num(p.seed, 27, -2e9, 2e9)));
+    const offsets = [rng()*6, rng()*6, rng()*6, rng()*6];
+    const motion = time => {
+      const angle = time * Math.PI * 2;
+      let x = Math.sin(angle), y = Math.sin(angle * 2 + .7);
+      if (gesture) {
+        // Ping-pong parameterisation is continuous at both ends, even for open gestures.
+        const u = (1 - Math.cos(angle)) / 2 * total;
+        let lo = 0, hi = distances.length - 1;
+        while (hi - lo > 1) { const mid = (lo+hi)>>1; if (distances[mid] < u) lo = mid; else hi = mid; }
+        const t = Math.max(0, Math.min(1, (u-distances[lo]) / (distances[hi]-distances[lo] || 1)));
+        x = gesture[lo][0] + (gesture[hi][0]-gesture[lo][0])*t;
+        y = gesture[lo][1] + (gesture[hi][1]-gesture[lo][1])*t;
+      }
+      return [mx*x + shake*(Math.sin(angle*3+offsets[0])*.65 + Math.sin(angle*7+offsets[1])*.35), my*y + shake*(Math.sin(angle*4+offsets[2])*.65 + Math.sin(angle*9+offsets[3])*.35), 1+zoom*Math.sin(angle)];
+    };
+    const coordinate = q => reverse ? dim-q[axis] : q[axis];
+    const transform = (q, u) => {
+      const [dx,dy,scale] = motion(u/dim*speed+phase);
+      return [W/2+(q[0]-W/2)*scale+dx, H/2+(q[1]-H/2)*scale+dy, ...q.slice(2)];
+    };
+    const interpolate = (a,b,t) => Array.from({length:Math.max(a.length,b.length)},(_,k) => (a[k]??0)+((b[k]??0)-(a[k]??0))*t);
+    const step = Math.min(.7, dim/(speed*(shake ? 160 : 60)), gesture ? dim/(speed*Math.max(60, gesture.length*6)) : Infinity);
+    let planned = 0;
+    for (const path of source) {
+      planned++;
+      for (let i=0; i<path.pts.length-(path.closed?0:1); i++) {
+        const a=path.pts[i], b=path.pts[(i+1)%path.pts.length];
+        planned += bands ? 2+2*Math.ceil(Math.abs(coordinate(b)-coordinate(a))/band) : Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));
+        if (planned>120000) return empty;
+      }
+    }
+    const paths=[];
+    for (const path of source) {
+      if (!bands) {
+        const pts=[];
+        for (let i=0; i<path.pts.length-(path.closed?0:1); i++) {
+          const a=path.pts[i], b=path.pts[(i+1)%path.pts.length], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));
+          for (let j=0;j<n;j++) { const q=interpolate(a,b,j/n); pts.push(transform(q,coordinate(q))); }
+        }
+        if (!path.closed) { const q=path.pts.at(-1); pts.push(transform(q,coordinate(q))); }
+        paths.push({...path,pts});
+      } else {
+        const runs=[]; let run=null;
+        for (let i=0;i<path.pts.length-(path.closed?0:1);i++) {
+          const a=path.pts[i], b=path.pts[(i+1)%path.pts.length], ua=coordinate(a), ub=coordinate(b), cuts=[0,1];
+          if (Math.abs(ub-ua)>1e-9) for (let k=Math.floor(Math.min(ua,ub)/band)+1;k*band<Math.max(ua,ub)-1e-9;k++) cuts.push((k*band-ua)/(ub-ua));
+          cuts.sort((a,b)=>a-b);
+          for (let j=0;j<cuts.length-1;j++) {
+            const t0=cuts[j],t1=cuts[j+1], strip=Math.floor((ua+(ub-ua)*(t0+t1)/2)/band);
+            const start=transform(interpolate(a,b,t0),(strip+.5)*band), end=transform(interpolate(a,b,t1),(strip+.5)*band);
+            if (!run || run.strip!==strip) { run={strip,pts:[start]};runs.push(run); }
+            run.pts.push(end);
+          }
+        }
+        if (path.closed && runs.length>1 && runs[0].strip===runs.at(-1).strip) {
+          runs[0].pts=[...runs.at(-1).pts.slice(0,-1),...runs[0].pts];runs.pop();
+        }
+        for (const r of runs) {
+          const closed=!!path.closed && runs.length===1;
+          if(closed)r.pts.pop();
+          if(r.pts.length>=(closed?3:2))paths.push({...path,pts:r.pts,closed});
+        }
+      }
+    }
+    return {paths};
+  }
 };
 ```
 
@@ -42606,20 +47945,139 @@ export default {
     name: "SDF Contours",
     cat: "mod",
     group: "deform",
-    desc: "Distance-field isolines around ALL input geometry: unlike per-path Offset, nearby shapes merge into one smooth halo, like metaballs. Start/step/count set the contour distances; Inside adds negative offsets within closed shapes. Cell controls field resolution.",
+    desc: "Distance-field isolines around ALL input geometry: unlike per-path Offset, nearby shapes merge into one smooth halo, like metaballs. Start/step/count set the contour distances; Inside adds negative offsets within closed shapes. Cell controls field resolution. Soft union rasterizes filled regions or thickened strokes, builds a signed-distance field, then Gaussian-blends that field before tracing. Blend radius softens and joins nearby forms independently of Contour offset, which may be zero or negative. Even-odd preserves counters and cancels overlapping fills; Union treats each closed outline as solid. Open paths use Stroke width in either interpretation. Source interiors remain present at offset zero; large blends can close small holes. Negative offset erodes the result. Resolution adapts across the whole sheet, never truncating the last contours. Keep source retains the original paths as well.",
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
     params: [
-      { key: "start", label: "First contour mm", type: "slider", min: 0.5, max: 20, step: 0.5, def: 3 },
-      { key: "step", label: "Contour step mm", type: "slider", min: 0.5, max: 15, step: 0.5, def: 3 },
+      { key: "mode", label: "Field mode", type: "select", options: ["Distance contours", "Soft union"], def: "Distance contours" },
+      { key: "blend", label: "Blend radius mm", type: "slider", min: 0, max: 20, step: .5, def: 4, showIf: p => p.mode === "Soft union" },
+      { key: "softOffset", label: "Contour offset mm", type: "slider", min: -20, max: 20, step: .5, def: 0, showIf: p => p.mode === "Soft union" },
+      { key: "interpretation", label: "Interpretation", type: "select", options: ["Closed fills", "Stroked paths"], def: "Closed fills", showIf: p => p.mode === "Soft union" },
+      { key: "fillRule", label: "Fill rule", type: "select", options: ["Even-odd", "Union"], def: "Even-odd", showIf: p => p.mode === "Soft union" && p.interpretation !== "Stroked paths" },
+      { key: "softStroke", label: "Stroke width mm", type: "slider", min: .2, max: 12, step: .1, def: 1, showIf: p => p.mode === "Soft union" },
+      { key: "softCell", label: "Soft field cell mm", type: "slider", min: .2, max: 2, step: .1, def: .6, showIf: p => p.mode === "Soft union" },
+      { key: "start", label: "First contour mm", type: "slider", min: 0.5, max: 20, step: 0.5, def: 3, showIf: p => p.mode !== "Soft union" },
+      { key: "step", label: "Contour step mm", type: "slider", min: 0.5, max: 15, step: 0.5, def: 3, showIf: p => p.mode !== "Soft union" || p.count > 1 },
       { key: "count", label: "Contours", type: "slider", min: 1, max: 8, step: 1, def: 3 },
-      { key: "inside", label: "Inside contours too", type: "check", def: false },
-      { key: "cell", label: "Field cell mm", type: "slider", min: 1, max: 4, step: 0.25, def: 1.8 },
+      { key: "inside", label: "Inside contours too", type: "check", def: false, showIf: p => p.mode !== "Soft union" || p.softOffset > 0 || p.count > 1 && p.softOffset + p.step * (p.count - 1) > 0 },
+      { key: "cell", label: "Field cell mm", type: "slider", min: 1, max: 4, step: 0.25, def: 1.8, showIf: p => p.mode !== "Soft union" },
       { key: "keep", label: "Keep source", type: "check", def: true },
       { key: "minlen", label: "Min contour mm", type: "slider", min: 0, max: 30, step: 1, def: 5 },
       { key: "layer", label: "Contour pen", type: "pen", def: 0 }
     ],
+    _softNumber(v,d,lo,hi) { return Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d)); },
+    _softDistance(mask,w,h,target) {
+      // Exact squared Euclidean distance transform, separable lower envelopes.
+      const large=1e12,field=new Float64Array(w*h),max=Math.max(w,h);
+      const f=new Float64Array(max),d=new Float64Array(max),v=new Int32Array(max),z=new Float64Array(max+1);
+      const line=n=>{let k=0;v[0]=0;z[0]=-Infinity;z[1]=Infinity;
+        for(let q=1;q<n;q++){let s;do{s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*(q-v[k]));if(s<=z[k])k--;else break;}while(k>=0);if(k<0){k=0;v[0]=q;z[0]=-Infinity;z[1]=Infinity;}else{k++;v[k]=q;z[k]=s;z[k+1]=Infinity;}}
+        k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]];}
+      };
+      for(let x=0;x<w;x++){for(let y=0;y<h;y++)f[y]=mask[y*w+x]===target?0:large;line(h);for(let y=0;y<h;y++)field[y*w+x]=d[y];}
+      for(let y=0;y<h;y++){for(let x=0;x<w;x++)f[x]=field[y*w+x];line(w);for(let x=0;x<w;x++)field[y*w+x]=d[x];}
+      return field;
+    },
+    _softTrace(field,nx,ny,cell,origin,levels,minLength,layer) {
+      const paths=[];
+      for(const level of levels){
+        const nodes=new Map(),edges=[];
+        const add=(a,b)=>{edges.push([a,b]);};
+        for(let r=0;r<ny-1;r++)for(let c=0;c<nx-1;c++){
+          const tl=field[r*nx+c],tr=field[r*nx+c+1],br=field[(r+1)*nx+c+1],bl=field[(r+1)*nx+c];
+          const idx=(tl>level?8:0)|(tr>level?4:0)|(br>level?2:0)|(bl>level?1:0);if(idx===0||idx===15)continue;
+          const edge=(side)=>{
+            const horizontal=side==='T'||side==='B',rr=r+(side==='B'?1:0),cc=c+(side==='R'?1:0);
+            const key=(horizontal?'h':'v')+(rr*nx+cc);
+            if(!nodes.has(key)){
+              const a=horizontal?(side==='T'?tl:bl):(side==='L'?tl:tr),b=horizontal?(side==='T'?tr:br):(side==='L'?bl:br);
+              const t=Math.abs(b-a)>1e-12?Math.max(0,Math.min(1,(level-a)/(b-a))):.5;
+              nodes.set(key,{pt:[origin+(cc+(horizontal?t:0))*cell,origin+(rr+(horizontal?0:t))*cell],links:[]});
+            }return key;
+          };
+          const join=(a,b)=>add(edge(a),edge(b));
+          switch(idx){
+            case 1:case 14:join('L','B');break;case 2:case 13:join('B','R');break;
+            case 3:case 12:join('L','R');break;case 4:case 11:join('T','R');break;
+            case 6:case 9:join('T','B');break;case 7:case 8:join('L','T');break;
+            case 5:case 10:{const centre=(tl+tr+br+bl)/4;const a=idx===5?centre>level:centre<=level;
+              if(a){join('L','T');join('B','R');}else{join('L','B');join('T','R');}break;}
+          }
+        }
+        edges.forEach(([a,b],i)=>{nodes.get(a).links.push(i);nodes.get(b).links.push(i);});
+        const used=new Uint8Array(edges.length);
+        const walk=start=>{let current=start;const chain=[nodes.get(start).pt];let closed=false;
+          while(true){const i=nodes.get(current).links.find(i=>!used[i]);if(i===undefined)break;used[i]=1;const [a,b]=edges[i];current=current===a?b:a;if(current===start){closed=true;break;}chain.push(nodes.get(current).pt);}
+          // Drop only collinear samples; small rounded corners remain intact.
+          const simple=[];for(const pt of chain){while(simple.length>=2){const a=simple.at(-2),b=simple.at(-1),cross=(b[0]-a[0])*(pt[1]-b[1])-(b[1]-a[1])*(pt[0]-b[0]);if(Math.abs(cross)>cell*cell*.001)break;simple.pop();}simple.push(pt);}
+          if(simple.length>=(closed?3:2)&&pathLength(simple,closed)>=minLength)paths.push({pts:simple,closed,layer});
+        };
+        for(const [key,node]of nodes)if(node.links.length===1&&!used[node.links[0]])walk(key);
+        for(const [key,node]of nodes)if(node.links.some(i=>!used[i]))walk(key);
+      }return paths;
+    },
+    _softCompute(ins,p,ctx,coarsen=1) {
+      const src=ins?.[0]||EMPTY,n=this._softNumber,W=n(ctx.W,297,1,100000),H=n(ctx.H,210,1,100000);
+      const blend=n(p.blend,4,0,60),offset=n(p.softOffset,0,-60,60),step=n(p.step,3,.1,30),count=Math.round(n(p.count,3,1,8));
+      const padding=Math.abs(offset)+step*(count-1)+blend*3+5;
+      const segments=[],polys=[];let totalLength=0;
+      for(const path of src.paths||[]){const pts=path?.pts;if(!Array.isArray(pts)||pts.length<2||!pts.every(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])))continue;
+        if(p.interpretation!=='Stroked paths'&&path.closed&&pts.length>=3)polys.push(pts);
+        if(p.interpretation==='Stroked paths'||!path.closed){for(let i=0;i<pts.length-(path.closed?0:1);i++){const a=pts[i],b=pts[(i+1)%pts.length];segments.push([a,b]);totalLength+=Math.min(W+H,Math.hypot(b[0]-a[0],b[1]-a[1]));}}
+      }
+      if(!segments.length&&!polys.length)return EMPTY;
+      const stroke=n(p.softStroke,1,.1,30);
+      const cell=Math.max(n(p.softCell,.6,.15,4),blend/50,Math.sqrt((W+padding*2)*(H+padding*2)/200000),Math.sqrt(totalLength*stroke/6000000))*coarsen;
+      const nx=Math.ceil((W+2*padding)/cell)+1,ny=Math.ceil((H+2*padding)/cell)+1,origin=-padding,mask=new Uint8Array(nx*ny);
+      const px=x=>(x-origin)/cell,py=y=>(y-origin)/cell;
+      if(polys.length){
+        if(p.fillRule==='Union'){
+          for(const pts of polys){const scan=new Map();for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length];if(a[1]===b[1])continue;
+              const lo=Math.max(0,Math.ceil(py(Math.min(a[1],b[1])))),hi=Math.min(ny-1,Math.ceil(py(Math.max(a[1],b[1])))-1);
+              for(let r=lo;r<=hi;r++){if(!scan.has(r))scan.set(r,[]);scan.get(r).push(px(a[0]+(b[0]-a[0])*(origin+r*cell-a[1])/(b[1]-a[1])));}}
+            for(const [r,xs]of scan){xs.sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2)for(let c=Math.max(0,Math.ceil(xs[k]));c<=Math.min(nx-1,Math.floor(xs[k+1]));c++)mask[r*nx+c]=1;}
+          }
+        }else{
+          const scan=Array.from({length:ny},()=>[]);
+          for(const pts of polys)for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length];if(a[1]===b[1])continue;
+            const lo=Math.max(0,Math.ceil(py(Math.min(a[1],b[1])))),hi=Math.min(ny-1,Math.ceil(py(Math.max(a[1],b[1])))-1);
+            for(let r=lo;r<=hi;r++)scan[r].push(px(a[0]+(b[0]-a[0])*(origin+r*cell-a[1])/(b[1]-a[1])));}
+          for(let r=0;r<ny;r++){const xs=scan[r].sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2)for(let c=Math.max(0,Math.ceil(xs[k]));c<=Math.min(nx-1,Math.floor(xs[k+1]));c++)mask[r*nx+c]=1;}
+        }
+      }
+      const radius=stroke/(2*cell),reach=Math.max(radius,.51);
+      for(const [a,b]of segments){
+        const ax=px(a[0]),ay=py(a[1]),bx=px(b[0]),by=py(b[1]),dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+        const lo=Math.max(0,Math.ceil(Math.min(ay,by)-reach)),hi=Math.min(ny-1,Math.floor(Math.max(ay,by)+reach));
+        for(let r=lo;r<=hi;r++){let t0=0,t1=1;if(Math.abs(dy)>1e-12){const u=(r-reach-ay)/dy,v=(r+reach-ay)/dy;t0=Math.max(0,Math.min(u,v));t1=Math.min(1,Math.max(u,v));if(t0>t1)continue;}
+          const left=Math.max(0,Math.ceil(Math.min(ax+dx*t0,ax+dx*t1)-reach)),right=Math.min(nx-1,Math.floor(Math.max(ax+dx*t0,ax+dx*t1)+reach));
+          for(let c=left;c<=right;c++){const t=len2>1e-18?Math.max(0,Math.min(1,((c-ax)*dx+(r-ay)*dy)/len2)):0;if(Math.hypot(c-ax-dx*t,r-ay-dy*t)<=reach)mask[r*nx+c]=1;}
+        }
+      }
+      if(!mask.some(v=>v))return EMPTY;
+      const toInk=this._softDistance(mask,nx,ny,1),toPaper=this._softDistance(mask,nx,ny,0);let field=new Float64Array(mask.length);
+      for(let i=0;i<field.length;i++)field[i]=(mask[i]?-1:1)*Math.max(0,Math.sqrt(mask[i]?toPaper[i]:toInk[i])-.5)*cell;
+      const originalField=field.slice(),sigma=blend/(2*cell);
+      if(sigma>.08){const R=Math.ceil(3*sigma),kernel=[];let sum=0;for(let i=-R;i<=R;i++){const w=Math.exp(-i*i/(2*sigma*sigma));kernel.push(w);sum+=w;}
+        for(const horizontal of [true,false]){const out=new Float64Array(field.length);
+          for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){let value=0;for(let i=-R;i<=R;i++){const x=horizontal?Math.max(0,Math.min(nx-1,c+i)):c,y=horizontal?r:Math.max(0,Math.min(ny-1,r+i));value+=field[y*nx+x]*kernel[i+R];}out[r*nx+c]=value/sum;}field=out;}
+      }
+      // Preserve the source interior: smoothing can bridge a concave gap,
+      // but must not erase a narrow original stroke. Negative offset erodes.
+      for(let i=0;i<field.length;i++)field[i]=Math.min(field[i],originalField[i]);
+      const levels=[];for(let i=0;i<count;i++){const d=offset+i*step;levels.push(d);if(p.inside&&d>0)levels.push(-d);}
+      let paths=this._softTrace(field,nx,ny,cell,origin,[...new Set(levels)],n(p.minlen,5,0,1000),Math.round(n(p.layer,0,0,11)));
+      const cost=paths.reduce((s,q)=>s+q.pts.length,0);if(cost>108000&&coarsen<8)return this._softCompute(ins,p,ctx,coarsen*Math.max(1.4,Math.sqrt(cost/100000)));
+      // Clip contour segments, not coordinates: a contour crossing the sheet
+      // boundary stays open instead of acquiring a fictitious border edge.
+      const clipped=[];
+      const clip=(a,b)=>{let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];for(const [v,q]of [[-dx,a[0]],[dx,W-a[0]],[-dy,a[1]],[dy,H-a[1]]]){if(Math.abs(v)<1e-12){if(q<0)return null;}else{const t=q/v;if(v<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}}return [[a[0]+lo*dx,a[1]+lo*dy],[a[0]+hi*dx,a[1]+hi*dy]];};
+      for(const path of paths){if(path.pts.every(([x,y])=>x>=0&&x<=W&&y>=0&&y<=H)){clipped.push(path);continue;}let run=[];const flush=()=>{if(run.length>1)clipped.push({...path,pts:run,closed:false});run=[];};for(let i=0;i<path.pts.length-(path.closed?0:1);i++){const s=clip(path.pts[i],path.pts[(i+1)%path.pts.length]);if(!s){flush();continue;}if(run.length&&Math.hypot(run.at(-1)[0]-s[0][0],run.at(-1)[1]-s[0][1])>1e-7)flush();if(!run.length)run.push(s[0]);run.push(s[1]);}flush();}
+      if(p.keep)clipped.unshift(...src.paths.map(q=>({...q,pts:q.pts.map(a=>a.slice())})));
+      return {paths:clipped};
+    },
     compute(ins, p, ctx) {
+      if(p.mode === "Soft union")return this._softCompute(ins,p,ctx);
       const src = ins[0] || EMPTY;
       if (!src.paths.length) return EMPTY;
       const { W, H } = ctx;
@@ -42794,6 +48252,49 @@ export default {
       return { paths };
     }
   
+};
+```
+
+## seamless_tile.js
+
+```js
+import { Pin, EMPTY } from "../helpers.js";
+
+export default {
+ key:'seamless_tile',name:'Seamless Tile',cat:'mod',group:'transform',
+ desc:'Wrap any line drawing across a periodic tile. A line leaving one side continues on the opposite side; clipped closed paths become open fragments, without artificial tile-edge strokes. Straight has one cell per export unit. Half drop uses a two-column unit; Mirror uses a 2×2 reflected unit, so the rectangular export repeats correctly. Fit motif sizes your source relative to one cell, Actual mm preserves its dimensions before Scale. Shift moves the motif through the periodic boundary. Single unit is true millimetres, centred on the canvas; 3×3 preview shrinks the full repeat only when needed to fit Margin. Export Single unit for the repeat master. Source pens remain intact. Work above 1M segment clips / 118k result points is rejected rather than exporting an incomplete tile.',
+ ins:[Pin('paths','Motif')],outs:[Pin('paths')],
+ params:[
+  {key:'repeat',label:'Repeat',type:'select',options:['Straight','Half drop','Mirror'],def:'Straight'},
+  {key:'width',label:'Cell width mm',type:'slider',min:5,max:200,step:1,def:70},
+  {key:'height',label:'Cell height mm',type:'slider',min:5,max:200,step:1,def:50},
+  {key:'fit',label:'Source size',type:'select',options:['Fit motif','Actual mm'],def:'Fit motif'},
+  {key:'scale',label:'Scale %',type:'slider',min:1,max:300,step:1,def:90},
+  {key:'shiftX',label:'Shift X mm',type:'slider',min:-100,max:100,step:1,def:25},
+  {key:'shiftY',label:'Shift Y mm',type:'slider',min:-100,max:100,step:1,def:0},
+  {key:'view',label:'Drawing',type:'select',options:['Single unit','3×3 preview'],def:'3×3 preview'},
+  {key:'margin',label:'Preview margin mm',type:'slider',min:0,max:60,step:1,def:12,showIf:p=>p.view==='3×3 preview'}
+ ],
+ _layout(p,c){const w=Math.max(5,Math.min(500,Number.isFinite(+p.width)?+p.width:70)),h=Math.max(5,Math.min(500,Number.isFinite(+p.height)?+p.height:50)),uw=w*(p.repeat==='Straight'?1:2),uh=h*(p.repeat==='Mirror'?2:1),n=p.view==='Single unit'?1:3,m=Math.max(0,Math.min(Math.min(c.W,c.H)/2,+p.margin||0)),s=n===1?1:Math.max(0,Math.min(1,(c.W-2*m)/(uw*n),(c.H-2*m)/(uh*n)));return {w,h,uw,uh,n,s,x:(c.W-uw*n*s)/2,y:(c.H-uh*n*s)/2};},
+ overlay(p,c){const f=this._layout(p,c),out=[];for(let j=0;j<f.n;j++)for(let i=0;i<f.n;i++)out.push({kind:'rect',x:f.x+i*f.uw*f.s,y:f.y+j*f.uh*f.s,w:f.uw*f.s,h:f.uh*f.s});return out;},
+ compute(ins,p,c){
+  const src=ins[0]||EMPTY;if(!src.paths.length||src.paths.length>12000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  const f=this._layout(p,c);if(!f.s)return EMPTY;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of src.paths)for(const [x,y]of q.pts){if(!Number.isFinite(x+y))return EMPTY;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  const sc=(p.fit==='Actual mm'?1:Math.min(f.w/Math.max(.001,x1-x0),f.h/Math.max(.001,y1-y0)))*Math.max(.01,Math.min(5,(Number.isFinite(+p.scale)?+p.scale:90)/100)),cx=(x0+x1)/2,cy=(y0+y1)/2,sx=Number.isFinite(+p.shiftX)?+p.shiftX:0,sy=Number.isFinite(+p.shiftY)?+p.shiftY:0;
+  const seeds=[];for(let j=0;j<(p.repeat==='Mirror'?2:1);j++)for(let i=0;i<(p.repeat==='Straight'?1:2);i++)for(const q of src.paths)seeds.push({...q,pts:q.pts.map(([x,y])=>[(x-cx)*sc*(p.repeat==='Mirror'&&i?-1:1)+(i+.5)*f.w+sx,(y-cy)*sc*(p.repeat==='Mirror'&&j?-1:1)+(j+.5)*f.h+sy+(p.repeat==='Half drop'&&i?f.h/2:0)])});
+  const clip=(a,b)=>{let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];for(const [u,v]of [[-dx,a[0]],[dx,f.uw-a[0]],[-dy,a[1]],[dy,f.uh-a[1]]]){if(Math.abs(u)<1e-12){if(v<0)return null;}else{const t=v/u;if(u<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}}return [[a[0]+lo*dx,a[1]+lo*dy],[a[0]+hi*dx,a[1]+hi*dy]];};
+  const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-7,unit=[];let work=0,points=0;
+  for(const q of seeds){let ax=Infinity,ay=Infinity,bx=-Infinity,by=-Infinity;for(const [x,y]of q.pts){ax=Math.min(ax,x);ay=Math.min(ay,y);bx=Math.max(bx,x);by=Math.max(by,y);}
+   const il=Math.ceil(-bx/f.uw),ir=Math.floor((f.uw-ax)/f.uw),jl=Math.ceil(-by/f.uh),jr=Math.floor((f.uh-ay)/f.uh);if((ir-il+1)*(jr-jl+1)*q.pts.length>1e6)return EMPTY;
+   for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
+    const pts=q.pts.map(v=>[v[0]+i*f.uw,v[1]+j*f.uh]);if(pts.every(v=>v[0]>=0&&v[0]<=f.uw&&v[1]>=0&&v[1]<=f.uh)){unit.push({...q,pts});points+=pts.length;continue;}
+    const fragments=[];let cur=[];for(let k=0;k<pts.length-(q.closed?0:1);k++){if(++work>1e6)return EMPTY;const s=clip(pts[k],pts[(k+1)%pts.length]);if(!s||same(s[0],s[1])){if(cur.length>1)fragments.push(cur);cur=[];continue;}if(cur.length&&same(cur.at(-1),s[0]))cur.push(s[1]);else{if(cur.length>1)fragments.push(cur);cur=s;}}
+    if(cur.length>1)fragments.push(cur);if(q.closed&&fragments.length>1&&same(fragments.at(-1).at(-1),fragments[0][0])){fragments[0]=[...fragments.pop().slice(0,-1),...fragments[0]];}
+    for(const pts of fragments){unit.push({pts,closed:false,layer:q.layer});points+=pts.length;}
+   }if(points*f.n*f.n>118000)return EMPTY;
+  }
+  const paths=[];for(let j=0;j<f.n;j++)for(let i=0;i<f.n;i++)for(const q of unit)paths.push({...q,pts:q.pts.map(([x,y])=>[f.x+(x+i*f.uw)*f.s,f.y+(y+j*f.uh)*f.s])});return {paths};
+ }
 };
 ```
 
@@ -46806,6 +52307,53 @@ export default {
 };
 ```
 
+## shape_packing.js
+
+```js
+import { Pin, EMPTY, mulberry32 } from "../helpers.js";
+
+export default {
+ key:'shape_packing',name:'Shape Packing',cat:'duo',
+ desc:'Pack copies of your Motif inside a closed Region, leaving Clearance between them and the boundary. Unwired Region uses the margin rectangle. Region contours use even-odd parity, so holes remain empty. Motif paths keep their pens. Packing uses conservative convex envelopes (a rectangle for exceptionally complex hulls), so open or concave motifs may leave more space than their ink alone requires. Rotations and sizes are seeded; the requested Copies is an upper bound and fewer may fit. Entire envelopes must fit: no motifs are cut at the edge. Search is bounded and stops after a fixed number of attempts. Adjust Largest size, Size variation or Clearance for denser packing. Maximum motif source 12k points / 2k paths, region 12k points.',
+ ins:[Pin('paths','Motif'),Pin('paths','Region')],outs:[Pin('paths')],
+ params:[
+  {key:'count',label:'Copies',type:'slider',min:1,max:160,step:1,def:35},
+  {key:'size',label:'Largest size mm',type:'slider',min:2,max:100,step:1,def:25},
+  {key:'vary',label:'Size variation %',type:'slider',min:0,max:85,step:1,def:50},
+  {key:'rotate',label:'Rotation variation °',type:'slider',min:0,max:180,step:1,def:180},
+  {key:'gap',label:'Clearance mm',type:'slider',min:0,max:15,step:.2,def:2},
+  {key:'keep',label:'Draw region',type:'check',def:false},
+  {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+  {key:'seed',label:'Seed',type:'seed',def:37}
+ ],
+ overlay(p,c,ins){const r=ins?.[1]?.paths?.filter(q=>q.closed)||[];return r.length?r.slice(0,100).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]})):[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
+ compute(ins,p,c){
+  const src=ins[0]||EMPTY;if(!src.paths.length||src.paths.length>2000||src.paths.reduce((n,q)=>n+q.pts.length,0)>12000)return EMPTY;
+  const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),rng=mulberry32(Math.round(n('seed',37,-2e9,2e9))),gap=n('gap',2,0,100),count=Math.round(n('count',35,1,160));if(c.W<=2*m||c.H<=2*m)return EMPTY;
+  const reg=(ins[1]?.paths||[]).filter(q=>q.closed&&q.pts.length>=3);if(reg.reduce((v,q)=>v+q.pts.length,0)>12000)return EMPTY;const rings=reg.length?reg.map(q=>q.pts):[[[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]]];
+  const cross=(a,b,d)=>(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
+  const poly=(pt,ps)=>{let v=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])v=!v;}return v;};
+  const inside=pt=>rings.reduce((v,r)=>v!==poly(pt,r),false);
+  const dist=(a,b,x)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x[0]-a[0])*dx+(x[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x[0]-a[0]-t*dx,x[1]-a[1]-t*dy);};
+  const hit=(a,b,d,e)=>{const aa=cross(a,b,d),bb=cross(a,b,e),dd=cross(d,e,a),ee=cross(d,e,b);return aa*bb<=0&&dd*ee<=0&&Math.max(Math.min(a[0],b[0]),Math.min(d[0],e[0]))<=Math.min(Math.max(a[0],b[0]),Math.max(d[0],e[0]))+1e-9&&Math.max(Math.min(a[1],b[1]),Math.min(d[1],e[1]))<=Math.min(Math.max(a[1],b[1]),Math.max(d[1],e[1]))+1e-9;};
+  let pts=src.paths.flatMap(q=>q.pts);if(pts.some(q=>!q.every(Number.isFinite)))return EMPTY;const sorted=pts.map(q=>q.slice(0,2)).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),chain=xs=>{const a=[];for(const x of xs){while(a.length>1&&cross(a.at(-2),a.at(-1),x)<=0)a.pop();a.push(x);}return a;};
+  let hull=[...chain(sorted).slice(0,-1),...chain([...sorted].reverse()).slice(0,-1)];let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}const span=Math.max(x1-x0,y1-y0);if(span<1e-8)return EMPTY;
+  if(hull.length<3||hull.length>256)hull=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  const cx=(x0+x1)/2,cy=(y0+y1)/2;let rx0=Infinity,ry0=Infinity,rx1=-Infinity,ry1=-Infinity;for(const r of rings)for(const [x,y]of r){rx0=Math.min(rx0,x);rx1=Math.max(rx1,x);ry0=Math.min(ry0,y);ry1=Math.max(ry1,y);}rx0=Math.max(m,rx0);ry0=Math.max(m,ry0);rx1=Math.min(c.W-m,rx1);ry1=Math.min(c.H-m,ry1);
+  const separated=(a,b)=>{for(const list of [a,b])for(let i=0;i<list.length;i++){const A=list[i],B=list[(i+1)%list.length],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<1e-9)continue;const nx=-dy/L,ny=dx/L;let amin=Infinity,amax=-Infinity,bmin=Infinity,bmax=-Infinity;for(const q of a){const v=q[0]*nx+q[1]*ny;amin=Math.min(amin,v);amax=Math.max(amax,v);}for(const q of b){const v=q[0]*nx+q[1]*ny;bmin=Math.min(bmin,v);bmax=Math.max(bmax,v);}if(amin-bmax>gap||bmin-amax>gap)return true;}return false;};
+  const placed=[],out=[];let budget=0,tests=0;
+  search:for(let attempt=0;attempt<Math.min(16000,count*180)&&placed.length<count;attempt++){
+   const scale=n('size',25,1,500)/span*(1-rng()*n('vary',50,0,95)/100),a=(rng()-.5)*2*n('rotate',180,0,360)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),ox=rx0+rng()*(rx1-rx0),oy=ry0+rng()*(ry1-ry0),map=q=>[ox+((q[0]-cx)*co-(q[1]-cy)*si)*scale,oy+((q[0]-cx)*si+(q[1]-cy)*co)*scale],hh=hull.map(map);
+   if(hh.some(q=>q[0]<m+gap||q[0]>c.W-m-gap||q[1]<m+gap||q[1]>c.H-m-gap||!inside(q)))continue;
+   let bad=false;for(const ring of rings){for(let i=0;i<hh.length&&!bad;i++)for(let j=0;j<ring.length;j++){if(++tests>3000000)break search;const A=hh[i],B=hh[(i+1)%hh.length],D=ring[j],E=ring[(j+1)%ring.length];if(hit(A,B,D,E)||Math.min(dist(A,B,D),dist(A,B,E),dist(D,E,A),dist(D,E,B))<gap-1e-8){bad=true;break;}}if(ring.some(q=>poly(q,hh)))bad=true;if(bad)break;}
+   if(bad||placed.some(q=>!separated(q,hh)))continue;
+   if(budget+pts.length>118000)break;placed.push(hh);budget+=pts.length;for(const q of src.paths)out.push({...q,pts:q.pts.map(map)});
+  }
+  return {paths:p.keep?[...out,...reg]:out};
+ }
+};
+```
+
 ## shaper.js
 
 ```js
@@ -47448,6 +52996,270 @@ export default {
       return applyStyle({ paths }, ins[0]);
     }
   
+};
+```
+
+## slice_raster.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+  key: "slice_raster", name: "Slice Raster", cat: "gen", group: "textimg",
+  fileImage: true, imageMax: 640,
+  desc: "One image or wired drawing, different halftones in each slice. Connect any blue Paths output to Drawing. Auto prioritises the connected drawing, including an empty drawing; otherwise it uses the image file or Tone study. Drawing (wired) requires that input; Image file and Tone study explicitly ignore it. Drawing keeps its canvas position and is clipped to Margin, without image fitting. Drawing stroke mm sets source line thickness; Fill closed shapes fills even-odd interiors per source pen and keeps their stroked borders. Source linework is interpreted as black; each slice still chooses its own output Pen. A shared bounded raster converts the complete drawing; very dense input coarsens it uniformly or is refused whole.  Choose Strips, Grid or seeded Collage rectangles; up to eight slices each keep their own Raster, Size share, Angle, Raster pitch, Ink strength and Pen. Advanced settings exposes these per-slice controls. Lines lengthens hatch marks with tone, Crosshatch adds a second shadow screen, Waves bends broken hatch lines, and Dots/Squares/Diamonds use real filled spiral strokes. All rasters sample one shared image fit: changing a slice never refits the picture inside it. Auto shows an original Tone study until a PNG/JPG is loaded; Image file explicitly requires a loaded picture. Contain preserves the complete image; Cover crops it to the page margin. Gap leaves blank seams. Phase moves the region masks across a stationary image and raster field; Timeline follows ANIMATE in a seamless cycle. Collage seed changes only the partition. Dot fill pitch is physical spiral spacing; match it to your nib. Dense requests uniformly coarsen sampling, pitch and spiral fill for every slice; later slices are never dropped. Style is applied last. Search: slicer, raster, halftone, collage, image, viipale, rasteri.",
+  // Keep Style at index 0 for saved patches; append the blue source input.
+  ins: [Pin("style", "Style"), Pin("paths", "Drawing")], outs: [Pin("paths", "Drawing")],
+  params: [
+    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
+    { key: "source", label: "Source", type: "select", options: ["Auto", "Image file", "Tone study", "Drawing (wired)"], def: "Auto" },
+    { key: "drawingWidth", label: "Drawing stroke mm", type: "slider", min: 0.2, max: 12, step: 0.1, def: 1.8, showIf: p => !["Image file", "Tone study"].includes(p.source) },
+    { key: "drawingFill", label: "Fill closed shapes", type: "check", def: false, showIf: p => !["Image file", "Tone study"].includes(p.source) },
+    { key: "layout", label: "Layout", type: "select", options: ["Strips", "Grid", "Collage"], def: "Strips" },
+    { key: "count", label: "Slices", type: "slider", min: 1, max: 8, step: 1, def: 4 },
+    { key: "sliceAngle", label: "Slice angle °", type: "slider", min: 0, max: 180, step: 1, def: 0, showIf: p => p.layout === "Strips" },
+    { key: "columns", label: "Grid columns", type: "slider", min: 1, max: 8, step: 1, def: 2, showIf: p => p.layout === "Grid" },
+    { key: "seed", label: "Collage seed", type: "seed", def: 42, showIf: p => p.layout === "Collage" },
+    { key: "gap", label: "Slice gap mm", type: "slider", min: 0, max: 10, step: 0.25, def: 0.75 },
+    { key: "fit", label: "Image fit", type: "select", options: ["Contain", "Cover"], def: "Contain" },
+    { key: "motion", label: "Motion", type: "select", options: ["Manual", "Timeline"], def: "Manual" },
+    { key: "phase", label: "Mask phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.motion !== "Timeline" },
+    { key: "cycles", label: "Cycles", type: "slider", min: 1, max: 8, step: 1, def: 1, showIf: p => p.motion === "Timeline" },
+    { key: "contrast", label: "Contrast", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1.4 },
+    { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
+    { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.08 },
+    { key: "invert", label: "Invert image", type: "check", def: false },
+    { key: "fillPitch", label: "Dot fill pitch mm", type: "slider", min: 0.15, max: 1, step: 0.05, def: 0.3, showIf: p => Array.from({length:8},(_,i)=>i).some(i => i < Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) && ["Dots","Squares","Diamonds"].includes(p["raster"+(i+1)])) },
+    { key: "waveHeight", label: "Wave height × pitch", type: "slider", min: 0, max: 0.8, step: 0.05, def: 0.42, showIf: p => Array.from({length:8},(_,i)=>i).some(i => i < Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) && p["raster"+(i+1)] === "Waves") },
+    { key: "waveLength", label: "Wavelength mm", type: "slider", min: 1, max: 20, step: 0.5, def: 5, showIf: p => Array.from({length:8},(_,i)=>i).some(i => i < Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) && p["raster"+(i+1)] === "Waves") },
+    { key: "advanced", label: "Advanced slice settings", type: "check", def: false },
+    ...Array.from({ length: 8 }, (_, i) => {
+      const k = i + 1, visible = p => Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) >= k;
+      const advanced = p => visible(p) && !!p.advanced;
+      const ink = p => advanced(p) && p["raster"+k] !== "Off";
+      return [
+        { key: "raster"+k, label: "Slice "+k+" raster", type: "select", options: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Off"], def: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Lines", "Dots"][i], showIf: visible },
+        { key: "share"+k, label: "Slice "+k+" size share", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, showIf: advanced },
+        { key: "angle"+k, label: "Slice "+k+" raster angle °", type: "slider", min: 0, max: 180, step: 1, def: [0,15,45,0,0,0,90,45][i], showIf: ink },
+        { key: "pitch"+k, label: "Slice "+k+" raster pitch mm", type: "slider", min: 0.6, max: 8, step: 0.1, def: [1.5,3.2,1.8,2,3.8,2.8,1.5,3][i], showIf: ink },
+        { key: "strength"+k, label: "Slice "+k+" ink strength", type: "slider", min: 0, max: 2, step: 0.05, def: 1, showIf: ink },
+        { key: "pen"+k, label: "Slice "+k+" pen", type: "pen", def: 0, showIf: ink },
+      ];
+    }).flat(),
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+  ],
+  _usesDrawing(p, ins) {
+    return p.source === "Drawing (wired)" || (!["Image file", "Tone study"].includes(p.source) && ins?.[1] != null);
+  },
+  _drawingImage(p, ctx, src, frameOnly=false) {
+    const W=Number(ctx?.W),H=Number(ctx?.H),m=Math.max(0,Number.isFinite(+p.margin)?+p.margin:12),fw=W-2*m,fh=H-2*m;
+    if(!Number.isFinite(W)||!Number.isFinite(H)||fw<4||fh<4||!Array.isArray(src?.paths)||src.paths.length>30000)return null;
+    const width=Math.max(.1,Math.min(30,Number.isFinite(+p.drawingWidth)?+p.drawingWidth:1.8)),segments=[],polys=new Map();let count=0;
+    // Refuse malformed/oversized requests whole. Never join across invalid
+    // vertices or retain only the beginning of a large incoming drawing.
+    const valid=q=>Array.isArray(q)&&q.length>=2&&q.slice(0,2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e12);
+    const clip=(a,b)=>{
+      let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];
+      for(const [v,q]of [[-dx,a[0]-m+width],[dx,W-m+width-a[0]],[-dy,a[1]-m+width],[dy,H-m+width-a[1]]]){
+        if(Math.abs(v)<1e-12){if(q<0)return null;}else{const t=q/v;if(v<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}
+      }
+      return [[a[0]+dx*lo,a[1]+dy*lo],[a[0]+dx*hi,a[1]+dy*hi]];
+    };
+    for(const path of src.paths){
+      if(!Array.isArray(path?.pts)||(count+=path.pts.length)>120000||!path.pts.every(valid))return null;
+      const pts=path.pts;if(pts.length<2)continue;
+      if(p.drawingFill&&path.closed&&pts.length>=3){const layer=Number.isFinite(path.layer)?Math.max(0,Math.min(11,Math.round(path.layer))):0;if(!polys.has(layer))polys.set(layer,[]);polys.get(layer).push(pts);}
+      for(let i=1;i<pts.length+(path.closed?1:0);i++){const s=clip(pts[i-1],pts[i%pts.length]);if(s)segments.push(s);}
+    }
+    if(!segments.length&&!polys.size)return null;
+    // One canvas-space raster for every slice. Retry at lower resolution as a
+    // whole; both polygon crossings and stroke coverage have a hard work cap.
+    for(let attempt=0;attempt<6;attempt++){
+      const resolution=Math.max(64,Math.floor(640/1.6**attempt)),w=Math.max(2,Math.round(fw/Math.max(fw,fh)*resolution)),h=Math.max(2,Math.round(fh/Math.max(fw,fh)*resolution));
+      if(frameOnly)return {w,h};
+      const sx=fw/w,sy=fh/h,g=new Float32Array(w*h);let work=0;
+      const render=()=>{
+        for(const list of polys.values()){
+          const rows=Array.from({length:h},()=>[]);
+          for(const pts of list)for(let i=0;i<pts.length;i++){
+            const a=pts[i],b=pts[(i+1)%pts.length];if(a[1]===b[1])continue;
+            const lo=Math.max(0,Math.ceil((Math.min(a[1],b[1])-m)/sy-.5)),hi=Math.min(h-1,Math.ceil((Math.max(a[1],b[1])-m)/sy-.5)-1);
+            for(let y=lo;y<=hi;y++){if(++work>8000000)return false;const t=(m+(y+.5)*sy-a[1])/(b[1]-a[1]);rows[y].push((a[0]*(1-t)+b[0]*t-m)/sx);}
+          }
+          for(let y=0;y<h;y++){
+            const xs=rows[y].sort((a,b)=>a-b);
+            for(let i=0;i+1<xs.length;i+=2){const lo=Math.max(0,Math.floor(xs[i])),hi=Math.min(w-1,Math.ceil(xs[i+1])-1);
+              for(let x=lo;x<=hi;x++){if(++work>8000000)return false;const k=y*w+x;g[k]=Math.max(g[k],Math.min(x+1,xs[i+1])-Math.max(x,xs[i]));}
+            }
+          }
+        }
+        const pixel=Math.max(sx,sy),reach=width/2+pixel/2;
+        for(const [a,b]of segments){
+          const dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
+          const lo=Math.max(0,Math.ceil((Math.min(a[1],b[1])-reach-m)/sy-.5)),hi=Math.min(h-1,Math.floor((Math.max(a[1],b[1])+reach-m)/sy-.5));
+          for(let y=lo;y<=hi;y++){
+            const yy=m+(y+.5)*sy;let t0=0,t1=1;
+            if(Math.abs(dy)>1e-12){const u=(yy-reach-a[1])/dy,v=(yy+reach-a[1])/dy;t0=Math.max(0,Math.min(u,v));t1=Math.min(1,Math.max(u,v));if(t0>t1)continue;}
+            const x0=a[0]+dx*t0,x1=a[0]+dx*t1,left=Math.max(0,Math.ceil((Math.min(x0,x1)-reach-m)/sx-.5)),right=Math.min(w-1,Math.floor((Math.max(x0,x1)+reach-m)/sx-.5));
+            for(let x=left;x<=right;x++){
+              if(++work>8000000)return false;
+              const xx=m+(x+.5)*sx,t=length2?Math.max(0,Math.min(1,((xx-a[0])*dx+(yy-a[1])*dy)/length2)):0,k=y*w+x;
+              g[k]=Math.max(g[k],Math.max(0,Math.min(1,(reach-Math.hypot(xx-a[0]-t*dx,yy-a[1]-t*dy))/pixel)));
+            }
+          }
+        }
+        return true;
+      };
+      if(render())return {w,h,g};
+    }
+    return null;
+  },
+  _layout(p, ctx, node, ins, frameOnly=false) {
+    const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
+    const W = num(ctx?.W, 0, 0, 100000), H = num(ctx?.H, 0, 0, 100000), m = num(p.margin, 12, 0, 100000);
+    if (W - 2*m < 4 || H - 2*m < 4) return null;
+    const drawing=this._usesDrawing(p,ins),loaded=drawing?this._drawingImage(p,ctx,ins?.[1],frameOnly):node?.data?.img;
+    const valid = loaded && Number.isInteger(loaded.w) && Number.isInteger(loaded.h) && loaded.w >= 2 && loaded.h >= 2 && loaded.w*loaded.h <= 2560000 && (drawing&&frameOnly||loaded.g?.length === loaded.w*loaded.h);
+    const img = p.source === "Tone study" ? null : valid ? loaded : null;
+    if (!img && (drawing||p.source === "Image file")) return null;
+    const iw = img?.w || 128, ih = img?.h || 90;
+    const scale = (p.fit === "Cover" ? Math.max : Math.min)((W-2*m)/iw, (H-2*m)/ih);
+    const ox = drawing?m:(W-iw*scale)/2, oy = drawing?m:(H-ih*scale)/2;
+    const box = drawing||p.fit === "Cover" ? {x0:m,y0:m,x1:W-m,y1:H-m} : {x0:ox,y0:oy,x1:W-ox,y1:H-oy};
+    const {x0,y0,x1,y1} = box, w=x1-x0, h=y1-y0;
+    const n = Math.round(num(p.count,4,1,8)), gap=num(p.gap,.75,0,100);
+    const configs=Array.from({length:n},(_,i)=>({id:i+1,type:["Lines","Dots","Crosshatch","Waves","Squares","Diamonds","Off"].includes(p["raster"+(i+1)])?p["raster"+(i+1)]:["Lines","Dots","Crosshatch","Waves"][i%4],share:num(p["share"+(i+1)],1,.2,10),angle:num(p["angle"+(i+1)],0,-360,360)*Math.PI/180,pitch:num(p["pitch"+(i+1)],2,.4,20),strength:num(p["strength"+(i+1)],1,0,3),pen:Math.round(num(p["pen"+(i+1)],0,0,11))}));
+    const tau=Math.PI*2, frameCount=Math.max(1,Math.round(num(ctx?.frameCount,24,1,100000)));
+    const phase=p.motion==="Timeline"?num(ctx?.frameIdx,0,-1e9,1e9)/frameCount*Math.round(num(p.cycles,1,1,16)):num(p.phase,0,-1e12,1e12)/360;
+    const shift=n===1?0:((phase%1)+1)%1, regions=[];
+    const half=(poly,ax,ay,v,side)=>{
+      const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=side*(a[0]*ax+a[1]*ay-v),db=side*(b[0]*ax+b[1]*ay-v);if(da>=-1e-9)out.push(a);if((da>0&&db<0)||(da<0&&db>0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}return out;
+    };
+    const add=(poly,id)=>{
+      if(poly.length<3)return;let area=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a[0]*b[1]-b[0]*a[1];}if(Math.abs(area)<1e-6)return;
+      if(area<0)poly.reverse();
+      const clean=poly.filter((q,i)=>!i||Math.hypot(q[0]-poly[i-1][0],q[1]-poly[i-1][1])>1e-8);
+      if(clean.length>2&&Math.hypot(clean[0][0]-clean.at(-1)[0],clean[0][1]-clean.at(-1)[1])<1e-8)clean.pop();
+      if(clean.length<3)return;
+      const constraints=[];for(let i=0;i<clean.length;i++){const a=clean[i],b=clean[(i+1)%clean.length],dx=b[0]-a[0],dy=b[1]-a[1];constraints.push([-dy,dx,dy*a[0]-dx*a[1]]);}
+      regions.push({id,poly:clean,constraints,minX:Math.min(...clean.map(q=>q[0])),maxX:Math.max(...clean.map(q=>q[0])),minY:Math.min(...clean.map(q=>q[1])),maxY:Math.max(...clean.map(q=>q[1]))});
+    };
+    if(p.layout!=="Grid"&&p.layout!=="Collage") {
+      const a=num(p.sliceAngle,0,-360,360)*Math.PI/180, ax=Math.cos(a),ay=Math.sin(a), corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+      const u=corners.map(q=>q[0]*ax+q[1]*ay),lo=Math.min(...u),hi=Math.max(...u),span=hi-lo,total=configs.reduce((s,c)=>s+c.share,0);let at=lo+shift*span;
+      for(const c of configs){const end=at+span*c.share/total;for(const tile of [-1,0,1]){const a=at+tile*span,b=end+tile*span,left=a+(a>lo+1e-7?gap/2:0),right=b-(b<hi-1e-7?gap/2:0);if(right<=left||right<=lo||left>=hi)continue;add(half(half(corners,ax,ay,left,1),ax,ay,right,-1),c.id);}at=end;}
+    } else {
+      const rects=[];
+      if(p.layout==="Grid") {
+        const cols=Math.round(num(p.columns,2,1,n)),rows=Math.ceil(n/cols);let id=0;
+        for(let r=0;r<rows;r++){const k=Math.min(cols,n-id),sum=configs.slice(id,id+k).reduce((s,c)=>s+c.share,0);let at=x0;for(let j=0;j<k;j++){const c=configs[id++],end=at+w*c.share/sum;rects.push({id:c.id,x0:at,y0:y0+h*r/rows,x1:end,y1:y0+h*(r+1)/rows});at=end;}}
+      } else {
+        const rng=mulberry32(num(p.seed,42,-1e9,1e9));
+        const divide=(list,r)=>{if(list.length===1){rects.push({...r,id:list[0].id});return;}const cut=1+Math.floor(rng()*(list.length-1)),left=list.slice(0,cut),right=list.slice(cut),fraction=left.reduce((s,c)=>s+c.share,0)/list.reduce((s,c)=>s+c.share,0);const vertical=(r.x1-r.x0)/(r.y1-r.y0)>(.7+rng()*.6);if(vertical){const x=r.x0+(r.x1-r.x0)*fraction;divide(left,{...r,x1:x});divide(right,{...r,x0:x});}else{const y=r.y0+(r.y1-r.y0)*fraction;divide(left,{...r,y1:y});divide(right,{...r,y0:y});}};
+        divide(configs,box);
+      }
+      for(const r of rects)for(const tile of [-1,0,1]) {
+        const dx=(shift+tile)*w,rx0=r.x0+dx,rx1=r.x1+dx;
+        const a=Math.max(x0,rx0+(rx0>x0+1e-7?gap/2:0)),b=Math.min(x1,rx1-(rx1<x1-1e-7?gap/2:0));
+        const c=Math.max(y0,r.y0+(r.y0>y0+1e-7?gap/2:0)),d=Math.min(y1,r.y1-(r.y1<y1-1e-7?gap/2:0));
+        if(b>a&&d>c)add([[a,c],[b,c],[b,d],[a,d]],r.id);
+      }
+    }
+    const contrast=num(p.contrast,1.4,.1,5),gamma=num(p.gamma,1,.1,5),cutoff=num(p.cutoff,.08,0,.95);
+    const rawSample=(x,y)=>{
+      if(x<x0-1e-8||x>x1+1e-8||y<y0-1e-8||y>y1+1e-8)return 0;
+      let d;
+      if(!img){const nx=(x-ox)/(iw*scale),ny=(y-oy)/(ih*scale),r=Math.hypot((nx-.34)/.24,(ny-.43)/.34);d=r<1?.2+.72*(1-r*.65):0;if(nx>.59&&nx<.87&&ny>.17&&ny<.71)d=Math.max(d,.18+.72*(ny-.17)/.54);if(ny>.77&&ny<.85&&nx>.12&&nx<.87)d=Math.max(d,.22+.7*(nx-.12)/.75);}
+      else {const u=Math.max(0,Math.min(iw-1,(x-ox)/(drawing?(W-2*m)/iw:scale)-.5)),v=Math.max(0,Math.min(ih-1,(y-oy)/(drawing?(H-2*m)/ih:scale)-.5)),a=Math.floor(u),b=Math.floor(v),fx=u-a,fy=v-b;const at=(ix,iy)=>num(img.g[Math.min(ih-1,iy)*iw+Math.min(iw-1,ix)],0,0,1);d=at(a,b)*(1-fx)*(1-fy)+at(a+1,b)*fx*(1-fy)+at(a,b+1)*(1-fx)*fy+at(a+1,b+1)*fx*fy;}
+      if(p.invert)d=1-d;return Math.max(0,Math.min(1,((d-.5)*contrast+.5-cutoff)/(1-cutoff)))**gamma;
+    };
+    return {W,H,m,box,w,h,scale,ox,oy,iw,ih,img,configs,regions,rawSample,num,tau};
+  },
+  _clip(pts, region) {
+    const output=[];let run=[];
+    const flush=()=>{if(run.length>1)output.push(run);run=[];};
+    for(let i=1;i<pts.length;i++) {
+      const a=pts[i-1],b=pts[i];let lo=0,hi=1,ok=true;
+      for(const [nx,ny,c]of region.constraints){const da=nx*a[0]+ny*a[1]+c,db=nx*b[0]+ny*b[1]+c,d=db-da;if(Math.abs(d)<1e-12){if(da< -1e-8){ok=false;break;}}else if(d>0)lo=Math.max(lo,-da/d);else hi=Math.min(hi,-da/d);if(lo>hi+1e-10){ok=false;break;}}
+      if(!ok||hi-lo<1e-9){flush();continue;}
+      const start=[a[0]+(b[0]-a[0])*lo,a[1]+(b[1]-a[1])*lo],end=[a[0]+(b[0]-a[0])*hi,a[1]+(b[1]-a[1])*hi];
+      if(Math.hypot(end[0]-start[0],end[1]-start[1])<1e-8){flush();continue;}
+      if(run.length&&Math.hypot(run.at(-1)[0]-start[0],run.at(-1)[1]-start[1])>1e-7)flush();
+      if(!run.length)run.push(start);run.push(end);if(hi<1-1e-9)flush();
+    }
+    flush();return output;
+  },
+  overlay(p,ctx,ins,node) {
+    const G=this._layout(p,ctx,node,ins,true);if(!G)return [];
+    return G.regions.map(r=>({kind:"poly",pts:[...r.poly,r.poly[0]]}));
+  },
+  compute(ins,p,ctx,node) {
+    const G=this._layout(p,ctx,node,ins);if(!G)return EMPTY;
+    const {configs,num,rawSample,tau}=G,area=G.w*G.h;
+    let estimate=0,candidates=0;
+    for(const c of configs)if(c.type!=="Off"&&c.strength>0){const cells=area/(c.pitch*c.pitch);estimate+=cells*(c.type==="Dots"||c.type==="Squares"||c.type==="Diamonds"?85:c.type==="Waves"?15:5)/configs.length;candidates+=cells;}
+    let quality=Math.max(1,Math.sqrt(estimate/260000),Math.sqrt(candidates/180000));
+    const render=q=>{
+      const paths=[];let points=0,work=0,full=false;
+      const append=(pts,reg,c)=>{
+        for(const run of this._clip(pts,reg)){points+=run.length;if(points>110000){full=true;return;}paths.push({pts:run,closed:false,layer:c.pen,slice:c.id});}
+      };
+      for(const reg of G.regions) {
+        const c=configs[reg.id-1];if(c.type==="Off"||!c.strength)continue;
+        const pitch=c.pitch*q,fill=num(p.fillPitch,.3,.1,2)*q;
+        const sample=(x,y)=>Math.min(1,rawSample(x,y)*c.strength);
+        const families=c.type==="Crosshatch"?2:1;
+        for(let family=0;family<families;family++) {
+          const angle=c.angle+family*Math.PI/2,ca=Math.cos(angle),sa=Math.sin(angle),toXY=(u,v)=>[u*ca-v*sa,u*sa+v*ca];
+          const corners=[[reg.minX,reg.minY],[reg.maxX,reg.minY],[reg.maxX,reg.maxY],[reg.minX,reg.maxY]];
+          const us=corners.map(([x,y])=>x*ca+y*sa),vs=corners.map(([x,y])=>-x*sa+y*ca);
+          const pad=pitch*1.5,u0=Math.min(...us)-pad,u1=Math.max(...us)+pad,v0=Math.min(...vs)-pad,v1=Math.max(...vs)+pad;
+          const dots=["Dots","Squares","Diamonds"].includes(c.type),period=dots?pitch:pitch*1.5;
+          for(let j=Math.floor(v0/pitch);j<=Math.ceil(v1/pitch);j++) {
+            const v=(j+.5)*pitch;
+            if(c.type==="Waves") {
+              const step=Math.max(.25*q,pitch*.15),wave=Math.max(num(p.waveLength,5,1,100),step*10),amplitude=num(p.waveHeight,.42,0,1)*pitch,N=Math.max(1,Math.ceil((u1-u0)/step));let run=[];
+              const flush=()=>{if(run.length>1)append(run,reg,c);run=[];};
+              for(let k=0;k<=N;k++){
+                if(++work>700000)return null;
+                const u=u0+(u1-u0)*k/N,base=toXY(u,v),d=sample(...base),point=toXY(u,v+Math.sin(u/wave*tau)*amplitude*d);
+                const duty=((u/period)%1+1)%1;
+                if(d>.015&&duty<d){run.push(point);}else flush();
+                if(full)return null;
+              }flush();
+              continue;
+            }
+            let joined=[];
+            const flush=()=>{if(joined.length>1)append(joined,reg,c);joined=[];};
+            for(let i=Math.floor(u0/period);i<=Math.ceil(u1/period);i++) {
+              if(++work>700000)return null;
+              const u=(i+.5)*period,centre=toXY(u,v),x=centre[0],y=centre[1];
+              if(x<reg.minX-pitch||x>reg.maxX+pitch||y<reg.minY-pitch||y>reg.maxY+pitch){flush();continue;}
+              let d=sample(x,y);if(family)d=Math.max(0,(d-.35)/.65);
+              if(d<=.015){flush();continue;}
+              if(dots) {
+                const radius=pitch*.46*Math.sqrt(d),turns=Math.max(.2,radius/fill),N=Math.max(10,Math.ceil(turns*12),Math.ceil(Math.PI*radius*turns/Math.max(.25*q,.15)));
+                const pts=[];
+                for(let k=0;k<=N;k++) {
+                  const t=k/N,a=t*turns*tau,r=radius*t,xx=Math.cos(a),yy=Math.sin(a);
+                  const factor=c.type==="Squares"?1/Math.max(Math.abs(xx),Math.abs(yy)):c.type==="Diamonds"?1.35/(Math.abs(xx)+Math.abs(yy)):1;
+                  const pt=toXY(u+r*xx*factor,v+r*yy*factor);pts.push(pt);
+                }
+                append(pts,reg,c);
+              } else {
+                const len=period*d,a=toXY(u-len/2,v),b=toXY(u+len/2,v);
+                if(joined.length&&Math.hypot(joined.at(-1)[0]-a[0],joined.at(-1)[1]-a[1])<1e-7)joined.push(b);else{flush();joined=[a,b];}
+              }
+              if(full)return null;
+            }flush();if(full)return null;
+          }
+        }
+      }
+      return full?null:{paths};
+    };
+    for(let attempt=0;attempt<6;attempt++) {const result=render(quality);if(result)return applyStyle(result,ins?.[0]);quality*=1.6;}
+    return EMPTY;
+  },
 };
 ```
 
@@ -48776,6 +54588,7 @@ export default {
 
 ```js
 import { Pin, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "solids",
@@ -48790,8 +54603,9 @@ export default {
       { key: "lat", label: "Latitudes (sphere)", type: "slider", min: 3, max: 24, step: 1, def: 9 },
       { key: "lon", label: "Longitudes (sphere)", type: "slider", min: 4, max: 24, step: 1, def: 12 },
       { key: "sstyle", label: "Sphere style", type: "select", options: ["Solid (hide back)", "Transparent"], def: "Solid (hide back)" },
-      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
@@ -48901,7 +54715,7 @@ export default {
           }
         }
       }
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
     },
   
 };
@@ -49463,6 +55277,103 @@ export default {
       }
     }
     return {paths:result.map((q,i)=>({q,order:sequence[i]})).sort((a,b)=>a.order-b.order).map(a=>a.q)};
+  },
+};
+```
+
+## spiral_image.js
+
+```js
+import { Pin, EMPTY } from "../helpers.js";
+
+export default {
+  key: "spiral_image",
+  name: "Spiral Image",
+  cat: "gen",
+  group: "textimg",
+  fileImage: true,
+  imageMax: 640,
+  desc: "Turn a PNG/JPG into exactly one continuous, open spiral pen path. The spiral always traverses light areas so the pen never lifts; darker tones increase tiny radial wiggles along it. Pitch sets the distance between turns, Tone wiggle controls dark mark depth, and Wiggle wavelength controls texture. Circle makes a round engraving; Ellipse uses more of a wide or tall image. Center X/Y moves the focus while keeping the whole line within the image and paper margins. The node coarsens Pitch uniformly if a large drawing would exceed its point budget. Image processing stays on this device. Leave Style unwired: dashes would break the one-line guarantee.",
+  ins: [],
+  outs: [Pin("paths", "One line")],
+  params: [
+    { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
+    { key: "shape", label: "Spiral shape", type: "select", options: ["Ellipse", "Circle"], def: "Ellipse" },
+    { key: "pitch", label: "Turn spacing mm", type: "slider", min: 0.6, max: 7, step: 0.1, def: 1.7 },
+    { key: "wiggle", label: "Tone wiggle mm", type: "slider", min: 0, max: 3, step: 0.05, def: 1.8 },
+    { key: "wavelength", label: "Wiggle wavelength mm", type: "slider", min: 1.5, max: 10, step: 0.1, def: 4.5 },
+    { key: "contrast", label: "Contrast", type: "slider", min: 0.5, max: 3, step: 0.05, def: 1.75 },
+    { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.5, step: 0.01, def: 0.12 },
+    { key: "centerX", label: "Center X %", type: "slider", min: 20, max: 80, step: 1, def: 50 },
+    { key: "centerY", label: "Center Y %", type: "slider", min: 20, max: 80, step: 1, def: 50 },
+    { key: "direction", label: "Direction", type: "select", options: ["Outward", "Inward"], def: "Outward" },
+    { key: "angle", label: "Start angle °", type: "slider", min: -180, max: 180, step: 1, def: -90 },
+    { key: "pen", label: "Pen", type: "pen", def: 0 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+  ],
+  overlay(p, ctx, ins, node) {
+    const W = ctx?.W, H = ctx?.H;
+    if (!Number.isFinite(W) || !Number.isFinite(H)) return [];
+    const m = Math.max(0, Math.min(60, Number(p.margin) || 0));
+    const img = node?.data?.img;
+    if (img?.w > 0 && img?.h > 0 && W > 2 * m && H > 2 * m) {
+      const sc = Math.min((W - 2 * m) / img.w, (H - 2 * m) / img.h);
+      const w = img.w * sc, h = img.h * sc;
+      return [{ kind: "rect", x: (W - w) / 2, y: (H - h) / 2, w, h }];
+    }
+    return W > 2 * m && H > 2 * m ? [{ kind: "rect", x: m, y: m, w: W - 2 * m, h: H - 2 * m }] : [];
+  },
+  compute(ins, p, ctx, node) {
+    const empty = EMPTY;
+    const img = node?.data?.img, W = ctx?.W, H = ctx?.H;
+    if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 ||
+      !img || !Number.isInteger(img.w) || !Number.isInteger(img.h) || img.w < 2 || img.h < 2 ||
+      img.w * img.h > 2560000 || !img.g || img.g.length !== img.w * img.h) return empty;
+    const n = (v, lo, hi, fallback) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fallback;
+    const margin = n(p.margin, 0, 60, 12);
+    if (W - 2 * margin < 4 || H - 2 * margin < 4) return empty;
+    const sc = Math.min((W - 2 * margin) / img.w, (H - 2 * margin) / img.h);
+    const iw = img.w * sc, ih = img.h * sc, x0 = (W - iw) / 2, y0 = (H - ih) / 2;
+    const cx = x0 + iw * n(p.centerX, 20, 80, 50) / 100;
+    const cy = y0 + ih * n(p.centerY, 20, 80, 50) / 100;
+    const shape = p.shape === "Circle" ? "Circle" : "Ellipse";
+    let rx = Math.min(cx - x0, x0 + iw - cx) - 2;
+    let ry = Math.min(cy - y0, y0 + ih - cy) - 2;
+    if (shape === "Circle") rx = ry = Math.min(rx, ry);
+    if (rx < 3 || ry < 3) return empty;
+    const rmin = Math.min(rx, ry);
+    const circumference = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    const requestedPitch = n(p.pitch, 0.6, 7, 1.7);
+    const pitch = Math.max(requestedPitch, circumference * rmin / (30000 * 1.35));
+    const turns = Math.min(250, Math.max(2, Math.floor(rmin / pitch)));
+    const amplitude = Math.min(n(p.wiggle, 0, 3, 1.8), pitch * 1.1);
+    const wavelength = n(p.wavelength, 1.5, 10, 4.5);
+    const contrast = n(p.contrast, 0.5, 3, 1.75), cutoff = n(p.cutoff, 0, 0.5, 0.12);
+    const startAngle = n(p.angle, -180, 180, -90) * Math.PI / 180;
+    const pen = Math.round(n(p.pen, 0, 11, 0));
+    const totalLength = circumference * turns / 2;
+    const samples = Math.min(30000, Math.max(32, Math.ceil(circumference * turns / 1.35)));
+    const sample = (x, y) => {
+      const u = Math.max(0, Math.min(img.w - 1, (x - x0) / sc - 0.5));
+      const v = Math.max(0, Math.min(img.h - 1, (y - y0) / sc - 0.5));
+      const ix = Math.floor(u), iy = Math.floor(v), fx = u - ix, fy = v - iy;
+      const at = (a, b) => { const q = Number(img.g[Math.min(img.h - 1, b) * img.w + Math.min(img.w - 1, a)]); return Number.isFinite(q) ? Math.max(0, Math.min(1, q)) : 0; };
+      const value = at(ix, iy) * (1 - fx) * (1 - fy) + at(ix + 1, iy) * fx * (1 - fy) + at(ix, iy + 1) * (1 - fx) * fy + at(ix + 1, iy + 1) * fx * fy;
+      return Math.max(0, Math.min(1, ((value - 0.5) * contrast + 0.5 - cutoff) / (1 - cutoff)));
+    };
+    const pts = [];
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      const theta = startAngle + 2 * Math.PI * turns * t;
+      const ux = Math.cos(theta), uy = Math.sin(theta);
+      const bx = cx + rx * t * ux, by = cy + ry * t * uy;
+      const tone = Math.sqrt(sample(bx, by));
+      const wave = amplitude * tone * Math.sin(2 * Math.PI * (totalLength * t * t) / wavelength);
+      const x = cx + (rx * t + wave) * ux, y = cy + (ry * t + wave) * uy;
+      pts.push([Math.max(x0, Math.min(x0 + iw, x)), Math.max(y0, Math.min(y0 + ih, y))]);
+    }
+    if (p.direction === "Inward") pts.reverse();
+    return { paths: [{ pts, closed: false, layer: pen }] };
   },
 };
 ```
@@ -50470,6 +56381,7 @@ export default {
 ## stipple.js
 
 ```js
+import { densityStipple } from "../density-stipple.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -50478,21 +56390,26 @@ export default {
   cat: "gen",
   group: "textimg",
   fileImage: true,
-  desc: "Organic adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
+  desc: "Density dots uses image-weighted Voronoi relaxation for fixed-diameter circles: darkness controls density. Target dots is an upper target; white areas and minimum spacing may reduce the final count. Relaxation rounds improves spacing, Seed repeats placement, and dot diameter/gap are millimetres. Organic dots retains the original adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "mode", label: "Stipple mode", type: "select", options: ["Organic dots", "Density dots"], def: "Organic dots" },
+    { key: "count", label: "Target dots", type: "slider", min: 100, max: 4000, step: 100, def: 1600, showIf: p => p.mode === "Density dots" },
+    { key: "diameter", label: "Dot diameter mm", type: "slider", min: .1, max: 3, step: .05, def: .5, showIf: p => p.mode === "Density dots" },
+    { key: "iterations", label: "Relaxation rounds", type: "slider", min: 0, max: 30, step: 1, def: 12, showIf: p => p.mode === "Density dots" },
+    { key: "densityGap", label: "Minimum dot gap mm", type: "slider", min: 0, max: 3, step: .05, def: .1, showIf: p => p.mode === "Density dots" },
     { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
-    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35 },
-    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8 },
-    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4 },
-    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3 },
-    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
+    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35, showIf: p => p.mode !== "Density dots" },
+    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8, showIf: p => p.mode !== "Density dots" },
+    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4, showIf: p => p.mode !== "Density dots" },
+    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3, showIf: p => p.mode !== "Density dots" },
+    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35, showIf: p => p.mode !== "Density dots" },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
     { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.9, step: 0.01, def: 0.08 },
     { key: "invert", label: "Invert", type: "check", def: false },
-    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5 },
-    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3 },
+    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "Density dots" },
+    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3, showIf: p => p.mode !== "Density dots" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 421 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -50521,6 +56438,8 @@ export default {
       if (p.invert) d = 1 - d;
       return Math.pow(Math.max(0, Math.min(1, d)), p.gamma);
     };
+
+    if (p.mode === "Density dots") return applyStyle(densityStipple(img,{x:x0,y:y0,w:iw,h:ih},{...p,gap:p.densityGap}),ins[0]);
 
     const rmin = Math.min(p.dotMin, p.dotMax);
     const rmax = Math.max(p.dotMin, p.dotMax);
@@ -51209,6 +57128,317 @@ export default {
 };
 ```
 
+## strand_bundle.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+  key: "strand_bundle",
+  name: "Strand Bundle",
+  cat: "gen",
+  group: "organic",
+  desc: "Dense pen-line bundles that fray into individual threads or open and return as a ribbon. Fan and Flow keep a tidy ordered set; Wander drifts and Tangle adds looping, crossing paths. Fray end releases the tips; Split and return brings every strand back into the same packed stem. Stem can be Straight, Sine or seeded Meander, independently of thread motion. Pen width and Ink overlap plan centreline spacing: use your actual drawn line width for a solid dark stem. Preview and SVG use Muusia's standard display stroke, not the selected physical nib. Each strand is one continuous open pen stroke. Length accepts 30–2000 mm before paper fitting. Start cut and End cut tilt independent straight trimming planes in the stem frame; zero preserves the original ends and tip variation. Positive angles move the cutting plane toward the far end as you move across the bundle. Cuts protect the release/rejoin region; extreme angles are reduced when the available end length is too short. Curved or looping offcuts are discarded so each strand stays connected. Complete bundles only shrink to fit their cells, making the physical pitch denser rather than wider. Very dense jobs first reduce curve samples, then narrow all cores equally to preserve every bundle and physical pitch; numeric outputs show maximum core pitch and minimum core width used. A wired dashed Style deliberately breaks the solid stem. Keep Seed fixed for repeatable paths. Colour selection assigns complete strands to an Accent pen, replacing their Base pen without adding duplicate paths. By number accepts 1-based numbers and inclusive ranges (1, 5, 10-12). Spaced uses First coloured strand, Coloured strands and Strand interval. Random selects a unique repeatable set using a separate Colour seed; increasing the count adds to the same set. Numbers follow the order across the unrotated core, repeat for every bundle, and ignore out-of-range indices. Selecting colours never changes path geometry. Use pens of the same drawn width to retain the planned density. Off preserves old monochrome patches. Space 2D preserves all old geometry. Space 3D builds a circular core and sends fibres into real Y/Z depth around it. Axis rotation rolls the entire object around its longitudinal X axis; View angle/elevation move the orthographic camera, while Angle rotates the page. Fan opens radially; Flow twists an ordered circular set; Wander and Tangle move independently in all three dimensions. The circular core uses more strands to retain the planned circumferential pitch. 3D strand numbers run around the core. Roll uses a fixed cylindrical framing envelope, so it does not zoom or recenter while spinning; wire Frame rot degrees to Axis rotation for animation. Cuts rotate with the object. The drawing is a transparent wire view: all strands remain visible. Outputs are projected XY pen paths, never machine Z moves. Exact end-on fibres use tiny XY end marks. In 3D, Start turn/lift and End turn/lift bend the two end sections independently: turn moves sideways and lift moves through depth. Each cross-section rotates rigidly about an interior pivot with a smooth blend to zero at the loose-zone join. Start bends the packed stem up to Release at. End bends the packed tail after Rejoin at, or the last 30% of each free tail in Fray end. Cuts are applied before end bending, so the cut follows the bent end. Zero end angles leave the 3D geometry unchanged. Whole bend optionally deforms the entire 3D bundle, including the loose middle: Arc makes one continuous circular bend; S-curve reverses the curvature at the midpoint. Bend angle controls curvature and its sign; Bend plane rotates the bending direction around object X. Cross-sections rotate with the curved centreline. Existing Start/End turn/lift remain independent and are applied before whole bending. Off or a zero Bend angle preserves the previous geometry exactly. Whole bending happens before Axis rotation and the camera, so it can be animated with the same stable roll framing.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Drawing"),Pin("value", "Core pitch mm"),Pin("value", "Core width mm")],
+  params: [
+    {key:"dimension",label:"Space",type:"select",options:["2D","3D"],def:"2D"},
+    {key:"behavior",label:"Behavior",type:"select",options:["Fray end","Split and return"],def:"Fray end"},
+    {key:"style",label:"Threads",type:"select",options:["Fan","Flow","Wander","Tangle"],def:"Wander"},
+    {key:"wholeBend",label:"Whole bend",type:"select",options:["Off","Arc","S-curve"],def:"Off",showIf:p=>p.dimension==="3D"},
+    {key:"wholeAngle",label:"Bend angle °",type:"slider",min:-180,max:180,step:1,def:90,showIf:p=>p.dimension==="3D"&&["Arc","S-curve"].includes(p.wholeBend)},
+    {key:"wholePlane",label:"Bend plane °",type:"slider",min:0,max:360,step:1,def:0,showIf:p=>p.dimension==="3D"&&["Arc","S-curve"].includes(p.wholeBend)&&+p.wholeAngle!==0},
+    {key:"axisRotation",label:"Axis rotation °",type:"slider",min:0,max:360,step:1,def:0,showIf:p=>p.dimension==="3D"},
+    {key:"viewAz",label:"View angle °",type:"slider",min:-180,max:180,step:1,def:70,showIf:p=>p.dimension==="3D"},
+    {key:"viewEl",label:"View elevation °",type:"slider",min:-90,max:90,step:1,def:20,showIf:p=>p.dimension==="3D"},
+    {key:"startTurn",label:"Start turn °",type:"slider",min:-180,max:180,step:1,def:0,showIf:p=>p.dimension==="3D"},
+    {key:"startLift",label:"Start lift °",type:"slider",min:-90,max:90,step:1,def:0,showIf:p=>p.dimension==="3D"},
+    {key:"endTurn",label:"End turn °",type:"slider",min:-180,max:180,step:1,def:0,showIf:p=>p.dimension==="3D"},
+    {key:"endLift",label:"End lift °",type:"slider",min:-90,max:90,step:1,def:0,showIf:p=>p.dimension==="3D"},
+    {key:"layer",label:"Base pen",type:"pen",def:0},
+    {key:"colourMode",label:"Colour selection",type:"select",options:["Off","By number","Spaced","Random"],def:"Off"},
+    {key:"strandNumbers",label:"Strand numbers (1, 5, 10-12)",type:"text",def:"1",showIf:p=>p.colourMode==="By number"},
+    {key:"colourFirst",label:"First coloured strand",type:"slider",min:1,max:1200,step:1,def:1,showIf:p=>p.colourMode==="Spaced"},
+    {key:"colourCount",label:"Coloured strands",type:"slider",min:1,max:1200,step:1,def:1,showIf:p=>["Spaced","Random"].includes(p.colourMode)},
+    {key:"colourStep",label:"Strand interval",type:"slider",min:1,max:1200,step:1,def:5,showIf:p=>p.colourMode==="Spaced"},
+    {key:"colourSeed",label:"Colour seed",type:"seed",def:7,showIf:p=>p.colourMode==="Random"},
+    {key:"accentPen",label:"Accent pen",type:"pen",def:2,showIf:p=>["By number","Spaced","Random"].includes(p.colourMode)},
+    {key:"nib",label:"Pen width mm",type:"slider",min:0.05,max:3,step:0.05,def:0.5},
+    {key:"overlap",label:"Ink overlap %",type:"slider",min:0,max:80,step:1,def:40},
+    {key:"width",label:"Bundle width mm",type:"slider",min:1,max:60,step:0.5,def:12},
+    {key:"length",label:"Length mm",type:"slider",min:30,max:2000,step:1,def:200},
+    {key:"startCut",label:"Start cut °",type:"slider",min:-75,max:75,step:1,def:0},
+    {key:"endCut",label:"End cut °",type:"slider",min:-75,max:75,step:1,def:0},
+    {key:"release",label:"Release at %",type:"slider",min:10,max:80,step:1,def:48},
+    {key:"rejoin",label:"Rejoin at %",type:"slider",min:25,max:95,step:1,def:85,showIf:p=>p.behavior==="Split and return"},
+    {key:"spread",label:"Spread mm",type:"slider",min:0,max:180,step:1,def:90},
+    {key:"chaos",label:"Chaos %",type:"slider",min:0,max:100,step:1,def:65,showIf:p=>["Wander","Tangle"].includes(p.style)},
+    {key:"threadCycles",label:"Thread turns",type:"slider",min:0.5,max:6,step:0.1,def:2.2,showIf:p=>p.style!=="Fan"},
+    {key:"tipVar",label:"Tip length variation %",type:"slider",min:0,max:65,step:1,def:25,showIf:p=>p.behavior!=="Split and return"},
+    {key:"stem",label:"Stem",type:"select",options:["Straight","Sine","Meander"],def:"Sine"},
+    {key:"bend",label:"Stem bend mm",type:"slider",min:0,max:80,step:1,def:12,showIf:p=>p.stem!=="Straight"},
+    {key:"stemCycles",label:"Stem turns",type:"slider",min:0.25,max:3,step:0.05,def:1.1,showIf:p=>p.stem!=="Straight"},
+    {key:"angle",label:"Angle °",type:"slider",min:-180,max:180,step:1,def:-90},
+    {key:"count",label:"Bundles",type:"slider",min:1,max:6,step:1,def:1},
+    {key:"layout",label:"Arrangement",type:"select",options:["Columns","Rows"],def:"Columns",showIf:p=>Math.round(p.count)>1},
+    {key:"detail",label:"Curve detail",type:"slider",min:64,max:320,step:1,def:220},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:15},
+    {key:"seed",label:"Seed",type:"seed",def:17},
+  ],
+  overlay(p,ctx) {
+    const m=Number.isFinite(+p.margin)?Math.max(0,Math.min(60,+p.margin)):15;
+    return Number.isFinite(ctx.W)&&Number.isFinite(ctx.H)&&ctx.W>2*m&&ctx.H>2*m
+      ?[{kind:"rect",x:m,y:m,w:ctx.W-2*m,h:ctx.H-2*m}]:[];
+  },
+  _frame(p,ctx) {
+    const num=(k,d,a,b)=>Number.isFinite(+p[k])?Math.max(a,Math.min(b,+p[k])):d;
+    const W=ctx.W,H=ctx.H,m=num('margin',15,0,60),nib=num('nib',.5,.05,3);
+    const count=Math.round(num('count',1,1,6)),rows=p.layout==='Rows'&&count>1;
+    const cellW=(W-2*m)/(rows?1:count),cellH=(H-2*m)/(rows?count:1);
+    const is3D=p.dimension==='3D',minimum=nib+(is3D?2*Math.max(.006,nib*.01):.01);
+    if(!Number.isFinite(W)||!Number.isFinite(H)||cellW<=minimum||cellH<=minimum)return null;
+    const requestedPitch=nib*(1-num('overlap',40,0,80)/100),requestedSpan=Math.max(0,num('width',12,1,60)-nib);
+    const detail=Math.round(num('detail',220,64,320)),minSteps=Math.min(96,detail),budget=110000;
+    const maxLines=Math.max(2,Math.floor(budget/(count*(minSteps+4))));
+    const desired=requestedSpan>0?(is3D?Math.max(8,Math.ceil(Math.PI*requestedSpan/requestedPitch)):Math.ceil(requestedSpan/requestedPitch)+1):1;
+    const lines=Math.min(desired,maxLines),span=Math.min(requestedSpan,is3D?lines*requestedPitch/Math.PI:(lines-1)*requestedPitch);
+    const pitch=lines>1?(is3D?Math.PI*span/lines:span/(lines-1)):0;
+    const steps=Math.min(detail,Math.floor(budget/(count*lines))-4);
+    const behavior=p.behavior==='Split and return'?'Split and return':'Fray end';
+    const style=['Fan','Flow','Wander','Tangle'].includes(p.style)?p.style:'Wander';
+    const stem=['Straight','Sine','Meander'].includes(p.stem)?p.stem:'Sine';
+    return {W,H,m,nib,count,rows,cellW,cellH,lines,span,pitch,steps,behavior,style,stem,is3D,
+      wholeBend:is3D&&['Arc','S-curve'].includes(p.wholeBend)?p.wholeBend:'Off',
+      wholeAngle:is3D?num('wholeAngle',90,-180,180)*Math.PI/180:0,wholePlane:is3D?num('wholePlane',0,0,360)*Math.PI/180:0,
+      axisRotation:is3D?num('axisRotation',0,0,360)*Math.PI/180:0,
+      startTurn:is3D?num('startTurn',0,-180,180)*Math.PI/180:0,startLift:is3D?num('startLift',0,-90,90)*Math.PI/180:0,
+      endTurn:is3D?num('endTurn',0,-180,180)*Math.PI/180:0,endLift:is3D?num('endLift',0,-90,90)*Math.PI/180:0,
+      viewAz:is3D?num('viewAz',70,-180,180)*Math.PI/180:0,viewEl:is3D?num('viewEl',20,-90,90)*Math.PI/180:0,
+      startCut:num('startCut',0,-75,75)*Math.PI/180,endCut:num('endCut',0,-75,75)*Math.PI/180,
+      length:num('length',200,30,2000),release:num('release',48,10,80)/100,
+      rejoin:Math.min(.95,Math.max(num('release',48,10,80)/100+.1,num('rejoin',85,25,95)/100)),
+      spread:num('spread',90,0,180),chaos:['Wander','Tangle'].includes(style)?num('chaos',65,0,100)/100:0,
+      threadCycles:style==='Fan'?0:num('threadCycles',2.2,.5,6),tipVar:behavior==='Fray end'?num('tipVar',25,0,65)/100:0,
+      bend:stem==='Straight'?0:num('bend',12,0,80),stemCycles:stem==='Straight'?0:num('stemCycles',1.1,.25,3),
+      angle:num('angle',-90,-180,180)*Math.PI/180,seed:num('seed',17,-2147483648,2147483647)|0,
+      layer:Math.round(num('layer',0,0,11))};
+  },
+  _colourSelection(p,lines) {
+    const num=(key,def,min,max)=>Number.isFinite(+p[key])?Math.round(Math.max(min,Math.min(max,+p[key]))):def;
+    const selected=new Set();
+    if(p.colourMode==='By number'){
+      // Bound both parsing and range expansion; indices outside this bundle are ignored.
+      const text=String(p.strandNumbers??'1').slice(0,1024).replace(/(\d)\s*[-–—]\s*(?=\d)/g,'$1-');
+      for(const token of text.split(/[,;\s]+/).slice(0,128)){
+        const m=token.match(/^(\d+)(?:-(\d+))?$/);if(!m)continue;
+        const a=Number(m[1]),b=Number(m[2]??m[1]);if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<1||b<1)continue;
+        for(let n=Math.max(1,Math.min(a,b));n<=Math.min(lines,Math.max(a,b));n++)selected.add(n-1);
+      }
+    }else if(p.colourMode==='Spaced'){
+      const first=num('colourFirst',1,1,1200)-1,step=num('colourStep',5,1,1200),count=num('colourCount',1,1,1200);
+      for(let k=0;k<count&&first+k*step<lines;k++)selected.add(first+k*step);
+    }else if(p.colourMode==='Random'){
+      // A separate stream leaves every geometry random draw unchanged. Increasing
+      // count extends the same shuffled prefix; all bundles use the same indices.
+      const rng=mulberry32((num('colourSeed',7,-2147483648,2147483647)^0x51ed270b)|0),order=Array.from({length:lines},(_,i)=>i);
+      const count=Math.min(lines,num('colourCount',1,1,1200));
+      for(let k=0;k<count;k++){const j=k+Math.floor(rng()*(lines-k));[order[k],order[j]]=[order[j],order[k]];selected.add(order[k]);}
+    }
+    return {selected,pen:num('accentPen',2,0,11)};
+  },
+  _cutEnds(bundle,startCut,endCut) {
+      // Cut in the unrotated stem frame. Protect release/rejoin stations so a
+      // steep cut never erases the loose zone or splits a strand into fragments.
+      for(const [angle,start] of [[startCut,true],[endCut,false]]){
+        if(angle===0)continue; // Old patches retain their exact points and tip variation.
+        const requested=Math.tan(angle),anchorKey=start?'startAnchor':'endAnchor';
+        const projection=(v,slope)=>v[0]-slope*v[1];
+        const limits=slope=>{
+          let tip=start?-Infinity:Infinity,anchor=start?Infinity:-Infinity;
+          for(const path of bundle){
+            const a=projection(path[anchorKey],slope),e=projection(start?path.pts[0]:path.pts.at(-1),slope);
+            tip=start?Math.max(tip,e):Math.min(tip,e);
+            anchor=start?Math.min(anchor,a):Math.max(anchor,a);
+          }
+          return {tip,room:start?anchor-tip:tip-anchor};
+        };
+        // Limit the effective angle only if there is insufficient end length.
+        let scale=1;
+        if(limits(requested).room<1e-6){let lo=0,hi=1;for(let k=0;k<40;k++){const mid=(lo+hi)/2;if(limits(requested*mid).room>=1e-6)lo=mid;else hi=mid;}scale=lo;}
+        const slope=requested*scale,cut=limits(slope).tip;
+        for(const path of bundle){
+          const ps=path.pts,anchor=path[anchorKey];
+          const at=ps.findIndex(v=>Math.hypot(...v.map((x,k)=>x-anchor[k]))<1e-6);
+          if(at<0)continue;
+          const distance=v=>(projection(v,slope)-cut)*(start?1:-1);
+          // Keep the connected stroke containing the protected station. Linear
+          // interpolation places its new endpoint exactly on the cutting plane.
+          for(let j=at;start?j>0:j<ps.length-1;start?j--:j++){
+            const k=j+(start?-1:1),a=ps[j],z=ps[k],da=distance(a),dz=distance(z);
+            if(dz < -1e-9){const t=Math.max(0,Math.min(1,da/(da-dz))),v=a.map((x,k)=>x+(z[k]-x)*t);
+              path.pts=start?(t<1e-12?ps.slice(j):[v,...ps.slice(j)]):(t<1e-12?ps.slice(0,j+1):[...ps.slice(0,j+1),v]);
+              if(path.ts){const ts=path.ts,at=ts[j]+(ts[k]-ts[j])*t;path.ts=start?(t<1e-12?ts.slice(j):[at,...ts.slice(j)]):(t<1e-12?ts.slice(0,j+1):[...ts.slice(0,j+1),at]);}break;}
+          }
+        }
+      }
+  },
+  _bundle3D(f,b) {
+    const TAU=2*Math.PI,rng=mulberry32((f.seed+Math.imul(b+1,104729))|0),ph1=rng()*TAU,ph2=rng()*TAU;
+    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);};
+    const centre=t=>{
+      const w=TAU*f.stemCycles*t;
+      if(f.stem==='Straight')return [0,0];
+      if(f.stem==='Sine')return [f.bend*Math.sin(w),f.bend*(1-Math.cos(w))];
+      return [f.bend*(.65*(Math.sin(w+ph1)-Math.sin(ph1))+.35*(Math.sin(w*1.7+ph2)-Math.sin(ph2))),
+        f.bend*(.65*(Math.sin(w+ph2)-Math.sin(ph2))+.35*(Math.sin(w*1.7+ph1)-Math.sin(ph1)))];
+    };
+    const bundle=[];
+    for(let i=0;i<f.lines;i++){
+      const theta=TAU*i/f.lines,a=rng()*TAU,c=rng()*TAU,rate=.7+rng()*.6;
+      const end=f.behavior==='Fray end'?1-(1-f.release)*f.tipVar*rng():1;
+      const point=t=>{
+        const u=Math.max(0,Math.min(1,(t-f.release)/(f.behavior==='Split and return'?f.rejoin-f.release:1-f.release)));
+        const E=f.behavior==='Split and return'?(t<=f.release||t>=f.rejoin?0:16*u*u*(1-u)*(1-u)):smooth(u);
+        const angle=theta+(f.style==='Flow'?TAU*f.threadCycles*(f.behavior==='Split and return'?E:smooth(u)):0);
+        const radius=f.span/2+f.spread/2*E,[cy,cz]=centre(t);
+        let x=f.length*t,y=cy+radius*Math.cos(angle),z=cz+radius*Math.sin(angle);
+        if(f.style==='Wander'){
+          y+=f.spread*E*f.chaos*(.24*Math.sin(TAU*f.threadCycles*rate*u+a)+.11*Math.sin(TAU*f.threadCycles*1.7*u+c));
+          z+=f.spread*E*f.chaos*(.24*Math.cos(TAU*f.threadCycles*rate*u+c)+.11*Math.sin(TAU*f.threadCycles*1.7*u+a));
+        }else if(f.style==='Tangle'){
+          x+=f.spread*E*f.chaos*.36*Math.sin(TAU*f.threadCycles*rate*u+a);
+          y+=f.spread*E*f.chaos*(.43*Math.cos(TAU*f.threadCycles*rate*u+a)+.17*Math.sin(TAU*f.threadCycles*1.7*u+c));
+          z+=f.spread*E*f.chaos*(.43*Math.sin(TAU*f.threadCycles*rate*u+c)+.17*Math.cos(TAU*f.threadCycles*1.7*u+a));
+        }
+        return [x,y,z];
+      };
+      const ts=[];for(let k=0;k<=Math.floor(end*f.steps);k++)ts.push(k/f.steps);
+      ts.push(end);if(f.release<end)ts.push(f.release);if(f.behavior==='Split and return')ts.push(f.rejoin);
+      ts.sort((a,b)=>a-b);const times=ts.filter((t,k)=>!k||Math.abs(t-ts[k-1])>=1e-10),pts=times.map(point);
+      const endZone=f.behavior==='Split and return'?f.rejoin:end-(end-f.release)*.3;
+      bundle.push({pts,ts:times,endT:end,endZone,startPivot:[f.length*f.release,...centre(f.release)],endPivot:[f.length*endZone,...centre(endZone)],
+        closed:false,layer:f.layer,startAnchor:point(f.release),endAnchor:point(f.behavior==='Split and return'?f.rejoin:f.release)});
+    }
+    return bundle;
+  },
+  _steer3D(bundle,f) {
+    if(!f.startTurn&&!f.startLift&&!f.endTurn&&!f.endLift)return bundle;
+    const smooth=t=>t*t*t*(t*(t*6-15)+10);
+    return bundle.map(path=>({...path,pts:path.pts.map((v,k)=>{
+      const t=path.ts[k],start=t<f.release,end=t>path.endZone;
+      if(!start&&!end)return v;
+      const turn=start?f.startTurn:f.endTurn,lift=start?f.startLift:f.endLift;if(!turn&&!lift)return v;
+      const w=smooth(start?(f.release-t)/f.release:(t-path.endZone)/(path.endT-path.endZone)),pivot=start?path.startPivot:path.endPivot;
+      const [x,y,z]=v.map((x,k)=>x-pivot[k]),cy=Math.cos(turn*w),sy=Math.sin(turn*w),cp=Math.cos(lift*w),sp=Math.sin(lift*w);
+      const a=x*cp-z*sp,b=z*cp+x*sp;
+      return [pivot[0]+a*cy-y*sy,pivot[1]+a*sy+y*cy,pivot[2]+b];
+    })}));
+  },
+  _bendWhole3D(bundle,f) {
+    if(f.wholeBend==='Off'||!f.wholeAngle)return bundle;
+    const k=f.wholeAngle/f.length,half=f.length/2,cp=Math.cos(f.wholePlane),sp=Math.sin(f.wholePlane);
+    // Stable circular mapping even near zero curvature: avoid subtracting two
+    // huge radii. Every station rotates its full cross-section rigidly.
+    const sinc=a=>Math.abs(a)<1e-4?1-a*a/6+a*a*a*a/120:Math.sin(a)/a;
+    const sag=s=>k*s*s/2*sinc(k*s/2)**2;
+    const arc=f.wholeBend==='Arc',offset=arc?sag(half)/2:0;
+    return bundle.map(path=>({...path,pts:path.pts.map(([x,y,z])=>{
+      const s=x-half,a=k*s,alpha=arc?a:k*Math.abs(s),n=y*cp+z*sp,b=-y*sp+z*cp;
+      const X=half+s*sinc(a)-n*Math.sin(alpha);
+      const N=(arc?sag(s)-offset:Math.sign(s)*sag(s))+n*Math.cos(alpha);
+      return [X,N*cp-b*sp,N*sp+b*cp];
+    })}));
+  },
+  _project3D(bundle,f,b) {
+    const ca=Math.cos(f.angle),sa=Math.sin(f.angle),az=f.viewAz,el=f.viewEl;
+    const right=[Math.sin(az),-Math.cos(az),0],down=[Math.sin(el)*Math.cos(az),Math.sin(el)*Math.sin(az),-Math.cos(el)];
+    const ax=right.map((x,k)=>ca*x-sa*down[k]),ay=right.map((x,k)=>sa*x+ca*down[k]);
+    const envelope=this._bendWhole3D(this._steer3D(bundle.map(path=>({...path})),f),f);
+    this._cutEnds(bundle,f.startCut,f.endCut);bundle=this._bendWhole3D(this._steer3D(bundle,f),f);
+    let x0=Infinity,x1=-Infinity,radius=0;
+    for(const path of [...envelope,...bundle])for(const [x,y,z] of path.pts){x0=Math.min(x0,x);x1=Math.max(x1,x);radius=Math.max(radius,Math.hypot(y,z));}
+    // An untrimmed cylinder bounds every roll angle. It keeps both scale and
+    // centre fixed when Axis rotation is animated, without fitting a huge sphere.
+    const mid=(x0+x1)/2,half=(x1-x0)/2;
+    const extent=axis=>Math.abs(axis[0])*half+Math.hypot(axis[1],axis[2])*radius;
+    const dotHalf=Math.max(.006,f.nib*.01),pad=f.nib/2+dotHalf;
+    const fit=Math.min(1,(f.cellW-2*pad)/Math.max(1e-9,2*extent(ax)),(f.cellH-2*pad)/Math.max(1e-9,2*extent(ay)));
+    const cx=f.m+f.cellW*(f.rows ? 0.5 : b+0.5),cy=f.m+f.cellH*(f.rows ? b+0.5 : 0.5),cr=Math.cos(f.axisRotation),sr=Math.sin(f.axisRotation);
+    const paths=bundle.map(path=>{
+      let pts=path.pts.map(([x,y,z])=>{const v=[x-mid,y*cr-z*sr,y*sr+z*cr];return [cx+v.reduce((s,x,k)=>s+x*ax[k],0)*fit,cy+v.reduce((s,x,k)=>s+x*ay[k],0)*fit];});
+      // A fibre seen exactly end-on is a tiny ordinary XY end mark, never a Z tap.
+      if(pts.every(v=>Math.hypot(v[0]-pts[0][0],v[1]-pts[0][1])<1e-8))pts=[[pts[0][0]-dotHalf,pts[0][1]],[pts[0][0]+dotHalf,pts[0][1]]];
+      return {pts,closed:false,layer:path.layer};
+    });
+    return {paths,fit};
+  },
+  _compute3D(ins,p,f) {
+    const colour=this._colourSelection(p,f.lines),paths=[];let maxPitch=0,minWidth=Infinity;
+    for(let b=0;b<f.count;b++){
+      const bundle=this._bundle3D(f,b);bundle.forEach((path,i)=>{path.layer=colour.selected.has(i)?colour.pen:f.layer;});
+      const out=this._project3D(bundle,f,b);paths.push(...out.paths);
+      maxPitch=Math.max(maxPitch,f.pitch*out.fit);minWidth=Math.min(minWidth,f.span*out.fit+f.nib);
+    }
+    return [applyStyle({paths},ins[0]),maxPitch,minWidth];
+  },
+  compute(ins,p,ctx) {
+    const f=this._frame(p,ctx);if(!f)return [EMPTY,0,0];
+    if(f.is3D)return this._compute3D(ins,p,f);
+    const colour=this._colourSelection(p,f.lines);
+    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);};
+    const TAU=2*Math.PI,ca=Math.cos(f.angle),sa=Math.sin(f.angle),paths=[];
+    let maxPitch=0,minWidth=Infinity;
+    for(let b=0;b<f.count;b++){
+      const rng=mulberry32((f.seed+Math.imul(b+1,104729))|0),ph1=rng()*TAU,ph2=rng()*TAU;
+      const stemY=t=>f.stem==='Sine'?f.bend*Math.sin(TAU*f.stemCycles*t):f.stem==='Meander'?
+        f.bend*(.65*(Math.sin(TAU*f.stemCycles*t+ph1)-Math.sin(ph1))+.35*(Math.sin(TAU*f.stemCycles*1.7*t+ph2)-Math.sin(ph2))):0;
+      const bundle=[];let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(let i=0;i<f.lines;i++){
+        const q=f.lines===1?0:i/(f.lines-1)-.5,offset=q*f.span;
+        const a=rng()*TAU,c=rng()*TAU,rate=.7+rng()*.6;
+        const end=f.behavior==='Fray end'?1-(1-f.release)*f.tipVar*rng():1;
+        const point=t=>{
+          let u,E;if(f.behavior==='Split and return'){
+            u=Math.max(0,Math.min(1,(t-f.release)/(f.rejoin-f.release)));
+            E=t<=f.release||t>=f.rejoin?0:16*u*u*(1-u)*(1-u);
+          }else{u=Math.max(0,Math.min(1,(t-f.release)/(1-f.release)));E=smooth(u);}
+          let x=f.length*t,y=stemY(t)+offset+q*f.spread*E;
+          if(f.style==='Flow'){
+            y+=f.spread*E*(.14*Math.sin(TAU*f.threadCycles*u)+q*.15*Math.sin(TAU*f.threadCycles*u));
+          }else if(f.style==='Wander'){
+            y+=f.spread*E*f.chaos*(.24*Math.sin(TAU*f.threadCycles*rate*u+a)+.11*Math.sin(TAU*f.threadCycles*1.7*u+c));
+          }else if(f.style==='Tangle'){
+            x+=f.spread*E*f.chaos*.36*Math.sin(TAU*f.threadCycles*rate*u+a);
+            y+=f.spread*E*f.chaos*(.43*Math.cos(TAU*f.threadCycles*rate*u+a)+.17*Math.sin(TAU*f.threadCycles*1.7*u+c));
+          }
+          return [x,y];
+        };
+        // A shared longitudinal grid plus exact release/rejoin stations retains C1 joins.
+        const ts=[];for(let k=0;k<=Math.floor(end*f.steps);k++)ts.push(k/f.steps);
+        ts.push(end);if(f.release<end)ts.push(f.release);if(f.behavior==='Split and return')ts.push(f.rejoin);
+        ts.sort((a,b)=>a-b);const pts=[];
+        for(let k=0;k<ts.length;k++){if(k&&Math.abs(ts[k]-ts[k-1])<1e-10)continue;const v=point(ts[k]);pts.push(v);}
+        bundle.push({pts,closed:false,layer:colour.selected.has(i)?colour.pen:f.layer,
+          startAnchor:point(f.release),endAnchor:point(f.behavior==='Split and return'?f.rejoin:f.release)});
+      }
+      this._cutEnds(bundle,f.startCut,f.endCut);
+      for(const path of bundle){
+        path.pts=path.pts.map(([x,y])=>[x*ca-y*sa,x*sa+y*ca]);
+        delete path.startAnchor;delete path.endAnchor;
+        for(const v of path.pts){x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]);}
+      }
+      // Leave half a physical nib around every plotted centreline. Never enlarge pitch.
+      const pad=f.nib/2,fit=Math.min(1,(f.cellW-2*pad)/Math.max(1e-9,x1-x0),(f.cellH-2*pad)/Math.max(1e-9,y1-y0));
+      const cx=f.m+f.cellW*(f.rows ? 0.5 : b+0.5),cy=f.m+f.cellH*(f.rows ? b+0.5 : 0.5);
+      const mx=(x0+x1)/2,my=(y0+y1)/2;
+      for(const path of bundle)paths.push({...path,pts:path.pts.map(([x,y])=>[cx+(x-mx)*fit,cy+(y-my)*fit])});
+      maxPitch=Math.max(maxPitch,f.pitch*fit);minWidth=Math.min(minWidth,f.span*fit+f.nib);
+    }
+    return [applyStyle({paths},ins[0]),maxPitch,minWidth];
+  },
+};
+```
+
 ## stretch.js
 
 ```js
@@ -51852,53 +58082,110 @@ export default {
 };
 ```
 
+## surface-context.js
+
+```js
+import { Pin } from "../helpers.js";
+
+export default {
+  key: "surfacecontext", name: "Surface Context", cat: "math", ins: [],
+  desc: "Paper-local context for Surface Composer Independent Content. Connect Paper #, position, angle or stable Seed to graph parameters. X/Y and distance use the full surface; width/length use the original paper, even when resuming a range. Outside independent evaluation the outputs describe one unrotated canvas.",
+  outs: [Pin("value", "Paper #"), Pin("value", "Print rank"), Pin("value", "Count"), Pin("value", "X mm"), Pin("value", "Y mm"), Pin("value", "Angle deg"), Pin("value", "Width mm"), Pin("value", "Length mm"), Pin("value", "Distance mm"), Pin("value", "Seed"), Pin("value", "Index 0-1")],
+  params: [],
+  compute(ins, p, ctx) {
+    const s = ctx.surface;
+    if (!s) return [1, 1, 1, ctx.W / 2, ctx.H / 2, 0, ctx.W, ctx.H, 0, 1, 0];
+    return [s.number, s.printRank, s.count, s.centerXmm, s.centerYmm, s.rotationDeg, s.widthMm, s.lengthMm, s.distanceMm, s.seed, s.t];
+  }
+};
+```
+
+## svg_batch.js
+
+```js
+import {unzipSync,strFromU8} from 'fflate';
+import { Pin, applyStyle, fontStrokes, parseSVG } from "../helpers.js";
+
+export default {
+ key:'svg_batch',name:'SVG Batch Layout',cat:'gen',group:'textimg',fileBinary:true,fileLabel:'Load SVG / ZIP…',fileAccept:'.svg,.zip,.json,image/svg+xml,application/zip,application/json',
+ desc:'Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. A page above 240k geometry points is empty with Overflow 1; reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first.',
+ ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('value','Pages'),Pin('value','Overflow')],params:[
+ {key:'file',label:'SVG batch',type:'file',def:''},
+ {key:'cols',label:'Columns',type:'slider',min:1,max:12,step:1,def:3},
+ {key:'rows',label:'Rows',type:'slider',min:1,max:12,step:1,def:2},
+ {key:'cellW',label:'Cell width mm',type:'slider',min:10,max:200,step:1,def:80},
+ {key:'cellH',label:'Cell height mm',type:'slider',min:10,max:200,step:1,def:80},
+ {key:'gap',label:'Gap mm',type:'slider',min:0,max:30,step:.5,def:6},
+ {key:'copies',label:'Copies per file',type:'slider',min:1,max:30,step:1,def:1},
+ {key:'fit',label:'Sizing',type:'select',options:['Fit cell','Original mm'],def:'Fit cell'},
+ {key:'motion',label:'Page source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+ {key:'page',label:'Page (1-based)',type:'slider',min:1,max:1920,step:1,def:1,showIf:p=>p.motion!=='Timeline'},
+ {key:'labels',label:'Filename labels',type:'check',def:true},
+ {key:'marks',label:'Cell cut marks',type:'check',def:false},
+ {key:'labelPen',label:'Marks / label pen',type:'pen',def:7,showIf:p=>p.labels||p.marks},
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12}
+ ],
+ overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+ onFile(input){let text=String(input),batch=null;if(text.startsWith('data:')){const b=atob(text.slice(text.indexOf(',')+1));if(b.length>12000000)throw Error('Archive exceeds 12 MB');const u=Uint8Array.from(b,x=>x.charCodeAt(0));if(u[0]===80&&u[1]===75){let total=0,count=0;const files=unzipSync(u,{filter:f=>{if(!/\.svg$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false;count++;total+=f.originalSize;if(count>64||f.originalSize>2000000||total>12000000)throw Error('ZIP exceeds 64 SVGs / 12 MB unpacked');return true;}});batch=Object.keys(files).sort((a,b)=>a.localeCompare(b,'en')).map(name=>({name:name.split('/').at(-1),svg:strFromU8(files[name])}));}else text=strFromU8(u);}const entries=batch||(String(text).trim().startsWith('[')?JSON.parse(text):[{name:'drawing.svg',svg:String(text)}]);if(!Array.isArray(entries)||!entries.length||entries.length>64)throw Error('Load 1–64 SVG documents');let bytes=0,points=0;const files=entries.map((e,i)=>{const text=String(e.svg||'');bytes+=text.length;if(bytes>12000000||text.length>2000000)throw Error('SVG batch exceeds size limit');const data=parseSVG(text);data.paths=data.paths.map(q=>({pts:q.pts,closed:q.closed,layer:Math.max(0,Math.min(11,(+q.colorIdx||0)%12))}));points+=data.paths.reduce((s,q)=>s+q.pts.length,0);if(points>120000)throw Error('SVG batch exceeds 120k points');const doc=new DOMParser().parseFromString(text,'image/svg+xml'),svg=doc.querySelector('svg'),width=String(svg?.getAttribute('width')||''),match=width.match(/^\s*([\d.]+)\s*(mm|cm|in|pt|px)?\s*$/),view=String(svg?.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number),unit={mm:1,cm:10,in:25.4,pt:25.4/72,px:25.4/96},scale=match?+match[1]*(unit[match[2]||'px'])/(view.length===4&&view[2]>0?view[2]:+match[1]||1):25.4/96;return {name:String(e.name||'drawing-'+(i+1)+'.svg').slice(0,120),...data,mm:scale};});return {kind:'svg-batch',files};},
+ compute(ins,p,c,node){const files=node?.data?.svg?.files;if(!Array.isArray(files)||!files.length||files.length>64)return [{paths:[]},0,0];const cols=Math.max(1,Math.min(12,Math.round(+p.cols||3))),rows=Math.max(1,Math.min(12,Math.round(+p.rows||2))),copies=Math.max(1,Math.min(30,Math.round(+p.copies||1))),capacity=cols*rows,pages=Math.ceil(files.length*copies/capacity),page=p.motion==='Timeline'?Math.min(pages-1,Math.floor(Math.max(0,c.frameIdx||0)/Math.max(1,(c.frameCount||1)-1)*pages)):Math.max(0,Math.min(pages-1,Math.round(+p.page||1)-1)),m=Math.max(0,+p.margin||0),gap=Math.max(0,+p.gap||0),w=Math.max(10,+p.cellW||80),h=Math.max(10,+p.cellH||80),paths=[],pen=Math.max(0,Math.min(11,Math.round(+p.labelPen||0)));let overflow=0,points=0;for(const f of files){if(!Array.isArray(f.paths)||!f.bbox)return [{paths:[]},0,1];points+=f.paths.reduce((s,q)=>s+(q.pts?.length||0),0);}if(points>120000)return [{paths:[]},pages,1];let pagePoints=0;for(let j=0;j<capacity;j++){const k=page*capacity+j;if(k>=files.length*copies)break;pagePoints+=files[Math.floor(k/copies)].paths.reduce((s,q)=>s+q.pts.length,0);}if(pagePoints>240000)return [{paths:[]},pages,1];
+ for(let j=0;j<capacity;j++){const k=page*capacity+j;if(k>=files.length*copies)break;const f=files[Math.floor(k/copies)],b=f.bbox,x=m+(j%cols)*(w+gap),y=m+Math.floor(j/cols)*(h+gap),label=p.labels?6:0,available=Math.max(1,h-label),scale=p.fit==='Original mm'?Math.max(.00001,+f.mm||25.4/96):Math.min(w/Math.max(.001,b.w),available/Math.max(.001,b.h)),ox=x+(w-b.w*scale)/2,oy=y+(available-b.h*scale)/2;overflow|=+(b.w*scale>w+.001||b.h*scale>available+.001||x+w>c.W-m+.001||y+h>c.H-m+.001);
+ for(const q of f.paths)paths.push({...q,group:k,layer:Math.max(0,Math.min(11,Math.round(+q.layer||0))),pts:q.pts.map(a=>[ox+(a[0]-b.x)*scale,oy+(a[1]-b.y)*scale,...a.slice(2)])});
+ if(p.labels){const text=f.name.replace(/\.svg$/i,'').slice(0,28),g=fontStrokes(text,2.6,1),sc=Math.min(1,w/Math.max(1,g.width));for(const pts of g.strokes)paths.push({pts:pts.map(a=>[x+a[0]*sc,y+h-3.2+a[1]*sc]),closed:false,layer:pen,group:k});}
+ if(p.marks)for(const [X,Y,sx,sy]of [[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]])paths.push({pts:[[X+sx*2,Y],[X,Y],[X,Y+sy*2]],closed:false,layer:pen,group:k});
+ }
+ return [applyStyle({paths},ins[0]),pages,overflow];
+ }
+};
+```
+
 ## svgimport.js
 
 ```js
-import { Pin, EMPTY, PENS, applyStyle, signedArea, parseSVG } from "../helpers.js";
+import { adaptiveSvgText } from "../adaptive-svg.js";
+import { Pin, EMPTY } from "../helpers.js";
+import { placeImportedPaths } from "../import-placement.js";
+import { parseSvgWithLayers } from "../svg-layer-parser.js";
+
+const adaptiveCache=new WeakMap();
 
 export default {
   key: "svgimport",
     name: "Import SVG", cat: "gen", group: "textimg", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    desc: "Import SVG with layer and colour controls. Adaptive curves measures subdivision accuracy after SVG transforms and before paper placement, using Curve tolerance mm. Raw curve commands are retained in newly imported projects so the tolerance can be changed later. Earlier frozen-path projects keep their stored geometry until reimported. Uniform legacy uses the original importer. Very fine requests exceeding 100k points are refused; increase the tolerance. Unsupported SVG features retain the existing importer limitations.",
     params: [
+      { key: "curveMode", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform legacy"], def: "Adaptive" },
+      { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .05, showIf: p => p.curveMode === "Adaptive" },
       { key: "filename", label: "SVG file", type: "file", def: "" },
       { key: "fit", label: "Fit", type: "select", options: ["Fit to canvas", "Scale %"], def: "Fit to canvas" },
       { key: "scale", label: "Scale %", type: "slider", min: 1, max: 400, step: 1, def: 100 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "offx", label: "Offset X mm", type: "slider", min: -200, max: 200, step: 0.5, def: 0 },
       { key: "offy", label: "Offset Y mm", type: "slider", min: -200, max: 200, step: 0.5, def: 0 },
+      { key: "editScale", label: "Size %", type: "slider", min: 1, max: 500, step: 1, def: 100 },
+      { key: "rotation", label: "Rotation °", type: "slider", min: -180, max: 180, step: 1, def: 0 },
       { key: "dirs", label: "Directions", type: "select", options: ["Original", "Closed clockwise", "Closed counter-clockwise"], def: "Original" },
       { key: "colmode", label: "Colors", type: "select", options: ["From SVG colors", "Single pen"], def: "From SVG colors" },
       { key: "layer", label: "Pen (if single)", type: "pen", def: 0 },
     ],
-    onFile(text) { return parseSVG(text); },
+    onFile(text) { if(text.length>2000000)throw Error("SVG exceeds 2 MB"); return { ...parseSvgWithLayers(text), sourceText:text }; },
     compute(ins, p, ctx, node) {
-      const svg = node && node.data && node.data.svg;
-      if (!svg) return EMPTY;
-      const { W, H } = ctx;
-      let s, ox, oy;
-      if (p.fit === "Fit to canvas") {
-        s = Math.min((W - 2 * p.margin) / svg.bbox.w, (H - 2 * p.margin) / svg.bbox.h);
-        ox = (W - svg.bbox.w * s) / 2 - svg.bbox.x * s;
-        oy = (H - svg.bbox.h * s) / 2 - svg.bbox.y * s;
-      } else {
-        s = p.scale / 100;
-        ox = p.margin - svg.bbox.x * s;
-        oy = p.margin - svg.bbox.y * s;
+      let svg = node && node.data && node.data.svg;
+      if(svg?.sourceText && p.curveMode !== "Uniform legacy") {
+        const b=svg.bbox, margin=Number(p.margin)||0;
+        const sc=(p.fit === "Fit to canvas" ? Math.min((ctx.W-2*margin)/b.w,(ctx.H-2*margin)/b.h) : (Number(p.scale)||100)/100) * Math.max(.01,(Number(p.editScale)||100)/100);
+        if(!(sc>0&&Number.isFinite(sc)))return EMPTY;
+        const tolerance=Math.max(.005,Math.min(.5,+p.curveTolerance||.05))/sc;
+        let entries=adaptiveCache.get(svg);if(!entries){entries=new Map();adaptiveCache.set(svg,entries);}
+        if(!entries.has(tolerance)){const text=adaptiveSvgText(svg.sourceText,tolerance);if(entries.size>=4)entries.delete(entries.keys().next().value);entries.set(tolerance,{...parseSvgWithLayers(text),bbox:b});}
+        svg=entries.get(tolerance);
       }
-      const paths = svg.paths.map((sp) => {
-        let pts = sp.pts.map(([x, y]) => [x * s + ox + p.offx, y * s + oy + p.offy]);
-        if (sp.closed && p.dirs !== "Original") {
-          const cw = signedArea(pts) > 0; // y-alas -koordinaatistossa
-          const wantCw = p.dirs === "Closed clockwise";
-          if (cw !== wantCw) pts = [...pts].reverse();
-        }
-        return {
-          pts, closed: sp.closed,
-          layer: p.colmode === "Single pen" ? Math.round(p.layer) : sp.colorIdx % PENS.length,
-        };
+      if (!svg) return EMPTY;
+      return placeImportedPaths(svg, p, ctx, ins[0], (sp) => {
+        if (sp.shapeVisible === false) return false;
+        const id = sp.sourceLayer;
+        if (id == null) return true; // legacy frozen patches
+        return p.visibleLayers?.[id] ?? svg.layers?.[id]?.visible ?? true;
       });
-      return applyStyle({ paths }, ins[0]);
     },
   
 };
@@ -51908,6 +58195,7 @@ export default {
 
 ```js
 import { Pin, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "sweep3d",
@@ -51918,6 +58206,7 @@ export default {
   ins: [Pin("paths", "Profile"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "profile", label: "Profile", type: "select", options: ["Circle", "Rectangle", "Polygon", "Star", "Line"], def: "Polygon" },
     { key: "pw", label: "Width mm", type: "slider", min: 2, max: 200, step: 0.5, def: 57 },
     { key: "ph", label: "Height mm", type: "slider", min: 1, max: 200, step: 0.5, def: 18 },
@@ -52113,7 +58402,7 @@ export default {
         if (pts.length > 1) paths.push({ pts, closed: sub.closed, layer: L });
       }
     }
-    return applyStyle({ paths }, ins[1]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[1]);
   },
 };
 ```
@@ -52249,31 +58538,203 @@ export default {
 };
 ```
 
+## tessellation.js
+
+```js
+import { Pin, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+ key:'tessellation',name:'Tessellation',cat:'gen',group:'geometric',
+ desc:'Shared-edge tilings, not overlapping stamps. Rhombus projects the stepped surface of a monotone cube pile; seeded legal cube flips change the lozenge pattern without gaps. Floret uses six pentagons around each flower centre: each pentagon has one 60° and four 120° corners. Cell edge is requested millimetres; the complete Rhombus hexagon shrinks uniformly if needed to fit Margin. Floret fills the page at the requested scale, with a minimum scale for dense jobs. Edges draws each shared edge once; Inset bands draws nested contours inside each tile. Both combines the two. Colours assigns pens by tile orientation. A wired Region clips the linework exactly, preserving even-odd holes; clipped contours can become open paths. No region means the paper margin.',
+ ins:[Pin('style','Style'),Pin('paths','Region')],outs:[Pin('paths','Drawing')],
+ params:[
+ {key:'family',label:'Family',type:'select',options:['Rhombus','Floret'],def:'Rhombus'},
+ {key:'cell',label:'Cell edge mm',type:'slider',min:3,max:30,step:.5,def:9},
+ {key:'cells',label:'Cells per side',type:'slider',min:2,max:18,step:1,def:7,showIf:p=>p.family==='Rhombus'},
+ {key:'flips',label:'Flip attempts',type:'slider',min:0,max:12000,step:100,def:3500,showIf:p=>p.family==='Rhombus'},
+ {key:'drawing',label:'Drawing',type:'select',options:['Edges','Inset bands','Both'],def:'Inset bands'},
+ {key:'bands',label:'Inset bands',type:'slider',min:1,max:8,step:1,def:3,showIf:p=>p.drawing!=='Edges'},
+ {key:'inset',label:'Inset step mm',type:'slider',min:.2,max:4,step:.1,def:.7,showIf:p=>p.drawing!=='Edges'},
+ {key:'angle',label:'Angle °',type:'slider',min:-180,max:180,step:1,def:0},
+ {key:'colours',label:'Colours',type:'slider',min:1,max:4,step:1,def:3},
+ {key:'layer',label:'Pen 1',type:'pen',def:0},
+ ...[2,3,4].map(n=>({key:'pen'+n,label:'Pen '+n,type:'pen',def:n===2?1:n===3?2:6,showIf:p=>p.colours>=n})),
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:12},
+ {key:'seed',label:'Seed',type:'seed',def:42,showIf:p=>p.family==='Rhombus'}
+ ],
+ overlay(p,c,ins){const ps=ins?.[1]?.paths?.filter(q=>q.closed)||[];return ps.length?ps.slice(0,80).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]})):[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
+ _tiles(p,c){
+ const num=(v,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+v)?+v:d)),m=num(p.margin,12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m;if(W<=0||H<=0)return [];
+ const n=Math.round(num(p.cells,7,2,20)),tiles=[],a=num(p.angle,0,-1e6,1e6)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),rotate=q=>[q[0]*co-q[1]*si,q[0]*si+q[1]*co],project=(i,j,z)=>[(i-j)*Math.sqrt(3)/2,(i+j)/2-z];
+ let size=num(p.cell,9,2,100);
+ if(p.family!=='Floret'){
+  const h=Array.from({length:n},()=>new Int16Array(n)),rng=mulberry32(num(p.seed,42,-2e9,2e9)),attempts=Math.round(num(p.flips,3500,0,50000));
+  for(let k=0;k<attempts;k++){const i=Math.floor(rng()*n),j=Math.floor(rng()*n),up=rng()<.58;
+   if(up){const cap=Math.min(i?h[i-1][j]:n,j?h[i][j-1]:n);if(h[i][j]<cap)h[i][j]++;}
+   else{const floor=Math.max(i<n-1?h[i+1][j]:0,j<n-1?h[i][j+1]:0);if(h[i][j]>floor)h[i][j]--;}
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+   const z=h[i][j];tiles.push({orientation:0,pts:[[i,j,z],[i+1,j,z],[i+1,j+1,z],[i,j+1,z]].map(q=>project(...q))});
+   for(let k=z;k<(i?h[i-1][j]:n);k++)tiles.push({orientation:1,pts:[[i,j,k],[i,j+1,k],[i,j+1,k+1],[i,j,k+1]].map(q=>project(...q))});
+   for(let k=z;k<(j?h[i][j-1]:n);k++)tiles.push({orientation:2,pts:[[i,j,k],[i+1,j,k],[i+1,j,k+1],[i,j,k+1]].map(q=>project(...q))});
+  }
+  for(let j=0;j<n;j++)for(let k=0;k<h[n-1][j];k++)tiles.push({orientation:1,pts:[[n,j,k],[n,j+1,k],[n,j+1,k+1],[n,j,k+1]].map(q=>project(...q))});
+  for(let i=0;i<n;i++)for(let k=0;k<h[i][n-1];k++)tiles.push({orientation:2,pts:[[i,n,k],[i+1,n,k],[i+1,n,k+1],[i,n,k+1]].map(q=>project(...q))});
+  const all=tiles.flatMap(t=>t.pts.map(rotate)),xs=all.map(q=>q[0]),ys=all.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);size=Math.min(size,W/(x1-x0),H/(y1-y0));
+  return tiles.map(t=>({...t,pts:t.pts.map(rotate).map(q=>[c.W/2+(q[0]-(x0+x1)/2)*size,c.H/2+(q[1]-(y0+y1)/2)*size])}));
+ }
+ size=Math.max(size,Math.sqrt(W*H/1600));const R=Math.hypot(W,H)/2/size+6,N=Math.ceil(R/3)+2,base=[[0,0],[2,0],[2.5,Math.sqrt(3)/2],[2,Math.sqrt(3)],[1,Math.sqrt(3)]];
+ for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){
+  const cx=4.5*i+1.5*j,cy=Math.sqrt(3)/2*i+2.5*Math.sqrt(3)*j;if(Math.hypot(cx,cy)>R)continue;
+  for(let k=0;k<6;k++){const t=k*Math.PI/3,C=Math.cos(t),S=Math.sin(t),pts=base.map(q=>rotate([cx+q[0]*C-q[1]*S,cy+q[0]*S+q[1]*C])).map(q=>[c.W/2+q[0]*size,c.H/2+q[1]*size]);
+   if(pts.every(q=>q[0]<m)||pts.every(q=>q[0]>c.W-m)||pts.every(q=>q[1]<m)||pts.every(q=>q[1]>c.H-m))continue;tiles.push({pts,orientation:k});}
+ }return tiles;
+ },
+ _inset(pts,d){
+ let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a[0]*b[1]-b[0]*a[1];}const sign=area>=0?1:-1,lines=pts.map((a,i)=>{const b=pts[(i+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return {a:[a[0]-sign*dy/L*d,a[1]+sign*dx/L*d],d:[dx,dy]};}),out=[];
+ for(let i=0;i<lines.length;i++){const u=lines[(i+lines.length-1)%lines.length],v=lines[i],den=u.d[0]*v.d[1]-u.d[1]*v.d[0];if(Math.abs(den)<1e-9)return null;const dx=v.a[0]-u.a[0],dy=v.a[1]-u.a[1],t=(dx*v.d[1]-dy*v.d[0])/den;out.push([u.a[0]+t*u.d[0],u.a[1]+t*u.d[1]]);}
+ for(const q of out)for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if(sign*((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))<-1e-7)return null;}
+ let a2=0;for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length];a2+=a[0]*b[1]-b[0]*a[1];}return Math.abs(a2)>.005&&a2*area>0?out:null;
+ },
+ _clip(paths,p,c,ins){
+ const m=Math.max(0,Math.min(Math.min(c.W,c.H)/2,+p.margin||0)),polys=(ins?.[1]?.paths||[]).filter(q=>q.closed&&q.pts?.length>=3);if(polys.reduce((a,q)=>a+q.pts.length,0)>4000)return [];
+ const boundary=polys.flatMap(q=>q.pts.map((a,i)=>[a,q.pts[(i+1)%q.pts.length]])),rect=[[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]],edges=[...boundary,...rect.map((q,i)=>[q,rect[(i+1)%4]])],cross=(a,b)=>a[0]*b[1]-a[1]*b[0],inside=q=>{if(q[0]<m-1e-8||q[0]>c.W-m+1e-8||q[1]<m-1e-8||q[1]>c.H-m+1e-8)return false;if(!boundary.length)return true;let b=false;for(const [a,d]of boundary)if((a[1]>q[1])!==(d[1]>q[1])&&q[0]<(d[0]-a[0])*(q[1]-a[1])/(d[1]-a[1])+a[0])b=!b;return b;},out=[];
+ for(const q of paths){let run=[],pieces=[],cut=false;const flush=()=>{if(run.length>1)pieces.push({pts:run,closed:false,layer:q.layer});run=[];};
+  for(let k=0;k<q.pts.length-(q.closed?0:1);k++){const a=q.pts[k],b=q.pts[(k+1)%q.pts.length],d=[b[0]-a[0],b[1]-a[1]],ts=[0,1];for(const [u,v]of edges){const e=[v[0]-u[0],v[1]-u[1]],den=cross(d,e);if(Math.abs(den)<1e-10)continue;const w=[u[0]-a[0],u[1]-a[1]],t=cross(w,e)/den,s=cross(w,d)/den;if(t>1e-9&&t<1-1e-9&&s>=0&&s<=1)ts.push(t);}ts.sort((a,b)=>a-b);
+   for(let j=1;j<ts.length;j++){const t0=ts[j-1],t1=ts[j];if(t1-t0<1e-9)continue;const at=t=>[a[0]+d[0]*t,a[1]+d[1]*t];if(!inside(at((t0+t1)/2))){cut=true;flush();continue;}const x=at(t0),y=at(t1);if(run.length&&Math.hypot(run.at(-1)[0]-x[0],run.at(-1)[1]-x[1])>1e-6)flush();if(!run.length)run.push(x);run.push(y);}
+  }flush();if(!cut)out.push(q);else out.push(...pieces);
+ }return out;
+ },
+ compute(ins,p,c){
+ const tiles=this._tiles(p,c),paths=[],nc=Math.max(1,Math.min(4,Math.round(+p.colours||1))),pens=[p.layer??0,p.pen2??1,p.pen3??2,p.pen4??6].map(v=>Math.max(0,Math.min(11,Math.round(+v||0)))),seen=new Set(),bands=Math.max(1,Math.min(8,Math.round(+p.bands||3))),step=Math.max(.2,Math.min(20,+p.inset||.7)),key=q=>q.map(v=>Math.round(v*1e6)).join(',');
+ for(const t of tiles){const layer=pens[t.orientation%nc];
+  if(p.drawing!=='Inset bands')for(let i=0;i<t.pts.length;i++){const a=t.pts[i],b=t.pts[(i+1)%t.pts.length],ka=key(a),kb=key(b),k=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!seen.has(k)){seen.add(k);paths.push({pts:[a,b],closed:false,layer});}}
+  if(p.drawing!=='Edges')for(let j=1;j<=bands;j++){const pts=this._inset(t.pts,j*step);if(!pts)break;paths.push({pts,closed:true,layer});}
+ }return applyStyle({paths:this._clip(paths,p,c,ins)},ins?.[0]);
+ }
+};
+```
+
 ## testcard.js
 
 ```js
 import { Pin, PENS, applyStyle, fontStrokes } from "../helpers.js";
+
+// 72 × 100 mm diagnostic card for the 512-dot receipt raster. Every tone is
+// ordered black/white dots, so the same geometry reaches the one-bit printer.
+function thermalReceipt(ins, p, ctx) {
+  const W = Number(ctx.W), H = Number(ctx.H);
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) return applyStyle({ paths: [] }, ins[0]);
+  const scale = Math.min(W / 72, H / 100);
+  const ox = (W - 72 * scale) / 2;
+  const layer = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
+  const paths = [];
+  const add = (pts, closed = false) => paths.push({ pts: pts.map(([x, y]) => [ox + x * scale, y * scale]), closed, layer });
+  const line = (x0, y0, x1, y1) => add([[x0, y0], [x1, y1]]);
+  const rect = (x, y, w, h) => add([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
+  const label = (str, x, y, size, maxWidth = Infinity) => {
+    let font = fontStrokes(str, size, 1);
+    if (font.width > maxWidth) font = fontStrokes(str, size * maxWidth / font.width, 1);
+    for (const stroke of font.strokes) if (stroke.length >= 2) add(stroke.map(([sx, sy]) => [x + sx, y + sy]));
+  };
+  const arc = (cx, cy, radius, a0 = 0, a1 = Math.PI * 2) => {
+    const count = Math.max(48, Math.ceil(radius * 18));
+    const pts = [];
+    for (let i = 0; i <= count; i++) {
+      const a = a0 + (a1 - a0) * i / count;
+      pts.push([cx + radius * Math.cos(a), cy + radius * Math.sin(a)]);
+    }
+    add(pts);
+  };
+  const dotMm = 72 / 512;
+  const bayer = [
+    0, 48, 12, 60, 3, 51, 15, 63,
+    32, 16, 44, 28, 35, 19, 47, 31,
+    8, 56, 4, 52, 11, 59, 7, 55,
+    40, 24, 36, 20, 43, 27, 39, 23,
+    2, 50, 14, 62, 1, 49, 13, 61,
+    34, 18, 46, 30, 33, 17, 45, 29,
+    10, 58, 6, 54, 9, 57, 5, 53,
+    42, 26, 38, 22, 41, 25, 37, 21,
+  ];
+
+  rect(1.2, 1.2, 69.6, 97.6);
+  label("TM-T88V / 512 DOTS", 3.5, 2.8, 2.5, 65);
+  line(3, 8, 69, 8);
+
+  label("VERTICAL / CROSS GRID  1 2 3 4 DOT", 4, 9.4, 1.55, 64);
+  for (let i = 0; i < 4; i++) {
+    const x = 4 + i * 16, pitch = (i + 1) * dotMm;
+    for (const [y, cross] of [[13, false], [20.5, true]]) {
+      rect(x, y, 14.5, 5.5);
+      for (let xx = x + pitch; xx < x + 14.5 - 0.25; xx += pitch) line(xx, y + 0.35, xx, y + 5.15);
+      if (cross) for (let yy = y + pitch; yy < y + 5.5 - 0.25; yy += pitch) line(x + 0.35, yy, x + 14.15, yy);
+    }
+  }
+  line(3, 28, 69, 28);
+
+  label("CURVES / DIAGONALS", 4, 29.4, 1.7, 64);
+  for (const r of [1, 2, 3, 4, 5, 6, 7]) arc(18.5, 39, r);
+  for (const r of [1.4, 2.6, 3.8, 5, 6.2, 7.4]) arc(51, 39, r, -Math.PI * 0.85, Math.PI * 0.85);
+  for (let i = 0; i < 11; i++) line(32 + i * 0.65, 33.2, 39 + i * 0.65, 45.1);
+  line(3, 48.5, 69, 48.5);
+
+  label("ORDERED HALFTONE  0 / 25 / 50 / 75 / 100", 4, 49.7, 1.55, 64);
+  for (let swatch = 0; swatch < 5; swatch++) {
+    const x = 4 + swatch * 13, y = 53, pitch = 2 * dotMm;
+    const threshold = swatch * 16;
+    rect(x, y, 11, 12);
+    for (let row = 0, yy = y + pitch / 2; yy < y + 12 - pitch / 2; row++, yy += pitch) {
+      for (let col = 0, xx = x + pitch / 2; xx < x + 11 - pitch / 2; col++, xx += pitch) {
+        if (bayer[(row % 8) * 8 + (col % 8)] < threshold) line(xx, yy, xx + 0.04, yy);
+      }
+    }
+    label(String(swatch * 25), x + 1.2, 66, 1.8, 9);
+  }
+  line(3, 70.5, 69, 70.5);
+
+  label("SMALL DETAIL", 4, 71.7, 1.7, 64);
+  for (const [y, size] of [[74.5, 1.2], [78.4, 1.7], [82.8, 2.3]]) label("ABC 123 / 08", 4, y, size, 28);
+  label("DOTS", 35, 73.5, 1.5, 12);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 8; col++) {
+    const x = 35 + col * 1.35, y = 76.5 + row * 2.2;
+    line(x, y, x + [0.02, 0.08, 0.18, 0.35][row], y);
+  }
+  for (let i = 0; i < 14; i++) line(52 + i * 1.05, 75, 53.8 + i * 1.05, 85);
+  line(3, 87.5, 69, 87.5);
+
+  label("THERMAL LOAD / FEED", 4, 88.7, 1.55, 64);
+  for (let bar = 0; bar < 16; bar += 2) {
+    const x = 4 + bar * 4;
+    for (let y = 91; y <= 95.5; y += 0.22) line(x, y, x + 4, y);
+  }
+  line(4, 97, 68, 97);
+  for (let x = 4; x <= 68; x += 4) line(x, 96.4, x, 97.6);
+  return applyStyle({ paths }, ins[0]);
+}
 
 export default {
   key: "testcard",
   name: "Test Card",
   cat: "gen",
   group: "structural",
-  desc: "Calibration sheets for pen and machine: line weight sweep (repeat passes), converging line spacing, hatch density squares, arcs and tight circles, pen-lift dot grid, fill swatches, registration marks, a speed-ramp zigzag - and a Pen palette that draws one labelled swatch per pen (all 12) for ink checks. The three pen tests also come in (thick) variants with series chosen for 2 mm+ nibs (gaps 8 to 2 mm, hatch 8 to 2.5 mm, wider pass offsets) - set Pen to the thick pen and keep Label pen fine. The grid auto-shrinks its cells to fit the current canvas.",
+  desc: "Calibration sheets for pen and machine, plus a Thermal receipt mode for Epson TM-T88V print-quality testing on a 72 × 100 mm canvas: 1–4-dot grids, circles and arcs, ordered black/white halftone swatches, tiny lettering and dots, and thermal-load bars. The printed 'grays' are dithered dots, not multilevel ink. Pen tests retain their line weight, spacing, hatch, lift, fill, registration, speed and 12-pen palette tiles.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "tests", label: "Tests", type: "multi", options: ["Line weight sweep", "Line spacing", "Hatch density", "Line weight sweep (thick)", "Line spacing (thick)", "Hatch density (thick)", "Arcs & circles", "Pen-lift dots", "Fill swatches", "Registration", "Speed ramp", "Pen palette (12)"], def: ["Line weight sweep", "Line spacing", "Hatch density", "Arcs & circles", "Pen-lift dots", "Fill swatches"] },
-    { key: "cols", label: "Columns", type: "slider", min: 1, max: 4, step: 1, def: 2 },
-    { key: "cell", label: "Cell size mm", type: "slider", min: 30, max: 120, step: 1, def: 62 },
-    { key: "gap", label: "Cell gap mm", type: "slider", min: 4, max: 30, step: 1, def: 12 },
-    { key: "labels", label: "Labels", type: "check", def: true },
-    { key: "labelPen", label: "Label pen", type: "pen", def: 0 },
-    { key: "labelSize", label: "Label size mm", type: "slider", min: 1.5, max: 12, step: 0.5, def: 2.2, showIf: (p) => !!p.labels },
-    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "mode", label: "Card", type: "select", options: ["Pen tests", "Thermal receipt"], def: "Pen tests" },
+    { key: "tests", label: "Tests", type: "multi", options: ["Line weight sweep", "Line spacing", "Hatch density", "Line weight sweep (thick)", "Line spacing (thick)", "Hatch density (thick)", "Arcs & circles", "Pen-lift dots", "Fill swatches", "Registration", "Speed ramp", "Pen palette (12)"], def: ["Line weight sweep", "Line spacing", "Hatch density", "Arcs & circles", "Pen-lift dots", "Fill swatches"], showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "cols", label: "Columns", type: "slider", min: 1, max: 4, step: 1, def: 2, showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "cell", label: "Cell size mm", type: "slider", min: 30, max: 120, step: 1, def: 62, showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "gap", label: "Cell gap mm", type: "slider", min: 4, max: 30, step: 1, def: 12, showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "labels", label: "Labels", type: "check", def: true, showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "labelPen", label: "Label pen", type: "pen", def: 0, showIf: (p) => p.mode !== "Thermal receipt" },
+    { key: "labelSize", label: "Label size mm", type: "slider", min: 1.5, max: 12, step: 0.5, def: 2.2, showIf: (p) => p.mode !== "Thermal receipt" && !!p.labels },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12, showIf: (p) => p.mode !== "Thermal receipt" },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
   compute(ins, p, ctx) {
+    if (p.mode === "Thermal receipt") return thermalReceipt(ins, p, ctx);
     const { W, H } = ctx;
     const L = Math.round(p.layer);
     const AP = Math.round(p.labelPen);
@@ -52495,6 +58956,262 @@ export default {
 };
 ```
 
+## text_roll.js
+
+```js
+import { Pin, EMPTY, SFONT } from "../helpers.js";
+
+export default {
+  key: 'text_roll', name: 'Text Roll', cat: 'gen', group: 'textimg',
+  desc: 'Two constructions for animated type around a Drum or Ring. Raised ribbon is one continuous band: the same horizontal rows pass through spaces, rise out into the letter strokes and return to the band inside counters. Horizontal lines controls row density; Letter depth raises the type and Relief shoulder rounds its transitions. Empty text leaves a plain ribbon. Hidden lines removes the far side of the actual folded surface. Floating letters preserves the original separate solid glyphs with Contour slices, open counters and no background cylinder. Arc applies to floating letters; the ribbon always closes around the full circle. Both use editable Text, Weight, Letter height, Radius, Repeats, Wave and Twist. Scroll makes full turns, Rock sways, Tumble turns the whole sculpture. Manual Phase freezes a pose; Timeline follows ANIMATE Play with whole Loops and exact repeating endpoints. Hidden lines off shows back ink too. Framing stays fixed through the loop. Uppercase plotter capitals include ÄÖÅ; unsupported characters become ?. Up to 64 normalized characters and four repeats; excessive density is reduced uniformly or refused whole. Ordinary XY ink exports through SVG, G-code and receipt animation; visual depth never becomes machine Z.',
+  ins: [], outs: [Pin('paths', 'Text')],
+  params: [
+    {key:'text',label:'Text',type:'text',def:'MUUSIA'},
+    {key:'construction',label:'Construction',type:'select',options:['Floating letters','Raised ribbon'],def:'Floating letters'},
+    {key:'surface',label:'Roll shape',type:'select',options:['Drum','Ring'],def:'Drum'},
+    {key:'motion',label:'Movement',type:'select',options:['Scroll','Rock','Tumble'],def:'Scroll'},
+    {key:'time',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+    {key:'phase',label:'Phase °',type:'slider',min:0,max:360,step:1,def:30},
+    {key:'cycles',label:'Loops per timeline',type:'slider',min:0,max:4,step:1,def:1,showIf:p=>p.time==='Timeline'},
+    {key:'direction',label:'Direction',type:'select',options:['Forward','Reverse'],def:'Forward'},
+    {key:'arc',label:'Arc °',type:'slider',min:90,max:360,step:1,def:330,showIf:p=>p.construction!=='Raised ribbon'},
+    {key:'repeat',label:'Repeats',type:'slider',min:1,max:4,step:1,def:1},
+    {key:'font',label:'Letter shape',type:'select',options:['Round','Block'],def:'Round'},
+    {key:'weight',label:'Weight %',type:'slider',min:8,max:42,step:1,def:24},
+    {key:'tracking',label:'Tracking',type:'slider',min:.6,max:2,step:.05,def:1},
+    {key:'height',label:'Letter height %',type:'slider',min:50,max:280,step:1,def:230},
+    {key:'radius',label:'Radius %',type:'slider',min:60,max:200,step:1,def:85},
+    {key:'depth',label:'Letter depth %',type:'slider',min:0,max:120,step:1,def:65},
+    {key:'slices',label:'Contour slices',type:'slider',min:2,max:48,step:1,def:20,showIf:p=>p.construction!=='Raised ribbon'&&+p.depth!==0},
+    {key:'ribbonLines',label:'Horizontal lines',type:'slider',min:12,max:96,step:1,def:56,showIf:p=>p.construction==='Raised ribbon'},
+    {key:'shoulder',label:'Relief shoulder %',type:'slider',min:2,max:18,step:1,def:5,showIf:p=>p.construction==='Raised ribbon'},
+    {key:'padding',label:'Ribbon padding %',type:'slider',min:0,max:30,step:1,def:0,showIf:p=>p.construction==='Raised ribbon'},
+    {key:'wave',label:'Wave %',type:'slider',min:0,max:45,step:1,def:12},
+    {key:'waves',label:'Waves around roll',type:'slider',min:1,max:6,step:1,def:3,showIf:p=>+p.wave>0},
+    {key:'twist',label:'Twist °',type:'slider',min:-180,max:180,step:1,def:-20},
+    {key:'yaw',label:'View angle °',type:'slider',min:-180,max:180,step:1,def:-25},
+    {key:'elevation',label:'View elevation °',type:'slider',min:-80,max:80,step:1,def:24},
+    {key:'roll',label:'View roll °',type:'slider',min:-180,max:180,step:1,def:-10},
+    {key:'perspective',label:'Perspective',type:'slider',min:0,max:1,step:.05,def:.25},
+    {key:'hidden',label:'Hidden lines',type:'check',def:true},
+    {key:'size',label:'Size %',type:'slider',min:10,max:100,step:1,def:95},
+    {key:'margin',label:'Margin mm',type:'slider',min:0,max:40,step:1,def:5},
+    {key:'layer',label:'Pen',type:'pen',def:0},
+  ],
+  _n(v,d,lo,hi){return Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));},
+  _glyph(ch,p,cell){
+    const weight=this._n(p.weight,24,8,42),square=p.font==='Block',key=[ch,weight,square,cell].join(':');
+    if(!this._glyphCache)this._glyphCache=new Map();
+    if(this._glyphCache.has(key))return this._glyphCache.get(key);
+    const glyph=SFONT[ch]||SFONT['?'],r=weight/20,segs=[],points=glyph.s.flat();
+    if(!points.length)return {width:glyph.w,triangles:[],loops:[],extentY:.5};
+    for(const s of glyph.s)for(let j=1;j<s.length;j++)segs.push([s[j-1],s[j]]);
+    const minX=Math.min(...points.map(q=>q[0])),maxX=Math.max(...points.map(q=>q[0])),minY=Math.min(...points.map(q=>q[1])),maxY=Math.max(...points.map(q=>q[1]));
+    const x0=minX-r-cell-.000071,y0=minY-r-cell-.000071,cols=Math.ceil((maxX-minX+2*r+2*cell)/cell),rows=Math.ceil((maxY-minY+2*r+2*cell)/cell);
+    const values=new Float32Array((cols+1)*(rows+1));
+    for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+      const X=x0+x*cell,Y=y0+y*cell;let d=100;
+      for(const [a,b]of segs){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((X-a[0])*dx+(Y-a[1])*dy)/(dx*dx+dy*dy||1)));const xx=X-a[0]-t*dx,yy=Y-a[1]-t*dy;d=Math.min(d,(square?Math.max(Math.abs(xx),Math.abs(yy)):Math.hypot(xx,yy))-r);}
+      values[y*(cols+1)+x]=d;
+    }
+    const triangles=[],edges=[];
+    const clip=tri=>{
+      const poly=[],cross=[];
+      for(let j=0;j<3;j++){
+        const a=tri[j],b=tri[(j+1)%3];if(a[2]<0)poly.push(a.slice(0,2));
+        if((a[2]<0)!==(b[2]<0)){const t=a[2]/(a[2]-b[2]),q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];poly.push(q);cross.push(q);}
+      }
+      for(let j=1;j<poly.length-1;j++)triangles.push([poly[0],poly[j],poly[j+1]]);
+      if(cross.length===2&&Math.hypot(cross[0][0]-cross[1][0],cross[0][1]-cross[1][1])>1e-8)edges.push(cross);
+    };
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const point=(a,b)=>[x0+a*cell,y0+b*cell,values[b*(cols+1)+a]],a=point(x,y),b=point(x+1,y),c=point(x+1,y+1),d=point(x,y+1);clip([a,b,c]);clip([a,c,d]);
+    }
+    const pointKey=q=>Math.round(q[0]*1e6)+','+Math.round(q[1]*1e6),ends=new Map(),used=new Uint8Array(edges.length),loops=[];
+    edges.forEach((e,i)=>e.forEach(q=>{const k=pointKey(q);if(!ends.has(k))ends.set(k,[]);ends.get(k).push(i);}));
+    for(let i=0;i<edges.length;i++)if(!used[i]){
+      const pts=[...edges[i]];used[i]=1;let closed=false;
+      for(let guard=0;guard<edges.length;guard++){
+        const tip=pointKey(pts.at(-1));if(tip===pointKey(pts[0])){pts.pop();closed=true;break;}
+        const next=(ends.get(tip)||[]).find(j=>!used[j]);if(next===undefined)break;used[next]=1;
+        const e=edges[next];pts.push(pointKey(e[0])===tip?e[1]:e[0]);
+      }
+      if(!closed)return null;
+      if(pts.length>=3)loops.push(pts);
+    }
+    if(segs.length&&!loops.length)return null;
+    const extentY=Math.max(.5,...glyph.s.flat().map(q=>Math.abs(5-q[1])/10))+r/10;
+    const result={width:glyph.w,triangles,loops,extentY};
+    if(this._glyphCache.size>=96)this._glyphCache.clear();this._glyphCache.set(key,result);return result;
+  },
+  _scene(p,ctx,cell=.42,requestedSlices){
+    if(p.construction==='Raised ribbon')return this._ribbonScene(p,ctx,cell,requestedSlices);
+    const input=String(p.text??'MUUSIA');if(input.length>128)return null;
+    const text=input.toUpperCase().replace(/[|\n\r\t]/g,' '),chars=Array.from(text);
+    if(!chars.length||chars.length>64||!text.trim())return null;
+    const copies=Math.round(this._n(p.repeat,1,1,4)),gap=2.5*this._n(p.tracking,1,.6,2),items=[];let width=0,verts=0,triCount=0;
+    for(let k=0;k<copies;k++)for(const char of chars.concat(k<copies-1?[' ']:[])){
+      const ch=SFONT[char]?char:'?',g=this._glyph(ch,p,cell);if(!g)return null;
+      items.push({g,x:width});width+=g.width+gap;verts+=g.loops.reduce((n,q)=>n+q.length,0);triCount+=g.triangles.length*2+g.loops.reduce((n,q)=>n+q.length*2,0);
+    }
+    if(!verts||triCount>100000)return null;
+    const depth=this._n(p.depth,65,0,120)/100,slices=depth===0?1:Math.max(2,Math.min(Math.round(this._n(requestedSlices??p.slices,20,2,48)),Math.floor(70000/verts)));
+    if(slices*verts>90000)return null;
+    const TAU=Math.PI*2,cycles=Math.round(this._n(p.cycles,1,0,4)),frame=p.time==='Timeline'&&Number.isFinite(ctx?.frameIdx)&&ctx.frameCount>1?ctx.frameIdx/ctx.frameCount*cycles:0;
+    const turn=this._n(p.phase,30,-36000,36000)/360+frame,t=(Math.round(((turn%1+1)%1)*1e12)%1e12)/1e12,sign=p.direction==='Reverse'?-1:1;
+    const angle=sign*TAU*(p.motion==='Rock'?.19*Math.sin(t*TAU):p.motion==='Tumble'?0:t),tumble=p.motion==='Tumble'?sign*t*TAU:0;
+    const height=this._n(p.height,230,50,280)/100,wave=this._n(p.wave,12,0,45)/100,waves=Math.round(this._n(p.waves,3,1,6));
+    const glyphExtent=Math.max(...items.map(q=>q.g.extentY));
+    const radius=Math.max(this._n(p.radius,85,60,200)/100,p.surface==='Ring'?height*glyphExtent+.15:depth/2+.15);
+    const arc=this._n(p.arc,330,90,360)*Math.PI/180,twist=this._n(p.twist,-20,-180,180)*Math.PI/180,pad=this._n(p.weight,24,8,42)/20;
+    const transform=(item,q,d)=>{
+      const v=(5-q[1])/10*height,a=((item.x+q[0]+pad)/(width-gap+pad*2)-.5)*arc+angle+twist*v/height;
+      const w=wave*Math.sin(waves*a),r=p.surface==='Ring'?radius+v+wave*.2*Math.cos(waves*a):radius+d+wave*.15*Math.cos(waves*a);
+      const x=r*Math.sin(a),y=p.surface==='Ring'?d+w*.4:v+w*.4,z=r*Math.cos(a);
+      return [x,y*Math.cos(tumble)-z*Math.sin(tumble),y*Math.sin(tumble)+z*Math.cos(tumble)];
+    };
+    const paths=[],triangles=[];
+    for(const item of items){
+      for(const loop of item.g.loops){
+        for(let s=0;s<slices;s++){const d=slices===1?0:(s/(slices-1)-.5)*depth;paths.push(loop.map(q=>transform(item,q,d)));}
+        if(depth>0)for(let i=0;i<loop.length;i++){
+          const q=loop[i],n=loop[(i+1)%loop.length],a=transform(item,q,-depth/2),b=transform(item,n,-depth/2),c=transform(item,n,depth/2),d=transform(item,q,depth/2);triangles.push([a,b,c],[a,c,d]);
+        }
+      }
+      for(const tri of item.g.triangles){triangles.push(tri.map(q=>transform(item,q,depth/2)));if(depth>0)triangles.push(tri.map(q=>transform(item,q,-depth/2)));}
+    }
+    const radial=radius+(p.surface==='Ring'?height*glyphExtent:depth/2)+wave*.2;
+    const vertical=(p.surface==='Ring'?depth/2:height*glyphExtent)+wave*.4;
+    return {paths,triangles,slices,t,radial,vertical,bound:Math.hypot(radial,vertical)};
+  },
+  _ribbonScene(p,ctx,cell=.42,requestedLines){
+    // Horizontal rows traverse ONE height-field ribbon, including spaces and
+    // counters. A letter raises the same rows; it is never a separate glyph body.
+    const input=String(p.text??'MUUSIA');if(input.length>128)return null;
+    const text=input.toUpperCase().replace(/[|\n\r\t]/g,' '),chars=Array.from(text);if(chars.length>64)return null;
+    const copies=Math.round(this._n(p.repeat,1,1,4)),gap=2.5*this._n(p.tracking,1,.6,2),weight=this._n(p.weight,24,8,42),r=weight/20;
+    const shoulder=this._n(p.shoulder,5,2,18)/10,padding=this._n(p.padding,0,0,30)/10,square=p.font==='Block';
+    const items=[];let cursor=0,minY=0,maxY=10;
+    for(let k=0;k<copies;k++)for(const char of (chars.length?chars:[' ']).concat(k<copies-1?[' ']:[])){
+      const g=SFONT[char]||SFONT['?'],segs=[],pts=g.s.flat();
+      for(const s of g.s)for(let j=1;j<s.length;j++)segs.push([s[j-1],s[j]]);
+      const xs=pts.map(q=>q[0]);for(const q of pts){minY=Math.min(minY,q[1]);maxY=Math.max(maxY,q[1]);}
+      items.push({x:cursor,segs,lo:cursor+(xs.length?Math.min(...xs):0)-r-shoulder,hi:cursor+(xs.length?Math.max(...xs):g.w)+r+shoulder});cursor+=g.w+gap;
+    }
+    const pad=r+shoulder+Math.max(.7,gap/2),length=Math.max(10,cursor-gap+2*pad),top=minY-padding,bottom=maxY+padding;
+    const rows=Math.max(12,Math.round(this._n(requestedLines??p.ribbonLines,56,12,96))),refine=Math.max(1,Math.ceil(64/(cell/.42)/(rows-1))),V=(rows-1)*refine;
+    const step=Math.min(cell*.5,r*.6,shoulder*.75),U=Math.max(96,Math.ceil(length/step));
+    if(U>4096||U*V*2>100000||rows*U>85000)return null;
+    const TAU=Math.PI*2,cycles=Math.round(this._n(p.cycles,1,0,4)),frame=p.time==='Timeline'&&Number.isFinite(ctx?.frameIdx)&&ctx.frameCount>1?ctx.frameIdx/ctx.frameCount*cycles:0;
+    const turns=this._n(p.phase,30,-36000,36000)/360+frame,t=(Math.round(((turns%1+1)%1)*1e12)%1e12)/1e12,sign=p.direction==='Reverse'?-1:1;
+    const angle=sign*TAU*(p.motion==='Rock'?.19*Math.sin(t*TAU):p.motion==='Tumble'?0:t),tumble=p.motion==='Tumble'?sign*t*TAU:0;
+    const height=this._n(p.height,230,50,280)/100,depth=this._n(p.depth,65,0,120)/100,wave=this._n(p.wave,12,0,45)/100,waves=Math.round(this._n(p.waves,3,1,6)),twist=this._n(p.twist,-20,-180,180)*Math.PI/180;
+    const maxV=Math.max(Math.abs(5-top),Math.abs(5-bottom))/10*height,radius=Math.max(this._n(p.radius,85,60,200)/100,p.surface==='Ring'?maxV+.15:.2);
+    const columns=Array.from({length:U},(_,i)=>{const x=i/U*length-pad;return {x,near:items.filter(g=>g.segs.length&&x>=g.lo&&x<=g.hi)};});
+    const grid=[],relief=new Float32Array((V+1)*U);
+    for(let j=0;j<=V;j++){
+      const y=top+(bottom-top)*j/V,v=(5-y)/10*height;
+      for(let i=0;i<U;i++){
+        const {x,near}=columns[i];let distance=100;
+        for(const g of near)for(const [a,b]of g.segs){const X=x-g.x,dx=b[0]-a[0],dy=b[1]-a[1],q=Math.max(0,Math.min(1,((X-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));const xx=X-a[0]-q*dx,yy=y-a[1]-q*dy;distance=Math.min(distance,(square?Math.max(Math.abs(xx),Math.abs(yy)):Math.hypot(xx,yy))-r);}
+        const z=Math.max(0,Math.min(1,(shoulder-distance)/(2*shoulder))),rise=z*z*(3-2*z)*depth;relief[j*U+i]=rise;
+        const a=(i/U-.5)*TAU+angle+twist*v/height,w=wave*Math.sin(waves*a),radial=p.surface==='Ring'?radius+v+wave*.2*Math.cos(waves*a):radius+rise+wave*.15*Math.cos(waves*a);
+        const X=radial*Math.sin(a),Y=p.surface==='Ring'?rise+w*.4:v+w*.4,Z=radial*Math.cos(a);
+        grid.push([X,Y*Math.cos(tumble)-Z*Math.sin(tumble),Y*Math.sin(tumble)+Z*Math.cos(tumble)]);
+      }
+    }
+    const at=(i,j)=>grid[j*U+i%U],paths=[],triangles=[];
+    for(let j=0;j<=V;j+=refine)paths.push(Array.from({length:U},(_,i)=>at(i,j)));
+    for(let j=0;j<V;j++)for(let i=0;i<U;i++){const a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);triangles.push([a,b,c],[a,c,d]);}
+    const radial=radius+(p.surface==='Ring'?maxV:depth)+wave*.2,vertical=(p.surface==='Ring'?depth:maxV)+wave*.4;
+    return {paths,triangles,t,slices:rows,radial,vertical,bound:Math.hypot(radial,vertical),ribbon:{rows,columns:U,meshRows:V+1,relief,baseRadius:radius,top,bottom,depth}};
+  },
+  _camera(p,ctx,scene){
+    const {bound,radial,vertical}=scene;
+    const W=this._n(ctx?.W,0,0,100000),H=this._n(ctx?.H,0,0,100000),m=this._n(p.margin,5,0,100000);
+    if(W-2*m<1||H-2*m<1)return null;
+    const perspective=this._n(p.perspective,.25,0,1),focal=bound*(8-5*perspective);
+    const yaw=this._n(p.yaw,-25,-180,180)*Math.PI/180,el=this._n(p.elevation,24,-80,80)*Math.PI/180,roll=this._n(p.roll,-10,-180,180)*Math.PI/180;
+    const view=q=>{
+      const x=q[0]*Math.cos(yaw)+q[2]*Math.sin(yaw),z=-q[0]*Math.sin(yaw)+q[2]*Math.cos(yaw),y=q[1]*Math.cos(el)-z*Math.sin(el),zz=q[1]*Math.sin(el)+z*Math.cos(el);
+      const xx=x*Math.cos(roll)-y*Math.sin(roll),yy=x*Math.sin(roll)+y*Math.cos(roll),k=perspective?focal/(focal-zz):1;
+      return [xx*k,-yy*k,perspective?1/(focal-zz):zz];
+    };
+    // This envelope covers every text angle, so empty glyph gaps never refit the
+    // view. Tumble uses the full rotation sphere; the other modes use a cylinder.
+    let lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
+    if(p.motion==='Tumble'){const e=bound*(perspective?focal/(focal-bound):1);lo=[-e,-e];hi=[e,e];}
+    else for(let i=0;i<192;i++)for(const y of [-vertical,vertical]){
+      const a=i/192*Math.PI*2,q=view([Math.sin(a)*radial,y,Math.cos(a)*radial]);
+      for(let k=0;k<2;k++){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k]);}
+    }
+    const mid=lo.map((v,k)=>(v+hi[k])/2),extent=hi.map((v,k)=>(v-lo[k])*.51);
+    const scale=Math.min((W-2*m-.3)/(2*extent[0]),(H-2*m-.3)/(2*extent[1]))*this._n(p.size,95,10,100)/100;
+    return {W,H,m,extent,scale,perspective,focal,project:q=>{const v=view(q);return [W/2+(v[0]-mid[0])*scale,H/2+(v[1]-mid[1])*scale,v[2]];}};
+  },
+  _render(p,scene,camera){
+    const {W,H,scale,extent,perspective,focal}=camera,pen=Math.round(this._n(p.layer,0,0,11)),hidden=p.hidden!==false;
+    const span=Math.max(...extent)*scale*2,pixel=span/420,ox=W/2-span/2,oy=H/2-span/2,res=420,buffer=hidden?new Float32Array(res*res).fill(-Infinity):null;
+    const tris=hidden?scene.triangles.map(t=>t.map(camera.project)):[];
+    let rasterWork=0;
+    for(const [a,b,c]of tris){
+      const x0=Math.max(0,Math.floor((Math.min(a[0],b[0],c[0])-ox)/pixel)),x1=Math.min(res-1,Math.ceil((Math.max(a[0],b[0],c[0])-ox)/pixel));
+      const y0=Math.max(0,Math.floor((Math.min(a[1],b[1],c[1])-oy)/pixel)),y1=Math.min(res-1,Math.ceil((Math.max(a[1],b[1],c[1])-oy)/pixel));
+      rasterWork+=(x1-x0+1)*(y1-y0+1);if(rasterWork>18000000)return null;
+      const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<1e-12)continue;
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const X=ox+(x+.5)*pixel,Y=oy+(y+.5)*pixel,u=((b[0]-X)*(c[1]-Y)-(b[1]-Y)*(c[0]-X))/area,v=((c[0]-X)*(a[1]-Y)-(c[1]-Y)*(a[0]-X))/area,w=1-u-v;
+        if(u>=-1e-8&&v>=-1e-8&&w>=-1e-8){const i=y*res+x;buffer[i]=Math.max(buffer[i],u*a[2]+v*b[2]+w*c[2]);}
+      }
+    }
+    const projected=scene.paths.map(q=>q.map(camera.project));
+    let samples=0;for(const q of projected)for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];samples+=hidden?Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/(pixel*.7))):1;}
+    if(samples+projected.length*2>115000)return null;
+    if(!hidden)return {paths:projected.map(pts=>({pts:pts.map(q=>q.slice(0,2)),closed:true,layer:pen}))};
+    const tolerance=perspective?.012*scene.bound/(focal-scene.bound)**2:.012*scene.bound;
+    const visible=q=>{const x=Math.floor((q[0]-ox)/pixel),y=Math.floor((q[1]-oy)/pixel);return x<0||y<0||x>=res||y>=res||q[2]>=buffer[y*res+x]-tolerance;};
+    const paths=[];
+    for(const q of projected){
+      let run=[],all=true,index=0,from=0;const runs=[];
+      // Keep each fragment's actual position in the closed contour. A visible
+      // first point alone does not mean the last retained fragment reaches it.
+      const flush=()=>{if(run.length)runs.push({pts:run,from,to:index-1});run=[];};
+      for(let i=0;i<q.length;i++){
+        const a=q[i],b=q[(i+1)%q.length],steps=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/(pixel*.7)));
+        for(let j=0;j<steps;j++){
+          const t=j/steps,v=a.map((x,k)=>x+(b[k]-x)*t);
+          if(visible(v)){if(!run.length)from=index;const last=run.at(-1);if(!last||Math.hypot(last[0]-v[0],last[1]-v[1])>1e-9)run.push(v.slice(0,2));}else{all=false;flush();}
+          index++;
+        }
+      }
+      flush();
+      if(all&&runs.length===1&&runs[0].pts.length>=3){paths.push({pts:runs[0].pts,closed:true,layer:pen});continue;}
+      if(runs.length>1&&runs[0].from===0&&runs.at(-1).to===index-1){
+        const a=runs.at(-1).pts,b=runs[0].pts,duplicate=Math.hypot(a.at(-1)[0]-b[0][0],a.at(-1)[1]-b[0][1])<=1e-9;
+        runs[0]={pts:a.concat(duplicate?b.slice(1):b),from:runs.at(-1).from,to:runs[0].to};runs.pop();
+      }
+      // Single samples may become real two-point ink across the seam; discard
+      // them only after that merge, never use a neighboring fragment instead.
+      for(const {pts}of runs)if(pts.length>=2)paths.push({pts,closed:false,layer:pen});
+    }
+    return {paths};
+  },
+  compute(_ins,p,ctx){
+    for(let attempt=0;attempt<5;attempt++){
+      const density=p.construction==='Raised ribbon'?this._n(p.ribbonLines,56,12,96):this._n(p.slices,20,2,48);
+      const scene=this._scene(p,ctx,.42*Math.pow(1.32,attempt),Math.max(2,density/Math.pow(1.7,attempt)));
+      if(!scene)continue;const camera=this._camera(p,ctx,scene);if(!camera)return EMPTY;
+      const result=this._render(p,scene,camera);if(result&&result.paths.reduce((n,q)=>n+q.pts.length,0)<=120000)return result;
+    }
+    return EMPTY;
+  },
+  overlay(p,ctx){
+    const W=this._n(ctx?.W,0,0,100000),H=this._n(ctx?.H,0,0,100000),m=this._n(p?.margin,5,0,100000),size=this._n(p?.size,95,10,100)/100,w=Math.max(0,W-2*m-.3)*size,h=Math.max(0,H-2*m-.3)*size;
+    return w>0&&h>0?[{kind:'rect',x:(W-w)/2,y:(H-h)/2,w,h},{kind:'point',x:W/2,y:H/2}]:[];
+  },
+};
+```
+
 ## textpath.js
 
 ```js
@@ -52643,25 +59360,240 @@ export default {
 };
 ```
 
+## thermal_text.js
+
+```js
+import { Pin } from "../helpers.js";
+
+export default {
+  key: "thermal_text",
+  name: "Thermal Text",
+  cat: "mod",
+  group: "penout",
+  desc: "Add Epson TM-T88V ROM text before or after the wired image when printing a receipt. The blue output passes the drawing through. Choose Font A/B, character page, international set, alignment, 1–8× width and height, bold, underline and reverse. Use | for a new line. Exact hex bytes reach pages without a Unicode converter. This text is printed by the Epson, so it does not become SVG or G-code paths.",
+  ins: [Pin("paths", "Image")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "text", label: "Text (| = new line)", type: "text", def: "HELLO WORLD" },
+    { key: "position", label: "Place", type: "select", options: ["Before", "After"], def: "Before" },
+    { key: "align", label: "Align", type: "select", options: ["Left", "Center", "Right"], def: "Left" },
+    { key: "font", label: "Epson font", type: "select", options: ["A", "B"], def: "A" },
+    { key: "width", label: "Width ×", type: "slider", min: 1, max: 8, step: 1, def: 1 },
+    { key: "height", label: "Height ×", type: "slider", min: 1, max: 8, step: 1, def: 1 },
+    { key: "bold", label: "Bold", type: "check", def: false },
+    { key: "underline", label: "Underline", type: "check", def: false },
+    { key: "reverse", label: "Reverse", type: "check", def: false },
+    { key: "page", label: "Character page", type: "select", options: [
+      "0 · PC437 USA", "1 · Katakana", "2 · PC850 Multilingual", "3 · PC860 Portuguese", "4 · PC863 Canadian French", "5 · PC865 Nordic",
+      "11 · PC851 Greek", "12 · PC853 Turkish", "13 · PC857 Turkish", "14 · PC737 Greek", "15 · ISO 8859-7 Greek", "16 · Windows 1252 Western",
+      "17 · PC866 Cyrillic", "18 · PC852 Central Europe", "19 · PC858 Euro", "20 · Thai 42", "21 · Thai 11", "26 · Thai 18",
+      "30 · TCVN-3 Vietnamese 1", "31 · TCVN-3 Vietnamese 2", "32 · PC720 Arabic", "33 · PC775 Baltic", "34 · PC855 Cyrillic", "35 · PC861 Icelandic",
+      "36 · PC862 Hebrew", "37 · PC864 Arabic", "38 · PC869 Greek", "39 · ISO 8859-2 Central Europe", "40 · ISO 8859-15 Euro",
+      "41 · PC1098 Farsi", "42 · PC1118 Lithuanian", "43 · PC1119 Lithuanian", "44 · PC1125 Ukrainian", "45 · Windows 1250 Central Europe",
+      "46 · Windows 1251 Cyrillic", "47 · Windows 1253 Greek", "48 · Windows 1254 Turkish", "49 · Windows 1255 Hebrew", "50 · Windows 1256 Arabic",
+      "51 · Windows 1257 Baltic", "52 · Windows 1258 Vietnamese", "53 · KZ-1048 Kazakhstan",
+    ], def: "0 · PC437 USA" },
+    { key: "country", label: "International set", type: "select", options: [
+      "0 · USA", "1 · France", "2 · Germany", "3 · UK", "4 · Denmark I", "5 · Sweden", "6 · Italy", "7 · Spain I", "8 · Japan",
+      "9 · Norway", "10 · Denmark II", "11 · Spain II", "12 · Latin America", "13 · Korea", "14 · Slovenia / Croatia", "15 · China", "16 · Vietnam", "17 · Arabia",
+    ], def: "0 · USA" },
+    { key: "hex", label: "Exact glyph bytes (hex)", type: "text", def: "" },
+  ],
+  compute(ins, p) {
+    const source = ins[0] && Array.isArray(ins[0].paths) ? ins[0] : { paths: [] };
+    const text = String(p.text || "").replaceAll("|", "\n");
+    const hex = String(p.hex || "");
+    if (!text.trim() && !hex.trim()) return source;
+    const block = {
+      position: p.position === "After" ? "after" : "before",
+      text, hex,
+      align: Math.max(0, ["Left", "Center", "Right"].indexOf(p.align)),
+      font: p.font === "B" ? "B" : "A",
+      width: Math.max(1, Math.min(8, Math.round(Number(p.width) || 1))),
+      height: Math.max(1, Math.min(8, Math.round(Number(p.height) || 1))),
+      bold: !!p.bold, underline: !!p.underline, reverse: !!p.reverse,
+      page: parseInt(String(p.page), 10) || 0,
+      country: parseInt(String(p.country), 10) || 0,
+    };
+    return { ...source, paths: source.paths, thermalText: [...(Array.isArray(source.thermalText) ? source.thermalText : []), block] };
+  },
+};
+```
+
+## tick_grid.js
+
+```js
+import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
+
+export default {
+  /* Tick Grid — minimal chaos on a regular lattice. Every lattice node can
+   * hold one short pen tick; every attribute of every tick is its own
+   * seeded decision: Density picks the occupied share, Jitter slides the
+   * centre within its cell, Angle ± Scatter sets direction, Length (% of
+   * cell) ± Length variation sets size, and Bend bows the stroke by hand.
+   * Cell sets the pitch in millimetres, centred inside Margin; an optional
+   * Accent share draws in a second pen for a two-ink look. All randomness
+   * is hashed per lattice node, so a fixed seed always plots the same
+   * drawing. If a very fine lattice would exceed the point budget the
+   * effective cell quietly grows so the whole sheet stays complete rather
+   * than being cut off, and marks that wander past the paper edge are
+   * clipped to the sheet instead of leaving it. */
+  key: "tick_grid",
+  name: "Tick Grid",
+  cat: "gen",
+  group: "geometric",
+  desc: "Minimal chaos on a regular lattice: every grid intersection can hold one short pen tick, each with its own seeded position, angle, length and bend. Density runs from a handful of floating marks to a dense woven texture; Jitter, Angle scatter, Length variation and Bend dial in the amount of disorder, and an optional second Accent pen adds a two-ink look without moving any geometry. The grid is centred inside Margin, random numbers are hashed per node so a fixed seed always plots the same drawing, and a lattice finer than the point budget allows grows its cells instead of cutting the sheet off. Chain into Warp, Ripple or Brush downstream, or Merge with a plain Grid for structure plus noise.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "seed", label: "Seed", type: "seed", def: 5 },
+    { key: "cell", label: "Cell mm", type: "slider", min: 2, max: 40, step: 0.5, def: 10 },
+    { key: "density", label: "Density", type: "slider", min: 0.02, max: 1, step: 0.02, def: 0.6 },
+    { key: "length", label: "Length % of cell", type: "slider", min: 10, max: 250, step: 5, def: 80 },
+    { key: "lengthVar", label: "Length variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
+    { key: "angle", label: "Angle °", type: "slider", min: -180, max: 180, step: 5, def: 0 },
+    { key: "scatter", label: "Angle scatter °", type: "slider", min: 0, max: 180, step: 5, def: 90 },
+    { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
+    { key: "bend", label: "Bend", type: "slider", min: 0, max: 1, step: 0.05, def: 0.2 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "accent", label: "Accent %", type: "slider", min: 0, max: 100, step: 1, def: 0 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "pen2", label: "Accent pen", type: "pen", def: 9, showIf: (p) => p.accent > 0 },
+  ],
+  _layout(p, c) {
+    const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const W = Number.isFinite(+c?.W) ? +c.W : 297;
+    const H = Number.isFinite(+c?.H) ? +c.H : 210;
+    if (!(W > 8) || !(H > 8)) return null;
+    const m = num(p.margin, 12, 0, Math.min(W, H) / 2 - 1);
+    const aw = W - 2 * m, ah = H - 2 * m;
+    if (aw < 2 || ah < 2) return null;
+    const density = num(p.density, 0.6, 0, 1);
+    const bendOn = num(p.bend, 0.2, 0, 1) > 0.001;
+    // Worst-case POINT estimate (a bent tick emits samples+1 points); grow
+    // the effective cell until the whole lattice fits the budget, so the
+    // sheet is never cut off mid-way.
+    let cell = num(p.cell, 10, 1, 1e6);
+    let est = Infinity;
+    for (let k = 0; k < 64; k++) {
+      const cols = Math.max(1, Math.floor(aw / cell));
+      const rows = Math.max(1, Math.floor(ah / cell));
+      est = cols * rows * density * (bendOn ? Math.min(12, Math.max(4, Math.ceil(num(p.length, 80, 1, 1e5) / 100 * cell / 1.5) + 1)) + 1 : 2);
+      if (est <= 110000) break;
+      cell *= 1.15;
+    }
+    const cols = Math.max(1, Math.floor(aw / cell));
+    const rows = Math.max(1, Math.floor(ah / cell));
+    const fc = Math.min(cell, aw / cols, ah / rows);
+    const w = cols * fc, h = rows * fc;
+    return { W, H, m, aw, ah, cell: fc, cols, rows, ox: (W - w) / 2, oy: (H - h) / 2 };
+  },
+  overlay(p, ctx) {
+    try {
+      const L = this._layout(p, ctx);
+      if (!L) return [];
+      return [
+        { kind: "rect", x: L.m, y: L.m, w: L.W - 2 * L.m, h: L.H - 2 * L.m },
+        { kind: "rect", x: L.ox, y: L.oy, w: L.cols * L.cell, h: L.rows * L.cell },
+      ];
+    } catch (e) {
+      return [];
+    }
+  },
+  compute(ins, p, ctx) {
+    const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const L = this._layout(p, ctx);
+    if (!L) return applyStyle(EMPTY, ins[0]);
+    const { W, H, cell, cols, rows, ox, oy } = L;
+    const seed = Math.round(num(p.seed, 5, -2147483648, 2147483647));
+    const density = num(p.density, 0.6, 0, 1);
+    const lenPct = num(p.length, 80, 1, 1e5) / 100;
+    const lenVar = num(p.lengthVar, 0.5, 0, 1);
+    const ang = num(p.angle, 0, -3600, 3600) * Math.PI / 180;
+    const scat = num(p.scatter, 90, 0, 360) * Math.PI / 180;
+    const jit = num(p.jitter, 0.35, 0, 10);
+    const bend = num(p.bend, 0.2, 0, 1);
+    const accentF = num(p.accent, 0, 0, 100) / 100;
+    const layer = Math.max(0, Math.min(11, Math.round(num(p.layer, 0, 0, 11))));
+    const layer2 = Math.max(0, Math.min(11, Math.round(num(p.pen2, 9, 0, 11))));
+    const paths = [];
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        const cellSeed = (seed ^ Math.imul(i + 1, 73856093) ^ Math.imul(j + 1, 19349663)) | 0;
+        const rng = mulberry32(cellSeed);
+        if (rng() >= density) continue;
+        const nx = ox + (i + 0.5) * cell + (rng() * 2 - 1) * jit * cell;
+        const ny = oy + (j + 0.5) * cell + (rng() * 2 - 1) * jit * cell;
+        const a = ang + (rng() * 2 - 1) * scat;
+        const len = Math.max(0.5, lenPct * cell * (1 - 0.7 * lenVar * rng()));
+        // Pen choice has its own stream: enabling Accent must not change Bend.
+        const pen = mulberry32(cellSeed ^ 0x51ed270b)() < accentF ? layer2 : layer;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const sx = nx - ca * len / 2, sy = ny - sa * len / 2;
+        const ex = nx + ca * len / 2, ey = ny + sa * len / 2;
+        let minX = Math.min(sx, ex), maxX = Math.max(sx, ex);
+        let minY = Math.min(sy, ey), maxY = Math.max(sy, ey);
+        let pts;
+        if (bend > 0.001) {
+          const bow = bend * (rng() * 2 - 1) * len * 0.45;
+          const mx = (sx + ex) / 2 - sa * bow * 2;
+          const my = (sy + ey) / 2 + ca * bow * 2;
+          const n = Math.min(12, Math.max(4, Math.ceil(len / 1.5) + 1));
+          pts = new Array(n + 1);
+          for (let s = 0; s <= n; s++) {
+            const t = s / n, u = 1 - t;
+            const x = u * u * sx + 2 * u * t * mx + t * t * ex;
+            const y = u * u * sy + 2 * u * t * my + t * t * ey;
+            pts[s] = [x, y];
+            if (x < minX) minX = x; else if (x > maxX) maxX = x;
+            if (y < minY) minY = y; else if (y > maxY) maxY = y;
+          }
+        } else {
+          pts = [[sx, sy], [ex, ey]];
+        }
+        if (minX >= -1e-4 && minY >= -1e-4 && maxX <= W + 1e-4 && maxY <= H + 1e-4) {
+          paths.push({ pts, closed: false, layer: pen });
+        } else {
+          for (const part of clipPolylineToRect(pts, false, 0, 0, W, H)) paths.push({ ...part, layer: pen });
+        }
+      }
+    }
+    return applyStyle({ paths }, ins[0]);
+  },
+};
+```
+
 ## tiles.js
 
 ```js
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "tiles",
   name: "Tiles",
   cat: "gen",
   group: "geometric",
-  desc: "Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. The natural Explosion input.",
-  ins: [Pin("style", "Style")],
+  desc: "Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input.",
+  ins: [Pin("style", "Style"),Pin("paths","Mask")],
   outs: [Pin("paths")],
   params: [
+    {key:"envelope",label:"Disarray envelope",type:"select",options:["Off","Vertical","Horizontal","Radial","Mask"],def:"Off"},
+    {key:"start",label:"Envelope start %",type:"slider",min:0,max:100,step:1,def:0,showIf:p=>p.envelope!=="Off"},
+    {key:"end",label:"Envelope end %",type:"slider",min:0,max:100,step:1,def:100,showIf:p=>p.envelope!=="Off"},
+    {key:'field',label:'Field variation %',type:'slider',min:0,max:100,step:1,def:0},
+    {key:'fieldScale',label:'Field size mm',type:'slider',min:5,max:200,step:1,def:60,showIf:p=>p.field>0},
+    {key:'fieldMove',label:'Field shift %',type:'slider',min:0,max:100,step:1,def:45,showIf:p=>p.field>0},
+    {key:'fieldRotate',label:'Field rotation °',type:'slider',min:0,max:180,step:1,def:90,showIf:p=>p.field>0},
+    {key:'fieldShrink',label:'Field shrink %',type:'slider',min:0,max:100,step:1,def:60,showIf:p=>p.field>0},
+    {key:'phase',label:'Field phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.field>0},
+    {key:'clipCell',label:'Clip to own cell',type:'check',def:false,showIf:p=>p.field>0},
+    {key:'arcSweep',label:'Arc sweep °',type:'slider',min:10,max:350,step:1,def:270,showIf:p=>p.shape==='Arc'},
     { key: "cols", label: "Columns", type: "slider", min: 1, max: 40, step: 1, def: 10 },
     { key: "rows", label: "Rows", type: "slider", min: 1, max: 40, step: 1, def: 7 },
     { key: "layout", label: "Layout", type: "select", options: ["Grid", "Brick (offset rows)", "Hex pack"], def: "Grid" },
     { key: "flipAlt", label: "Alternate flip (triangles)", type: "check", def: false },
-    { key: "shape", label: "Shape", type: "select", options: ["Superellipse", "Circle", "Triangle", "Hexagon", "Star", "Reuleaux", "Cross"], def: "Superellipse" },
+    { key: "shape", label: "Shape", type: "select", options: ["Superellipse", "Circle", "Triangle", "Hexagon", "Star", "Reuleaux", "Cross", "Arc"], def: "Superellipse" },
     { key: "superN", label: "Superellipse N", type: "slider", min: 0.4, max: 8, step: 0.05, def: 2.5 },
     { key: "sizeX", label: "Size X %", type: "slider", min: 10, max: 100, step: 1, def: 78 },
     { key: "sizeY", label: "Size Y % (0 = same)", type: "slider", min: 0, max: 100, step: 1, def: 0 },
@@ -52673,6 +59605,7 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 101 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
+  overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
   compute(ins, p, ctx) {
     const { W, H } = ctx;
     const L = Math.round(p.layer);
@@ -52701,6 +59634,8 @@ export default {
           const t = (k / 48) * Math.PI * 2;
           pts.push([a * Math.cos(t), b * Math.sin(t)]);
         }
+      } else if(p.shape==='Arc'){
+        const sweep=Math.max(10,Math.min(350,+p.arcSweep||270))*Math.PI/180;for(let k=0;k<=40;k++){const t=sweep*k/40;pts.push([a*Math.cos(t),b*Math.sin(t)]);}
       } else if (p.shape === "Triangle") {
         for (let k = 0; k < 3; k++) {
           const t = (k / 3) * Math.PI * 2 - Math.PI / 2;
@@ -52762,12 +59697,19 @@ export default {
         const cy = oy0 + (hexPack ? r * pitch + ch / 2 : (r + 0.5) * ch);
         let ang = ((p.rot + (rng() - 0.5) * 2 * p.rotJit) * Math.PI) / 180;
         if (p.flipAlt && (r + c) % 2 === 1) ang += Math.PI;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        paths.push({
-          pts: base.map(([x, y]) => [cx + x * ca - y * sa, cy + x * sa + y * ca]),
-          closed: true,
-          layer: L,
-        });
+        let ev=1;if(p.envelope&&p.envelope!=="Off"){let v=p.envelope==="Horizontal"?(cx-m)/(W-2*m):p.envelope==="Radial"?Math.min(1,Math.hypot((cx-W/2)/((W-2*m)/2),(cy-H/2)/((H-2*m)/2))):(cy-m)/(H-2*m);if(p.envelope==="Mask"){v=0;for(const q of ins[1]?.paths||[]){if(!q.closed)continue;let hit=false;for(let i=0,j=q.pts.length-1;i<q.pts.length;j=i++){const a=q.pts[i],b=q.pts[j];if((a[1]>cy)!==(b[1]>cy)&&cx<(b[0]-a[0])*(cy-a[1])/(b[1]-a[1])+a[0])hit=!hit;}if(hit)v=1-v;}}ev=((+p.start||0)+(Number.isFinite(+p.end)?+p.end:100)*v-(+p.start||0)*v)/100; }
+        const field=ev*Math.max(0,Math.min(1,+p.field/100||0)),size=Math.max(1,+p.fieldScale||60),phase=(+p.phase||0)*Math.PI/180,f=field*noise2(cx/size+Math.cos(phase),cy/size+Math.sin(phase),p.seed),shrink=1-f*Math.max(0,Math.min(1,+p.fieldShrink/100||0));
+        ang+=f*(+p.fieldRotate||0)*Math.PI/180;
+        const ca = Math.cos(ang), sa = Math.sin(ang),dx=f*(+p.fieldMove||0)/100*cw*.5,dy=f*(+p.fieldMove||0)/100*ch*.35;
+        const item={
+          pts: base.map(([x, y]) => [cx+dx+shrink*(x*ca-y*sa),cy+dy+shrink*(x*sa+y*ca)]),
+          closed: p.shape!=='Arc',layer:L,
+        };
+        if(field&&p.clipCell){
+          const box=[cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2];
+          if(item.closed){let poly=item.pts;for(let k=0;k<4;k++){const axis=k%2,bound=box[k],greater=k<2,inside=q=>greater?q[axis]>=bound:q[axis]<=bound,out=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length],a=inside(A),b=inside(B);if(a)out.push(A);if(a!==b){const t=(bound-A[axis])/(B[axis]-A[axis]);out.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);}}poly=out;}if(poly.length>2)paths.push({...item,pts:poly});}
+          else{let run=[];const flush=()=>{if(run.length>1)paths.push({...item,pts:run});run=[];};for(let i=1;i<item.pts.length;i++){const A=item.pts[i-1],B=item.pts[i];let lo=0,hi=1;for(let axis=0;axis<2;axis++){const d=B[axis]-A[axis];if(Math.abs(d)<1e-12){if(A[axis]<box[axis]||A[axis]>box[axis+2]){lo=1;hi=0;}}else{const a=(box[axis]-A[axis])/d,b=(box[axis+2]-A[axis])/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}}if(lo<=hi){const a=[A[0]+(B[0]-A[0])*lo,A[1]+(B[1]-A[1])*lo],b=[A[0]+(B[0]-A[0])*hi,A[1]+(B[1]-A[1])*hi];if(run.length&&Math.hypot(run.at(-1)[0]-a[0],run.at(-1)[1]-a[1])>1e-7)flush();if(!run.length)run.push(a);run.push(b);if(hi<1)flush();}else flush();}flush();}
+        }else paths.push(item);
       }
     }
     return applyStyle({ paths }, ins[0]);
@@ -52884,7 +59826,7 @@ export default {
 ## topolar.js
 
 ```js
-import { Pin, EMPTY, resample } from "../helpers.js";
+import { Pin, EMPTY, resample, noise2 } from "../helpers.js";
 
 export default {
   key: "topolar",
@@ -52893,7 +59835,14 @@ export default {
     group: "deform",
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
+    desc: "Wrap a drawing into polar rings or a continuous spiral. Morph blends from the original paper coordinates into the target; local noise varies the blend spatially. In Spiral, each horizontal revolution also increases radius by Spiral rise. The default Rings / Morph 100 preserves the original mapper. At Morph 0 the source passes through exactly. Wire Frame t through Math times 100 to Morph, or animate Start angle.",
     params: [
+      {key:'mode',label:'Wrap',type:'select',options:['Rings','Spiral'],def:'Rings'},
+      {key:'morph',label:'Morph %',type:'slider',min:0,max:100,step:1,def:100},
+      {key:'rise',label:'Spiral rise %',type:'slider',min:0,max:100,step:1,def:65,showIf:p=>p.mode==='Spiral'},
+      {key:'noise',label:'Morph variation %',type:'slider',min:0,max:100,step:1,def:0},
+      {key:'noiseSize',label:'Variation size mm',type:'slider',min:5,max:160,step:1,def:65,showIf:p=>p.noise>0},
+      {key:'seed',label:'Seed',type:'seed',def:17,showIf:p=>p.noise>0},
       { key: "rin", label: "Inner radius mm", type: "slider", min: 0, max: 80, step: 1, def: 15 },
       { key: "turns", label: "Turns", type: "slider", min: 0.25, max: 3, step: 0.05, def: 1 },
       { key: "start", label: "Start angle deg", type: "slider", min: 0, max: 360, step: 1, def: 270 },
@@ -52904,6 +59853,7 @@ export default {
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       const { W, H } = ctx;
+      const morph=p.morph===undefined?1:Math.max(0,Math.min(1,+p.morph/100));if(morph===0)return src;
       const m = Math.max(0, p.margin);
       const rOut = Math.min(W, H) / 2 - m;
       const rIn = Math.max(0, Math.min(p.rin, rOut - 2));
@@ -52921,13 +59871,160 @@ export default {
           const v = y / H;
           const ang = a0 + u * p.turns * TWO;
           const frac = outerTop ? 1 - v : v;
-          const rr = rIn + frac * (rOut - rIn);
-          return clamp([cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr]);
+          const rise=p.mode==='Spiral'?Math.max(0,Math.min(1,+p.rise/100||0)):0;
+          const rr = rIn + (frac*(1-rise)+u*rise) * (rOut-rIn);
+          const target=clamp([cx+Math.cos(ang)*rr,cy+Math.sin(ang)*rr]);
+          if(morph===1&&!p.noise)return target;
+          const vary=Math.max(0,Math.min(1,+p.noise/100||0)),ns=Math.max(1,+p.noiseSize||65),t=morph*(1-vary*noise2(x/ns,y/ns,p.seed||17));
+          return [x+(target[0]-x)*t,y+(target[1]-y)*t];
         })
       }));
       return { paths };
     }
   
+};
+```
+
+## topology.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+  key: "topology",
+  name: "Topology",
+  cat: "gen",
+  group: "structural",
+  desc: "Explore connected surfaces, twists and links as a plotted wire drawing and a real triangle Mesh. Mobius strip is a one-sided band with one continuous boundary; Cylinder band has two boundaries. Torus and Trefoil tube are closed surfaces, while Hopf link is two interlocked closed rings. Klein bottle is a closed one-sided immersion that crosses itself in 3D. Drawing shows all grid lines; Boundary is a separate path output and is one loop only for the Mobius strip. Wire Mesh into Mesh Render for hidden-line or shaded views. Mobius and Cylinder are open sheets; Klein crosses itself, so those three are for viewing rather than solid slicing. Torus, Trefoil and Hopf are closed meshes.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Drawing"), Pin("paths", "Boundary"), Pin("mesh", "Mesh")],
+  params: [
+    { key: "shape", label: "Surface", type: "select", options: ["Mobius strip", "Cylinder band", "Torus", "Klein bottle", "Trefoil tube", "Hopf link"], def: "Mobius strip" },
+    { key: "halfTwists", label: "Half twists", type: "slider", min: 1, max: 5, step: 2, def: 1, showIf: p => p.shape === "Mobius strip" },
+    { key: "hand", label: "Twist direction", type: "select", options: ["Right", "Left"], def: "Right", showIf: p => p.shape === "Mobius strip" },
+    { key: "band", label: "Band width %", type: "slider", min: 15, max: 100, step: 1, def: 85, showIf: p => p.shape === "Mobius strip" || p.shape === "Cylinder band" },
+    { key: "tube", label: "Tube radius %", type: "slider", min: 5, max: 35, step: 1, def: 18, showIf: p => ["Torus", "Trefoil tube", "Hopf link"].includes(p.shape) },
+    { key: "segments", label: "Around segments", type: "slider", min: 24, max: 120, step: 2, def: 72 },
+    { key: "cross", label: "Across segments", type: "slider", min: 6, max: 40, step: 2, def: 16 },
+    { key: "wireEvery", label: "Draw every Nth line", type: "slider", min: 1, max: 8, step: 1, def: 2 },
+    { key: "size", label: "Preview size mm", type: "slider", min: 20, max: 400, step: 1, def: 160 },
+    { key: "cx", label: "Centre X %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
+    { key: "cy", label: "Centre Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 10 },
+    { key: "viewAz", label: "View angle°", type: "slider", min: -180, max: 180, step: 1, def: 28 },
+    { key: "viewEl", label: "View elevation°", type: "slider", min: 5, max: 85, step: 1, def: 34 },
+    { key: "layer", label: "Drawing pen", type: "pen", def: 0 },
+    { key: "edgeLayer", label: "Boundary pen", type: "pen", def: 1 },
+  ],
+  _num(v, fallback, lo, hi) {
+    const n = Number(v);
+    return Math.max(lo, Math.min(hi, Number.isFinite(n) ? n : fallback));
+  },
+  _place(p, ctx) {
+    const W = this._num(ctx?.W, 210, 0, 100000), H = this._num(ctx?.H, 297, 0, 100000);
+    const m = this._num(p.margin, 10, 0, Math.min(W, H) / 2);
+    const size = Math.max(0, Math.min(this._num(p.size, 160, 1, 2000), W - 2*m, H - 2*m));
+    const cx = this._num(W * this._num(p.cx, 50, 0, 100) / 100, W/2, m+size/2, W-m-size/2);
+    const cy = this._num(H * this._num(p.cy, 50, 0, 100) / 100, H/2, m+size/2, H-m-size/2);
+    return { W, H, m, size, cx, cy };
+  },
+  overlay(p, ctx) {
+    const { size, cx, cy } = this._place(p, ctx);
+    return size > 0 ? [{ kind: "rect", x: cx-size/2, y: cy-size/2, w: size, h: size }, { kind: "point", x: cx, y: cy }] : [];
+  },
+  compute(ins, p, ctx) {
+    const pos = this._place(p, ctx);
+    if (pos.size < 1) return [EMPTY, EMPTY, null];
+    const shape = p.shape || "Mobius strip";
+    const U = Math.round(this._num(p.segments, 72, 24, 120));
+    const V = Math.round(this._num(p.cross, 16, 6, 40));
+    const every = Math.round(this._num(p.wireEvery, 2, 1, 8));
+    const band = this._num(p.band, 55, 15, 100) / 100;
+    const tube = this._num(p.tube, 18, 5, 35) / 100;
+    const twists = (p.hand === "Left" ? -1 : 1) * (2 * Math.round((this._num(p.halfTwists, 1, 1, 5) - 1) / 2) + 1);
+    const raw = [], faces = [], surfaces = [], boundary = [];
+    const TAU = 2 * Math.PI;
+    const add = (fn, closedAcross, flipSeam) => {
+      const start = raw.length, columns = closedAcross ? V : V + 1;
+      const at = (i, j) => start + i * columns + j;
+      for (let i = 0; i < U; i++) for (let j = 0; j < columns; j++)
+        raw.push(fn(TAU * i / U, closedAcross ? TAU * j / V : 2*j/V-1));
+      for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
+        const seam = i === U-1, ni = (i+1) % U, j1 = closedAcross ? (j+1) % V : j+1;
+        const nj = seam && flipSeam ? (closedAcross ? (V-j)%V : V-j) : j;
+        const nj1 = seam && flipSeam ? (closedAcross ? (V-j1)%V : V-j1) : j1;
+        const a = at(i,j), b = at(ni,nj), c = at(ni,nj1), d = at(i,j1);
+        faces.push([a,b,c], [a,c,d]);
+      }
+      const surface = { at, closedAcross, flipSeam };
+      surfaces.push(surface);
+      if (!closedAcross) {
+        if (flipSeam) boundary.push(Array.from({length:2*U}, (_,i) => at(i%U, i<U ? 0 : V)));
+        else for (const j of [0,V]) boundary.push(Array.from({length:U}, (_,i) => at(i,j)));
+      }
+    };
+    if (shape === "Mobius strip" || shape === "Cylinder band") {
+      const mobius = shape === "Mobius strip";
+      add((u,w) => {
+        const angle = mobius ? twists*u/2 : 0;
+        const a = 1 + w*band*0.45*Math.cos(angle);
+        return [a*Math.cos(u), a*Math.sin(u), w*band*0.45*Math.sin(angle)];
+      }, false, mobius);
+    } else if (shape === "Torus" || shape === "Hopf link") {
+      add((u,v) => [(1+tube*Math.cos(v))*Math.cos(u), (1+tube*Math.cos(v))*Math.sin(u), tube*Math.sin(v)], true, false);
+      if (shape === "Hopf link") add((u,v) => [1+(1+tube*Math.cos(v))*Math.cos(u), tube*Math.sin(v), (1+tube*Math.cos(v))*Math.sin(u)], true, false);
+    } else if (shape === "Klein bottle") {
+      add((u,v) => {
+        const a = 1.6 + 0.55*(Math.cos(u/2)*Math.sin(v)-Math.sin(u/2)*Math.sin(2*v));
+        return [a*Math.cos(u), a*Math.sin(u), 0.55*(Math.sin(u/2)*Math.sin(v)+Math.cos(u/2)*Math.sin(2*v))];
+      }, true, true);
+    } else if (shape === "Trefoil tube") {
+      add((u,v) => {
+        const x = Math.sin(u)+2*Math.sin(2*u), y = Math.cos(u)-2*Math.cos(2*u), z = -Math.sin(3*u);
+        const dx = Math.cos(u)+4*Math.cos(2*u), dy = -Math.sin(u)+4*Math.sin(2*u), dz = -3*Math.cos(3*u);
+        const dl = Math.hypot(dx,dy,dz), hl = Math.hypot(dx,dy);
+        const nx = -dy/hl, ny = dx/hl;
+        const bx = -dz*ny/dl, by = dz*nx/dl, bz = hl/dl;
+        const r = tube * 2;
+        return [x+r*(Math.cos(v)*nx+Math.sin(v)*bx), y+r*(Math.cos(v)*ny+Math.sin(v)*by), z+r*Math.sin(v)*bz];
+      }, true, false);
+    } else return [EMPTY, EMPTY, null];
+    let lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+    for (const q of raw) for (let k=0;k<3;k++) { lo[k]=Math.min(lo[k],q[k]); hi[k]=Math.max(hi[k],q[k]); }
+    const dim=Math.max(...hi.map((v,k)=>v-lo[k]));
+    if (!(dim>0) || !Number.isFinite(dim)) return [EMPTY, EMPTY, null];
+    const mid=hi.map((v,k)=>(v+lo[k])/2), norm=raw.map(q=>q.map((v,k)=>(v-mid[k])/dim));
+    const rnd4=x=>Math.round(x*10000)/10000;
+    const meshV=[];
+    for (const f of faces) for (const id of f) for (const v of norm[id]) meshV.push(rnd4(v));
+    const mesh={kind:"mesh",tri:faces.length,v:meshV,dims:hi.map((v,k)=>rnd4((v-lo[k])/dim))};
+    const az=this._num(p.viewAz,28,-180,180)*Math.PI/180, el=this._num(p.viewEl,34,5,85)*Math.PI/180;
+    const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+    const radius=Math.max(...norm.map(q=>Math.hypot(...q)));
+    const scale=pos.size/(2*radius);
+    const project=id=>{
+      const [x,y,z]=norm[id], X=x*ca-y*sa, Y=x*sa+y*ca;
+      return [pos.cx+X*scale,pos.cy+(Y*se-z*ce)*scale];
+    };
+    const layer=Math.round(this._num(p.layer,0,0,11)), edgeLayer=Math.round(this._num(p.edgeLayer,1,0,11));
+    const lines=[];
+    for (const s of surfaces) {
+      for (let i=0;i<U;i+=every) {
+        const pts=Array.from({length:s.closedAcross?V:V+1},(_,j)=>project(s.at(i,j)));
+        lines.push({pts,closed:s.closedAcross,layer});
+      }
+      for (let j=0;j<(s.closedAcross?V:V+1);j+=every) {
+        if (!s.closedAcross && (j===0 || j===V)) continue;
+        if (s.flipSeam && j>V/2) continue;
+        const first=Array.from({length:U},(_,i)=>s.at(i,j));
+        const paired=s.flipSeam && j!==V/2 && (!s.closedAcross || j!==0);
+        const ids=paired ? first.concat(Array.from({length:U},(_,i)=>s.at(i,s.closedAcross?(V-j)%V:V-j))) : first;
+        lines.push({pts:ids.map(project),closed:true,layer});
+      }
+    }
+    const edges=boundary.map(ids=>({pts:ids.map(project),closed:true,layer:edgeLayer}));
+    return [applyStyle({paths:lines.concat(edges)},ins[0]),applyStyle({paths:edges},ins[0]),mesh];
+  },
 };
 ```
 
@@ -53412,25 +60509,80 @@ export default {
   name: "Truchet",
   cat: "gen",
   group: "geometric",
-  desc: "Tiled quarter-circle patterns. Tiles mode draws arc or diagonal tiles; Tile fill leaves a seeded share of tiles empty; Separate clamps arc radii and forces an edge gap so strands never meet or cross. Loop mode grows a spanning tree and emits one single closed line that fills the canvas - a maze you can plot without lifting the pen.",
-  ins: [Pin("style", "Style")],
+  desc: "Tiled quarter-circle patterns. Pattern mask (Tiles mode) changes tile orientation inside closed Mask paths, including holes, or a loaded darkness image fitted across the whole canvas. Inside orientation % blends random orientation with the mask; it does not clip tiles. Closed text outlines work, open centreline text does not define an interior. Custom tile adds a draggable corner gesture with fixed quarter-edge anchors: edit points in the corner diagram or with X/Y numbers, add/remove points and toggle Square corner. Linked mirrors one gesture across four corners, Alternate swaps axes on alternate corners, Paired shares opposite corners, Independent edits each separately. Rotations preserve the matching edge anchors. Inset copies shrink inside each tile and deliberately do not join across edges. Colours cycles corners/copies through up to four pens. Dense custom grids enlarge the effective tile size uniformly. The editor diagram is the control polygon; the paper preview is the smooth result.  Tiles mode draws arc or diagonal tiles; Tile fill leaves a seeded share of tiles empty; Separate clamps arc radii and forces an edge gap so strands never meet or cross. Concentric bands and Butterfly add outlined or arc-hatched bands; Band width controls the dark-to-gap ratio and Row offset sets Butterfly orientation rhythm. Loop mode grows a spanning tree and emits one single closed line that fills the canvas - a maze you can plot without lifting the pen.",
+  ins: [Pin("style", "Style"),Pin("paths","Mask")],
   outs: [Pin("paths")],
+  fileImage:true,
   params: [
-    { key: "mode", label: "Pattern", type: "select", options: ["Tiles", "Loop"], def: "Tiles" },
-    { key: "ttype", label: "Tile type", type: "select", options: ["Arcs", "Diagonals"], def: "Arcs" },
-    { key: "fill", label: "Tile fill % (Tiles)", type: "slider", min: 10, max: 100, step: 1, def: 100 },
-    { key: "sep", label: "Lines", type: "select", options: ["Connected", "Separate (never meet)"], def: "Connected" },
+    {key:"patternMask",label:"Pattern mask",type:"check",def:false,showIf:p=>p.mode==="Tiles"},
+    {key:"maskImage",label:"Mask image",type:"file",def:"",showIf:p=>p.mode==="Tiles"&&p.patternMask},
+    {key:"maskBias",label:"Inside orientation %",type:"slider",min:0,max:100,step:1,def:100,showIf:p=>p.mode==="Tiles"&&p.patternMask},
+    { key: "mode", label: "Pattern", type: "select", options: ["Tiles", "Loop", "Concentric bands", "Butterfly", "Custom tile"], def: "Tiles" },
+    {key:'cornerLink',label:'Corner linking',type:'select',options:['Linked','Alternate','Paired','Independent'],def:'Linked',showIf:p=>p.mode==='Custom tile'},
+    {key:'editCorner',label:'Edit corner',type:'select',options:['TL','TR','BR','BL'],def:'TL',showIf:p=>p.mode==='Custom tile'&&p.cornerLink==='Independent'},
+    ...['TL','TR','BR','BL'].map((name,i)=>({key:'knots'+name,label:name+' gesture',type:'tilepoints',def:[[.02,.28,1],[.14,.14,1],[.28,.02,1]],showIf:p=>p.mode==='Custom tile'&&(p.cornerLink==='Independent'?(p.editCorner||'TL')===name:i===0||(i===1&&p.cornerLink==='Paired'))})),
+    {key:'smoothness',label:'Smoothness %',type:'slider',min:0,max:100,step:1,def:85,showIf:p=>p.mode==='Custom tile'},
+    {key:'tileRotation',label:'Tile rotations',type:'select',options:['Fixed','Checkerboard','Seeded'],def:'Seeded',showIf:p=>p.mode==='Custom tile'},
+    {key:'insetCopies',label:'Inset copies',type:'slider',min:0,max:4,step:1,def:0,showIf:p=>p.mode==='Custom tile'},
+    {key:'copyGap',label:'Inset step mm',type:'slider',min:.2,max:3,step:.1,def:.6,showIf:p=>p.mode==='Custom tile'&&p.insetCopies>0},
+    {key:'customColours',label:'Colours',type:'slider',min:1,max:4,step:1,def:1,showIf:p=>p.mode==='Custom tile'},
+    ...[2,3,4].map(n=>({key:'customPen'+n,label:'Pen '+n,type:'pen',def:n===2?1:n===3?2:6,showIf:p=>p.mode==='Custom tile'&&p.customColours>=n})),
+    {key:'bands',label:'Bands per tile',type:'slider',min:1,max:14,step:1,def:5,showIf:p=>['Concentric bands','Butterfly'].includes(p.mode)},
+    {key:'bandRatio',label:'Band width %',type:'slider',min:5,max:95,step:1,def:45,showIf:p=>['Concentric bands','Butterfly'].includes(p.mode)},
+    {key:'bandDrawing',label:'Band drawing',type:'select',options:['Outlines','Hatch'],def:'Outlines',showIf:p=>['Concentric bands','Butterfly'].includes(p.mode)},
+    {key:'bandPitch',label:'Hatch gap mm',type:'slider',min:.2,max:3,step:.1,def:.7,showIf:p=>['Concentric bands','Butterfly'].includes(p.mode)&&p.bandDrawing==='Hatch'},
+    {key:'rowOffset',label:'Row offset',type:'slider',min:0,max:6,step:1,def:1,showIf:p=>p.mode==='Butterfly'},
+    { key: "ttype", label: "Tile type", type: "select", options: ["Arcs", "Diagonals"], def: "Arcs", showIf: p => p.mode !== "Custom tile" },
+    { key: "fill", label: "Tile fill % (Tiles)", type: "slider", min: 10, max: 100, step: 1, def: 100, showIf: p => p.mode !== "Custom tile" },
+    { key: "sep", label: "Lines", type: "select", options: ["Connected", "Separate (never meet)"], def: "Connected", showIf: p => p.mode !== "Custom tile" },
     { key: "tile", label: "Tile mm", type: "slider", min: 4, max: 60, step: 1, def: 15 },
     { key: "scale", label: "Scale %", type: "slider", min: 10, max: 400, step: 1, def: 100 },
-    { key: "lines", label: "Lines per tile", type: "slider", min: 1, max: 6, step: 1, def: 1 },
-    { key: "spread", label: "Line spread %", type: "slider", min: 10, max: 100, step: 1, def: 100 },
-    { key: "gapmm", label: "Arc gap mm", type: "slider", min: 0, max: 8, step: 0.1, def: 0 },
+    { key: "lines", label: "Lines per tile", type: "slider", min: 1, max: 6, step: 1, def: 1, showIf: p => p.mode !== "Custom tile" },
+    { key: "spread", label: "Line spread %", type: "slider", min: 10, max: 100, step: 1, def: 100, showIf: p => p.mode !== "Custom tile" },
+    { key: "gapmm", label: "Arc gap mm", type: "slider", min: 0, max: 8, step: 0.1, def: 0, showIf: p => p.mode !== "Custom tile" },
     { key: "round", label: "Corner radius % (loop)", type: "slider", min: 10, max: 100, step: 1, def: 100 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-    { key: "seed", label: "Seed", type: "seed", def: 9 },
+    { key: "seed", label: "Seed", type: "seed", def: 9, showIf: p => p.mode !== "Custom tile" || p.tileRotation === "Seeded" },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
-  compute(ins, p, ctx) {
+  overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
+  _bands(ins,p,c){
+    const num=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=num('margin',12,0,Math.min(c.W,c.H)/2),N=Math.round(num('bands',5,1,16)),ratio=num('bandRatio',45,5,95)/100,pitch=num('bandPitch',.7,.2,10),layer=Math.round(num('layer',0,0,11));if(c.W<=2*m||c.H<=2*m)return {paths:[]};
+    let t=Math.max(2,num('tile',15,1,300)*num('scale',100,1,1000)/100);const worst=p.bandDrawing==='Hatch'?Math.max(N,t/pitch):N*2;t=Math.max(t,Math.sqrt((c.W-2*m)*(c.H-2*m)*worst*70/90000));
+    if(p.bandDrawing==='Hatch')t=Math.max(t,Math.sqrt((c.W-2*m)*(c.H-2*m)*N*100/90000),(c.W-2*m)*(c.H-2*m)*ratio*100/(pitch*90000));
+    t=Math.min(t,c.W-2*m,c.H-2*m);const cols=Math.max(1,Math.floor((c.W-2*m)/t)),rows=Math.max(1,Math.floor((c.H-2*m)/t));t=Math.min(t,c.W-2*m,c.H-2*m);const ox=(c.W-cols*t)/2,oy=(c.H-rows*t)/2,paths=[];
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const rotation=p.mode==='Butterfly'?((x+y*Math.round(num('rowOffset',1,0,6)))%2)*Math.PI/2:Math.floor(hash2(x,y,p.seed)*4)*Math.PI/2,co=Math.cos(rotation),si=Math.sin(rotation),map=q=>[ox+(x+.5)*t+q[0]*co-q[1]*si,oy+(y+.5)*t+q[0]*si+q[1]*co];
+      const families=p.mode==='Butterfly'?[[-t/2,0,-Math.PI/2,Math.PI,t/2],[t/2,0,Math.PI/2,Math.PI,t/2]]:[[-t/2,-t/2,0,Math.PI/2,t]];
+      for(const [cx,cy,start,sweep,R]of families)for(let b=0;b<N;b++){
+        const lo=(b+(1-ratio)/2)*R/N,hi=(b+(1+ratio)/2)*R/N,ns=Math.max(6,Math.min(24,Math.ceil(hi*sweep/1.4))),arc=rad=>Array.from({length:ns+1},(_,k)=>map([cx+rad*Math.cos(start+sweep*k/ns),cy+rad*Math.sin(start+sweep*k/ns)]));
+        if(p.bandDrawing==='Hatch'){const n=Math.max(1,Math.ceil((hi-lo)/pitch));for(let k=0;k<n;k++)paths.push({pts:arc(lo+(k+.5)*(hi-lo)/n),closed:false,layer});}
+        else paths.push({pts:[...arc(hi),...arc(lo).reverse()],closed:true,layer});
+      }
+    }
+    let style=ins[0],out=applyStyle({paths},style);for(let k=0;k<12&&out.paths.reduce((n,q)=>n+q.pts.length,0)>118000;k++){style={...style,dash:Math.max(.1,+style?.dash||4)*2,gap:Math.max(.1,+style?.gap||3)*2};out=applyStyle({paths},style);}return out;
+  },
+  _gesture(raw,smooth){
+    const clean=Array.isArray(raw)?raw.filter(q=>Array.isArray(q)&&q.length>=2&&q.slice(0,2).every(Number.isFinite)).slice(0,6):[],knots=[[0,.25,0],...(clean.length?clean:[[.14,.14,1]]).map(q=>[Math.max(.01,Math.min(.99,q[0]))*.5,Math.max(.01,Math.min(.99,q[1]))*.5,q[2]===0?0:1]),[.25,0,0]],pts=[];
+    for(let i=0;i<knots.length-1;i++){const a=knots[i],b=knots[i+1],prev=knots[i-1]||a,next=knots[i+2]||b,d=[b[0]-a[0],b[1]-a[1]],ta=d.map((v,k)=>(1-smooth)*v+smooth*(a[2]?(b[k]-prev[k])*.5:v)),tb=d.map((v,k)=>(1-smooth)*v+smooth*(b[2]?(next[k]-a[k])*.5:v));
+      for(let j=0;j<10;j++){const t=j/10,t2=t*t,t3=t2*t;pts.push(a.slice(0,2).map((v,k)=>Math.max(.0001,Math.min(.4999,(2*t3-3*t2+1)*v+(t3-2*t2+t)*ta[k]+(-2*t3+3*t2)*b[k]+(t3-t2)*tb[k]))));}}
+    pts[0]=[0,.25];pts.push([.25,0]);return pts;
+  },
+  _custom(ins,p,c){
+    const num=(v,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+v)?+v:d)),m=num(p.margin,12,0,Math.min(c.W,c.H)/2),w=c.W-2*m,h=c.H-2*m;if(w<=0||h<=0)return {paths:[]};
+    const copies=Math.round(num(p.insetCopies,0,0,4)),smooth=num(p.smoothness,85,0,100)/100,gestures=['TL','TR','BR','BL'].map(k=>this._gesture(p['knots'+k],smooth)),maxPoints=Math.max(...gestures.map(q=>q.length)),requested=num(p.tile,15,1.5,300)*num(p.scale,100,1,1000)/100,t=Math.max(requested,Math.sqrt(w*h*4*(copies+1)*maxPoints/95000)),cols=Math.max(1,Math.floor(w/t)),rows=Math.max(1,Math.floor(h/t)),size=Math.min(t,w/cols,h/rows),ox=(c.W-cols*size)/2,oy=(c.H-rows*size)/2,nc=Math.round(num(p.customColours,1,1,4)),pens=[p.layer??0,p.customPen2??1,p.customPen3??2,p.customPen4??6].map(v=>Math.round(num(v,0,0,11))),paths=[];
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+      const rot=p.tileRotation==='Fixed'?0:p.tileRotation==='Checkerboard'?(x+y)%4:Math.floor(hash2(x,y,+p.seed||0)*4);
+      for(let corner=0;corner<4;corner++){
+        let source=p.cornerLink==='Independent'?corner:p.cornerLink==='Paired'?corner%2:0;
+        const base=gestures[source],swap=p.cornerLink==='Alternate'&&corner%2,convert=q=>{let [a,b]=swap?[q[1],q[0]]:q;if(corner===1||corner===2)a=1-a;if(corner>=2)b=1-b;for(let k=0;k<rot;k++)[a,b]=[1-b,a];return [a,b];};
+        for(let j=0;j<=copies;j++){const inset=num(p.copyGap,.6,.2,20)*j/size;if(inset>=.48)break;const factor=1-2*inset,pts=base.map(convert).map(q=>[ox+(x+.5+(q[0]-.5)*factor)*size,oy+(y+.5+(q[1]-.5)*factor)*size]);paths.push({pts,closed:false,layer:pens[(corner+j)%nc]});}
+      }
+    }return applyStyle({paths},ins?.[0]);
+  },
+  compute(ins, p, ctx, node) {
+    if(['Concentric bands','Butterfly'].includes(p.mode))return this._bands(ins,p,ctx);
+    if(p.mode==="Custom tile")return this._custom(ins,p,ctx);
     const { W, H } = ctx;
     const t = Math.max(1.5, p.tile * (p.scale / 100));
     const L = Math.round(p.layer);
@@ -53586,7 +60738,9 @@ export default {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       if (fillP < 0.999 && hash2(c * 7 + 3, r * 13 + 5, p.seed + 77) > fillP) continue;
       const x0 = ox + c * t, y0 = oy + r * t;
-      const flip = hash2(c, r, p.seed) > 0.5;
+      let probability=.5;
+      if(p.patternMask){let value=0;const x=x0+t/2,y=y0+t/2,ps=ins[1]?.paths||[],img=node?.data?.img;for(const q of ps){if(!q.closed)continue;let hit=false;for(let i=0,j=q.pts.length-1;i<q.pts.length;j=i++){const a=q.pts[i],b=q.pts[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;}if(hit)value=1-value;}if(!ps.length&&img?.g?.length===img.w*img.h)value=img.g[Math.max(0,Math.min(img.h-1,Math.floor(y/ctx.H*img.h)))*img.w+Math.max(0,Math.min(img.w-1,Math.floor(x/ctx.W*img.w)))];const bias=Math.max(0,Math.min(1,(+p.maskBias||0)/100));probability=(1-bias)/2+value*bias;}
+      const flip = p.patternMask?hash2(c,r,p.seed)<probability:hash2(c,r,p.seed)>.5;
       if (p.ttype === "Arcs") {
         if (flip) { arc(x0, y0, 0); arc(x0 + t, y0 + t, Math.PI); }
         else { arc(x0 + t, y0, Math.PI / 2); arc(x0, y0 + t, -Math.PI / 2); }
@@ -54205,68 +61359,300 @@ export default {
 ## tvnoise.js
 
 ```js
-import { Pin, EMPTY, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
+import { Pin, EMPTY, mulberry32, hash2, noise2, applyStyle, fontStrokes } from "../helpers.js";
 
-export default {
-  key: "tvnoise",
-      name: "Noise",
-    cat: "gen", group: "scientific",
-    ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
-    params: [
-      { key: "shape", label: "Pixel shape", type: "select", options: ["Square", "Circle", "Dash (scanline)"], def: "Square" },
-      { key: "cell", label: "Cell size mm", type: "slider", min: 0.8, max: 15, step: 0.1, def: 3 },
-      { key: "density", label: "Density", type: "slider", min: 0.02, max: 1, step: 0.02, def: 0.3 },
-      { key: "sizeVar", label: "Size variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
-      { key: "posJit", label: "Position jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
-      { key: "bands", label: "Interference bands", type: "slider", min: 0, max: 1, step: 0.05, def: 0.3 },
-      { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
-      { key: "seed", label: "Seed", type: "seed", def: 107 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 },
-    ],
-    compute(ins, p, ctx) {
-      const { W, H } = ctx;
-      const L = Math.round(p.layer);
-      const m = p.margin;
-      const cell = Math.max(0.5, p.cell);
-      const cols = Math.min(400, Math.floor((W - 2 * m) / cell));
-      const rows = Math.min(400, Math.floor((H - 2 * m) / cell));
-      if (cols < 1 || rows < 1) return EMPTY;
-      const paths = [];
-      let budget = 9000; /* max pikselia */
-      for (let r = 0; r < rows && budget > 0; r++) {
-        /* hairintajuovat: tiheys aaltoilee riveittain kuin huono signaali */
-        const band = p.bands > 0
-          ? 1 - p.bands * (0.5 + 0.5 * Math.sin(r * 0.7 + noise2(0.3, r * 0.13, p.seed + 7) * 6))
-          : 1;
-        for (let c = 0; c < cols && budget > 0; c++) {
-          const h = hash2(c, r, p.seed);
-          if (h > p.density * band) continue;
-          budget--;
-          const rng = mulberry32((r * 7919 + c) * 31 + p.seed);
-          const sz = (cell / 2) * 0.85 * (1 - p.sizeVar * rng());
-          const x = m + (c + 0.5) * cell + (rng() - 0.5) * cell * p.posJit;
-          const y = m + (r + 0.5) * cell + (rng() - 0.5) * cell * p.posJit;
-          if (p.shape === "Square") {
-            paths.push({ pts: [[x - sz, y - sz], [x + sz, y - sz], [x + sz, y + sz], [x - sz, y + sz]], closed: true, layer: L });
-          } else if (p.shape === "Circle") {
-            const pts = [];
-            const n = sz < 1 ? 6 : 10;
-            for (let k = 0; k < n; k++) {
-              const a = (k / n) * Math.PI * 2;
-              pts.push([x + Math.cos(a) * sz, y + Math.sin(a) * sz]);
-            }
-            paths.push({ pts, closed: true, layer: L });
-          } else {
-            /* scanline: vaakaviiru, pituus vaihtelee */
-            const len = sz * (1.5 + rng() * 3);
-            paths.push({ pts: [[x - len, y], [x + len, y]], closed: false, layer: L });
+const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
+const path = (pts, layer, closed = false) => ({ pts, closed, layer });
+
+function roundedRectPoints(x, y, w, h, radius) {
+  const r = Math.min(radius, w / 2, h / 2);
+  const pts = [];
+  for (const [cx, cy, start] of [
+    [x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0],
+    [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI],
+  ]) {
+    for (let i = 0; i <= 8; i++) {
+      const a = start + i * Math.PI / 16;
+      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+  }
+  return pts;
+}
+
+function roundedRect(paths, x, y, w, h, radius, layer) {
+  paths.push(path(roundedRectPoints(x, y, w, h, radius), layer, true));
+}
+
+function insideRounded(x, y, b) {
+  const cx = Math.max(b.x + b.r, Math.min(b.x + b.w - b.r, x));
+  const cy = Math.max(b.y + b.r, Math.min(b.y + b.h - b.r, y));
+  return (x - cx) ** 2 + (y - cy) ** 2 <= b.r ** 2;
+}
+
+function clipSegment(a, b, polygon) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let lo = 0, hi = 1;
+  for (let i = 0; i < polygon.length; i++) {
+    const p = polygon[i], q = polygon[(i + 1) % polygon.length];
+    const ex = q[0] - p[0], ey = q[1] - p[1];
+    const side = ex * (a[1] - p[1]) - ey * (a[0] - p[0]);
+    const slope = ex * dy - ey * dx;
+    if (Math.abs(slope) < 1e-12) {
+      if (side < -1e-9) return null;
+      continue;
+    }
+    const t = -side / slope;
+    if (slope > 0) lo = Math.max(lo, t);
+    else hi = Math.min(hi, t);
+    if (lo > hi) return null;
+  }
+  if (hi - lo < 1e-9) return null;
+  return [[a[0] + dx * lo, a[1] + dy * lo], [a[0] + dx * hi, a[1] + dy * hi]];
+}
+
+function drawProgram(paths, source, W, H, screen, layer) {
+  if (!source?.paths?.length) return;
+  const polygon = roundedRectPoints(screen.x, screen.y, screen.w, screen.h, screen.r);
+  const inset = Math.min(0.7, screen.r * 0.12);
+  const scale = Math.min((screen.w - 2 * inset) / W, (screen.h - 2 * inset) / H);
+  if (!(scale > 0)) return;
+  const map = ([x, y]) => [
+    screen.x + screen.w / 2 + (x - W / 2) * scale,
+    screen.y + screen.h / 2 + (y - H / 2) * scale,
+  ];
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7;
+  for (const original of source.paths) {
+    if (!Array.isArray(original.pts) || original.pts.length < 2) continue;
+    const mapped = original.pts.filter(pt => Array.isArray(pt) && Number.isFinite(+pt[0]) && Number.isFinite(+pt[1])).map(map);
+    if (mapped.length < 2) continue;
+    const pen = Number.isFinite(+original.layer) ? Math.round(+original.layer) : layer;
+    if (mapped.every(([x, y]) => insideRounded(x, y, screen))) {
+      paths.push({ ...original, pts: mapped, layer: pen });
+      continue;
+    }
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) paths.push({ ...original, pts: run, closed: false, layer: pen });
+      run = [];
+    };
+    const count = original.closed ? mapped.length : mapped.length - 1;
+    for (let i = 0; i < count; i++) {
+      const clipped = clipSegment(mapped[i], mapped[(i + 1) % mapped.length], polygon);
+      if (!clipped) { flush(); continue; }
+      if (run.length && !near(run.at(-1), clipped[0])) flush();
+      if (!run.length) run.push(clipped[0]);
+      if (!near(run.at(-1), clipped[1])) run.push(clipped[1]);
+    }
+    flush();
+  }
+}
+
+function drawBlackout(paths, screen, layer) {
+  const pitch = 0.24; // Slightly overlaps Muusia's 0.3 mm preview stroke.
+  const lines = Math.max(1, Math.ceil(screen.h / pitch));
+  for (let i = 0; i < lines; i++) {
+    const y = screen.y + (i + 0.5) * screen.h / lines;
+    const dy = Math.max(0, screen.r - Math.min(y - screen.y, screen.y + screen.h - y));
+    const inset = dy > 0 ? screen.r - Math.sqrt(Math.max(0, screen.r ** 2 - dy ** 2)) : 0;
+    paths.push(path([[screen.x + inset, y], [screen.x + screen.w - inset, y]], layer));
+  }
+}
+
+function drawInvertedScreen(paths, signal, screen, layer) {
+  // Plot the negative as tight scanlines, leaving the original strokes as paper.
+  const cols = Math.max(1, Math.ceil(screen.w / Math.max(0.28, screen.w / 600)));
+  const rows = Math.max(1, Math.ceil(screen.h / Math.max(0.24, screen.h / 420)));
+  const dx = screen.w / cols, dy = screen.h / rows;
+  const radius = Math.max(0.35, Math.max(dx, dy) * 0.7);
+  const occupied = new Uint8Array(cols * rows);
+  for (const stroke of signal) {
+    const pts = stroke.pts;
+    if (!Array.isArray(pts) || pts.length < 2) continue;
+    const count = stroke.closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < count; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if (![a?.[0], a?.[1], b?.[0], b?.[1]].every(Number.isFinite)) continue;
+      const vx = b[0] - a[0], vy = b[1] - a[1], length2 = vx * vx + vy * vy;
+      const c0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - radius - screen.x) / dx));
+      const c1 = Math.min(cols - 1, Math.floor((Math.max(a[0], b[0]) + radius - screen.x) / dx));
+      const r0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - radius - screen.y) / dy));
+      const r1 = Math.min(rows - 1, Math.floor((Math.max(a[1], b[1]) + radius - screen.y) / dy));
+      for (let r = r0; r <= r1; r++) {
+        const y = screen.y + (r + 0.5) * dy;
+        for (let c = c0; c <= c1; c++) {
+          const x = screen.x + (c + 0.5) * dx;
+          const t = length2 ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / length2)) : 0;
+          if ((x - a[0] - t * vx) ** 2 + (y - a[1] - t * vy) ** 2 <= radius ** 2) {
+            occupied[r * cols + c] = 1;
           }
         }
       }
+    }
+  }
+  for (let r = 0; r < rows; r++) {
+    const y = screen.y + (r + 0.5) * dy;
+    let start = -1;
+    for (let c = 0; c <= cols; c++) {
+      const x = screen.x + (c + 0.5) * dx;
+      const ink = c < cols && !occupied[r * cols + c] && insideRounded(x, y, screen);
+      if (ink && start < 0) start = c;
+      if (!ink && start >= 0) {
+        const x0 = screen.x + (start + 0.5) * dx;
+        const x1 = screen.x + (c - 0.5) * dx;
+        if (x1 > x0) paths.push(path([[x0, y], [x1, y]], layer));
+        start = -1;
+      }
+    }
+  }
+}
+
+function drawPatentTV(paths, W, H, margin, layer) {
+  const s = Math.min((W - 2 * margin) / 240, (H - 2 * margin) / 180);
+  if (!(s > 0)) return null;
+  const ox = (W - 240 * s) / 2, oy = (H - 180 * s) / 2;
+  const pt = (x, y) => [ox + x * s, oy + y * s];
+  const poly = (points, closed = false) => paths.push(path(points.map(([x, y]) => pt(x, y)), layer, closed));
+  const line = (x1, y1, x2, y2) => poly([[x1, y1], [x2, y2]]);
+  const box = (x, y, w, h, r) => roundedRect(paths, ox + x * s, oy + y * s, w * s, h * s, r * s, layer);
+  const circle = (cx, cy, r) => poly(Array.from({ length: 32 }, (_, i) => {
+    const a = i * Math.PI * 2 / 32;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  }), true);
+  const label = (text, x, y, size = 4) => {
+    const glyphs = fontStrokes(text, size * s, 1);
+    for (const stroke of glyphs.strokes) {
+      paths.push(path(stroke.map(([gx, gy]) => [ox + x * s + gx, oy + y * s + gy]), layer));
+    }
+  };
+
+  // Front elevation of a tabletop tube set, with a recessed glass face.
+  box(20, 30, 198, 119, 13);
+  box(24, 34, 190, 111, 10);
+  box(33, 43, 131, 91, 12);
+  box(37, 47, 123, 83, 9);
+  box(40, 50, 117, 77, 7);
+  line(169, 43, 169, 134);
+  for (const cy of [66, 98]) {
+    circle(190, cy, 11); circle(190, cy, 7.5); circle(190, cy, 1.2);
+    line(190, cy - 7, 190, cy - 10);
+  }
+  for (let i = 0; i < 7; i++) line(177 + i * 4.3, 120, 177 + i * 4.3, 133);
+  for (const [x, y] of [[30, 39], [207, 39], [30, 140], [207, 140]]) circle(x, y, 1);
+  poly([[45, 149], [66, 149], [63, 157], [48, 157]], true);
+  poly([[172, 149], [193, 149], [190, 157], [175, 157]], true);
+
+  // Numbered leader lines and figure caption give the drawing its patent-plate syntax.
+  poly([[31, 57], [13, 50], [6, 50]]); label("10", 2, 43);
+  poly([[151, 50], [164, 20], [179, 20]]); label("12", 180, 17);
+  poly([[201, 66], [224, 62], [231, 62]]); label("14", 223, 55);
+  poly([[198, 126], [224, 139], [231, 139]]); label("16", 223, 132);
+  poly([[53, 153], [36, 164], [21, 164]]); label("18", 10, 158);
+  line(70, 167, 170, 167); label("FIG. 1", 101, 173, 5);
+  return { x: ox + 40 * s, y: oy + 50 * s, w: 117 * s, h: 77 * s, r: 7 * s };
+}
+
+export default {
+  key: "tvnoise",
+  name: "Noise",
+  cat: "gen", group: "scientific",
+  desc: "Animated analog-TV snow. Patent TV draws an antenna-free CRT illustration. Wire paths to Program to place a drawing on its rounded screen; Screen signal can show the program, snow or both. Invert reverses black and white inside the screen, including black frames. Timeline follows ANIMATE; Manual selects a frame; Still holds the seed.",
+  ins: [Pin("style", "Style"), Pin("paths", "Program")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Mode", type: "select", options: ["Full sheet", "Patent TV"], def: "Full sheet" },
+    { key: "motion", label: "Motion", type: "select", options: ["Timeline", "Manual", "Still"], def: "Timeline" },
+    { key: "manualFrame", label: "Frame #", type: "slider", min: 0, max: 999, step: 1, def: 0, showIf: p => p.motion === "Manual" },
+    { key: "signal", label: "Screen signal", type: "select", options: ["Auto", "Snow", "Program", "Program + snow"], def: "Auto", showIf: p => p.mode === "Patent TV" },
+    { key: "blackoutChance", label: "Black frame chance %", type: "slider", min: 0, max: 100, step: 1, def: 18, showIf: p => p.mode === "Patent TV" },
+    { key: "invert", label: "Invert screen", type: "check", def: false, showIf: p => p.mode === "Patent TV" },
+    { key: "shape", label: "Pixel shape", type: "select", options: ["Square", "Circle", "Dash (scanline)"], def: "Square" },
+    { key: "cell", label: "Cell size mm", type: "slider", min: 0.8, max: 15, step: 0.1, def: 3 },
+    { key: "density", label: "Density", type: "slider", min: 0.02, max: 1, step: 0.02, def: 0.3 },
+    { key: "sizeVar", label: "Size variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
+    { key: "posJit", label: "Position jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
+    { key: "bands", label: "Interference bands", type: "slider", min: 0, max: 1, step: 0.05, def: 0.3 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
+    { key: "seed", label: "Seed", type: "seed", def: 107 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  compute(ins, p, ctx) {
+    const W = num(ctx?.W, 0, 0, 10000), H = num(ctx?.H, 0, 0, 10000);
+    const margin = num(p.margin, 10, 0, 60);
+    if (W <= 2 * margin || H <= 2 * margin) return EMPTY;
+    const layer = Math.round(num(p.layer, 0, 0, 11));
+    const paths = [];
+    const tv = p.mode === "Patent TV";
+    const screen = tv ? drawPatentTV(paths, W, H, margin, layer) : null;
+    const cabinetCount = paths.length;
+    const finish = () => {
+      if (tv && p.invert) drawInvertedScreen(paths, paths.splice(cabinetCount), screen, layer);
+      return applyStyle({ paths }, ins[0]);
+    };
+    const b = screen || { x: margin, y: margin, w: W - 2 * margin, h: H - 2 * margin };
+    const frames = Math.floor(num(ctx?.frameCount, 1, 1, 100000));
+    const frame = p.motion === "Still" ? 0 : p.motion === "Manual"
+      ? Math.round(num(p.manualFrame, 0, 0, 999))
+      : Math.floor(num(ctx?.frameIdx, 0, 0, frames - 1));
+    const baseSeed = Math.round(num(p.seed, 107, -1e9, 1e9));
+    const seed = baseSeed + frame * 104729;
+    const blackoutChance = num(p.blackoutChance, 18, 0, 100) / 100;
+    const blackout = tv && (blackoutChance >= 1 || (frame > 0 && blackoutChance > 0
+      && mulberry32((baseSeed ^ Math.imul(frame, 0x9e3779b9) ^ 0x5f3759df) | 0)() < blackoutChance));
+    if (blackout) {
+      if (!p.invert) drawBlackout(paths, screen, layer);
       return applyStyle({ paths }, ins[0]);
     }
-  
+    const program = ins[1];
+    const hasProgram = !!program?.paths?.length;
+    const signal = p.signal || "Auto";
+    if (tv && hasProgram && (signal === "Auto" || signal === "Program" || signal === "Program + snow")) {
+      drawProgram(paths, program, W, H, screen, layer);
+    }
+    const showSnow = !tv || signal === "Snow" || signal === "Program + snow" || (signal === "Auto" && !hasProgram);
+    if (!showSnow) return finish();
+    const cell = num(p.cell, 3, 0.5, 15);
+    const cols = Math.min(400, Math.floor(b.w / cell));
+    const rows = Math.min(400, Math.floor(b.h / cell));
+    if (cols < 1 || rows < 1) return finish();
+    const density = num(p.density, 0.3, 0, 1);
+    const bands = num(p.bands, 0.3, 0, 1);
+    const sizeVar = num(p.sizeVar, 0.5, 0, 1);
+    const posJit = num(p.posJit, 0.4, 0, 1);
+    let budget = 9000;
+    for (let r = 0; r < rows && budget > 0; r++) {
+      const band = bands > 0
+        ? 1 - bands * (0.5 + 0.5 * Math.sin((r + frame * 1.7) * 0.7 + noise2(0.3, r * 0.13, seed + 7) * 6))
+        : 1;
+      for (let c = 0; c < cols && budget > 0; c++) {
+        if (hash2(c, r, seed) > density * band) continue;
+        const rng = mulberry32((r * 7919 + c) * 31 + seed);
+        const sz = cell * 0.425 * (1 - sizeVar * rng());
+        const x = b.x + (c + 0.5) * cell + (rng() - 0.5) * cell * posJit;
+        const y = b.y + (r + 0.5) * cell + (rng() - 0.5) * cell * posJit;
+        if (tv && !insideRounded(x, y, screen)) continue;
+        let pts, closed;
+        if (p.shape === "Circle") {
+          const n = sz < 1 ? 6 : 10;
+          pts = Array.from({ length: n }, (_, k) => {
+            const a = k * Math.PI * 2 / n;
+            return [x + Math.cos(a) * sz, y + Math.sin(a) * sz];
+          });
+          closed = true;
+        } else if (p.shape === "Dash (scanline)") {
+          const len = sz * (1.5 + rng() * 3);
+          pts = [[x - len, y], [x + len, y]];
+          closed = false;
+        } else {
+          pts = [[x - sz, y - sz], [x + sz, y - sz], [x + sz, y + sz], [x - sz, y + sz]];
+          closed = true;
+        }
+        if (tv && !pts.every(([px, py]) => insideRounded(px, py, screen))) continue;
+        paths.push(path(pts, layer, closed));
+        budget--;
+      }
+    }
+    return finish();
+  },
 };
 ```
 
@@ -54782,6 +62168,63 @@ export default {
 };
 ```
 
+## venation.js
+
+```js
+import { Pin, mulberry32, applyStyle } from "../helpers.js";
+
+export default {
+ key:'venation',name:'Venation',cat:'gen',group:'organic',
+ desc:'Grow a branching vein network towards seeded attractor points. Each attractor influences its nearest branch within Influence radius; branches advance by Branch step and consume attractors within Kill distance. Unlike Root Web noise walks or L-System grammar, targets organise the forks. Wire closed Region paths to grow inside a silhouette with even-odd holes; unwired gives an ellipse. Optional Roots uses path centres (up to 16), or a root near the bottom of the region. Growth and Timeline reconstruct a deterministic prefix; keep Seed, Attractors and structural controls fixed. Branches never cross the boundary: a full segment test rejects crossings, including holes. Colours maps branch order or age to 1–4 pens. Attractors output is a diagnostic dot field, not part of Drawing. Work is bounded at 2500 branches / 1800 attractors / 160 cycles; growth can stop when targets cannot be reached.',
+ ins:[Pin('style','Style'),Pin('paths','Region'),Pin('paths','Roots')],outs:[Pin('paths','Drawing'),Pin('paths','Attractors')],
+ params:[
+ {key:'attractors',label:'Attractors',type:'slider',min:50,max:1800,step:50,def:650},
+ {key:'influence',label:'Influence radius mm',type:'slider',min:5,max:100,step:1,def:45},
+ {key:'kill',label:'Kill distance mm',type:'slider',min:1,max:15,step:.5,def:4},
+ {key:'step',label:'Branch step mm',type:'slider',min:.5,max:8,step:.25,def:2.5},
+ {key:'cycles',label:'Growth cycles',type:'slider',min:10,max:160,step:5,def:85},
+ {key:'motion',label:'Time source',type:'select',options:['Manual','Timeline'],def:'Manual'},
+ {key:'growth',label:'Growth %',type:'slider',min:0,max:100,step:1,def:100,showIf:p=>p.motion!=='Timeline'},
+ {key:'colours',label:'Colours',type:'slider',min:1,max:4,step:1,def:1},
+ {key:'colourBy',label:'Colour by',type:'select',options:['Branch order','Age'],def:'Branch order',showIf:p=>p.colours>1},
+ {key:'layer',label:'Pen 1',type:'pen',def:0},
+ ...[2,3,4].map(n=>({key:'pen'+n,label:'Pen '+n,type:'pen',def:n===2?1:n===3?2:6,showIf:p=>p.colours>=n})),
+ {key:'margin',label:'Margin mm',type:'slider',min:0,max:60,step:1,def:16},
+ {key:'seed',label:'Seed',type:'seed',def:31}
+ ],
+ _region(p,c,ins){const m=Math.max(0,Math.min(Math.min(c.W,c.H)/2,+p.margin||0)),ps=(ins?.[1]?.paths||[]).filter(q=>q.closed&&q.pts?.length>=3);if(ps.reduce((n,q)=>n+q.pts.length,0)>4000||c.W<=2*m||c.H<=2*m)return null;
+ const fallback=Array.from({length:96},(_,k)=>{const a=k/96*2*Math.PI;return [c.W/2+Math.min((c.W-2*m)/2,(c.H-2*m)*.36)*Math.cos(a),c.H/2+(c.H-2*m)/2*Math.sin(a)];}),polys=ps.length?ps.map(q=>q.pts):[fallback],edges=polys.flatMap(q=>q.map((a,i)=>[a,q[(i+1)%q.length]]));
+ const inside=q=>{if(q[0]<m||q[0]>c.W-m||q[1]<m||q[1]>c.H-m)return false;let b=false;for(const [a,d]of edges)if((a[1]>q[1])!==(d[1]>q[1])&&q[0]<(d[0]-a[0])*(q[1]-a[1])/(d[1]-a[1])+a[0])b=!b;return b;};
+ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0],segment=(a,b)=>{if(!inside(b))return false;const d=[b[0]-a[0],b[1]-a[1]];for(const [u,v]of edges){const e=[v[0]-u[0],v[1]-u[1]],den=cross(d,e);if(Math.abs(den)<1e-10)continue;const w=[u[0]-a[0],u[1]-a[1]],t=cross(w,e)/den,s=cross(w,d)/den;if(t>1e-8&&t<1-1e-8&&s>=0&&s<=1)return false;}return true;};
+ const all=polys.flat(),xs=all.map(q=>q[0]),ys=all.map(q=>q[1]);return {polys,inside,segment,box:[Math.max(m,Math.min(...xs)),Math.max(m,Math.min(...ys)),Math.min(c.W-m,Math.max(...xs)),Math.min(c.H-m,Math.max(...ys))]};},
+ overlay(p,c,ins){return this._region(p,c,ins)?.polys.slice(0,80).map(pts=>({kind:'poly',pts:[...pts,pts[0]]}))||[];},
+ _grow(ins,p,c){
+ const region=this._region(p,c,ins);if(!region)return null;const num=(v,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+v)?+v:d)),rng=mulberry32(num(p.seed,31,-2e9,2e9)),N=Math.round(num(p.attractors,650,1,1800)),influence=num(p.influence,45,2,500),step=num(p.step,2.5,.5,20),kill=num(p.kill,4,.5,50),maxCycles=Math.round(num(p.cycles,85,0,160)),growth=p.motion==='Timeline'&&c.frameCount>1?num(c.frameIdx/(c.frameCount-1),1,0,1):num(p.growth,100,0,100)/100,cycles=Math.round(maxCycles*growth),[x0,y0,x1,y1]=region.box,targets=[];
+ for(let i=0;i<N*40&&targets.length<N;i++){const q=[x0+rng()*(x1-x0),y0+rng()*(y1-y0)];if(region.inside(q))targets.push(q);}
+ let roots=(ins?.[2]?.paths||[]).slice(0,16).map(q=>q.pts?.length?q.pts.reduce((a,b)=>[a[0]+b[0]/q.pts.length,a[1]+b[1]/q.pts.length],[0,0]):null).filter(q=>q&&q.every(Number.isFinite)&&region.inside(q));
+ if(!roots.length){const candidates=[];for(let i=0;i<25;i++)for(let j=0;j<25;j++){const q=[x0+(i+.5)/25*(x1-x0),y0+(j+.5)/25*(y1-y0)];if(region.inside(q))candidates.push(q);}candidates.sort((a,b)=>(b[1]-.15*Math.abs(b[0]-(x0+x1)/2))-(a[1]-.15*Math.abs(a[0]-(x0+x1)/2)));roots=candidates.slice(0,1);}
+ const nodes=roots.map(q=>({q,parent:-1,children:[],age:0,order:0})),live=new Set(targets.map((_,i)=>i)),cell=influence,key=q=>Math.floor(q[0]/cell)+','+Math.floor(q[1]/cell);
+ for(let cycle=0;cycle<cycles&&nodes.length<2500&&live.size;cycle++){
+  const grid=new Map();nodes.forEach((n,i)=>{const k=key(n.q);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);});const sums=new Map();
+  for(const i of live){const q=targets[i],gx=Math.floor(q[0]/cell),gy=Math.floor(q[1]/cell);let best=-1,dist=influence;
+   for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const k of grid.get(x+','+y)||[]){const r=nodes[k].q,d=Math.hypot(q[0]-r[0],q[1]-r[1]);if(d<dist){best=k;dist=d;}}
+   if(dist<kill){live.delete(i);continue;}if(best<0)continue;const q0=nodes[best].q,v=sums.get(best)||[0,0];v[0]+=(q[0]-q0[0])/dist;v[1]+=(q[1]-q0[1])/dist;sums.set(best,v);
+  }
+  let added=0;const proposed=[];
+  for(const [i,v]of sums){const L=Math.hypot(...v);if(L<1e-8)continue;const n=nodes[i],q=[n.q[0]+v[0]/L*step,n.q[1]+v[1]/L*step];if(!region.segment(n.q,q))continue;const gx=Math.floor(q[0]/cell),gy=Math.floor(q[1]/cell);let crowded=false;
+   for(let x=gx-1;x<=gx+1&&!crowded;x++)for(let y=gy-1;y<=gy+1&&!crowded;y++)for(const j of grid.get(x+','+y)||[])if(j!==i&&Math.hypot(q[0]-nodes[j].q[0],q[1]-nodes[j].q[1])<step*.65){crowded=true;break;}
+   if(crowded||proposed.some(t=>Math.hypot(q[0]-t[0],q[1]-t[1])<step*.65))continue;
+   if(nodes.length>=2500)break;const child=nodes.length;nodes.push({q,parent:i,children:[],age:cycle+1,order:n.order+(n.children.length?1:0)});n.children.push(child);proposed.push(q);added++;
+  }if(!added)break;
+ }return {nodes,targets,maxCycles};
+ },
+ compute(ins,p,c){const state=this._grow(ins,p,c);if(!state)return [{paths:[]},{paths:[]}];const {nodes,targets,maxCycles}=state,nc=Math.max(1,Math.min(4,Math.round(+p.colours||1))),pens=[p.layer??0,p.pen2??1,p.pen3??2,p.pen4??6].map(v=>Math.max(0,Math.min(11,Math.round(+v||0)))),pen=n=>pens[(p.colourBy==='Age'?Math.min(nc-1,Math.floor(n.age/(maxCycles||1)*nc)):n.order%nc)],paths=[];
+ for(let i=0;i<nodes.length;i++){const n=nodes[i];for(const child of n.children){let k=child,pts=[n.q,nodes[k].q],layer=pen(nodes[k]);if(n.parent>=0&&n.children.length===1&&pen(n)===layer)continue;
+  while(nodes[k].children.length===1){const next=nodes[k].children[0];if(pen(nodes[next])!==layer)break;k=next;pts.push(nodes[k].q);}paths.push({pts,closed:false,layer});}}
+ const dots=targets.map(q=>({pts:Array.from({length:6},(_,i)=>[q[0]+.18*Math.cos(i*Math.PI/3),q[1]+.18*Math.sin(i*Math.PI/3)]),closed:true,layer:pens[0]}));return [applyStyle({paths},ins?.[0]),{paths:dots}];}
+};
+```
+
 ## videotest.js
 
 ```js
@@ -55270,30 +62713,35 @@ export default {
 ## view3d.js
 
 ```js
-import { Pin, EMPTY, noise2, resample } from "../helpers.js";
+import { Pin, EMPTY, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "view3d",
     name: "3D View",
     cat: "mod",
     group: "deform",
-    desc: "Puts the drawing into 3D space and views it from any angle: yaw/pitch/roll with adjustable perspective (0 = isometric, 1 = dramatic). Z source: Flat tilts the sheet like paper; Pens stacked gives each pen layer its own depth (parallax when rotated); Noise relief bends the drawing over a heightfield. Wire Frame into Yaw for a spinning-drawing animation.",
+    desc: "Puts the drawing into 3D space and views it from any angle: yaw/pitch/roll with adjustable perspective (0 = isometric, 1 = dramatic). Z source: Flat tilts the sheet like paper; Pens stacked gives each pen layer its own depth (parallax when rotated); Noise relief bends the drawing over a heightfield. Surface bend adds Bend, Twist and a Cylinder wrap before the camera projection. These bend any drawing, including typography; Cylinder keeps physical arc length. Wire angles for animation. Surface deformation resamples curves; flat legacy mode stays exact. This is a projected sheet with all paths visible, not a solid with hidden-line removal. Wire Frame into Yaw for a spinning-drawing animation.",
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
     params: [
+      {key:'deform',label:'Surface bend',type:'select',options:['None','Bend','Twist','Cylinder'],def:'None'},
+      {key:'bendAxis',label:'Bend axis',type:'select',options:['Horizontal','Vertical'],def:'Horizontal',showIf:p=>p.deform&&p.deform!=='None'},
+      {key:'bendAngle',label:'Bend / twist angle °',type:'slider',min:-360,max:360,step:1,def:150,showIf:p=>p.deform==='Bend'||p.deform==='Twist'},
+      {key:'bendRadius',label:'Cylinder radius mm',type:'slider',min:5,max:200,step:1,def:45,showIf:p=>p.deform==='Cylinder'},
       { key: "yaw", label: "Yaw deg (wire Frame x360)", type: "slider", min: 0, max: 360, step: 1, def: 30 },
       { key: "pitch", label: "Pitch deg", type: "slider", min: -90, max: 90, step: 1, def: 30 },
       { key: "roll", label: "Roll deg", type: "slider", min: -180, max: 180, step: 1, def: 0 },
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.02, def: 0.5 },
       { key: "zsource", label: "Z source", type: "select", options: ["Flat", "Pens stacked", "Noise relief"], def: "Flat" },
-      { key: "gap", label: "Pen layer gap mm", type: "slider", min: 1, max: 40, step: 0.5, def: 10 },
-      { key: "relief", label: "Relief height mm", type: "slider", min: 0, max: 60, step: 1, def: 25 },
-      { key: "rscale", label: "Relief scale", type: "slider", min: 0.5, max: 4, step: 0.1, def: 1.5 },
+      { key: "gap", label: "Pen layer gap mm", type: "slider", min: 1, max: 40, step: 0.5, def: 10, showIf:p=>p.zsource==='Pens stacked' },
+      { key: "relief", label: "Relief height mm", type: "slider", min: 0, max: 60, step: 1, def: 25, showIf:p=>p.zsource==='Noise relief' },
+      { key: "rscale", label: "Relief scale", type: "slider", min: 0.5, max: 4, step: 0.1, def: 1.5, showIf:p=>p.zsource==='Noise relief' },
       { key: "fit", label: "Fit to sheet", type: "check", def: true },
-      { key: "res", label: "Relief sample mm", type: "slider", min: 0.5, max: 4, step: 0.1, def: 1.2 },
-      { key: "seed", label: "Seed (relief)", type: "seed", def: 3 },
-      { key: "margin", label: "Fit margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 }
+      { key: "res", label: "Relief sample mm", type: "slider", min: 0.5, max: 4, step: 0.1, def: 1.2, showIf:p=>p.zsource==='Noise relief'||!!p.deform&&p.deform!=='None' },
+      { key: "seed", label: "Seed (relief)", type: "seed", def: 3, showIf:p=>p.zsource==='Noise relief' },
+      { key: "margin", label: "Fit margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10, showIf:p=>p.fit }
     ],
+    overlay(p,c){return p.fit?[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}]:[];},
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       if (!src.paths.length) return EMPTY;
@@ -55317,6 +62765,12 @@ export default {
       };
       const proj = (x, y, layer) => {
         let X = x - cx, Y = y - cy, Z = zOf(x, y, layer);
+        if(p.deform&&p.deform!=='None'){
+          const vertical=p.bendAxis==='Vertical',span=vertical?H:W,u=vertical?Y:X,v=vertical?X:Y,angle=(Number.isFinite(+p.bendAngle)?Math.max(-3600,Math.min(3600,+p.bendAngle)):150)*D2R;let uu=u,zz=Z;
+          if(p.deform==='Twist'){const a=angle*v/Math.max(1,vertical?W:H),co=Math.cos(a),si=Math.sin(a);uu=u*co-Z*si;zz=u*si+Z*co;}
+          else{const r=p.deform==='Cylinder'?Math.max(1,Math.min(1000,+p.bendRadius||45)):Math.abs(angle)>1e-8?span/angle:Infinity;if(Number.isFinite(r)){const a=u/r;uu=(r-Z)*Math.sin(a);zz=r-(r-Z)*Math.cos(a);}}
+          if(vertical)Y=uu;else X=uu;Z=zz;
+        }
         /* roll (Z axis) */
         let X1 = X * crol - Y * srol, Y1 = X * srol + Y * crol;
         /* yaw (Y axis) */
@@ -55330,12 +62784,21 @@ export default {
       };
       /* straight lines stay straight under perspective, so resampling is only
          needed when the relief bends the plane itself */
-      const needResample = p.zsource === "Noise relief";
+      const needResample = p.zsource === "Noise relief" || !!p.deform && p.deform !== "None";
+      const deforming=!!p.deform&&p.deform!=='None';
+      if(deforming&&(src.paths.length>20000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000))return EMPTY;
+      const sampleStep=deforming?Math.max(.4,+p.res||1.2,src.paths.reduce((n,q)=>n+pathLength(q.pts,q.closed),0)/Math.max(1,110000-src.paths.length*2)):Math.max(.4,p.res);
+      const sampled = path => {
+        if (!needResample) return path.pts;
+        const pts = resample(path.pts, path.closed, sampleStep);
+        return deforming && pts.length < Math.min(path.pts.length, path.closed ? 3 : 2) ? path.pts : pts;
+      };
       const projected = src.paths.map((path) => ({
         layer: path.layer, closed: path.closed,
-        pts: (needResample ? resample(path.pts, path.closed, Math.max(0.4, p.res)) : path.pts)
+        pts: sampled(path)
           .map(([x, y]) => proj(x, y, path.layer))
       }));
+      if (deforming && projected.reduce((n,q)=>n+q.pts.length,0)>120000) return EMPTY;
       /* fit or clamp */
       const m = Math.max(0, p.margin);
       let paths;
@@ -55495,6 +62958,7 @@ export default {
 
 ```js
 import { Pin, PENS, hash2, noise2, pathLength, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "volcano",
@@ -55505,6 +62969,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
     { key: "render", label: "Render", type: "select",
       options: ["Rows", "Rings", "Spokes", "Mesh", "Dots"], def: "Rows" },
     { key: "size", label: "Base radius", type: "slider", min: 20, max: 140, step: 1, def: 70 },
@@ -55725,7 +63190,7 @@ export default {
       budget -= n;
       paths.push({ pts, closed: true, layer });
     }
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
   },
 };
 ```
@@ -55735,22 +63200,44 @@ export default {
 ```js
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
+import { boundedVoronoi, voronoiRegion, VORONOI_LICENSES } from "../voronoi-bounded.js";
+
 export default {
   key: "voronoi",
+    license: VORONOI_LICENSES,
     name: "Voronoi",
     cat: "gen",
     group: "geometric",
-    ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    desc: "Classic keeps the original Voronoi. Bounded fills the canvas, a circle or closed Boundary paths, including even-odd holes. Choose Random, Even or Hex placement; Relax smooths the layout. Linear/Radial density makes smaller cells toward the dense end or centre. Holes inset cells by half the Web width and round the corners; tiny holes stay solid. Edges draws each shared edge once. Include outline adds the region contour. Cells outputs separated closed regions and Seeds a small closed loop in EACH piece: wire these to Differential Growth Boundary and Start, use Mode Bounded and keep the result under its 64-strand limit. Several cells mean several pen lifts. Style affects Drawing only. Shapes wrapping around a boundary hole receive material bridges. Dimensions describe vector geometry, without kerf compensation. Degenerate or excessive geometry returns empty.",
+    ins: [Pin("style", "Style"), Pin("paths", "Boundary")],
+    outs: node => node?.params?.mode === "Bounded" ? [Pin("paths", "Drawing"), Pin("paths", "Cells"), Pin("paths", "Seeds")] : [Pin("paths")],
     params: [
-      { key: "cells", label: "Cells", type: "slider", min: 3, max: 300, step: 1, def: 40 },
-      { key: "relax", label: "Relax (Lloyd)", type: "slider", min: 0, max: 3, step: 1, def: 1 },
-      { key: "sites", label: "Draw sites", type: "check", def: false },
+      { key: "mode", label: "Mode", type: "select", options: ["Classic", "Bounded"], def: "Classic" },
+      { key: "boundary", label: "Boundary", type: "select", options: ["Auto", "Canvas", "Circle", "Wired"], def: "Auto", showIf: p => p.mode === "Bounded" },
+      { key: "output", label: "Drawing", type: "select", options: ["Holes", "Edges"], def: "Holes", showIf: p => p.mode === "Bounded" },
+      { key: "count", label: "Cell count", type: "slider", min: 3, max: 2000, step: 1, def: 80, showIf: p => p.mode === "Bounded" },
+      { key: "placement", label: "Placement", type: "select", options: ["Random", "Even", "Hex"], def: "Even", showIf: p => p.mode === "Bounded" },
+      { key: "iterations", label: "Relax passes", type: "slider", min: 0, max: 8, step: 1, def: 2, showIf: p => p.mode === "Bounded" },
+      { key: "density", label: "Density", type: "select", options: ["Uniform", "Linear", "Radial"], def: "Uniform", showIf: p => p.mode === "Bounded" },
+      { key: "densityStrength", label: "Density strength %", type: "slider", min: 0, max: 95, step: 1, def: 75, showIf: p => p.mode === "Bounded" && p.density !== "Uniform" },
+      { key: "densityAngle", label: "Density angle °", type: "slider", min: -180, max: 180, step: 1, def: 0, showIf: p => p.mode === "Bounded" && p.density === "Linear" },
+      { key: "web", label: "Web width mm", type: "slider", min: .2, max: 20, step: .1, def: 2, showIf: p => p.mode === "Bounded" },
+      { key: "radius", label: "Corner radius mm", type: "slider", min: 0, max: 20, step: .1, def: 2, showIf: p => p.mode === "Bounded" },
+      { key: "minHole", label: "Min hole size mm", type: "slider", min: .1, max: 20, step: .1, def: 1, showIf: p => p.mode === "Bounded" },
+      { key: "outline", label: "Include outline", type: "check", def: false, showIf: p => p.mode === "Bounded" },
+      { key: "cells", label: "Cells", type: "slider", min: 3, max: 300, step: 1, def: 40, showIf: p => p.mode !== "Bounded" },
+      { key: "relax", label: "Relax (Lloyd)", type: "slider", min: 0, max: 3, step: 1, def: 1, showIf: p => p.mode !== "Bounded" },
+      { key: "sites", label: "Draw sites", type: "check", def: false, showIf: p => p.mode !== "Bounded" },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 13 },
       { key: "layer", label: "Pen", type: "pen", def: 0 }
     ],
+    overlay(p,ctx,ins) {
+      if(p.mode !== "Bounded") return [];
+      return (voronoiRegion(p,ctx,ins?.[1]) || []).map(pts=>({kind:"poly",pts:[...pts,pts[0]]}));
+    },
     compute(ins, p, ctx) {
+      if(p.mode === "Bounded") { const out=boundedVoronoi(ins,p,ctx);out[0]=applyStyle(out[0],ins[0]);return out; }
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
@@ -55832,8 +63319,11 @@ import { Pin, EMPTY, mulberry32, resample } from "../helpers.js";
 export default {
   key: "warp",
     name: "Warp", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
+    desc: "Warp a drawing with four corner offsets, a smooth Grid lattice or piecewise bilinear Cell interpolation. Cell interpolation keeps horizontal and vertical runs straight inside each coarse cell and bends them at the shared edges. Prevent folds uniformly reduces displacement until every cell has positive corner Jacobians. Cell phase drives repeatable continuous lattice motion; edges stay fixed. The two original modes keep their original output.",
     params: [
-      { key: "mode", label: "Mode", type: "select", options: ["4 corners", "Grid lattice"], def: "4 corners" },
+      {key:'safeCells',label:'Prevent folds',type:'check',def:true,showIf:p=>p.mode==='Cell interpolation'},
+      {key:'cellPhase',label:'Cell phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.mode==='Cell interpolation'},
+      { key: "mode", label: "Mode", type: "select", options: ["4 corners", "Grid lattice", "Cell interpolation"], def: "4 corners" },
       { key: "tlx", label: "TL Δx mm", type: "slider", min: -80, max: 80, step: 0.5, def: 0 },
       { key: "tly", label: "TL Δy mm", type: "slider", min: -80, max: 80, step: 0.5, def: 0 },
       { key: "trx", label: "TR Δx mm", type: "slider", min: -80, max: 80, step: 0.5, def: 0 },
@@ -55846,6 +63336,7 @@ export default {
       { key: "amp", label: "Grid amp mm", type: "slider", min: 0, max: 60, step: 0.5, def: 15 },
       { key: "seed", label: "Grid seed", type: "seed", def: 21 },
     ],
+    overlay(p,c){if(p.mode!=='Cell interpolation')return [];const n=Math.max(2,Math.min(24,Math.round(+p.cells||4)));return Array.from({length:(n+1)*2},(_,k)=>({kind:'poly',pts:k<=n?[[k*c.W/n,0],[k*c.W/n,c.H]]:[ [0,(k-n-1)*c.H/n],[c.W,(k-n-1)*c.H/n] ]}));},
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       const { W, H } = ctx;
@@ -55858,7 +63349,8 @@ export default {
           return [topX + (botX - topX) * v, topY + (botY - topY) * v];
         };
       } else {
-        const n = Math.round(p.cells);
+        const cellMode=p.mode==='Cell interpolation';
+        const n = cellMode?Math.max(2,Math.min(24,Math.round(+p.cells||4))):Math.round(p.cells);
         const rng = mulberry32(p.seed * 359 + 41);
         const lat = [];
         for (let j = 0; j <= n; j++) {
@@ -55866,11 +63358,15 @@ export default {
           for (let i = 0; i <= n; i++) {
             /* reunat paikoillaan, sisäpisteet satunnaisesti */
             const edge = i === 0 || j === 0 || i === n || j === n;
-            row.push(edge ? [0, 0] : [(rng() - 0.5) * 2 * p.amp, (rng() - 0.5) * 2 * p.amp]);
+            if(!cellMode)row.push(edge?[0,0]:[(rng()-.5)*2*p.amp,(rng()-.5)*2*p.amp]);
+            else{const a=(rng()-.5)*2*Math.max(0,Math.min(1000,+p.amp||0)),b=(rng()-.5)*2*Math.max(0,Math.min(1000,+p.amp||0)),phase=(+p.cellPhase||0)*Math.PI/180;row.push(edge?[0,0]:[a*Math.cos(phase)-b*Math.sin(phase),b*Math.cos(phase)+a*Math.sin(phase)]);}
           }
           lat.push(row);
         }
-        const sm = (t) => t * t * (3 - 2 * t);
+        if(cellMode&&p.safeCells!==false){
+          const good=f=>{for(let j=0;j<n;j++)for(let i=0;i<n;i++){const A=lat[j][i],B=lat[j][i+1],C=lat[j+1][i],D=lat[j+1][i+1];for(const u of [0,1])for(const v of [0,1]){const dx=[W/n+f*((B[0]-A[0])*(1-v)+(D[0]-C[0])*v),f*((B[1]-A[1])*(1-v)+(D[1]-C[1])*v)],dy=[f*((C[0]-A[0])*(1-u)+(D[0]-B[0])*u),H/n+f*((C[1]-A[1])*(1-u)+(D[1]-B[1])*u)];if(dx[0]*dy[1]-dx[1]*dy[0]<W*H/n/n*.05)return false;}}return true;};let f=1;while(!good(f)&&f>1e-6)f*=.8;for(const row of lat)for(const q of row){q[0]*=f;q[1]*=f;}
+        }
+        const sm = cellMode?(t=>t):((t) => t * t * (3 - 2 * t));
         disp = (x, y) => {
           const fx = Math.max(0, Math.min(n - 0.0001, (x / W) * n));
           const fy = Math.max(0, Math.min(n - 0.0001, (y / H) * n));
@@ -55885,7 +63381,7 @@ export default {
       }
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: resample(path.pts, path.closed, 1.2).map(([x, y]) => {
+        pts: (p.mode==='Cell interpolation'?(()=>{const out=[],n=Math.max(2,Math.min(24,Math.round(+p.cells||4))),V=path.pts;for(let i=0;i<V.length-(path.closed?0:1);i++){const A=V[i],B=V[(i+1)%V.length],ts=[0];for(let k=1;k<n;k++)for(let axis=0;axis<2;axis++){const line=(axis?H:W)*k/n,d=B[axis]-A[axis],t=(line-A[axis])/d;if(t>1e-9&&t<1-1e-9)ts.push(t);}ts.sort((a,b)=>a-b);for(const t of [...new Set(ts)])out.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);}if(!path.closed&&V.length)out.push(V.at(-1).slice());return out;})():resample(path.pts, path.closed, 1.2)).map(([x, y]) => {
           const [dx, dy] = disp(x, y);
           return [x + dx, y + dy];
         }),
@@ -56059,6 +63555,85 @@ export default {
     }
     return applyStyle({ paths }, ins[0]);
   },
+};
+```
+
+## weave_draft.js
+
+```js
+import { Pin, EMPTY, applyStyle } from "../helpers.js";
+
+export default {
+  key: "weave_draft", name: "Weave Draft", cat: "gen", group: "geometric",
+  desc: "Draw a textile from a repeatable over/under draft. Warp runs vertically, weft horizontally. Plain, 2/2 Twill, 2/2 Basket and 5-end Satin are built in; Custom rows uses 1 for warp over and 0 for weft over, with | between equal-length rows (up to 16×16). Warp and weft colour sequences use pen-slot:thread-count entries, for example 1:8,2:4,3:8. Pen slots refer to the selected Pen 1–4 controls, not machine pen numbers. Repeat repeats bands, Mirror doubles the end bands, Point turns back without repeating either end band. Underpass clearance removes the lower thread beneath the full crossing band. Parallel lines gives each thread physical width; dense requests reduce parallel lines uniformly, retaining all requested warp and weft threads. Fit to margin only shrinks an oversized cloth; Keep pitch clips it to the margin. Pitch used and Lines used report the actual drawing values. This is drawn textile structure, not loom instructions.",
+  ins: [Pin("style", "Style")],
+  outs: [Pin("paths", "Drawing"), Pin("value", "Pitch used mm"), Pin("value", "Lines used")],
+  params: [
+    {key:"pattern",label:"Weave",type:"select",options:["Plain","2/2 Twill","2/2 Basket","5-end Satin","Custom"],def:"2/2 Twill"},
+    {key:"draft",label:"Draft rows (1 = warp over)",type:"text",def:"10|01",showIf:p=>p.pattern==="Custom"},
+    {key:"warp",label:"Warp threads",type:"slider",min:4,max:160,step:1,def:60},
+    {key:"weft",label:"Weft threads",type:"slider",min:4,max:160,step:1,def:40},
+    {key:"pitch",label:"Thread pitch mm",type:"slider",min:1,max:12,step:.25,def:4},
+    {key:"width",label:"Thread width %",type:"slider",min:5,max:85,step:1,def:45},
+    {key:"tracks",label:"Parallel lines",type:"slider",min:1,max:7,step:1,def:3},
+    {key:"clearance",label:"Underpass clearance mm",type:"slider",min:.1,max:4,step:.1,def:.5},
+    {key:"colours",label:"Pen slots",type:"slider",min:2,max:4,step:1,def:2},
+    {key:"pen1",label:"Pen 1",type:"pen",def:0},
+    {key:"pen2",label:"Pen 2",type:"pen",def:1},
+    {key:"pen3",label:"Pen 3",type:"pen",def:7,showIf:p=>p.colours>=3},
+    {key:"pen4",label:"Pen 4",type:"pen",def:10,showIf:p=>p.colours>=4},
+    {key:"warpColours",label:"Warp colours (slot:count)",type:"text",def:"1:8,2:4"},
+    {key:"weftColours",label:"Weft colours (slot:count)",type:"text",def:"2:8,1:4"},
+    {key:"warpRepeat",label:"Warp repeat",type:"select",options:["Repeat","Mirror","Point"],def:"Repeat"},
+    {key:"weftRepeat",label:"Weft repeat",type:"select",options:["Repeat","Mirror","Point"],def:"Point"},
+    {key:"sizing",label:"Oversize cloth",type:"select",options:["Fit to margin","Keep pitch (crop)"],def:"Fit to margin"},
+    {key:"margin",label:"Margin mm",type:"slider",min:0,max:60,step:1,def:15}
+  ],
+  _number(v,d,lo,hi){return Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));},
+  _layout(p,c){const n=this._number,W=n(c.W,297,1,100000),H=n(c.H,210,1,100000),m=n(p.margin,15,0,Math.min(W,H)/2),cols=Math.round(n(p.warp,60,1,160)),rows=Math.round(n(p.weft,40,1,160));
+    let pitch=n(p.pitch,4,.2,1000);if(p.sizing!=='Keep pitch (crop)')pitch=Math.min(pitch,(W-2*m)/cols,(H-2*m)/rows);
+    const tracks=Math.min(Math.round(n(p.tracks,3,1,7)),Math.max(1,Math.floor(100000/(4*cols*rows+4*cols+4*rows))));
+    return {W,H,m,cols,rows,pitch,tracks,x:(W-cols*pitch)/2,y:(H-rows*pitch)/2,w:cols*pitch,h:rows*pitch};
+  },
+  _sequence(text,repeat,colours){
+    const words=String(text??'').trim().split(/[,\s]+/).filter(Boolean);if(!words.length||words.length>32)return null;
+    const bands=[];for(const word of words){const m=/^([1-4])(?::(\d{1,3}))?$/.exec(word);if(!m||+m[1]>colours||+(m[2]||1)<1||+(m[2]||1)>128)return null;bands.push([+m[1]-1,+(m[2]||1)]);}
+    const turn=repeat==='Mirror'?bands.slice().reverse():repeat==='Point'?bands.slice(1,-1).reverse():[];
+    return [...bands,...turn].flatMap(([pen,count])=>Array(count).fill(pen));
+  },
+  _draft(p){
+    if(p.pattern==='Custom'){
+      const rows=String(p.draft??'').replace(/\s/g,'').split('|');if(!rows.length||rows.length>16||!rows[0].length||rows[0].length>16||rows.some(r=>r.length!==rows[0].length||!/^[01]+$/.test(r)))return null;
+      return rows.map(r=>[...r].map(Number));
+    }
+    const size=p.pattern==='Plain'?2:p.pattern==='5-end Satin'?5:4;
+    return Array.from({length:size},(_,r)=>Array.from({length:size},(_,c)=>p.pattern==='Plain'?(r+c)%2===0?1:0:p.pattern==='5-end Satin'?(c-2*r+size*2)%size===0?1:0:p.pattern==='2/2 Basket'?(Math.floor(r/2)+Math.floor(c/2))%2===0?1:0:(c-r+size)%size<2?1:0));
+  },
+  overlay(p,c){const g=this._layout(p,c);return g.W-2*g.m>0&&g.H-2*g.m>0?[{kind:"rect",x:Math.max(g.m,g.x),y:Math.max(g.m,g.y),w:Math.min(g.W-g.m,g.x+g.w)-Math.max(g.m,g.x),h:Math.min(g.H-g.m,g.y+g.h)-Math.max(g.m,g.y)}]:[];},
+  compute(ins,p,c){
+    const g=this._layout(p,c),n=this._number,empty=[EMPTY,0,0];if(!(g.pitch>0&&g.W-2*g.m>0&&g.H-2*g.m>0))return empty;
+    const colours=Math.round(n(p.colours,2,2,4)),warp=this._sequence(p.warpColours??'1:8,2:4',p.warpRepeat,colours),weft=this._sequence(p.weftColours??'2:8,1:4',p.weftRepeat,colours),draft=this._draft(p);
+    if(!warp||!weft||!draft)return empty;
+    const pens=[p.pen1,p.pen2,p.pen3,p.pen4].map((v,i)=>Math.round(n(v,[0,1,7,10][i],0,11))),width=g.pitch*n(p.width,45,0,95)/100,cut=width/2+n(p.clearance,.5,0,1000),paths=[];
+    const over=(col,row)=>draft[row%draft.length][col%draft[0].length]===1;
+    for(const vertical of [true,false]){
+      const count=vertical?g.cols:g.rows,crossings=vertical?g.rows:g.cols,along0=vertical?g.y:g.x,along1=along0+(vertical?g.h:g.w),across0=vertical?g.x:g.y,sequence=vertical?warp:weft;
+      for(let thread=0;thread<count;thread++)for(let track=0;track<g.tracks;track++){
+        const across=across0+(thread+.5)*g.pitch+(g.tracks===1?0:(track/(g.tracks-1)-.5)*width);
+        const min=vertical?g.m:g.m,max=vertical?g.W-g.m:g.H-g.m;if(across<min||across>max)continue;
+        const layer=pens[sequence[thread%sequence.length]],group=(vertical?'warp:':'weft:')+thread;
+        const emit=(a,b)=>{a=Math.max(a,g.m);b=Math.min(b,vertical?g.H-g.m:g.W-g.m);if(b-a<=1e-8)return;paths.push({pts:vertical?[[across,a],[across,b]]:[[a,across],[b,across]],closed:false,layer,group});};
+        let cursor=along0;
+        for(let j=0;j<crossings;j++){
+          const above=vertical?over(thread,j):!over(j,thread);if(above)continue;
+          const centre=along0+(j+.5)*g.pitch,a=Math.max(along0,centre-cut),b=Math.min(along1,centre+cut);
+          if(a>cursor)emit(cursor,a);cursor=Math.max(cursor,b);
+        }
+        if(cursor<along1)emit(cursor,along1);
+      }
+    }
+    return [applyStyle({paths},ins?.[0]),g.pitch,g.tracks];
+  }
 };
 ```
 
@@ -56629,6 +64204,148 @@ export default {
 };
 ```
 
+## wind.js
+
+```js
+import { Pin, EMPTY, pathLength, noise2 } from "../helpers.js";
+
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(value)) ? Number(value) : lo));
+
+export default {
+  key: "wind",
+  name: "Wind",
+  cat: "mod",
+  group: "deform",
+  desc: "Bends paths in a chosen wind direction. Position X/Y places the wind source on the page; Width sets the breadth of its airflow. Angle 0° blows right and 90° blows down. Turbulence adds smooth seeded gusts. Open lines can hold both ends or release either end; closed shapes can hold their windward edge, one windward point, or pass through unchanged. Force, Bendability and Stiffness set the amount of bending.",
+  ins: [Pin("paths")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "angle", label: "Wind direction °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
+    { key: "positionX", label: "Position X %", type: "slider", min: 0, max: 100, step: 1, def: 0 },
+    { key: "positionY", label: "Position Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
+    { key: "width", label: "Wind width mm", type: "slider", min: 20, max: 300, step: 1, def: 100 },
+    { key: "force", label: "Wind force", type: "slider", min: 0, max: 40, step: 0.5, def: 16 },
+    { key: "bendability", label: "Bendability", type: "slider", min: 0, max: 1, step: 0.01, def: 0.75 },
+    { key: "stiffness", label: "Stiffness", type: "slider", min: 0, max: 1, step: 0.01, def: 0.45 },
+    { key: "turbulence", label: "Turbulence", type: "slider", min: 0, max: 1, step: 0.01, def: 0 },
+    { key: "gustScale", label: "Gust size mm", type: "slider", min: 5, max: 200, step: 1, def: 35 },
+    { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "openAnchor", label: "Open line anchors", type: "select", options: ["Both ends", "Start only", "End only"], def: "Both ends" },
+    { key: "closedMode", label: "Closed shapes", type: "select", options: ["Windward edge", "Single anchor", "Off"], def: "Windward edge" },
+  ],
+  overlay(p, ctx) {
+    if (!ctx || !Number.isFinite(ctx.W) || !Number.isFinite(ctx.H)) return [];
+    const x = ctx.W * clamp(p.positionX ?? 0, 0, 100) / 100;
+    const y = ctx.H * clamp(p.positionY ?? 50, 0, 100) / 100;
+    const angle = clamp(p.angle ?? 0, 0, 360) * Math.PI / 180;
+    return [{ kind: "point", x, y }, { kind: "arrow", x1: x, y1: y, x2: x + 30 * Math.cos(angle), y2: y + 30 * Math.sin(angle) }];
+  },
+  compute(ins, p, ctx) {
+    const src = ins[0] || EMPTY;
+    if (!src.paths?.length) return EMPTY;
+    const force = clamp(p.force, 0, 40);
+    const bendability = clamp(p.bendability, 0, 1);
+    if (!force || !bendability) return src;
+
+    const angle = clamp(p.angle, 0, 360) * Math.PI / 180;
+    const wx = Math.cos(angle), wy = Math.sin(angle);
+    const stiffness = clamp(p.stiffness, 0, 1);
+    const sourceX = (ctx?.W ?? 300) * clamp(p.positionX ?? 0, 0, 100) / 100;
+    const sourceY = (ctx?.H ?? 200) * clamp(p.positionY ?? 50, 0, 100) / 100;
+    const width = clamp(p.width ?? 100, 20, 300);
+    const turbulence = clamp(p.turbulence ?? 0, 0, 1);
+    const gustScale = clamp(p.gustScale ?? 35, 5, 200);
+    const seed = Math.round(clamp(p.seed ?? 7, 0, 999999));
+    const openAnchor = p.openAnchor || "Both ends";
+    const closedMode = p.closedMode || "Windward edge";
+    const totalLength = src.paths.reduce((sum, path) =>
+      sum + (path.pts?.length > 1 && (!path.closed || closedMode !== "Off") ? pathLength(path.pts, !!path.closed) : 0), 0);
+    const step = Math.max(2.5, totalLength / 90000);
+
+    const paths = src.paths.map((path) => {
+      if (!path.pts || path.pts.length < 2 || (path.closed && closedMode === "Off")) return path;
+      const closed = !!path.closed;
+      const sourcePts = path.pts;
+      const repeatedSeam = closed && sourcePts.length > 2 && Math.hypot(sourcePts[0][0] - sourcePts.at(-1)[0], sourcePts[0][1] - sourcePts.at(-1)[1]) < 1e-9;
+      const sourceCount = sourcePts.length - (repeatedSeam ? 1 : 0);
+      if (closed && sourceCount < 3) return path;
+      const length = pathLength(sourcePts.slice(0, sourceCount), closed);
+      if (length < 1e-9) return path;
+
+      // Keep original corners and sample the closing segment without repeating the seam.
+      const pts = [sourcePts[0].slice()];
+      const distances = [0];
+      let travelled = 0;
+      const segments = closed ? sourceCount : sourceCount - 1;
+      for (let i = 0; i < segments; i++) {
+        const a = sourcePts[i], b = sourcePts[(i + 1) % sourceCount];
+        const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (segment < 1e-9) continue;
+        const count = Math.max(!closed && sourceCount === 2 ? 2 : 1, Math.ceil(segment / step));
+        for (let j = 1; j <= count; j++) {
+          if (closed && i === segments - 1 && j === count) continue;
+          const t = j / count;
+          pts.push(j === count ? b.slice() : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          distances.push(travelled + segment * t);
+        }
+        travelled += segment;
+      }
+      if (pts.length < 3) return path;
+
+      const amount = Math.min(60, force * bendability * Math.min(length / 50, 3) / (1 + 5 * stiffness));
+      let windward = 0, minProjection = Infinity, maxProjection = -Infinity;
+      const projection = closed ? pts.map((pt, i) => {
+        const value = pt[0] * wx + pt[1] * wy;
+        if (value < minProjection) { minProjection = value; windward = i; }
+        maxProjection = Math.max(maxProjection, value);
+        return value;
+      }) : null;
+      if (closed && maxProjection - minProjection < 1e-9) return path;
+      const smoothstep = (value) => {
+        const t = Math.max(0, Math.min(1, value));
+        return t * t * (3 - 2 * t);
+      };
+      const bent = pts.map((pt, i) => {
+        if (!closed && ((i === 0 && openAnchor !== "End only") || (i === pts.length - 1 && openAnchor !== "Start only"))) return pt;
+        let envelope;
+        if (!closed) {
+          const t = distances[i] / length;
+          envelope = openAnchor === "Start only" ? smoothstep(t)
+            : openAnchor === "End only" ? smoothstep(1 - t)
+            : 16 * t * t * (1 - t) * (1 - t);
+        } else if (closedMode === "Single anchor") {
+          const d = Math.abs(distances[i] - distances[windward]);
+          envelope = smoothstep(2 * Math.min(d, length - d) / length);
+        } else {
+          const u = (projection[i] - minProjection) / (maxProjection - minProjection);
+          envelope = smoothstep((u - 0.15) / 0.85);
+        }
+        if (envelope === 0) return pt;
+        const prev = pts[closed ? (i - 1 + pts.length) % pts.length : Math.max(0, i - 1)];
+        const next = pts[closed ? (i + 1) % pts.length : Math.min(pts.length - 1, i + 1)];
+        const tx = next[0] - prev[0], ty = next[1] - prev[1];
+        const tangentLength = Math.hypot(tx, ty);
+        if (tangentLength < 1e-9) return pt;
+        const ux = tx / tangentLength, uy = ty / tangentLength;
+        const relX = pt[0] - sourceX, relY = pt[1] - sourceY;
+        const forward = relX * wx + relY * wy;
+        const side = relX * wy - relY * wx;
+        const field = smoothstep((forward + 10) / 20) * Math.exp(-0.5 * (side / width) ** 2);
+        if (field < 1e-9) return pt;
+        const localAngle = angle + (turbulence ? (noise2(pt[0] / gustScale, pt[1] / gustScale, seed) - 0.5) * 1.8 * turbulence : 0);
+        const localX = Math.cos(localAngle), localY = Math.sin(localAngle);
+        const gust = turbulence ? Math.max(0.2, 1 + 2.4 * turbulence * (noise2(pt[0] / gustScale + 19, pt[1] / gustScale - 11, seed + 1) - 0.5)) : 1;
+        const along = localX * ux + localY * uy;
+        const dx = localX - along * ux, dy = localY - along * uy;
+        return [pt[0] + dx * amount * envelope * field * gust, pt[1] + dy * amount * envelope * field * gust];
+      });
+      return { ...path, pts: bent };
+    });
+    return { ...src, paths };
+  },
+};
+```
+
 ## windtunnel.js
 
 ```js
@@ -56859,6 +64576,7 @@ export default {
 
 ```js
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "wood",
@@ -56877,8 +64595,9 @@ export default {
       { key: "cracks", label: "Cracks", type: "slider", min: 0, max: 8, step: 1, def: 3 },
       { key: "bark", label: "Bark", type: "check", def: true },
       { key: "flame", label: "Flame (grain mode)", type: "slider", min: 0.2, max: 3, step: 0.05, def: 1 },
-      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "seed", label: "Seed", type: "seed", def: 131 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
@@ -57007,9 +64726,253 @@ export default {
           paths.push({ pts, closed: false, layer: L });
         }
       }
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
     }
   
+};
+```
+
+## word_shape.js
+
+```js
+import { Pin, EMPTY, applyStyle, SFONT } from "../helpers.js";
+
+export default {
+  key: "word_shape", name: "Word Shape", cat: "gen", group: "textimg",
+  desc: "Make shapes from words. Shorten rows creates the ABRACADABRA triangle: the complete text, then one fewer character on each centred row. Eight built-in silhouettes also include Triangle up, Diamond, Hourglass, Circle, Heart, Square and Hexagon. Repeat text fills available rows; Whole words keeps every word intact. Connect closed paths to Shape: Auto uses them at their actual canvas coordinates, including even-odd holes and disconnected pieces. Inside places complete letters inside the region; Outside fills the surrounding margin area and leaves the shape blank. Nothing is clipped through a letter. Wired shape explicitly requires closed paths; empty Auto input uses the preset. Fit text reduces Letter height to fit the requested row count. Built-in shortened rows use Width/Height as a fitting box. Other layouts flow through the actual region. Plotter and Serif use real capital pen strokes, including ÄÖÅ; unsupported characters become ?. Clearance protects each complete character box, including accents and serifs. Dense requests are refused whole at 2500 letters / 100000 points rather than losing the end of the text. Guides never export. Search: word, shape, concrete poetry, calligram, sana, muoto, kolmio.",
+  ins: [Pin("paths", "Shape (closed paths)"), Pin("style", "Style")],
+  outs: [Pin("paths", "Text")],
+  params: [
+    { key: "text", label: "Text", type: "text", def: "ABRACADABRA" },
+    { key: "source", label: "Shape source", type: "select", options: ["Auto", "Built-in", "Wired shape"], def: "Auto" },
+    { key: "shape", label: "Shape", type: "select", options: ["Triangle down", "Triangle up", "Diamond", "Hourglass", "Circle", "Heart", "Square", "Hexagon"], def: "Triangle down", showIf: p => p.source !== "Wired shape" },
+    { key: "placement", label: "Place text", type: "select", options: ["Inside", "Outside"], def: "Inside" },
+    { key: "mode", label: "Text mode", type: "select", options: ["Shorten rows", "Repeat text", "Whole words"], def: "Shorten rows" },
+    { key: "trim", label: "Remove letters from", type: "select", options: ["End", "Start", "Both sides"], def: "End", showIf: p => p.mode === "Shorten rows" },
+    { key: "font", label: "Font", type: "select", options: ["Plotter", "Serif"], def: "Serif" },
+    { key: "width", label: "Built-in width mm", type: "slider", min: 10, max: 400, step: 1, def: 160, showIf: p => p.source !== "Wired shape" },
+    { key: "height", label: "Built-in height mm", type: "slider", min: 10, max: 400, step: 1, def: 170, showIf: p => p.source !== "Wired shape" },
+    { key: "autoRows", label: "Rows from text", type: "check", def: true },
+    { key: "rows", label: "Rows", type: "slider", min: 2, max: 120, step: 1, def: 18, showIf: p => !p.autoRows },
+    { key: "fit", label: "Fit text", type: "check", def: true },
+    { key: "size", label: "Letter height mm", type: "slider", min: 1, max: 40, step: 0.5, def: 18 },
+    { key: "tracking", label: "Letter spacing", type: "slider", min: 1, max: 3, step: 0.05, def: 1.35 },
+    { key: "lineSpacing", label: "Row spacing", type: "slider", min: 1, max: 3, step: 0.05, def: 1.5 },
+    { key: "align", label: "Row alignment", type: "select", options: ["Center", "Left", "Right"], def: "Center" },
+    { key: "clearance", label: "Clearance mm", type: "slider", min: 0, max: 10, step: 0.25, def: 0.5 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  _prepare(p, ctx, input) {
+    const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
+    const W = num(ctx?.W, 0, 0, 100000), H = num(ctx?.H, 0, 0, 100000), m = num(p.margin, 12, 0, 100000);
+    const gap = num(p.clearance, 0.5, 0, 100), outside = p.placement === "Outside";
+    if (W - 2 * (m + gap) < 1 || H - 2 * (m + gap) < 1) return null;
+    const source = Array.isArray(input?.paths) ? input.paths : [], closed = source.filter(s => s.closed);
+    let rings = [], wired = false, points = 0;
+    if (p.source !== "Built-in" && closed.length) {
+      wired = true;
+      if (closed.length > 256) return null;
+      for (const path of closed) {
+        if (!Array.isArray(path.pts) || path.pts.length < 3 || path.pts.some(q => !Array.isArray(q) || !Number.isFinite(q[0]) || !Number.isFinite(q[1]))) return null;
+        if (points + path.pts.length > 12000) return null;
+        const pts = path.pts.map(q => q.slice(0, 2));
+        if (pts.length > 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1e-8) pts.pop();
+        points += pts.length; if (pts.length < 3 || points > 12000) return null;
+        rings.push(pts);
+      }
+    } else if (p.source === "Wired shape") return null;
+    const bw = Math.min(num(p.width, 160, 1, 10000), W - 2 * (m + gap)), bh = Math.min(num(p.height, 170, 1, 10000), H - 2 * (m + gap));
+    const box = { x0: (W - bw) / 2, y0: (H - bh) / 2, x1: (W + bw) / 2, y1: (H + bh) / 2 };
+    if (!wired) {
+      const shape = p.shape;
+      let pts;
+      if (shape === "Triangle up") pts = [[0, -1], [1, 1], [-1, 1]];
+      else if (shape === "Diamond") pts = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      else if (shape === "Hourglass") pts = [[-1, -1], [1, -1], [0.09, 0], [1, 1], [-1, 1], [-0.09, 0]];
+      else if (shape === "Circle") pts = Array.from({ length: 128 }, (_, i) => [Math.cos(i * Math.PI / 64), Math.sin(i * Math.PI / 64)]);
+      else if (shape === "Heart") {
+        pts = Array.from({ length: 160 }, (_, i) => { const t = i * Math.PI / 80; return [16 * Math.sin(t) ** 3 / 16, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) / 15]; });
+      } else if (shape === "Square") pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      else if (shape === "Hexagon") pts = [[-.5, -1], [.5, -1], [1, 0], [.5, 1], [-.5, 1], [-1, 0]];
+      else pts = [[-1, -1], [1, -1], [0, 1]];
+      // Normalise the heart too: its familiar parametric curve has unequal extents.
+      const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), ax = Math.min(...xs), bx = Math.max(...xs), ay = Math.min(...ys), by = Math.max(...ys);
+      rings = [pts.map(([x, y]) => [box.x0 + (x - ax) / (bx - ax) * bw, box.y0 + (y - ay) / (by - ay) * bh])];
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const edges = [];
+    for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]);
+      if (a[0] !== b[0] || a[1] !== b[1]) edges.push([a, b]);
+    }
+    if (!edges.length || x1 - x0 < 1e-6 || y1 - y0 < 1e-6) return null;
+    const region = outside ? { x0: m, y0: m, x1: W - m, y1: H - m } : { x0: Math.max(m, x0), y0: Math.max(m, y0), x1: Math.min(W - m, x1), y1: Math.min(H - m, y1) };
+    if (region.x1 <= region.x0 || region.y1 <= region.y0) return null;
+    return { W, H, m, gap, outside, wired, rings, edges, region, box, num };
+  },
+  _layout(p, ctx, input) {
+    const G = this._prepare(p, ctx, input); if (!G) return null;
+    const { num, edges, gap, outside } = G;
+    const text = Array.from(String(p.text ?? "").normalize("NFC").toUpperCase().replace(/[|\s]+/g, " ").trim()).map(c => SFONT[c] ? c : "?");
+    if (!text.length || text.length > 240) return null;
+    // Add small authored terminal serifs to the shared single-stroke capitals.
+    const glyphs = new Map();
+    for (const c of new Set(text.concat([" "]))) {
+      const g = SFONT[c], strokes = g.s.map(s => s.map(q => [...q]));
+      if (p.font === "Serif" && c !== " ") for (const stroke of g.s) {
+        for (const end of [0, stroke.length - 1]) {
+          const q = stroke[end], next = stroke[end ? end - 1 : 1];
+          if ((q[1] === 0 || q[1] === 10) && Math.abs(q[1] - next[1]) > 0.5) strokes.push([[q[0] - .65, q[1]], [q[0] + .65, q[1]]]);
+        }
+      }
+      const unique = new Map();
+      for (const stroke of strokes) { const a = JSON.stringify(stroke), b = JSON.stringify([...stroke].reverse()); unique.set(a < b ? a : b, stroke); }
+      glyphs.set(c, [...unique.values()]);
+    }
+    const all = [...glyphs.values()].flat(2);
+    const minX = Math.min(0, ...all.map(q => q[0])), maxX = Math.max(8, ...all.map(q => q[0]));
+    const minY = Math.min(0, ...all.map(q => q[1])), maxY = Math.max(10, ...all.map(q => q[1]));
+    const gw = (maxX - minX) / 10, gh = (maxY - minY) / 10;
+    const track = num(p.tracking, 1.35, 1, 5), lineSpace = num(p.lineSpacing, 1.5, 1, 5);
+    const stepped = !G.wired && !outside && p.mode === "Shorten rows";
+    const double = p.shape === "Diamond" || p.shape === "Hourglass";
+    const rows = p.autoRows ? Math.min(160, double && !G.wired && !outside ? text.length * 2 - 1 : text.length) : Math.round(num(p.rows, 18, 1, 160));
+    const R = stepped ? G.box : G.region;
+    let size = num(p.size, 18, 0.2, 200);
+    const fitColumns = p.mode === "Whole words" ? Math.max(...text.join("").split(" ").map(w => w.length)) : p.mode === "Repeat text" ? 1 : text.length;
+    if (p.fit) size = Math.min(size, Math.max(.001, (R.x1 - R.x0 - 2 * gap) / (gw * (1 + (fitColumns - 1) * track))), Math.max(.001, (R.y1 - R.y0 - 2 * gap) / (gh * (1 + (rows - 1) * lineSpace))));
+    if (size < 0.2) return null;
+    const cell = gw * size, advance = cell * track, letterH = gh * size, pitch = letterH * lineSpace;
+    const totalH = letterH + (rows - 1) * pitch;
+    if (stepped && (totalH + 2 * gap > R.y1 - R.y0 + 1e-7 || cell + (text.length - 1) * advance + 2 * gap > R.x1 - R.x0 + 1e-7)) return null;
+    const yStart = (R.y0 + R.y1 - totalH) / 2;
+    if (rows * Math.max(1, Math.ceil((R.x1 - R.x0) / advance)) > 5000 || rows * edges.length > 1000000) return null;
+    const placements = [], lines = [];
+    let work = 0, rowEdges = edges;
+    const inside = (x, y) => {
+      let hit = false;
+      for (const [a, b] of rowEdges) if ((a[1] > y) !== (b[1] > y) && x < a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])) hit = !hit;
+      return hit;
+    };
+    const intersectsBox = (a, b, x0, y0, x1, y1) => {
+      let lo = 0, hi = 1;
+      for (const [start, d, min, max] of [[a[0], b[0] - a[0], x0, x1], [a[1], b[1] - a[1], y0, y1]]) {
+        if (Math.abs(d) < 1e-12) { if (start <= min || start >= max) return false; }
+        else { let t0 = (min - start) / d, t1 = (max - start) / d; if (t0 > t1) [t0, t1] = [t1, t0]; lo = Math.max(lo, t0); hi = Math.min(hi, t1); if (hi <= lo + 1e-10) return false; }
+      }
+      return hi > lo + 1e-10;
+    };
+    const validBox = (x, y) => {
+      const x0 = x - gap + 1e-7, x1 = x + cell + gap - 1e-7, y0 = y - gap + 1e-7, y1 = y + letterH + gap - 1e-7;
+      if (x0 < G.m - 1e-6 || y0 < G.m - 1e-6 || x1 > G.W - G.m + 1e-6 || y1 > G.H - G.m + 1e-6) return false;
+      if (stepped) return true;
+      work += rowEdges.length;
+      if (work > 5000000 || inside((x0 + x1) / 2, (y0 + y1) / 2) === outside) return false;
+      for (const [a, b] of rowEdges) { if (++work > 5000000) return false; if (Math.max(a[0], b[0]) <= x0 || Math.min(a[0], b[0]) >= x1 || Math.max(a[1], b[1]) <= y0 || Math.min(a[1], b[1]) >= y1) continue; if (intersectsBox(a, b, x0, y0, x1, y1)) return false; }
+      return true;
+    };
+    const cut = n => {
+      n = Math.min(n, text.length); const start = p.trim === "Start" ? text.length - n : p.trim === "Both sides" ? Math.floor((text.length - n) / 2) : 0;
+      return text.slice(start, start + n);
+    };
+    let cursor = 0, wordIndex = 0;
+    const words = text.join("").split(" ").map(w => Array.from(w));
+    for (let row = 0; row < rows; row++) {
+      const y = yStart + row * pitch;
+      rowEdges = stepped ? [] : edges.filter(([a, b]) => Math.max(a[1], b[1]) >= y - gap && Math.min(a[1], b[1]) <= y + letterH + gap);
+      let intervals = [];
+      if (stepped) {
+        const t = rows === 1 ? .5 : row / (rows - 1);
+        let fraction = 1;
+        if (p.shape === "Triangle down") fraction = (rows - row) / rows;
+        else if (p.shape === "Triangle up") fraction = (row + 1) / rows;
+        else if (p.shape === "Diamond") fraction = Math.min(row + 1, rows - row) / Math.ceil(rows / 2);
+        else if (p.shape === "Hourglass") fraction = (Math.abs(row - (rows - 1) / 2) + 1) / ((rows - 1) / 2 + 1);
+        else if (p.shape === "Circle") fraction = Math.sqrt(Math.max(0, 1 - ((row + .5) / rows * 2 - 1) ** 2));
+        else if (p.shape === "Heart") fraction = t < .22 ? .72 + t / .22 * .28 : Math.max(.05, 1 - ((t - .22) / .78) ** 1.1);
+        else if (p.shape === "Hexagon") fraction = Math.min(1, .5 + Math.min(t, 1 - t) * 2);
+        const n = Math.max(1, Math.min(text.length, Math.round(fraction * text.length)));
+        const width = cell + (text.length - 1) * advance, cx = (R.x0 + R.x1) / 2;
+        intervals = [[cx - width / 2, cx + width / 2, n]];
+        if (p.shape === "Heart" && t < .22 && text.length >= 4) {
+          const count = Math.max(1, Math.round(text.length * (.28 + .1 * t / .22)));
+          const lobe = cell + (count - 1) * advance, offset = width * .26;
+          intervals = [[cx - offset - lobe / 2, cx - offset + lobe / 2, count], [cx + offset - lobe / 2, cx + offset + lobe / 2, count]];
+        }
+      } else {
+        // Intersect horizontal sections through the whole letter-height band.
+        // Final box/edge checks also handle overlapping contours and tiny holes.
+        const y0 = y - gap, y1 = y + letterH + gap;
+        const levels = new Set([y0 + 1e-7, y1 - 1e-7, (y0 + y1) / 2]);
+        for (const edge of rowEdges) for (const q of edge) if (q[1] > y0 && q[1] < y1) { levels.add(q[1] - 1e-7); levels.add(q[1] + 1e-7); }
+        let spans = [[R.x0 + gap, R.x1 - gap]];
+        for (const v of levels) {
+          work += rowEdges.length; if (work > 5000000) return null;
+          const xs = [];
+          for (const [a, b] of rowEdges) if ((a[1] > v) !== (b[1] > v)) xs.push(a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]));
+          xs.sort((a, b) => a - b); const sections = [];
+          if (outside) { let a = G.m; for (let i = 0; i + 1 < xs.length; i += 2) { sections.push([a, xs[i]]); a = xs[i + 1]; } sections.push([a, G.W - G.m]); }
+          else for (let i = 0; i + 1 < xs.length; i += 2) sections.push([xs[i], xs[i + 1]]);
+          const next = [];
+          for (const [a, b] of spans) for (const [c, d] of sections) { const left = Math.max(a, c + gap), right = Math.min(b, d - gap); if (right - left >= cell - 1e-7) next.push([left, right]); }
+          spans = next; if (!spans.length) break;
+        }
+        intervals = spans.map(([a, b]) => [a, b, Math.max(0, Math.floor((b - a - cell + 1e-7) / advance) + 1)]);
+      }
+      for (const [a, b, capacity] of intervals) {
+        if (!capacity) continue;
+        let chars; const wordStart = wordIndex;
+        if (p.mode === "Repeat text") {
+          const stream = text.concat([" "]); chars = Array.from({ length: capacity }, () => stream[cursor++ % stream.length]);
+        } else if (p.mode === "Whole words") {
+          chars = []; let tries = 0;
+          while (tries++ <= words.length + capacity) {
+            const word = words[wordIndex % words.length];
+            if (word.length > capacity) break;
+            if (chars.length + (chars.length ? 1 : 0) + word.length > capacity) break;
+            if (chars.length) chars.push(" "); chars.push(...word); wordIndex++;
+          }
+        } else chars = cut(capacity);
+        if (!chars?.length) continue;
+        const width = cell + (chars.length - 1) * advance;
+        const x0 = p.align === "Left" ? a : p.align === "Right" ? b - width : (a + b - width) / 2;
+        const boxes = chars.map((_, i) => [x0 + i * advance, y]);
+        // Whole-word rows are accepted as units so an edge cannot eat a letter.
+        if (p.mode === "Whole words" && boxes.some(([x, y]) => !validBox(x, y))) { wordIndex = wordStart; continue; }
+        const accepted = [];
+        chars.forEach((c, i) => {
+          const [x, y] = boxes[i];
+          if (c === " " || validBox(x, y)) { placements.push({ c, x, y, w: cell, h: letterH, row }); accepted.push(c); }
+        });
+        lines.push({ row, text: accepted.join(""), x: x0, y });
+      }
+      if (placements.length > 2500 || work > 5000000) return null;
+    }
+    return { ...G, placements, lines, glyphs, size, minX, minY, cell, letterH, rows, stepped };
+  },
+  overlay(p, ctx, ins) {
+    const G = this._prepare(p, ctx, ins?.[0]); if (!G) return [];
+    // Stepped words describe a typographic silhouette, not a clipping polygon.
+    if (!G.wired && p.placement !== "Outside" && p.mode === "Shorten rows") return [{ kind: "rect", x: G.box.x0, y: G.box.y0, w: G.box.x1 - G.box.x0, h: G.box.y1 - G.box.y0 }];
+    return [{ kind: "rect", x: G.m, y: G.m, w: G.W - 2 * G.m, h: G.H - 2 * G.m }, ...G.rings.map(pts => ({ kind: "poly", pts: [...pts, pts[0]] }))];
+  },
+  compute(ins, p, ctx) {
+    const L = this._layout(p, ctx, ins?.[0]); if (!L) return EMPTY;
+    const layer = Math.round(L.num(p.layer, 0, 0, 11)), paths = [];
+    let count = 0;
+    for (const { c, x, y } of L.placements) for (const stroke of L.glyphs.get(c)) {
+      if (stroke.length < 2) continue;
+      const glyphXs = L.glyphs.get(c).flat().map(q => q[0]);
+      const offset = (L.cell * 10 / L.size - (Math.max(...glyphXs) - Math.min(...glyphXs))) / 2 - Math.min(...glyphXs);
+      const pts = stroke.map(([gx, gy]) => [x + (gx + offset) * L.size / 10, y + (gy - L.minY) * L.size / 10]);
+      const closed = pts.length > 3 && Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1e-7;
+      if (closed) pts.pop(); count += pts.length; if (count > 100000) return EMPTY;
+      paths.push({ pts, closed, layer });
+    }
+    return applyStyle({ paths }, ins?.[1]);
+  },
 };
 ```
 
@@ -57180,7 +65143,8 @@ export default {
   compute(ins, p, ctx) {
     const W = ctx.W, H = ctx.H;
     const S = Math.round(+p.seed || 0);
-    const G = Math.max(4, +p.grid || 20);
+    const G = Math.max(4, Math.min(+p.grid || 20,
+      (Math.min(W, H) - 2 * (+p.margin || 0) - 16) / 2.5));
     const steps = Math.max(4, Math.min(400, Math.round(+p.steps || 46)));
     const straight = Math.max(0, Math.min(1, +p.straight || 0));
     const pairs = Math.max(1, Math.min(12, Math.round(+p.pairs || 5)));

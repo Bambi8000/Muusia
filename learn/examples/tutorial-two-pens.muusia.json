@@ -14,6 +14,7 @@
         "x": 30,
         "y": 30,
         "params": {
+          "wave": 0,
           "vlines": 0,
           "hlines": 24,
           "margin": 24,
@@ -27,6 +28,13 @@
         "x": 350,
         "y": 30,
         "params": {
+          "mode": "Along path",
+          "phaseDeg": 0,
+          "angle": 90,
+          "decay": 0.15,
+          "sourceX": 148.5,
+          "sourceY": 105,
+          "separation": 65,
           "amp": 4,
           "wl": 45,
           "phase": 0
@@ -52,6 +60,7 @@
         "x": 670,
         "y": 270,
         "params": {
+          "weave": false,
           "count": 2,
           "penPer": false
         }

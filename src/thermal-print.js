@@ -1,6 +1,7 @@
 // First Muusia Print path: render the selected vector output as 1-bit TM-T88V data.
-import { RECEIPT_WIDTH_DOTS, RECEIPT_MAX_HEIGHT_DOTS, RECEIPT_RENDER_ROWS } from "./receipt-format.js";
-export { RECEIPT_WIDTH_DOTS, RECEIPT_MAX_HEIGHT_DOTS } from "./receipt-format.js";
+import { RECEIPT_WIDTH_DOTS, RECEIPT_MAX_HEIGHT_DOTS } from "./receipt-format.js";
+import { renderReceiptRaster } from "./receipt-raster.js";
+export { RECEIPT_WIDTH_DOTS, RECEIPT_MAX_HEIGHT_DOTS, RECEIPT_DOTS_PER_MM } from "./receipt-format.js";
 
 export const ANIMATION_RECEIPT = Object.freeze({ x: 48, y: 112, width: 416, arm: 32, stroke: 5, codeX: 184, codeY: 65, codeCell: 9, codeHeight: 18 });
 
@@ -27,7 +28,7 @@ export function animationReceiptBits(frame) {
 }
 
 /** One 512-dot ESC/POS raster with large outward L marks and a readable frame ID. */
-export function renderAnimationReceipt(paths, widthMm, heightMm, frame, total) {
+export function renderAnimationReceipt(paths, widthMm, heightMm, frame, total, thermalText = []) {
   if (!Number.isInteger(total) || total < 1 || total > 999 || frame > total) throw new Error('Animation receipts support 1–999 frames.');
   const image = renderReceipt(paths, widthMm, heightMm);
   const innerHeight = Math.max(1, Math.round(image.height * ANIMATION_RECEIPT.width / RECEIPT_WIDTH_DOTS));
@@ -61,95 +62,132 @@ export function renderAnimationReceipt(paths, widthMm, heightMm, frame, total) {
   for (let i = 0; i < bits.length; i++) if (bits[i]) block(ANIMATION_RECEIPT.codeX + i * ANIMATION_RECEIPT.codeCell, ANIMATION_RECEIPT.codeY, ANIMATION_RECEIPT.codeCell, ANIMATION_RECEIPT.codeHeight);
   let binary = '';
   for (let i = 0; i < pixels.length; i += 8192) binary += String.fromCharCode(...pixels.subarray(i, i + 8192));
-  return { width: RECEIPT_WIDTH_DOTS, height, data: btoa(binary) };
+  return { width: RECEIPT_WIDTH_DOTS, height, data: btoa(binary), ...(thermalText.length ? { thermalText } : {}) };
 }
 
-export function renderReceipt(paths, widthMm, heightMm) {
-  if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm) || widthMm <= 0 || heightMm <= 0) {
-    throw new Error("Canvas dimensions must be positive.");
-  }
-  const width = RECEIPT_WIDTH_DOTS;
-  const height = Math.round(heightMm / widthMm * width);
-  if (height < 1 || height > RECEIPT_MAX_HEIGHT_DOTS) {
-    throw new Error(`Receipt is too long. Use a shorter canvas or test crop (maximum ${RECEIPT_MAX_HEIGHT_DOTS} dots, about ${Math.floor(RECEIPT_MAX_HEIGHT_DOTS / 180 * 25.4 / 100) / 10} m of paper).`);
-  }
-  const canvas = document.createElement("canvas");
-  // Keep existing short-receipt pixels identical. Browsers can quantize
-  // antialiased edges slightly differently when clipping a path into strips.
-  const renderRows = height <= 4096 ? height : RECEIPT_RENDER_ROWS;
-  canvas.width = width;
-  canvas.height = renderRows;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Canvas rendering is unavailable.");
-  const bytes = new Uint8Array(width * height / 8);
-  const scaleY = height / heightMm;
-  const drawable = paths.filter(path => path.pts?.length > 1).map(path => {
-    let lo = Infinity, hi = -Infinity;
-    for (const [, y] of path.pts) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    return { path, lo: lo * scaleY, hi: hi * scaleY };
-  });
-  for (let row = 0; row < height; row += renderRows) {
-    const rows = Math.min(renderRows, height - row);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, width, canvas.height);
-    ctx.setTransform(width / widthMm, 0, 0, scaleY, 0, -row);
-    ctx.strokeStyle = "black";
-    // Keep wide source canvases legible after reduction to receipt width.
-    ctx.lineWidth = Math.max(0.3, widthMm / width * 1.25);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const pad = ctx.lineWidth * scaleY / 2 + 1;
-    for (const { path, lo, hi } of drawable) {
-      if (hi + pad < row || lo - pad > row + rows) continue;
-      // Draw whole paths in a translated strip: no artificial pen caps or
-      // missing antialiased pixels where consecutive raster stripes meet.
-      ctx.beginPath();
-      ctx.moveTo(path.pts[0][0], path.pts[0][1]);
-      for (let i = 1; i < path.pts.length; i++) ctx.lineTo(path.pts[i][0], path.pts[i][1]);
-      if (path.closed) ctx.closePath();
-      ctx.stroke();
-    }
-    const rgba = ctx.getImageData(0, 0, width, rows).data;
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 4;
-        if (rgba[i] < 160) bytes[(row + y) * width / 8 + (x >> 3)] |= 0x80 >> (x & 7);
-      }
-    }
-  }
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return { width, height, data: btoa(binary) };
+
+export function renderReceipt(paths, widthMm, heightMm, frame = null, thermalText = []) {
+  if (frame !== null) return renderAnimationReceipt(paths, widthMm, heightMm, frame.number, frame.count, Array.isArray(thermalText) ? thermalText : []);
+  if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm) || widthMm <= 0 || heightMm <= 0) throw new Error("Canvas dimensions must be positive.");
+  const nativeText = Array.isArray(thermalText) ? thermalText : [];
+  // Text-only native jobs retain their one blank raster row. Native composition,
+  // numbered animation markers and transport remain owned by their current API.
+  const raster = renderReceiptRaster(paths, widthMm, !paths.length && nativeText.length ? widthMm / RECEIPT_WIDTH_DOTS : heightMm);
+  return { ...raster, ...(nativeText.length ? { thermalText: nativeText } : {}) };
 }
 
-export async function sendReceipt(serverUrl, token, receipt, cut = true) {
+function localPrintBase(serverUrl) {
   const base = serverUrl.trim().replace(/\/+$/, "");
   if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
-    throw new Error("Use the local SSH tunnel URL, for example http://127.0.0.1:8631.");
+    throw new Error("Use the local SSH tunnel URL, for example http://127.0.0.1:8633.");
   }
-  if (!token) throw new Error("Enter the print server token.");
-  const headers = { "Content-Type": "application/json", "X-Muusia-Token": token };
-  if (receipt.kind === "text") {
-    const health = await fetch(`${base}/health`, { headers: { "X-Muusia-Token": token } });
-    const info = await health.json().catch(() => ({}));
-    if (!health.ok) throw new Error(info.error || `Print server returned ${health.status}.`);
-    if (!info.formats?.includes("text")) throw new Error("Update the Muusia print server for native ASCII receipts.");
-  }
-  const response = await fetch(`${base}/api/jobs`, {
-    method: "POST", headers, body: JSON.stringify({ ...receipt, cut }),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
-  for (let attempt = 0; attempt < 60; attempt++) {
+  return base;
+}
+
+async function awaitPrintJob(base, id, timeoutMs = 30000, auth = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 500));
-    const check = await fetch(`${base}/api/jobs/${result.id}`, { headers: { "X-Muusia-Token": token } });
+    const check = await fetch(`${base}/api/jobs/${id}`, { headers: auth });
     const job = await check.json().catch(() => ({}));
     if (!check.ok) throw new Error(job.error || `Print status returned ${check.status}.`);
     if (job.status === "done") return job;
     if (job.status === "failed") throw new Error(job.error || "Printer failed.");
   }
-  throw new Error(`Print job ${result.id} is still running. Check the server status.`);
+  throw new Error(`Print job ${id} is still running. Check the server status.`);
+}
+
+export async function sendReceipt(serverUrl, receipt, cut = true, token = "") {
+  const base = localPrintBase(serverUrl);
+  const auth = token ? { "X-Muusia-Token": token } : {};
+  const headers = { "Content-Type": "application/json", ...auth };
+  if (token && receipt.thermalText?.length) throw new Error("The legacy server cannot print embedded Thermal Text.");
+  if (receipt.kind === "text") {
+    const health = await fetch(`${base}/health`, { headers: auth });
+    const info = await health.json().catch(() => ({}));
+    if (!health.ok) throw new Error(info.error || `Print server returned ${health.status}.`);
+    if (!info.formats?.includes("text")) throw new Error("Update the Muusia print server for native ASCII receipts.");
+    if (receipt.layers && !(info.asciiOverlayVersion >= 2)) throw new Error("Update the Muusia print server for unclipped overlapping ASCII layers.");
+    if (receipt.size > 1 && !(info.asciiSizeVersion >= 1)) throw new Error("Update the Muusia print server for ASCII character sizes.");
+  }
+  const response = await fetch(`${base}${!token && receipt.kind === "text" ? "/api/ascii-jobs" : "/api/jobs"}`, {
+    method: "POST", headers, body: JSON.stringify({ ...receipt, cut }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return awaitPrintJob(base, result.id, (receipt.height || receipt.lines?.length * receipt.lineSpacing) > 4096 ? 30 * 60 * 1000 : 30000, auth);
+}
+
+export async function nativeFontTests(serverUrl) {
+  const response = await fetch(`${localPrintBase(serverUrl)}/api/native-tests`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return result.tests;
+}
+
+export async function nativeFontTest(serverUrl, id) {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Invalid font test.");
+  const response = await fetch(`${localPrintBase(serverUrl)}/api/native-tests/${id}`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return result;
+}
+
+export async function nativeFontBinary(serverUrl, id) {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Invalid font test.");
+  const response = await fetch(`${localPrintBase(serverUrl)}/api/native-tests/${id}/bin`);
+  if (!response.ok) throw new Error(`Font test download failed (${response.status}).`);
+  return response.blob();
+}
+
+export async function sendNativeFontTest(serverUrl, id) {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Invalid font test.");
+  const base = localPrintBase(serverUrl);
+  const response = await fetch(`${base}/api/native-tests/${id}`, { method: "POST" });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return awaitPrintJob(base, result.id);
+}
+
+export async function nativePageCatalog(serverUrl) {
+  const response = await fetch(`${localPrintBase(serverUrl)}/api/native-pages`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return result;
+}
+
+export async function nativePageGlyphs(serverUrl, page) {
+  if (!Number.isInteger(page) || page < 0 || page > 255) throw new Error("Invalid character page.");
+  const response = await fetch(`${localPrintBase(serverUrl)}/api/native-pages/${page}`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Print server returned ${response.status}.`);
+  return result;
+}
+
+async function nativeCompositionRequest(serverUrl, path, settings) {
+  const base = localPrintBase(serverUrl);
+  const response = await fetch(`${base}/api/native-compose${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || `Print server returned ${response.status}.`);
+  }
+  return { response, base };
+}
+
+export async function previewNativeComposition(serverUrl, settings) {
+  const { response } = await nativeCompositionRequest(serverUrl, "/preview", settings);
+  return response.json();
+}
+
+export async function nativeCompositionBinary(serverUrl, settings) {
+  const { response } = await nativeCompositionRequest(serverUrl, "/bin", settings);
+  return response.blob();
+}
+
+export async function sendNativeComposition(serverUrl, settings) {
+  const { response, base } = await nativeCompositionRequest(serverUrl, "", settings);
+  const result = await response.json();
+  return awaitPrintJob(base, result.id);
 }

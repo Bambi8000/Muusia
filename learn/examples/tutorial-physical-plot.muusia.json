@@ -14,6 +14,7 @@
         "x": 30,
         "y": 30,
         "params": {
+          "rule": "Union",
           "shape": "Rectangle",
           "cx": 30,
           "cy": 30,
@@ -34,6 +35,7 @@
         "x": 30,
         "y": 240,
         "params": {
+          "rule": "Union",
           "shape": "Triangle",
           "cx": 70,
           "cy": 30,
@@ -54,6 +56,7 @@
         "x": 30,
         "y": 460,
         "params": {
+          "wave": 0,
           "vlines": 0,
           "hlines": 3,
           "margin": 0,
@@ -67,6 +70,7 @@
         "x": 350,
         "y": 460,
         "params": {
+          "envelope": false,
           "dx": 50,
           "dy": 50,
           "scale": 10,
@@ -89,6 +93,7 @@
         "x": 670,
         "y": 180,
         "params": {
+          "weave": false,
           "count": 3,
           "penPer": false
         }

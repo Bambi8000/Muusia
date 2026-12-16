@@ -172,6 +172,29 @@ const comparisons = {
 const CATEGORY = { gen: 'Generators', mod: 'Modifiers', dec: 'Decorators', duo: 'Combiners', math: 'Math', route: 'Routing' };
 const GROUP = { geometric: 'Geometric', deform: 'Deform', textimg: 'Text & Image', space: 'Space', penout: 'Pen & Output', transform: 'Transform', fillstyle: 'Fill & Style' };
 const visibilityNotes = {
+  "viiva.dot": "Shown for Dots and Dash-dot. Sets the length of each short pen stroke in millimetres.",
+  "container.rule": "Shown for Wired region. Union fills overlapping areas. Even-odd leaves a hole inside nested outlines.",
+  "image.traceThreshold": "Shown only when Render is Centerline; selects the darkness treated as ink.",
+  "image.traceResolution": "Shown only when Render is Centerline; controls the bounded tracing raster.",
+  "image.traceMinLength": "Shown only when Render is Centerline; removes short traced strokes.",
+  "image.cell": "Hidden for Centerline, which uses Trace resolution instead.",
+  "image.strength": "Hidden for Centerline, which traces thresholded strokes.",
+  "image.gamma": "Hidden for Centerline, which uses Trace threshold instead.",
+  "image.cutoff": "Hidden for Centerline, which uses Trace threshold instead.",
+
+  "image.ditherScreen": "Shown only when Render is Vector dither.",
+  "image.ditherMark": "Shown only when Render is Vector dither.",
+  "image.ditherSize": "Shown only when Render is Vector dither.",
+  "image.ditherThreshold": "Shown only when Render is Vector dither.",
+  "image.ditherAngle": "Shown for Vector dither when Dither mark is Short line.",
+  'aaltoilu.phase': 'Shown for Along path; this legacy phase is in radians.',
+  'aaltoilu.phaseDeg': 'Shown for Radial and Interference; this shared-field phase is in degrees.',
+  'aaltoilu.angle': 'Shown for Radial and Interference; sets the common displacement direction.',
+  'aaltoilu.decay': 'Shown for Radial and Interference; attenuates waves with distance.',
+  'aaltoilu.sourceX': 'Shown for Radial and Interference; places the fallback source centre. Wired Wave sources replaces it.',
+  'aaltoilu.sourceY': 'Shown for Radial and Interference; places the fallback source centre. Wired Wave sources replaces it.',
+  'aaltoilu.separation': 'Shown for Interference; separates the fallback pair of sources.',
+
   'move_scale.ox': 'Shown when Scale origin is Custom point.',
   'move_scale.oy': 'Shown when Scale origin is Custom point.',
   'move_scale.clock': 'Shown when Motion is Sway, Orbit or Breathe.',
@@ -212,7 +235,7 @@ const visibilityNotes = {
   "image.ramsSmooth": "Shown only when Render is Rams contour.",
   "image.ramsMin": "Shown only when Render is Rams contour.",
   "image.ramsWhite": "Shown only when Render is Rams contour.",
-  "image.seed": "Hidden for Rams contour, which is determined entirely by the source tones and contour controls.",
+  "image.seed": "Hidden for Rams contour and deterministic Vector dither screens; shown for Dispersed 16×16 and the earlier seeded render modes.",
   "image.levels": "Shown only when Render is Contours (trace).",
   "image.low": "Shown only when Render is Contours (trace).",
   "image.high": "Shown only when Render is Contours (trace).",

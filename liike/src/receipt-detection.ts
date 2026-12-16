@@ -81,7 +81,7 @@ function markerCandidates(gray: Uint8Array, w: number, h: number): Marker[][] {
   return result.map(group => group.sort((a, b) => b.strength - a.strength).slice(0, 16));
 }
 
-function quality(points: Quad, markers: Marker[], w: number, h: number, expectedAspect: number) {
+function quality(points: Quad, markers: Marker[], w: number, h: number, expectedAspect?: number) {
   const [tl, tr, br, bl] = points;
   const top = Math.hypot(tr.x - tl.x, tr.y - tl.y), right = Math.hypot(br.x - tr.x, br.y - tr.y);
   const bottom = Math.hypot(br.x - bl.x, br.y - bl.y), left = Math.hypot(bl.x - tl.x, bl.y - tl.y);
@@ -91,10 +91,16 @@ function quality(points: Quad, markers: Marker[], w: number, h: number, expected
   const sizes = markers.map(m => m.size), spread = Math.max(...sizes) / Math.min(...sizes);
   if (spread > 2.3) return Infinity;
   const aspect = (top + bottom) / (left + right);
-  if (Math.abs(Math.log(aspect / expectedAspect)) > .52) return Infinity;
+  if (aspect < .12 || aspect > 8 || (expectedAspect && Math.abs(Math.log(aspect / expectedAspect)) > .52)) return Infinity;
   const opposite = Math.abs(Math.log(top / bottom)) + Math.abs(Math.log(left / right));
   const angle = Math.abs(((tr.x - tl.x) * (bl.x - tl.x) + (tr.y - tl.y) * (bl.y - tl.y)) / (top * left));
-  return Math.abs(Math.log(aspect / expectedAspect)) * 2 + opposite + angle + Math.log(spread) * .5 - area / (w * h) * .2;
+  return (expectedAspect ? Math.abs(Math.log(aspect / expectedAspect)) * 2 : 0) + opposite + angle + Math.log(spread) * .5 - area / (w * h) * .2;
+}
+
+function heightFor(points: Quad, W: number) {
+  const width = (Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) + Math.hypot(points[2].x - points[3].x, points[2].y - points[3].y)) / 2;
+  const height = (Math.hypot(points[3].x - points[0].x, points[3].y - points[0].y) + Math.hypot(points[2].x - points[1].x, points[2].y - points[1].y)) / 2;
+  return Math.max(64, Math.min(4096, Math.round(W * height / width)));
 }
 
 function sample(gray: Uint8Array, w: number, h: number, x: number, y: number) {
@@ -129,31 +135,31 @@ function readNumberFromGray(raster: Raster, gray: Uint8Array, points: Quad, W: n
   } catch { return unreadable(); }
 }
 
-export function readReceiptNumber(raster: Raster, points: Quad, W: number, H: number): NumberReading {
+export function readLargeReceiptNumber(raster: Raster, points: Quad, W = 512, H = heightFor(points, W)): NumberReading {
   return readNumberFromGray(raster, light(raster), points, W, H);
 }
 
-export function detectReceipt(raster: Raster, W: number, H: number): DetectionResult {
+export function detectLargeReceipt(raster: Raster, W = 512, H?: number): DetectionResult {
   const failure = (message: string, candidates = 0): DetectionResult => ({ status: 'not-found', points: null, candidates, message });
-  if (raster.width < 160 || raster.height < 160 || raster.data.length !== raster.width * raster.height * 4 || !(W > 0 && H > 0)) return failure('Check the photo and crop dimensions, or place the L corners manually.');
+  if (raster.width < 160 || raster.height < 160 || raster.data.length !== raster.width * raster.height * 4 || !(W > 0) || (H !== undefined && !(H > 0))) return failure('Check the photo and crop dimensions, or place the L corners manually.');
   const gray = light(raster), groups = markerCandidates(gray, raster.width, raster.height), count = groups.reduce((n, g) => n + g.length, 0);
   if (groups.some(g => !g.length)) return failure('Could not find four large L marks. Keep the whole receipt in view, or place the corners manually.', count);
   const matches: { points: Quad; score: number; number?: NumberReading }[] = [];
   for (let rotation = 0; rotation < 4; rotation++) for (const tl of groups[rotation]!) for (const tr of groups[(rotation + 1) % 4]!) for (const br of groups[(rotation + 2) % 4]!) for (const bl of groups[(rotation + 3) % 4]!) {
     const markers = [tl, tr, br, bl], points = markers.map(m => m.point) as Quad;
-    const score = quality(points, markers, raster.width, raster.height, W / H);
+    const score = quality(points, markers, raster.width, raster.height, H ? W / H : undefined);
     if (score > 2.3) continue;
     matches.push({ points, score });
   }
   matches.sort((a, b) => a.score - b.score);
   for (const match of matches.slice(0, 12)) {
-    match.number = readNumberFromGray(raster, gray, match.points, W, H);
+    match.number = readNumberFromGray(raster, gray, match.points, W, H ?? heightFor(match.points, W));
     if (match.number.status === 'found') match.score -= 2;
   }
   matches.sort((a, b) => a.score - b.score);
   const best = matches[0];
   if (!best) return failure('The L marks could not be matched to one frame. Place the four inner corners manually.', count);
-  const number = best.number ?? readNumberFromGray(raster, gray, best.points, W, H);
+  const number = best.number ?? readNumberFromGray(raster, gray, best.points, W, H ?? heightFor(best.points, W));
   if (number.status !== 'found' && matches[1] && matches[1].score - best.score < .2) return { status: 'ambiguous', points: null, candidates: count, message: 'Several L-mark groups look possible. Place the four inner corners manually.' };
   return { status: 'found', points: best.points, candidates: count, number, message: number.status === 'found' ? `Four L marks and frame ${number.value} found. Check the crop and number.` : 'Four L marks found. Check the crop and enter the printed F number manually.' };
 }

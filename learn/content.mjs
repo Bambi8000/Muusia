@@ -614,7 +614,7 @@ export const nodeGuides = {
     tutorials: ["first-drawing", "two-pen-composition", "export-two-colour-svg", "control-with-numbers", "first-physical-plot"]
   },
   aaltoilu: {
-    summary: "Bend existing paths into waves. The displacement follows each path’s local direction, so straight lines, curves and loops all respond differently.",
+    summary: "Bend existing paths into waves. Along path follows each stroke’s local direction. Radial and Interference use shared canvas-space sources; the Shapes tutorial shows the new modes. The earlier screenshot illustrates Along path before the new controls were added.",
     useWhen: "You want a flowing line field, rippled contours or a repeatable deformation of an existing drawing.",
     recipe: ["Load the example patch with its Grid → Wave connection.", "Set Amplitude mm to 4, Wavelength mm to 45 and Phase to 0.", "Select Wave to see the result. Select Grid briefly to compare the source, then return to Wave before exporting."],
     controls: [
@@ -622,7 +622,7 @@ export const nodeGuides = {
       { name: "Wavelength mm", text: "The distance travelled along a path for one complete wave. Smaller values create more tightly packed waves." },
       { name: "Phase", text: "Shifts the wave cycle without changing its height or wavelength. This is an angle in radians: roughly 6.28 makes one complete cycle." }
     ],
-    portNotes: "Connect blue paths to the blue input. Wave preserves pen assignments. Its green parameter ports can receive Value or Frame-driven numbers.",
+    portNotes: "Connect the artwork to the first blue input. The second, Wave sources, optionally accepts marker paths for Radial or Interference. Closed markers use vertex-average centres; open paths use their first point. Wave preserves pen assignments. Its green parameter ports can receive Value or Frame-driven numbers.",
     comparisonIntro: "Keep Wavelength mm fixed and compare Amplitude mm 0, 4 and 8. Then keep amplitude fixed and compare different wavelengths.",
     pitfalls: [
       { q: "Why does an unconnected Wave show nothing?", a: "Wave modifies incoming paths; it does not generate its own. Connect a generator such as Grid." },
@@ -660,6 +660,7 @@ export const nodeGuides = {
     recipe: ["Load the example patch, which connects Stroke to Grid on a 297 × 210 mm canvas. Grid has 14 horizontal lines, no vertical lines and a 24 mm margin.", "On Stroke choose Type Dashed, Dash mm 16, Gap mm 5, Variation 0, Phase mm 0 and Seed 4. Its purple output connects to Grid’s Style input.", "Select Grid to see and export the styled drawing. Selecting Stroke alone shows a style sample. The tutorial applies the same idea to Tracks."],
     controls: [
       { name: "Type", text: "Solid leaves paths intact. Dashed creates separated strokes. Dots uses very short drawn segments. Dash-dot alternates a dash with a short dot segment." },
+      { name: "Dot stroke mm", text: "Choose Dots or Dash-dot to adjust the length of each dot for your pen." },
       { name: "Dash mm / Gap mm", text: "Set drawn dash length and the gap after each mark. Dash mm does not change the short dot length in Dots mode; Gap mm still controls their separation." },
       { name: "Variation", text: "Adds seeded variation to dash lengths and gaps. Keep it at 0 for regular spacing; increase it for a less mechanical rhythm." },
       { name: "Phase mm", text: "Offsets the first mark from the beginning of each path. A large offset can hide a path that is shorter than the offset." },
@@ -823,10 +824,12 @@ export const nodeGuides = {
     tutorials: []
   },
   image: {
-    summary: "Interpret a PNG, JPG or wired drawing as new drawable paths. Choose organic dots, short directed strokes, cross stitches, tonal squares, Rams contour line relief or the earlier waves, hatching and tonal contours. The four new art modes support up to six pens.",
+    summary: "Interpret a PNG, JPG or wired drawing as new drawable paths. Centerline follows the middle of scanned ink strokes and preserves branches and loops; use it for handwriting and line drawings. Choose organic dots, short directed strokes, cross stitches, tonal squares, Rams contour line relief or the earlier waves, hatching and tonal contours. The four new art modes support up to six pens.",
     useWhen: "You want a plotter-friendly interpretation of an image, with a visual treatment you can control and combine with other paths.",
     recipe: ["Load the example patch to start with the supplied tonal-shapes.png image already included, or add Image and click Choose image… to load your own PNG or JPG.", "Use the 297 × 210 mm canvas. Set Render to Scanline wave, Cell / spacing mm to 2.4, Strength to 0.8 and Margin mm to 20. Leave the other controls at their defaults.", "Select Image to inspect its paths. Compare Render modes one at a time and export the selected result as SVG."],
     controls: [
+      { name: "Centerline / Trace threshold / Trace resolution / Min stroke mm", text: "Centerline reduces dark strokes to their middle paths. Threshold selects ink, resolution controls the tracing raster, and Min stroke mm removes short fragments. Junctions can need several strokes. Very thin details can vanish at low resolution. It does not infer a single continuous drawing order." },
+
       { name: "Render", text: "Scanline wave varies horizontal waves with darkness. Halftone dots draws small circle outlines of varying size. Hatch levels adds up to four line directions in darker areas. Flow shade draws short flowing strokes. Contours (trace) follows boundaries between tonal levels. Organic dots makes varied circles; Short strokes follows image contours, a flow field or a fixed angle; Cross stitches combines crossing marks; Square weave scales square area with darkness. Rams contour makes long parallel lines that bend and gather around tonal features." },
       { name: "Cell / spacing mm", text: "Sets line or sample spacing, depending on the render mode. Smaller values give finer detail and usually more paths. In Contours (trace), it sets the grid used to trace tonal boundaries." },
       { name: "Strength", text: "Changes wave amplitude, circle or square size, hatch coverage or flow-stroke length according to the mode. In Rams contour it scales Contour depth. It has no effect in Contours (trace)." },

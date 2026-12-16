@@ -1,6 +1,7 @@
 import { Pin } from "../helpers.js";
 import { buildInkDecayJob } from "../../ink-decay.js";
 import { INK_OPTIMIZATION_MODES } from "../../ink-decay-planner.js";
+import { INK_PURGE_LAYOUTS } from "../../ink-decay-layout.js";
 
 const slider = (key, label, min, max, step, def, showIf) => ({ key, label, type: "slider", min, max, step, def, ...(showIf ? { showIf } : {}) });
 const artwork = p => p.mode !== "Calibration";
@@ -9,7 +10,7 @@ const purge = p => artwork(p) && p.purgeEnabled;
 
 export default {
   key: "inkdecay", name: "Stamp / Ink Decay", cat: "gen", group: "textimg", fileImage: true, imageMax: 640,
-  desc: "Physical single-colour stamping with ink depletion. Load an image or connect point paths. Tone Steps selects usable shades from a simulated or measured curve; diameter stays constant. Calibration makes repeated, numbered sequences with one ink load per series. Edit measured densities and save/import/export profiles in the preview panel. Preview uses expected ink density, not changing dot size. Select this node LAST for G-code: the planned artwork, ink loads and purge stamps have a fixed physical order. Toolpath offers Sequential, Distance Priority, Ink Priority and Balanced. Optimization changes operation order while keeping each point and its tone fixed; overlapping stamps retain their original relative order. Balanced weights travel, loading and purge time. Calibration always uses Sequential. The preview panel compares the plan with Sequential and shows nominal print time, XY distance and ink-use statistics. Use the Stamp Z machine profile. Artwork follows the machine origin/Flip Y; ink and purge positions are absolute machine millimetres. Set the station, purge area and Z limits to measured machine values before exporting. Simulation is not a physical measurement. The existing Stamp decorator is a separate tool.",
+  desc: "Physical single-colour stamping with ink depletion. Load an image or connect point paths. Tone Steps selects usable shades from a simulated or measured curve; diameter stays constant. Calibration makes repeated, numbered sequences with one ink load per series. Edit measured densities and save/import/export profiles in the preview panel. Preview uses expected ink density, not changing dot size. Select this node LAST for G-code: the planned artwork, ink loads and purge stamps have a fixed physical order. Toolpath offers Sequential, Distance Priority, Ink Priority and Balanced. Optimization changes operation order while keeping each point and its tone fixed; overlapping stamps retain their original relative order. Balanced weights travel, loading and purge time. Calibration always uses Sequential. The preview panel compares the plan with Sequential and shows nominal print time, XY distance and ink-use statistics. Use the Stamp Z machine profile. Artwork follows the machine origin/Flip Y; ink and purge positions are absolute machine millimetres. Set the station, purge area and Z limits to measured machine values before exporting. Simulation is not a physical measurement. Ink Residue previews the exact purge impressions as a second artwork, with its own millimetre SVG and operation log. Purge layout offers grid, serpentine, spiral, seeded random and phyllotaxis arrangements; capacity is the number of safe positions that fit. The existing Stamp decorator is a separate tool.",
   ins: [Pin("paths", "Points")], outs: [Pin("paths")],
   params: [
     { key: "mode", label: "Mode", type: "select", options: ["Artwork", "Calibration"], def: "Artwork" },
@@ -45,7 +46,8 @@ export default {
     slider("purgeHeight", "Purge height mm", 1, 2000, 1, 160, purge),
     slider("purgeSpacing", "Purge spacing mm", 1, 40, .5, 8, purge),
     slider("purgeCapacity", "Purge maximum stamps", 1, 10000, 1, 1000, purge),
-    { key: "purgeLayout", label: "Purge layout", type: "select", options: ["Sequential grid", "Serpentine grid"], def: "Sequential grid", showIf: purge },
+    { key: "purgeLayout", label: "Purge layout", type: "select", options: INK_PURGE_LAYOUTS, def: "Sequential grid", showIf: purge },
+    { key: "purgeSeed", label: "Purge seed", type: "seed", def: 17, showIf: p => purge(p) && ["Random", "Phyllotaxis"].includes(p.purgeLayout) },
     slider("stampZ", "Paper surface Z mm", -20, 100, .1, 0),
     slider("stampDepth", "Stamp depth mm", 0, 5, .05, .2),
     slider("stampDwell", "Stamp dwell ms", 0, 5000, 10, 150),

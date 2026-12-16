@@ -96,7 +96,7 @@ const TestCard=shipped.testcard;defs.testcard=TestCard;defs.spikes3d=Spikes;
 const card={id:2,type:'testcard',params:{...defaults(TestCard),tests:[]}};
 const cards={nodes:[frame,card],edges:[{from:1,fromPort:5,to:2,toPort:'p:tests[0]'}]};
 for(const frameIdx of [0,3]) {
-  const ctx={W:297,H:210,frameCount:16,frameIdx},r=bind.evalLevel(cards,ctx),tests=frameIdx===3?[TestCard.params[0].options[0]]:[];
+  const ctx={W:297,H:210,frameCount:16,frameIdx},r=bind.evalLevel(cards,ctx),tests=frameIdx===3?[TestCard.params.find(p=>p.key==='tests').options[0]]:[];
   assert.deepEqual(r.out[2][0],TestCard.compute([],{...card.params,tests},ctx));
   assert.equal(r.out[2][0].paths.length>0,frameIdx===3);checks++;
 }
@@ -104,6 +104,6 @@ assert.deepEqual(card.params.tests,[]);
 // A saved project lacking this optional field uses the declared list default.
 delete card.params.tests;
 const legacy=bind.evalLevel(cards,{W:297,H:210,frameCount:16,frameIdx:0});
-assert.deepEqual(legacy.pvals[2].tests,TestCard.params[0].def.filter(o=>o!==TestCard.params[0].options[0]));
+assert.deepEqual(legacy.pvals[2].tests,TestCard.params.find(p=>p.key==='tests').def.filter(o=>o!==TestCard.params.find(p=>p.key==='tests').options[0]));
 assert.ok(checkboxCount>300 && multiCount===12);
 console.log(`PASS: ${checks} Frame/engine cases; ${checkboxCount} checkbox inputs across ${checkboxNodes} built-in nodes (${multiCount} list choices); full inventory Bang/group/Guide/fallback checks, actual Test Card and Spikes geometry, original clock ports and deterministic random/toggle.`);

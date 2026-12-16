@@ -1,4 +1,4 @@
-# Stamp / Ink Decay — vaiheet 1–3
+# Stamp / Ink Decay — vaiheet 1–3 ja Ink Residue
 
 **Stamp / Ink Decay** tekee yhdellä, vakiokokoisella leimasimella eri sävyjä.
 Sävy syntyy saman mustelatauksen peräkkäisistä painalluksista: ensimmäinen
@@ -11,7 +11,8 @@ toistaa viivamotiivia polulla; **Stamp / Ink Decay** tuottaa fyysisen
 leimaustyön, jolla on määrätty suoritusjärjestys.
 
 Toteutus sisältää digitaalisen työnkulun, fyysisen kalibroinnin työkalut ja
-painallusjärjestyksen optimoinnin vertailutilastoineen.
+painallusjärjestyksen optimoinnin vertailutilastoineen sekä vaiheen 4 ensimmäisen
+osan: Ink Residue -todisteen ja generatiiviset purge-asettelut.
 Simuloitu käyrä on oletusmalli, ei mitattu kuvaus käytettävästä leimasimesta.
 Fyysistä leimasinkoetta, todellista sävykäyrää tai tulostuksen toistettavuutta ei
 ole tällä ohjelmistototeutuksella vielä mitattu. Vaiheen 2 fyysinen osuus tehdään
@@ -86,7 +87,8 @@ ei-monotoninen kohta käsitellään fyysisen indeksin kautta.
 
 **Enable purge area** sallii ylimääräiset painallukset. Alueella on oma
 pistelaskurinsa, eikä aiempaa paikkaa käytetä uudelleen saman työn aikana.
-**Purge layout** tarjoaa tavallisen tai vuorottelevan ruudukon. Sekä
+**Purge layout** tarjoaa tavallisen tai vuorottelevan ruudukon sekä Spiral-,
+Random- ja Phyllotaxis-asettelut. Sekä
 **Purge maximum stamps** että alueelle fyysisesti mahtuvien, toisistaan erillisten
 leimasinpaikkojen määrä rajoittavat kapasiteettia. Leimasimen koko huomioidaan;
 pelkkä keskipisteen mahtuminen ei riitä.
@@ -97,8 +99,102 @@ purge-painalluksia sijoiteta kuvan päälle. Kasvata erillistä purge-aluetta,
 muuta sävyvalintoja tai vähennä pisteitä ja laske työ uudelleen.
 
 **Toolpath**-valinnan muut tilat voivat hakea seuraavaksi toisen kuvapisteen,
-joka hyödyntää nykyistä mustetilaa tai säästää siirtymistä. Generatiivinen
-Ink Residue kuuluu myöhempään vaiheeseen.
+joka hyödyntää nykyistä mustetilaa tai säästää siirtymistä. Syntyvät
+purge-painallukset voi tarkastella omana teoksenaan **INK RESIDUE** -paneelissa.
+
+## Vaihe 4a: Ink Residue ja generatiivinen purge
+
+Ink Residue näyttää alkuperäiseen leimaustyöhön jo kuuluvat purge-painallukset
+omana teoksenaan. Jokaisen jäljen paikka, halkaisija, sävy, fyysinen `inkStep`
+ja suoritusjärjestys tulevat valmiista operaatiolistasta. Todisteen avaaminen,
+liukusäätimen käyttäminen tai tiedoston lataaminen ei lisää fyysisiä
+painalluksia eikä muuta alkuperäistä työtä.
+
+Tämä vaihe sisältää yksivärisen Ink Residuen ja purge-asettelut. Monivärit,
+uudet leimasinmateriaalien mallit, skannauksen automaattinen kalibrointi ja
+Print–Scan–Print eivät kuulu tähän toteutukseen.
+
+### Oman kuvan ja purge-asettelun kokeilu
+
+1. Valitse **Source → Image** ja lataa kuva **Image (PNG/JPG)** -kenttään.
+   Säädä halkaisija, pisteväli ja **Tone Steps**. Myös **Tone ramp** ja
+   **Points** toimivat samojen purge-asettelujen kanssa.
+2. Ota **Enable purge area** käyttöön. Määritä **Purge X / Y** koneen
+   absoluuttisina koordinaatteina sekä alueen leveys, korkeus ja pisteväli.
+   Varaa alue kokonaan artwork-canvasin ja musteaseman ulkopuolelta.
+3. Valitse **Purge layout** alla olevasta taulukosta. **Random** ja
+   **Phyllotaxis** näyttävät **Purge seed** -asetuksen. Samat asetukset ja
+   sama seed tuottavat saman asettelun.
+4. Tarkista työn todellinen purge-kapasiteetti ja koko operaatiopreview.
+   Avaa **INK RESIDUE** nähdäksesi syntyvän toisen teoksen.
+5. Jos vaihdat asettelua tai seediä, tarkista työ uudelleen. Purgen paikat
+   vaikuttavat XY-matkaan, joten myös optimoinnin valitsema painallusjärjestys
+   ja lataus- tai purge-määrät voivat muuttua. Kuvan pisteiden sävyt säilyvät.
+
+| Purge layout | Paikkojen muodostus |
+| --- | --- |
+| Sequential grid | Ruudukko riveittäin alkuperäisessä järjestyksessä |
+| Serpentine grid | Sama ruudukko, joka toisen rivin kulkusuunta käännettynä |
+| Spiral | Ruudukon keskeltä ulospäin kiertyvä suorakulmainen spiraali |
+| Random | Seedillä valittu ja sekoitettu ruutujoukko; paikkoihin lisätään erilliset jäljet säilyttävää vaihtelua |
+| Phyllotaxis | Keskeltä kasvava, auringonkukan siemenistöä muistuttava pistejakauma; seed vaikuttaa kiertovaiheeseen |
+
+Pisteväli huomioi aina leimasimen koko jalanjäljen. Yhtä paikkaa ei käytetä
+uudelleen saman työn aikana, eivätkä purge-jäljet saa mennä päällekkäin.
+Myös G-coden koordinaattipyöristys huomioidaan. **Purge maximum stamps**
+on yläraja: todellinen kapasiteetti on valitun asettelun käytettävissä olevien
+paikkojen määrä, jos se on tätä pienempi. Erityisesti **Phyllotaxis** voi
+tuottaa ruudukkoa pienemmän kapasiteetin; se ei lupaa alueen tiheintä
+mahdollista pakkausta. Tarkista paneelin käyttämä kapasiteetti jokaisen
+asettelu-, seed-, koko- tai pistevälimuutoksen jälkeen.
+
+Jos koko työ tarvitsee enemmän purge-paikkoja kuin asettelussa on, työ
+estetään kokonaan. Todiste ei täytä puuttuvia paikkoja omilla painalluksillaan.
+Kasvata aluetta, vaihda asettelua tai säädä alkuperäistä leimaustyötä.
+
+### Ink Residuen esikatselu ja tiedostot
+
+**INK RESIDUE** näyttää vain purge-alueen, omissa paikallisissa
+millimetrikoordinaateissaan. Sävy on saman simuloidun tai mitatun käyrän
+ennuste kuin pääkuvassa. Myös käyrän täysin vaalea fyysinen painallus säilyy
+lokissa, vaikka sen jälki ei erottuisi esikatselussa.
+
+Esikatselun **Ink Residue reveal** -liukusäädin paljastaa jäljet niiden
+todellisessa purge-järjestyksessä. **Show purge order** lisää näyttöön
+painalluksia yhdistävän apuviivan. Apuviiva ei ole leimattavaa geometriaa,
+eikä sitä sisällytetä SVG-tiedostoon. Lataukset sisältävät aina koko
+residue-jäljen, vaikka liukusäädin näyttäisi vain sarjan alun.
+
+**Download Ink Residue SVG** tallentaa purge-alueen kokoisen, millimetreissä
+määritellyn SVG-todisteen. Jos alueen alku on koneessa esimerkiksi
+`Purge X = 140, Purge Y = 30` ja painallus on koneen pisteessä `(143, 33)`,
+todisteen paikallinen keskipiste on `(3, 3)`. SVG:n leveys ja korkeus ovat
+**Purge width / height**. Artworkin origo ja **Flip Y** eivät siirrä tai peilaa
+näitä konekoordinaateista erotettuja purge-pisteitä. SVG sisältää täytetyt
+ympyrät niiden ennustetuilla tummuuksilla; siinä ei ole lisättyä taustapintaa.
+
+**Download operation log** tallentaa version 1
+`muusia-ink-residue`-JSON-tiedoston. Se sisältää kaikki residue-jäljen
+purge-painallukset alkuperäisessä järjestyksessä: paikalliset ja absoluuttiset
+konekoordinaatit, halkaisijan, tummuuden, `inkStep`-indeksin ja `opIndex`-viitteen
+koko leimaustyön operaatiolistaan. `opIndex` alkaa nollasta ja laskee myös
+välissä olleet lataukset ja artwork-painallukset. Mukana ovat alueen
+koneorigo ja mitat, lähdetyön operaatiomäärät, valittu asettelu ja seed,
+optimointitila sekä simuloitu käyrä tai kalibrointiprofiilin nimi ja käytetty
+käyrä. Lokin painallusluettelo rajautuu purge-jälkeen; se ei sisällä
+lähdekuvaa, kalibroinnin yksityisiä muistiinpanoja tai koneen verkko-osoitetta.
+
+Jos työssä ei ole purge-painalluksia, paneeli näyttää tyhjän Ink Residuen
+eikä tarjoa sen latauksia. Tämä on tavallinen tulos esimerkiksi
+kalibrointisarjassa tai hyvin mustetta hyödyntävässä artwork-työssä.
+Jos alkuperäinen työ on virheellinen tai sen operaatiot, mustetila tai
+purge-jäljet ovat ristiriitaiset, koko todiste hylätään virheselityksellä.
+Osittaista residue-jälkeä ei viedä.
+
+Fyysinen Ink Residue syntyy vain alkuperäisen työn **G-code-ajon mukana**
+määritetylle purge-alueelle. Sillä ei ole omaa erillistä G-code-vientiä.
+SVG ja JSON ovat saman jo suunnitellun työn todiste ja loki; niiden
+tallentaminen ei tee toista koneajoa.
 
 ## Vaihe 3: järjestyksen optimointi ja vertailu
 
@@ -370,6 +466,9 @@ painallus ja lataus paremmin ennen uuden käyrän mittaamista.
 Aja projektihakemistossa `npm run test:ink-decay`. Tarkistukset kattavat sävyjen
 kvantisoinnin, ei-monotonisen LUT:n fyysiset indeksit, mustetilan, purge-kapasiteetin,
 profiilit ja mittausten hajonnan sekä varsinaisen sovelluksen vientipolut.
+Ink Residuen tarkistukset vertaavat todisteen jokaista jälkeä alkuperäiseen
+purge-operaatioon ja varmistavat paikalliset millimetrikoordinaatit, sävyt,
+SVG-/JSON-viennin sekä sen, ettei työhön synny lisäpainalluksia.
 G-code-testit varmistavat rajat, koordinaattimuunnokset ja täyden noston ennen
 XY-siirtymiä. Nämä tarkistukset eivät korvaa fyysistä koetta.
 

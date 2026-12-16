@@ -3,6 +3,7 @@ import { normalizeInkProfile, parseInkMeasurements, readInkProfile, summarizeInk
 import { inkDecayExportError } from "./ink-decay-export.js";
 import InkDecayPreview from "./ink-decay-preview.jsx";
 import InkDecayStatistics from "./ink-decay-statistics.jsx";
+import InkResiduePanel from "./ink-residue-panel.jsx";
 
 const STORE = "muusia-ink-decay-profiles-v1";
 const percent = n => `${(100 * n).toFixed(1)}%`;
@@ -76,6 +77,7 @@ export default function InkDecayControls({ node, job, ps, onDataChange, onParams
     <div style={{ display: "flex", gap: 2, marginTop: 5 }}>{tones.map((t, i) => <div key={i} title={`Step ${t.inkStep}: ${percent(t.density)}`} style={{ flex: 1, height: 22, background: `rgb(${Math.round(255 * (1 - t.density))},${Math.round(255 * (1 - t.density))},${Math.round(255 * (1 - t.density))})`, border: `1px solid ${T.line}` }} />)}</div>
     <div style={{ color: T.dim }}>{tones.length} selected tones / {curve.length} physical steps · constant {job.settings.diameter} mm diameter</div>
     <InkDecayStatistics job={job} T={T} />
+    <InkResiduePanel job={job} T={T} mono={mono} />
     <details style={{ marginTop: 8 }} open>
       <summary style={{ cursor: "pointer" }}>Physical operation preview</summary>
       <InkDecayPreview job={job} machine={machine} ctx={ctx} T={T} mono={mono} showError={false} />

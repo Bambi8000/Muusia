@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "2.130",
+  "capturedAt": "2026-10-19",
+  "sourceCommit": "da8ef3bb6898cc9b4644216bc1616ed4d3e92535",
+  "scope": "Actual local built-in Region Hatch at 127.0.0.1:5176. Route optimization off; default A Servo example 330x240 mm, uncalibrated. Six SVG downloads, two G-code downloads (software checks only), four unretouched UI captures, Choose image + Save. No hardware run or publication.",
+  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
+  "sourceHashes": {
+    "src/defs/nodes/region_hatch.js": "a75b1883925093f6a989eae4e50241bc3767549503615d9119f0756bf762e03a",
+    "src/defs/nodes/setpen.js": "f794990a7915e45f700f2dd80d0590320910da6adbbf8baca98e18f995956c9c",
+    "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
+    "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684"
+  },
+  "photo": [
+    {
+      "file": "verification/photo-intake.muusia.json",
+      "sha256": "d8c5dcf99e226577ebea3048c2aece78f75f84064f51df70f033afea861e69d1"
+    },
+    {
+      "file": "verification/photo-smoke.svg",
+      "sha256": "ff76bbcb1e26ebbccebd3dc3154fcc9893021928168a328afc67a15adc5d5b30"
+    }
+  ],
+  "sourceImage": {
+    "file": "assets/region-landscape.png",
+    "sha256": "0af7512d1240457205a4dd95a89b7bab55296fc925522c610bbb8a3705ee7f91"
+  },
+  "intake": {
+    "file": "verification/image-intake.muusia.json",
+    "sha256": "0825633f2e9a60a24f7afeb237f744fdc4abc4c691ee6be702fe673e38c25ccd"
+  },
+  "twoPen": {
+    "file": "patches/two-pen-regions.muusia.json",
+    "sha256": "a7abf2ec9ed62eda2ca9ceed55659d93c927bd1dd7d1828c46622d64eadfd5cd"
+  },
+  "twoPenSVG": {
+    "file": "verification/two-pen-smoke.svg",
+    "sha256": "39111b6595af19277155f590fc77f326907bcb4b1238d793ec611964a87e48c6"
+  },
+  "lessons": [
+    {
+      "id": "tonal-regions",
+      "patch": {
+        "file": "patches/tonal-regions.muusia.json",
+        "sha256": "669747954d6c1f85db85731e0e907fe45f972aeaff8461b4427123a56b6e310c"
+      },
+      "svg": [
+        {
+          "file": "assets/tonal-regions.svg",
+          "sha256": "da44d978f48bf9265a14830eea49b38a5b5463ad67d3e604fbaeb430e936a3fa"
+        },
+        {
+          "file": "assets/tonal-regions-outlines.svg",
+          "sha256": "03fa32e3dcca21d3f1599f202da155be5fbd4a124a38e1eef7b0683de13a01c7"
+        },
+        {
+          "file": "assets/tonal-regions-combined.svg",
+          "sha256": "8f24489ee8fb6c78ffbbae1cc92f9287f2a91e5ebccd84bafbc8903f2fb4e456"
+        }
+      ],
+      "gcode": {
+        "file": "verification/tonal-regions.gcode",
+        "sha256": "d3d0b2b2b8298ec1e1fcecb1ae0a0382a43ee425d486fbbce0743c7c47bd9e68"
+      },
+      "captures": [
+        {
+          "file": "assets/tonal-regions-graph.png",
+          "sha256": "b627582bf87ff6aaf2ce99c0de76663b6c6aaf0dc4c44d4457a327066dfc95c8",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/tonal-regions-focus.png",
+          "sha256": "d2fb4714da002b2212715e4ffee7fc7e1230f01d497e8e148f59eb02e78dd410",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "four-pen-regions",
+      "patch": {
+        "file": "patches/four-pen-regions.muusia.json",
+        "sha256": "424ca76c91e89e1a4eaaf906e5d9979fdf0573780876b42ce3e3c44c987ef3db"
+      },
+      "svg": [
+        {
+          "file": "assets/four-pen-regions.svg",
+          "sha256": "74bd3a15680ad7286376f59c8e8650f25d915cce62f49b52ff552e609dbd9df7"
+        },
+        {
+          "file": "assets/four-pen-regions-outlines.svg",
+          "sha256": "60ff3cd1cdd6f20d48256476f7cc0988cec8e51c0c5154d616b6cfb2a0c23003"
+        },
+        {
+          "file": "assets/four-pen-regions-combined.svg",
+          "sha256": "17f0eded40dea53d47b2aad228f0440958571e6589e8801ad9c92d9e258a97fd"
+        }
+      ],
+      "gcode": {
+        "file": "verification/four-pen-regions.gcode",
+        "sha256": "a5da0d2badb8b7bf35eef90957d766627ff638c36240e23424adf16ffe29f2be"
+      },
+      "captures": [
+        {
+          "file": "assets/four-pen-regions-graph.png",
+          "sha256": "52b83ef4862851e33a3d04644e71d6ff7d33af0229e7a2e698363e2e75689bd7",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/four-pen-regions-focus.png",
+          "sha256": "bc6ddc1630c2fe09875aa2db8960f23f373a96c4eb1bf9bf8341b5361c90b5e5",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    }
+  ],
+  "sourceRecapture": "\n2026-11-16, Muusia 2.193 actual local browser: re-exported only the affected Merge outputs (Carve an image into tonal regions (9).svg, Draw a four-pen patchwork (11).svg) with Optimize route off. Every byte equals the existing SVG artifacts; historical PNG/G-code records and independent outputs are unchanged.\n2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ]
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
+}

@@ -1,8 +1,166 @@
-# MUUSIA v2.129
+# MUUSIA v2.219
+
+See the [node audit](docs/MUUSIA-NODE-AUDIT.md), [P1 test guide](docs/MUUSIA-P1.md)
+and [Viivain multimaterial roadmap](docs/VIIVAIN-ROADMAP.md). For Viivain, check
+the [hardware profile](klipper/README.md) before choosing a configuration.
+
+Version 2.217 adds **Emblem Composer**, Image **Centerline**, Stipple **Density dots**,
+Continuous Fill **Fermat spiral**, and adaptive curve sampling for Guilloché and
+new SVG imports. Six ready-wired starters are available in Help.
+
+Version 2.214 removes the standalone Bust generator, its four Help examples,
+and the associated preview tools and feature documentation.
+
+Version 2.212 fixes **Tick Grid** accent pens and **Guilloché** edge clipping.
+**BG Fill → Guilloché** keeps dense and rotated backgrounds across the full
+sheet, preserves crossing lines and wired voids, and honours the Spiral accent
+pen. Growth controls appear only in modes where they affect the drawing.
+
+Version 2.202 adds **Word Shape** for words inside or outside shapes, **Slice Raster**
+for independent halftones in different regions of one image, and **Drape → Flying**
+for animated cloth typography with Flutter, Roll, Loop and Corkscrew movements.
+Turn off Hidden lines to see through the cloth. Ready-wired examples are in Help.
+
+Region Hatch, Line Drape, Cell Strands, Block Field and the Craft node suite are
+available with the extended L-System and shape/field tools. Learn includes
+24 new English tutorials with editable patches and actual vector examples.
+[Open Learn](https://bambi8000.github.io/Muusia/learn/).
 
 **A node-graph editor for generative pen-plotter art.**
 
-**Learn Muusia:** the [public learning site](https://bambi8000.github.io/Muusia/learn/) includes seven foundation tutorials, twenty illustrated node guides, animation studies and a typography section covering all fifteen text tools. Try the interactive [Type Studio lesson](https://bambi8000.github.io/Muusia/learn/typography/index.html#type-studio) with ten treatments, then download your text as an editable Muusia project. The guides also cover per-pen SVG export, numeric controls and preparing a first physical plot through SVG or G-code. See the [guide maintenance instructions](learn/README.md) for details. Build with `npm run build`, run `npm run preview:learn`, and open `/learn/index.html` on the local preview server.
+**Brush path strokes and contact stops.** Source Paths now offers Follow path,
+Along path and Across path. Movement selects continuous motion or contact stops
+without lifts, with Even/Random placement, stop spacing, offset and dwell.
+Try the [Potato project](docs/examples/potato-brush-paths.muusia.json);
+see the [Brush guide](docs/MUUSIA-BRUSH-INK.md) for details.
+
+**Stamp / Ink Decay.** Constant-size physical stamps use simulated or measured ink
+depletion for tone. Four deterministic toolpath modes plan ink loads, artwork and
+safe purge impressions. Calibration profiles, nominal time/travel statistics and
+an operation simulator support the workflow. Ink Residue turns the actual purge
+impressions into a second artwork, with a separate SVG and JSON log; grid, spiral,
+seeded random and phyllotaxis layouts stay inside the configured purge area.
+Start with **Help → Stamp / Ink Decay · Ink Residue**. Use measured Stamp Z
+settings before any physical run. See [the stamping guide](docs/MUUSIA-INK-DECAY.md).
+
+
+Needle profiles can now be explicitly updated in Machine Setup to a 3 mm
+maximum plunge and 5 mm travel lift, preserving the existing XY placement
+and speeds. Keep Contact Z at 0; choose depth in Needle Punch or Needle Test.
+
+Version 2.163 gives **Image Compare** two independent image pickers. Image A
+appears in the left column and Image B in the right. Two panels compare one
+style; four panels compare two styles for each image. Loading only one image
+still fills both columns. Try Help → Image Compare · Two images, two styles.
+
+Version 2.162 adds **Focal Point** to share one animated X/Y position and
+radius across nodes, plus **Colour Neighbours** to assign different pens to
+touching closed shapes. Try Help → Focal Point · Shared colour grid and Colour
+Neighbours · Four inks.
+
+Version 2.161 adds **Image Compare**: use one image to make a two- or
+four-panel plotter style sheet. Flow, Straight, Facets and Spiral can be
+compared with shared tone controls, then used through separate outputs.
+Try the current Image Compare example in Help.
+
+Version 2.160 adds **Spiral Image**: a photo drives one continuous elliptical
+or circular line. Dark areas make it wiggle more, while the pen remains down
+through light areas. Try Help → Spiral Image · One continuous line.
+
+Version 2.159 adds **Engrave Image**: load a photo and choose flowing lines,
+straight engraving, or short facet strokes. Contours, main hatch, shadow
+crosshatch and dots have separate outputs and pen choices. Try the three
+Engrave Image examples in Help, then choose your own PNG/JPG.
+
+Version 2.158 animates **Isometric Blocks** from the Frame node. Top taper
+morphs cuboids into tapered blocks; Pulse, Sweep and Ripple move their heights
+without shifting the bases. Try Help → Isometric Blocks · Animated morph, then
+press Play under ANIMATE.
+
+Version 2.157 adds **Isometric Blocks**, an illustrated block field with
+terraces, stairs, waves or seeded heights. Its 30° outlines and separately
+hatched faces can use different pens. Try Help → Isometric Blocks · Terraced
+city / Rising staircase.
+
+Version 2.156 adds **No overlap** to Leaf Field. When selected, complete leaves
+and their stems stay apart by the chosen gap; if the page fills up, fewer
+leaves are drawn. Try Help → Leaf Field · Leaves apart.
+
+Version 2.155 adds **Leaf Field**, a full-page generator with mixed leaf shapes,
+even-to-scattered placement, wave or whorl direction, and separate pens for
+closed outlines and veins. Try Help → Leaf Field · Breezy scatter / Whorl.
+
+Version 2.154 adds **Cross hatch** fill to Drip's Round and Pointed drops.
+Hatch spacing, angle and inset set the texture; an optional separate pen colors
+the fill. Thread stays a single line, and older Drip patches retain their
+unfilled geometry. Try Help → Drip · Cross-hatched drops.
+
+Version 2.153 adds **Drip**, a modifier that grows falling ink marks from
+open lines or the flow-facing edge of closed shapes. Choose Round, Pointed or
+Thread forms and control their spacing, length, direction and variation. The
+second output carries only the new drips. Try Help → Drip · Flowing ink line /
+Melting outline.
+
+Version 2.152 adds **Adaptive Grid**. It refines a grid around a focus point,
+along an incoming drawing or through a seeded noise field. Its Grid output
+avoids duplicate shared edges; Cells supplies closed regions for fill effects.
+Try Help → Adaptive Grid · Focus field / Follow a drawing.
+
+Version 2.151 places Pattern Tile's **Draw as** and **Line angle** controls
+above the painted grid, so they stay visible on a smaller screen.
+
+Version 2.150 adds **Line angle** to Pattern Tile. Turn the painted-cell lines
+from horizontal through diagonal to vertical; strokes meeting at cell edges
+join into one pen path. Try Help → Pattern Tile · Angled lines.
+
+Version 2.149 adds **Line** to Pattern Tile's Draw as menu: each painted run
+becomes one horizontal pen stroke, so neighbouring cells join without pen lifts.
+
+Version 2.148 adds **Pattern Tile**: paint an editable grid motif and repeat it
+as plotter-ready paths across the page. Outline joins touching cells; Slash and
+Cross offer simpler pen marks. A second output sends one motif tile to Seamless
+Tile. Try Help → Pattern Tile · Painted page repeat.
+
+Version 2.147 adds **Draw Path**: draw an open line or closed shape from editable
+points or a freehand stroke, then connect it to any path modifier. Smoothness
+also removes small wobbles from freehand drawings. Try Help → Draw Path ·
+Freehand smoothing, Open barbed curve or Closed hatch shape.
+
+Version 2.146 adds **Topology**: a Möbius strip with one continuous edge,
+cylinder band, torus, Klein bottle immersion, trefoil tube and Hopf link. Each
+form has plottable wire paths and a triangle Mesh output for Mesh Render. Try
+Help → Topology · Möbius one edge.
+
+Version 2.145 adds **Reaction Labyrinth** with a continuous pen path and
+separate reaction-diffusion contours. Try its two Help examples.
+
+Version 2.144 adds **Star barbs** to Barbed Wire: twisted double strands with
+crossed sharp spikes and small knots, based on Daniel's reference image. The
+earlier hooked, thorn and blade styles remain available. Try Help → Barbed Wire · Four strands.
+
+Version 2.138 adds **Strand Bundle**: pen-width-aware solid stems that open into
+ordered fans, flowing ribbons or chaotic threads. Split and return rejoins every
+strand into the winding stem. Four Help examples cover the new behaviors.
+
+Version 2.137 adds **Handwriting** with Cursive and Print hands: original pen
+strokes, connected lowercase words, Finnish accents and seeded differences
+between repeated letters. Try Help → Handwriting · Cursive note / Printed
+notebook.
+
+Version 2.136 adds **Line Shadows**: closed shapes become a hinged fan of
+parallel line-filled planes. Two Help examples demonstrate a rectangle and a
+four-pen letter O.
+
+Version 2.135 added three **Multicolour Grid** Help examples and an
+[English folded-grid tutorial](https://bambi8000.github.io/Muusia/learn/multicolour-grid/)
+with three A3 patches, same-seed colour drift and shared-Warp variations.
+
+Version 2.134 added **SDF Contours → Soft union**, **Image → Vector dither**,
+**Glyph Halftone → Wired motif**, and the new **Weave Draft** generator with
+2–4 pens. [Four English tutorials](https://bambi8000.github.io/Muusia/learn/designminis/)
+include eight complete patches and actual SVG results.
+
+**Learn Muusia:** the [public learning site](https://bambi8000.github.io/Muusia/learn/) includes seven foundation tutorials, twenty illustrated node guides, animation studies and a typography section covering all fifteen text tools. Try the interactive [Type Studio lesson](https://bambi8000.github.io/Muusia/learn/typography/index.html#type-studio) with ten treatments, then download your text as an editable Muusia project. The guides also cover per-pen SVG export, numeric controls and preparing a first physical plot through SVG or G-code. See the [guide maintenance instructions](learn/README.md) for details. Build with `npm run build`, run `npm run preview:learn`, and open `/learn/index.html` on the local preview server. The PlotterFiles additions include [five packing, stitching and growth projects](https://bambi8000.github.io/Muusia/learn/plotterfiles/) and [fourteen weave, structure and preparation projects](https://bambi8000.github.io/Muusia/learn/plotterfiles-more/), with 24 downloadable patches. These additions require Muusia 2.132 or later.
 
 Muusia is a browser-based visual programming environment for creating plotter drawings.
 You build images by wiring nodes together: generators produce line work, modifiers
@@ -12,7 +170,7 @@ live-previewed, and every numeric parameter can be driven by other nodes — inc
 frame clock for producing hand-plotted animations.
 
 Muusia runs entirely locally, has zero network dependencies, and builds into a single
-HTML file you can double-click. The current source has **321 built-in nodes** across Generators,
+HTML file you can double-click. The current source has **361 built-in node modules** across Generators,
 Modifiers, Decorators, Combiners and Math, plus multi-sheet output (Mega Canvas),
 production layout (Mini Canvas), a laser-guided magnet jig for paper hold-down,
 and real-city map import from OpenStreetMap GeoJSON extracts (docs/MUUSIA-MAP.md).
@@ -22,16 +180,10 @@ Ribbon's **Shape → Long** adds Line, Pleated and Channels forms with repetitio
 distances in millimetres. **Kaisla** draws long tapered reeds with leaves, joints
 and feathery or cattail heads. Help includes two one-metre Ribbon examples,
 one-metre reeds and three-metre cattails. Receipt export and LATU preview support
-up to 65,535 raster rows; the print-server update is required for direct printing.
+up to 353,357 raster rows (about 50 m at the measured dot scale). Direct USB
+printing uses small acknowledged bands; the print-server update is required.
 The receipt route fits the artwork to 512 dots, so nominal canvas millimetres
 are not a calibrated physical print size.
-
-**Receipt ASCII** sends native ESC/POS characters to the receipt printer.
-Start with **Help → Receipt ASCII · Beautiful error** for drifting diagonal
-groups inspired by an accidental error print, or **Dense stream** for a denser
-roll. Select the node, then **PRINT ASCII RECEIPT** or **DOWNLOAD ESCPOS**.
-Density, Wave, Drift and Corruption shape the pattern. Update the Pi print
-server before direct text printing; see [Muusia Print](docs/MUUSIA-PRINT.md).
 
 The **Mold** generator animates spreading mold colonies or branching mycelium.
 Choose Motion → Timeline and press Play in ANIMATE; Manual exposes Growth %.
@@ -113,7 +265,9 @@ animation system possible.
 ## 4. Machines & export
 
 **Needle punching.** Select **D — Needle Z (max 2 mm)** or add the preset in
-Machine Setup. Connect Needle Punch last; the preset starts at 0.5 mm depth,
+Machine Setup. Use **Help → Needle Test · Depth and spacing** for rows of at least 20
+punches at a constant depth and spacing, or connect Needle Punch last.
+The default test maximum is 0.5 mm. The profile
 rejects plunges over 2 mm, and lifts 3 mm before travel. A rigid needle holder
 replaces the servo lift. See [needle setup and calibration](docs/needle/README.md)
 before using the updated Klipper macros; these require machine commissioning.
@@ -216,7 +370,8 @@ to return exactly.
   as the SVG. Millimetre-true; R12 carries no unit field, so answer "mm" if the
   importer asks. Point z (pen plunge) is dropped — laser output is 2D.
 
-**Mega Canvas (multi-sheet).** Compose on a virtual canvas of C x R sheets with
+**Mega Canvas (multi-sheet).** Open **Surface Composer → Mega Canvas**. Compose
+on a virtual canvas of C x R sheets with
 **Overlap** or **Gap** seams; export slices the work into per-sheet tiles with
 optional crop marks on a chosen pen and downloads everything as **one ZIP**
 (`name-tile-01-r1c1.gcode`, ...). The bed diagram and previews show the full mega
@@ -226,10 +381,11 @@ full SVG (composed proof)* saves the whole composed work as one SVG at full mega
 size — a proofing reference to compare against the preview; the numbered tiles
 remain the plottable output.
 
-**Mega Canvas Roll (wallpaper).** Switch the mega **Kind** from Sheets to
-**Roll** to compose onto adjacent wallpaper strips: set the **Roll width**
-(530 mm default), the number of **Strips**, the strip **Length** (e.g. wall
-height) and the **Piece** length one machine setup can plot. The seam +
+**Mega Canvas Roll (wallpaper).** Open **Surface Composer → Roll Mode**
+to compose onto adjacent wallpaper strips: set the **Roll width**
+(530 mm default), the **Strip count**, **Strip length** (e.g. wall height)
+and **Machine piece length** one machine setup can plot. **Generate roll strips**
+builds the regular layout. The seam +
 Overlap/Gap applies only between strips (Overlap = hang overlapped and
 double-cut; Gap = hang with spacing); along the roll there is **no seam** —
 pieces continue exactly, and registration ticks are drawn on both roll edges at
@@ -239,6 +395,67 @@ ticks plotted at the end of the previous piece. Piece labels read `S1 P2`
 in plotting order, one strip at a time. The last piece is shorter when Length
 does not divide evenly; the summary warns if a piece exceeds the machine work
 area. Works with G-code, SVG and DXF downloads and with the magnet jig.
+
+**Surface Composer (local preview).** Open **Surface Composer** in the toolbar
+to compose a large physical surface from paper strips. Choose a graph output or
+an original PNG/JPEG/WebP image, generate vertical/horizontal/diagonal strips,
+then drag, rotate or resize individual papers. Numeric controls separate paper
+width, printable width/offset and physical gap. Orange handle rotates (Shift
+snaps to 15°); blue handle changes length. Wheel zooms and dragging the background
+pans. Undo/Redo restores edits and generated layouts. **Save project** includes
+the original image and every strip; old projects start with a fresh surface.
+The initial nominal 80 mm paper uses the Epson's checked 4.6 mm side margins.
+**Total paper** shows visible-strip metres plus an editable feed/cut allowance,
+compared against roll length minus manually entered used paper and reserve.
+**Print / continue** prints one selected strip or start/end range by default.
+After each strip, wait for cooling and start the next one yourself. Consecutive
+printing of the remaining strips is an explicit, unchecked option for short work;
+it is never restored from a project. Select any strip and millimetre offset to
+resume. Original image mapping stays fixed. The local Print service accepts a
+long strip as one job with one final cut, using the measured Epson scale.
+**Export PNG** saves the selected whole strip, or all visible strips in print
+order as a ZIP with `manifest.json`. Choose full paper with white margins or the
+printable area only, at the measured Epson density or 150/300/600 dpi. Original
+image colours and graph pen colours are preserved. PNG files embed density and
+geometry; the ZIP manifest also records position, angle, size and order. Export
+ignores the physical print cursor and never sends a printer job. Use **actual
+size / 100%**, with fit-to-page off. Long images stream in small blocks; Cancel
+stops the export without downloading a partial file.
+
+**Unified Mega Canvas / Roll (local preview 2.181).** Both modes now use this
+same large editor, side panels, dimension fields, zoom/pan and paper handles.
+Choose **Freeform layout** or simply move/rotate/resize a paper. Sheet dimensions,
+rows/columns and seams are generator settings: **Generate sheets** or **Generate
+roll strips** replaces the arrangement, and Undo restores it. The Mega Canvas,
+Roll and Freeform Strips arrangements persist independently in the project;
+switching tabs keeps manual work. Sheets show count, area and combined length;
+rolls show total metres and the editable roll budget. Dashed blue lines show
+Roll machine-piece boundaries within the continuous physical paper.
+
+**Arrange papers (local preview 2.182).** Fan, Radial, Progressive Rotation and
+seeded Random arrange the existing **visible** papers in any of the three
+families. First generate the required paper count/sizes, then choose the pattern
+and press **Arrange N visible papers**. Changing settings alone keeps the current
+layout. Fan shares a pivot, Radial follows a full circle or partial sweep, and
+Progressive Rotation spaces centres in a row while incrementing the angle.
+Random exposes centre bounds, angle range and a saved seed; optional absolute
+minimum/maximum lengths vary paper length. **New variation · seed +1** applies the
+next seed. Reapplying a seed repeats the layout without cumulative length changes;
+hiding a different paper does not reshuffle Random. Stable IDs, widths, margins,
+print/Z order and hidden papers are preserved. Layouts remain manually editable;
+Undo restores the previous arrangement. The source stays fixed, and papers can
+extend outside the artwork. Pattern settings save separately in each family.
+
+**Plotter / vector files** exports selected or all papers through the existing
+SVG/DXF/G-code engines. Regular layouts use the original slicers; freeform layouts
+transform the artwork into each paper's local coordinates first. Roll piece
+length applies along that local axis, with a short final piece and optional
+registration ticks. Changing paper angle never rotates the machine's coordinate
+system or fits the artwork again. PNG/ZIP works with both image and graph sources;
+vector output needs graph lines. Original selected-graph animation batches and magnet-jig exports
+remain available with regular layouts. Freeform layouts use the dedicated layout
+exports; animation batches and magnet-jig files for them are not implemented yet. No file export
+starts a physical print or plot.
 
 **Mini Canvas (production runs).** The inverse, as a node: *Auto grid* packs up to six
 wired compositions into a contact sheet; *Fixed size* replicates one mini size
@@ -316,14 +533,13 @@ sequential download bursts.
 - **D button** — duplicates a single node from its title bar (Cmd/Ctrl+D still duplicates the selection).
 ## 8. Roadmap / ideas
 
-**Viivain multimaterial platform:** the [detailed roadmap](docs/VIIVAIN-ROADMAP.md)
-covers new tools, materials, shared parameters, hardware, process planning and
-camera feedback. Proposed order: liquid manipulation → surface manipulation →
-advanced tool control → digital printing → adaptive generative processes.
-Brush / Ink Decay already has a released software MVP; physical setup and
-ink/Z/drying calibration remain part of the liquid-manipulation work.
-
 Frame-sequence export as a single ZIP · custom pen palettes · per-pen time estimates ·
 value ports on promoted group params · multi-tip brush tool change (servo) ·
 zoned vacuum table workflow for wet media · registration marks for mega sheets ·
 GitHub `nodes/` library folder.
+
+**Receipt ASCII:** Help → Receipt ASCII · Beautiful error creates drifting character groups inspired by a beautiful error print. Select the node, then PRINT ASCII RECEIPT or DOWNLOAD ESCPOS. Density, Wave, Drift and Corruption shape the pattern. Print uses native Epson characters.
+
+Receipt ASCII now includes **Character size × (1–8)**. Columns and row spacing automatically fit the enlarged native characters; preview and ESC/POS output use the same size.
+
+**Merge now preserves Receipt ASCII layers** and overlaps them at their original positions and character sizes. Start with Help → Receipt ASCII · Merge two sizes. Native output requires the updated Print server.

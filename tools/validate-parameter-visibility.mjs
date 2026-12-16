@@ -22,6 +22,9 @@ function statesFor(N){const base=Object.fromEntries(N.params.map(p=>[p.key,p.def
 async function probe(file){const raw=(await import('../src/defs/nodes/'+file)).default,N=withParameterVisibility(raw),states=statesFor(raw);let comparisons=0,empty=0;const errors=[];
   assert.equal(N.compute,raw.compute);assert.equal(N.overlay,raw.overlay);assert.deepEqual(N.params.map(({showIf:_showIf,...p})=>p),raw.params.map(({showIf:_showIf,...p})=>p));
   for(const p of states){const hidden=N.params.filter(pd=>!isParameterActive(pd,p)&&isParameterActive(raw.params.find(q=>q.key===pd.key),p));if(!hidden.length)continue;
+    // Visibility checks compare hidden controls. Use the same small, nonempty
+    // thread study for each variant. The full solver has a separate quality test.
+    if (N.key==='portrait' && p.mode==='String art') Object.assign(p,{stringNails:32,stringLines:100,quality:1});
     const ins=inputs(N,p);const fixture={...node,data:{...node.data}};
     if(N.key==='svgimport')fixture.data.svg={...input,bbox:{x:15,y:25,w:170,h:120},colors:['#23242A','#2675cb','#ef435a']};
     if(N.key==='pointcloud')fixture.data.svg={pts3:Array.from({length:40},(_,i)=>[Math.sin(i)*20,Math.cos(i)*20,i-20])};

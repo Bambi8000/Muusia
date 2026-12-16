@@ -1,5 +1,8 @@
 import { planStops } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
+import TileEditor from "./tile-editor.jsx";
+import DrawnPathEditor from "./drawn-path-editor.jsx";
+import PatternTileEditor from "./pattern-tile-editor.jsx";
 import { isParameterActive, parameterPresentation } from "./defs/parameter-visibility.js";
 import { DEFS_NODES } from "./defs/index.js";
 import { EXAMPLES } from "./examples.js";
@@ -10,6 +13,10 @@ const CATALOG_TAGS = Object.entries(
 import { PENS_DEFAULT, PENS, savePens, resetPens, mulberry32, hash2, noise2, EMPTY, pathLength, resample, applyStyle, Pin, parseSVG, signedArea, SFONT, fontStrokes, isStyle } from "./defs/helpers.js";
 import DroPanel from "./dro.jsx";
 import InkDecayControls from "./ink-decay-controls.jsx";
+import BrushInkControls from "./brush-ink-controls.jsx";
+import BrushInkPreview, { BrushStroke } from "./brush-ink-preview.jsx";
+import { brushInkGcode, brushInkSVG } from "./brush-ink-export.js";
+import { hasBrushPlan, withBrushPlanGuard } from "./brush-ink-guard.js";
 import InkDecayPreview from "./ink-decay-preview.jsx";
 import { inkDecayGcode } from "./ink-decay-export.js";
 import LiveInput from "./live-input.jsx";
@@ -18,15 +25,19 @@ import CatalogBrowser from "./catalog-browser.jsx";
 import { compareNodeRecency, nodeRecencyLabel } from "./node-recency.js";
 import NodeInspector from "./node-inspector.jsx";
 import StackView from "./stack-view.jsx";
+import SurfaceComposer from "./surface-composer.jsx";
+import { generateComposition } from "./surface-layouts.js";
+import { createSurfaceSession, readSurfaceSession, readSurfaceLayouts, evaluateSurfaceGraph, surfaceGraphLevel } from "./surface-session.js";
 import { splitFramePens, penFrameName, finishPenPasses } from "./frame-export.js";
 import { cropTestPiece, testCropRect, DEFAULT_TEST_MARGIN } from "./preview-crop.js";
 import PreviewCropControls from "./preview-crop-controls.jsx";
 import { directionPassFiles } from "./direction-pass-export.js";
 import DirectionPassControls from "./direction-pass-controls.jsx";
 import MuusiaGuide from "./muusia-guide.jsx";
-import { renderReceipt, renderAnimationReceipt, sendReceipt, RECEIPT_MAX_HEIGHT_DOTS } from "./thermal-print.js";
-import { asciiReceipt, encodeAsciiReceipt, RECEIPT_FONTS } from "./receipt-ascii.js";
-import { DEFAULT_STAMP_MACHINE, DEFAULT_NEEDLE_MACHINE, needleExportError, DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
+import { joinReceiptFrames } from "./receipt-animation.js";
+import { asciiReceipt, asciiLayers, encodeAsciiReceipt, RECEIPT_FONTS } from "./receipt-ascii.js";
+import { renderReceipt, renderAnimationReceipt, sendReceipt, nativeFontTests, nativeFontTest, nativeFontBinary, sendNativeFontTest, nativePageCatalog, nativePageGlyphs, previewNativeComposition, nativeCompositionBinary, sendNativeComposition, RECEIPT_MAX_HEIGHT_DOTS, RECEIPT_DOTS_PER_MM } from "./thermal-print.js";
+import { DEFAULT_STAMP_MACHINE, DEFAULT_NEEDLE_MACHINE, needleExportError, upgradeNeedleProfile, DEFAULT_MACHINE, DEFAULT_MACHINE_B, DEFAULT_MACHINE_C, DEFAULT_SVG_MACHINE, MACHINE_FILE_VERSION, MACHINE_MIN_APP, SVG_WORKFLOW_HELP, isGcodeWorkflow, gcodeRefusal, normalizeMachine, normalizeMachines, readMachineFile, writeMachineFile, convertWorkflow, machineCtx, nextId, assignIds } from "./machine.js";
 const AnalyzeButton = makeAnalyzeButton(React);
 
 /* ============================================================
@@ -97,6 +108,7 @@ const CATS = {
 
 /* reitin optimointi: nearest-neighbor, valinnainen suunnan sailytys */
 function routeOptimize(ps, preserve) {
+  if (ps.brushInk || ps.brushInkInvalid || ps.paths.some(p => p.__brushInk)) return ps;
   if (ps.inkDecay || ps.inkDecayInvalid || ps.paths.some(p => p.__stamp)) return ps;
   if (ps.routed || ps.needleJob || ps.paths.some(pa => pa.__stop || pa.__locked)) return ps;
   const groups = new Map();
@@ -381,6 +393,9 @@ function evalLevel(level, ctx, boundIns, targetId) {
         fail("Needle depth must be " + pd.min + "–" + pd.max + " mm.");
       if (node.type === "needletest" && pd.key === "maxDepth" && (value > pd.max || value < pd.min))
         fail("Needle test depth must be " + pd.min + "–" + pd.max + " mm.");
+      // Rotation controls have a finite slider range, but a timeline can
+      // pass the end of a full turn without holding its last visible value.
+      if (pd.continuousAngle) continue;
       const limit = node.pmax?.[pd.key];
       const portCount = pd.key === "count" && (typeof def.ins === "function" || typeof def.outs === "function");
       const max = !portCount && Number.isFinite(limit) ? Math.max(pd.max ?? limit, limit) : pd.max;
@@ -402,11 +417,12 @@ function evalLevel(level, ctx, boundIns, targetId) {
       return undefined;
     });
     visiting.delete(id);
+    const stampSources = [...ins];
     let outs;
     try {
       if (errors[id]) throw new Error(errors[id]);
       if (!def) throw new Error("Missing node definition");
-      if (node.type !== "group" && ins.some(v => v?.receiptText))
+      if (node.type !== "group" && node.type !== "merge" && ins.some(v => v?.receiptText))
         throw new Error("Native receipt text cannot be used as paths. Select vector output first.");
       if (node.type !== "group" && ins.some(v => v?.needleJob))
         throw new Error("Needle operations must be last. Edit the source paths instead.");
@@ -450,7 +466,8 @@ function evalLevel(level, ctx, boundIns, targetId) {
             for (const list of Object.values(sub.issues)) for (const message of list)
               if (/limit|budget|exceed|fit ·|→/.test(message) && (issues[id]?.length || 0)<12) report("Frame "+(f+1)+" · "+message);
             const v = sub.out[eF.from]?.[eF.fromPort || 0];
-            if (v?.needleJob || v?.receiptText || v?.inkDecay || v?.inkDecayInvalid)
+            stampSources.push(v);
+            if (v?.needleJob || v?.receiptText || v?.brushInk || v?.brushInkInvalid)
               throw new Error("Collect paths before converting to tool operations.");
             frames[f] = v?.paths ? v : EMPTY;
           }
@@ -488,7 +505,9 @@ function evalLevel(level, ctx, boundIns, targetId) {
       const carriesService = sourcePaths.some(v=>v.paths.some(pa=>pa.__service));
       const geometry = outs.filter(v=>v?.paths?.length);
       // A partition may put the plain and depth-bearing paths on different ports.
-      if (geometry.length && carriesDepth && (!geometry.some(hasDepth) ||
+      // The brush guard already marks edited physical plans invalid. Preserve
+      // that marker through downstream nodes so every export route refuses it.
+      if (geometry.length && !geometry.every(v => v.brushInkInvalid) && carriesDepth && (!geometry.some(hasDepth) ||
           (allDepth && geometry.some(v=>v.paths.some(pa=>pa.pts.some(pt=>pt[2]==null))))))
         throw new Error("Depth lost. Move this operation before Brush Z.");
       if (geometry.length && carriesService && !geometry.some(v=>v.paths.some(pa=>pa.__service)))
@@ -498,7 +517,7 @@ function evalLevel(level, ctx, boundIns, targetId) {
       outs = outSpec.map((o) => defaultFor(o.type));
     }
     // A physical sequence cannot survive arbitrary geometry edits or merging.
-    const stampInputs = ins.filter(v => v?.inkDecay || v?.inkDecayInvalid);
+    const stampInputs = stampSources.filter(v => v?.inkDecay || v?.inkDecayInvalid);
     if (stampInputs.length && node.type !== "inkdecay" && outs.some(v=>v?.paths && !stampInputs.includes(v))) {
       report("Stamp sequence changed by " + def.name + ". Rebuild the stamp plan after this operation.");
       outs = outs.map(v =>
@@ -633,7 +652,7 @@ const NODE_HELP = {
   skyline: "horizon silhouettes in 1\u20134 receding layers. *Forest*: fBm hills with conifer-spike tops and optional trunk texture; *City*: stepped building skyline with height distribution, antennas and window dashes (some dark). Shares its Horizon Y convention with Water.",
   smooth: "Relax: arc-length moving average (Radius mm) that visibly smooths dense paths, endpoints pinned. Round corners: Chaikin corner-cutting for sparse polylines.",
   solar: "the whole system in one node: pick which planets to include (checkbox list), each on its orbit (tilted ellipse) at a phase angle, with major moons on their own sub-orbits \u2014 orbit paths, moons and moon-orbits each toggle independently. Even or log-ish spacing, view tilt, planet-size multiplier; Saturn/ Uranus get rings. Orbits and planets can go on separate pens.",
-  solids: "wireframe 3-D: Sphere (lat/lon rings; *Solid* hides the back hemisphere, *Transparent* shows all), Cube, Tetra/Octa/Icosa/Dodecahedron (edges derived from geometry). Rotate X/Y/Z, perspective 0\u20131, position. Rotations are value-drivable \u2014 the animation star.",
+  solids: "wireframe 3-D: Sphere (lat/lon rings; *Solid* hides the back hemisphere, *Transparent* shows all), Cube, Tetra/Octa/Icosa/Dodecahedron (edges derived from geometry). *Fit canvas* keeps the object visible and centered when paper size changes, including older patches; switch it off to use the exact Center X/Y millimetres. Rotate X/Y/Z and perspective are value-drivable.",
   spiro: "hypo/epitrochoid gear curves: ring/wheel teeth ratio and pen offset.",
   split: "Set output count before wiring. Animate Active outputs to reveal transformed copies without moving ports.",
   stamp: "repeats a motif (or built-in marks; Line + Perpendicular = railway sleepers) along paths, with per-path variation. Takes a Motif input.",
@@ -644,12 +663,14 @@ const NODE_HELP = {
   stretch: "monotonic band remap: geometry entering the band stretches uniformly along it and everything beyond shifts by the amount \u2014 no folds, straight smears. Directional or vanishing-point perspective mode; edge falloff shapes; per-path jitter. The pixel-smear effect, done right. Guide overlay.",
   stringpluck: "a plucked string rendered as stacked time frames: modal sum with e^(-d k^2 t) damping, so high harmonics die first and the stack smooths downward, exactly like a real string. Serpentine rows for plotting.",
   superformula: "the Gielis superformula: one equation spanning stars, flowers, polygons and diatoms via m/n1/n2/n3. Rings with twist fill the shape concentrically.",
-  svgimport: "load an SVG file's paths onto the canvas (no text/CSS support).",
-  switch: "Select cycles through nonempty inputs. Fixed A/B/C slots preserves empty frames in a sequence.",
+  svgimport: "Import SVG paths with per-layer visibility. Drag the drawing in Preview; use the corner and top handles to resize and rotate it. Text and CSS styling are not converted.",
+  pdfimport: "Import vector paths from a PDF page. Choose the page, then drag, resize and rotate the drawing in Preview. Embedded images and text are skipped.",
+  switch: "a selector gate: the Select value picks which of the wired path inputs passes through; unwired inputs are skipped and the index wraps. Wire Steps into Select for per-frame scene switching.",
   symmetry: "mirror/radial kaleidoscope repetition.",
   tangle: "melts geometry into wandering tangle inside a zone, anchored at the zone edge (guide overlay).",
   tape_saturation: "parallel sinusoidal signal tracks hard-clipped at a saturation threshold, with low-frequency wow drift and fine flutter noise; clamped to the sheet, serpentine track order. Moir\u00e9-ribbon fields.",
-  testcard: "a pen-characterization sheet. Select any of eight tiles (checkbox list) laid out in a grid: *Line weight sweep* (1\\u00D7\\u20136\\u00D7 overdraw to see darkening and registration), *Line spacing* (converging lines to find where they merge / effective pen width), *Hatch density* (four fill densities + crosshatch), *Arcs & circles* (roundness and stepping), *Pen-lift dots* (an 8\\u00D78 grid of tiny cr",
+  testcard: "Calibration sheets for pen tests. Card → Thermal receipt makes a 72 × 100 mm Epson TM-T88V stress pattern with fine grids, arcs, small detail, ordered black/white halftone swatches and thermal-load bars. Use the Receipt size preset and DOWNLOAD RECEIPT FILE to inspect it in LATU before printing.",
+  thermal_text: "Print Epson's own Font A or B before or after the image on the same receipt. Wire the image into Thermal Text and select its output for PRINT RECEIPT. For text only, leave the input unwired. Choose alignment, width and height (1–8×), bold, underline, reverse, character page and international set. Use | for a new line; enter hex bytes to use glyphs without Unicode conversion. The native text appears on paper, not in the canvas or SVG/G-code preview.",
   textpath: "single-stroke text laid along a wired spine (same font as Text): each glyph sits at its arc-length position rotated to the local tangent. Align Start/Center/End, start offset %, baseline offset along the normal, Flip side, Repeat-to-fill with gap, curve sampling. Open and closed spines; falls back to a horizontal line when unwired.",
   tiles: "grid of tiles, each a separate closed path. Shapes: parametric",
   tileshuffle: "the canvas is cut into a grid and tiles are permuted with optional flips/180s (bounds-safe). Cuts at tile borders are exact, so no ink is lost at the seams. Amount selects how many tiles join the shuffle.",
@@ -660,7 +681,7 @@ const NODE_HELP = {
   trimext: "shortens or lengthens path ends.",
   truchet: "tiled quarter-circle patterns. *Tiles* mode draws arc tiles (lines/spread/gap per tile); *Loop* mode grows a spanning tree and emits **one single closed line** that fills the canvas \u2014 a maze you can plot without lifting the pen.",
   trunks: "birch trunks only, no branches: two wandering edge lines per trunk. Smoothness (edge waver), lean, upward taper, and *Artifacts*: horizontal bark dashes (some doubled), on their own pen if desired.",
-  tvnoise: "animated analog-TV snow made from square/circle pixels or horizontal *scanline dashes*. *Patent TV* mode draws a vintage CRT as a numbered patent-style line illustration and keeps the snow inside its screen. *Timeline* changes the snow with ANIMATE; Manual selects a frame and Still freezes it.",
+  tvnoise: "animated analog-TV snow. *Patent TV* draws an antenna-free CRT in patent-style lines. Wire a path node into the blue Program input to show it on the rounded screen; *Screen signal* selects program, snow or both. *Invert screen* reverses black and white inside the glass, so black frames become white. *Black frame chance* adds repeatable interruptions. Timeline follows ANIMATE, Manual picks a frame and Still freezes it.",
   tyylita: "applies a Stroke style to existing paths.",
   viiva: "Wire this style into a Style input. Phase shifts the start in mm. Dot stroke sets the length of each dot.",
   voronoi: "seeded sites carved into cells by half-plane clipping, with optional Lloyd relaxation (0-3) for even cell sizes. Shared edges are emitted exactly once, so no line is drawn twice. Optional site crosses.",
@@ -908,7 +929,8 @@ function magnetPlacement(ps, sw, sh, opts) {
 
 /* ---- Jig g-code: pen up, laser on, visit each position, M0 stops ---- */
 function jigGcode(positions, prof, sheetW, sheetH, label) {
-  if (prof.toolMode === "needle") return { text: "; MUUSIA: Laser jig export blocked in needle mode.\n", warnings: ["Laser jig export is disabled in needle mode"] };
+  if (prof.toolMode === "stamp") return { text: "; MUUSIA: Laser jig export is disabled in stamp mode.\n", warnings: ["Laser jig export is disabled in stamp mode"] };
+  if (prof.toolMode === "needle") return { text: "; MUUSIA: Laser jig export is disabled in needle mode.\n", warnings: ["Laser jig export is disabled in needle mode"] };
   const f2 = (v) => Math.round(v * 100) / 100;
   const oX = prof.originX || 0, oY = prof.originY || 0;
   const fx = (x) => x + oX;
@@ -942,7 +964,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.133"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.219"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -1186,7 +1208,7 @@ function toSVG(ps, ctx) {
       .map((p) => {
         if (p.pts.length < 2) return "";
         const dd = "M" + p.pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join("L") + (p.closed ? "Z" : "");
-        const width = Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? ` stroke-width="${Math.min(30, +p.strokeWidth)}"` : "";
+        const width = Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? ` stroke-width="${Math.min(10, +p.strokeWidth)}"` : "";
         const stamp = p.__stamp;
         return stamp ? `    <path d="${dd}" fill="${pen.c}" stroke="none" opacity="${stamp.density}"/>` : `    <path d="${dd}"${width}/>`;
       })
@@ -1267,6 +1289,8 @@ function toDXF(ps, ctx) {
    REITTISIMULAATTORI — piirtojarjestyksen animaatio
    ============================================================ */
 function SimView({ ps, W, H, width, height, machine }) {
+  if (ps.brushInk) return <div style={{width,maxHeight:height,overflowY:"auto"}}><BrushInkPreview ps={ps} ctx={{W,H}} machine={machine}/></div>;
+  if (ps.brushInkInvalid) return <div>Select Brush / Ink Decay last to inspect its physical sequence.</div>;
   if (ps.inkDecay) return <div style={{ width, maxHeight: height, overflowY: "auto", padding: 8, boxSizing: "border-box" }}>
     <InkDecayPreview job={ps.inkDecay} machine={machine} ctx={{ W: ps.inkDecay.settings.artworkWidth, H: ps.inkDecay.settings.artworkHeight }} T={T} mono={mono} maxHeight={Math.max(100, height - 190)} />
   </div>;
@@ -1441,13 +1465,14 @@ function ZoomBox({ children, width, height }) {
     </div>
   );
 }
-function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = null, magnets = null, onMagnets = null, placing = false, bg = null, measure = null, onMeasure = null, measuring = false, testCrop = null, onTestCrop = null }) {
+function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = null, magnets = null, onMagnets = null, placing = false, bg = null, measure = null, onMeasure = null, measuring = false, testCrop = null, onTestCrop = null, importEdit = null }) {
   const sx = (width - pad * 2) / W, sy = (height - pad * 2) / H;
   const s = Math.min(sx, sy);
   const ox = (width - W * s) / 2, oy = (height - H * s) / 2;
   const dragRef = useRef(-1);
   const measDragRef = useRef(-1);
   const cropDragRef = useRef(null);
+  const importDragRef = useRef(null);
   const toMM = (e) => {
     const svg = e.currentTarget.ownerSVGElement || e.currentTarget;
     const r = svg.getBoundingClientRect();
@@ -1456,16 +1481,17 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
   };
   const q1 = (v) => Math.round(v * 10) / 10;
   const els = [];
-  if (ps.receiptText) {
-    const receipt = ps.receiptText, metrics = RECEIPT_FONTS[receipt.font];
+  asciiLayers(ps.receiptText).forEach((receipt, index) => {
+    const metrics = RECEIPT_FONTS[receipt.font], size = receipt.size || 1;
     const scale = W / 512 * s;
-    els.push(<g key="receipt-text" transform={`translate(${ox},${oy}) scale(${scale})`} fill="black" fontFamily="'Courier New', monospace" fontSize={metrics.height}>
-      {receipt.lines.map((line, row) => line.trim() ? <text key={row} x={receipt.left} y={row * receipt.lineSpacing + metrics.height * 0.8}
-        xmlSpace="preserve" textLength={line.length * metrics.width} lengthAdjust="spacingAndGlyphs">{line}</text> : null)}
+    els.push(<g key={`receipt-text-${index}`} transform={`translate(${ox},${oy}) scale(${scale})`} fill="black" fontFamily="'Courier New', monospace" fontSize={metrics.height * size}>
+      {receipt.lines.map((line, row) => line.trim() ? <text key={row} x={receipt.left} y={row * receipt.lineSpacing + metrics.height * size * 0.8}
+        xmlSpace="preserve" textLength={line.length * metrics.width * size} lengthAdjust="spacingAndGlyphs">{line}</text> : null)}
     </g>);
-  }
+  });
   (ps.paths || []).forEach((p, i) => {
     if (p.pts.length < 2) return;
+    if (p.__brushInk) { els.push(<BrushStroke key={i} path={p} ox={ox} oy={oy} scale={s} color={PENS[p.layer % PENS.length].c}/>); return; }
     if (p.__stamp) {
       const stamp = p.__stamp;
       els.push(<circle key={i} cx={ox + stamp.x * s} cy={oy + stamp.y * s} r={stamp.diameter * s / 2} fill={PENS[p.layer % PENS.length].c} opacity={stamp.density} />);
@@ -1474,7 +1500,7 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
     const d = "M" + p.pts.map(([x, y]) => `${(ox + x * s).toFixed(1)},${(oy + y * s).toFixed(1)}`).join("L") + (p.closed ? "Z" : "");
     els.push(
       <path key={i} d={d} fill="none" stroke={PENS[p.layer % PENS.length].c}
-        strokeWidth={Math.max(0.7, s * (Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? Math.min(30, +p.strokeWidth) : 0.35))} strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
+        strokeWidth={Math.max(0.7, s * (Number.isFinite(+p.strokeWidth) && +p.strokeWidth > 0 ? Math.min(10, +p.strokeWidth) : 0.35))} strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
     );
     if (arrows && p.pts.length > 4) {
       const mid = Math.floor(p.pts.length / 2);
@@ -1602,7 +1628,21 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
         }
         onMagnets([...(magnets || []), [q1(mx), q1(my)]]);
       } : undefined}
-      onPointerMove={onMagnets || onMeasure || onTestCrop ? (e) => {
+      onPointerMove={onMagnets || onMeasure || onTestCrop || importEdit ? (e) => {
+        if (importDragRef.current && importEdit) {
+          const d = importDragRef.current;
+          const [x, y] = toMM(e);
+          if (d.kind === "move") importEdit.onChange({ offx: q1(d.offx + x - d.x), offy: q1(d.offy + y - d.y) });
+          else if (d.kind === "size") {
+            const radius = Math.hypot(x - d.cx, y - d.cy);
+            importEdit.onChange({ editScale: Math.max(1, Math.min(500, Math.round(d.size * radius / Math.max(0.001, d.radius)))) });
+          } else if (d.kind === "rotate") {
+            const angle = Math.atan2(y - d.cy, x - d.cx);
+            const delta = Math.atan2(Math.sin(angle - d.angle), Math.cos(angle - d.angle));
+            importEdit.onChange({ rotation: Math.max(-180, Math.min(180, Math.round(d.rotation + delta * 180 / Math.PI))) });
+          }
+          return;
+        }
         if (cropDragRef.current && onTestCrop) {
           const [x, y] = toMM(e), d = cropDragRef.current;
           onTestCrop({ x: q1(d.x + x - d.px), y: q1(d.y + y - d.py) });
@@ -1615,8 +1655,8 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
         if (j >= 0 && onMeasure) { onMeasure((measure || []).map((q, k) => k === j ? [cx, cy] : q)); return; }
         if (i >= 0 && onMagnets) onMagnets(magnets.map((q, k) => k === i ? [cx, cy] : q));
       } : undefined}
-      onPointerUp={onMagnets || onMeasure || onTestCrop ? () => { dragRef.current = -1; measDragRef.current = -1; cropDragRef.current = null; } : undefined}
-      onPointerCancel={() => { cropDragRef.current = null; dragRef.current = -1; measDragRef.current = -1; }}>
+      onPointerUp={onMagnets || onMeasure || onTestCrop || importEdit ? () => { dragRef.current = -1; measDragRef.current = -1; cropDragRef.current = null; importDragRef.current = null; } : undefined}
+      onPointerCancel={() => { cropDragRef.current = null; dragRef.current = -1; measDragRef.current = -1; importDragRef.current = null; }}>
       <rect x={ox} y={oy} width={W * s} height={H * s} fill="none" stroke={T.paperLine} strokeWidth="1" />
       {bg && bg.src ? (
         <image key="bg" href={bg.src}
@@ -1631,6 +1671,34 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
       {gEls}
       {mEls}
       {msEls}
+      {importEdit && (() => {
+        const b = importEdit.bbox;
+        const x = ox + b.x * s, y = oy + b.y * s, w = Math.max(4, b.w * s), h = Math.max(4, b.h * s);
+        const sizeX = Math.min(width - 9, x + w), sizeY = Math.min(height - 9, y + h);
+        const rotY = y < 30 ? y + 20 : y - 20;
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        const begin = (e, kind) => {
+          e.stopPropagation();
+          const [mx, my] = toMM(e);
+          importDragRef.current = { kind, x: mx, y: my, cx, cy,
+            offx: Number(importEdit.params.offx) || 0, offy: Number(importEdit.params.offy) || 0,
+            size: Number(importEdit.params.editScale) || 100, rotation: Number(importEdit.params.rotation) || 0,
+            radius: Math.hypot(mx - cx, my - cy), angle: Math.atan2(my - cy, mx - cx) };
+          try { e.currentTarget.ownerSVGElement.setPointerCapture(e.pointerId); } catch (err) {}
+        };
+        return <g data-import-edit="true" stroke={T.accent}>
+          <rect aria-label="Drag imported drawing" x={x} y={y} width={w} height={h}
+            fill="rgba(226,87,74,0.025)" strokeWidth="1.4" strokeDasharray="5 4" style={{ cursor: "move" }}
+            onMouseDown={e => e.stopPropagation()} onPointerDown={e => begin(e, "move")} />
+          <circle aria-label="Scale imported drawing" cx={sizeX} cy={sizeY} r="8"
+            fill={T.paper} strokeWidth="2" style={{ cursor: "nwse-resize" }}
+            onMouseDown={e => e.stopPropagation()} onPointerDown={e => begin(e, "size")} />
+          <line x1={x + w / 2} y1={y} x2={x + w / 2} y2={rotY} pointerEvents="none" />
+          <circle aria-label="Rotate imported drawing" cx={x + w / 2} cy={rotY} r="8"
+            fill={T.paper} strokeWidth="2" style={{ cursor: "grab" }}
+            onMouseDown={e => e.stopPropagation()} onPointerDown={e => begin(e, "rotate")} />
+        </g>;
+      })()}
       {testCrop && testCrop.fits && <g data-test-crop="true">
         <path d={`M${ox},${oy}h${W * s}v${H * s}h${-W * s}Z M${ox + (testCrop.x + testCrop.margin) * s},${oy + (testCrop.y + testCrop.margin) * s}h${(testCrop.w - 2 * testCrop.margin) * s}v${(testCrop.h - 2 * testCrop.margin) * s}h${-(testCrop.w - 2 * testCrop.margin) * s}Z`}
           fill="rgba(23,26,32,0.3)" fillRule="evenodd" pointerEvents="none" />
@@ -1804,6 +1872,9 @@ function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, por
       </div>
     );
   }
+  if (def.type === "tilepoints") return <TileEditor value={value} onChange={onChange} label={def.label} theme={T} />;
+  if (def.type === "drawpath") return <DrawnPathEditor value={value} onChange={onChange} label={def.label} closed={def.closed} smoothness={def.smoothness} paperW={def.paperW} paperH={def.paperH} margin={def.margin} theme={T} />;
+  if (def.type === "patterngrid") return <PatternTileEditor value={value} onChange={onChange} label={def.label} grid={def.grid} theme={T} />;
   if (def.type === "text") {
     return (
       <div style={{ marginBottom: 6 }}>
@@ -1818,24 +1889,26 @@ function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, por
     );
   }
   if (def.type === "file") {
+    const readFile = (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f && onFileText) {
+        const r = new FileReader();
+        r.onload = () => onFileText(String(r.result), f.name);
+        if (fileMode === "dataurl") r.readAsDataURL(f);
+        else r.readAsText(f);
+      }
+      e.target.value = "";
+    };
+    const pickerStyle = {
+      background: T.panel2, border: `1px solid ${T.accent}55`, color: T.text, borderRadius: 3,
+      fontSize: 10, padding: "4px 9px", cursor: "pointer", flexShrink: 0,
+    };
     return (
       <div style={{ ...rowS, gap: 8 }}>
-        <label style={{
-          background: T.panel2, border: `1px solid ${T.accent}55`, color: T.text, borderRadius: 3,
-          fontSize: 10, padding: "4px 9px", cursor: "pointer", flexShrink: 0,
-        }}>
+        <label style={pickerStyle}>
           {fileLabel || "Choose SVG…"}
           <input type="file" accept={fileAccept || (fileMode === "dataurl" ? "image/*" : ".svg,image/svg+xml")} style={{ display: "none" }}
-            onChange={(e) => {
-              const f = e.target.files && e.target.files[0];
-              if (f && onFileText) {
-                const r = new FileReader();
-                r.onload = () => onFileText(String(r.result), f.name);
-                if (fileMode === "dataurl") r.readAsDataURL(f);
-                else r.readAsText(f);
-              }
-              e.target.value = "";
-            }} />
+            onChange={readFile} />
         </label>
         <div style={{ ...lbl, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: value ? T.text : T.dim }}>
           {value || "no file"}
@@ -1978,6 +2051,8 @@ export default function App() {
   const toGcodeGated = (ps, c) => {
     if (!gcodeProf) return gcodeRefusal(prof);
     if (primaryPS.needleJob && !ps.needleJob) return "; Needle export blocked. Use the complete original job.";
+    if (ps.brushInk || ps.brushInkInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid || prof.toolMode === "brush" || ps.paths.some(p => p.__brushInk))
+      return brushInkGcode(ps, c, prof, {allowPlan: !megaOn && !testCrop.active});
     if (ps.inkDecayInvalid || ((primaryPS.inkDecay || primaryPS.inkDecayInvalid) && !ps.inkDecay)
       || (ps.paths.some(p => p.__stamp) && !ps.inkDecay))
       return "; MUUSIA: Stamp G-code export blocked.\n; Select Stamp / Ink Decay last. Cropping, tiling, merging and downstream edits require a new stamp plan.\n";
@@ -2059,6 +2134,7 @@ export default function App() {
   useEffect(() => { if (selIds.length) setLastSel(selIds[selIds.length - 1]); }, [selIds]);
 
   /* --- animaatio: freimit --- */
+  const fileLoadRef = useRef(new Map());
   const [frameCount, setFrameCount] = useState(12);
   const [animBusy, setAnimBusy] = useState(0);
   const [frameExportOrder, setFrameExportOrder] = useState("frames");
@@ -2315,6 +2391,14 @@ export default function App() {
   /* --- aloittelijaesimerkit: src/examples.js; make(defaults) saa defaults-funktion tästä --- */
   const loadExample = (ex) => {
     const data = ex.make(defaults);
+    fileLoadRef.current.clear();
+    if (Number.isInteger(ex.frames) && ex.frames >= 1 && ex.frames <= 999) {
+      setAnimPlay(false); setFrameIdx(0); setFrameCount(ex.frames);
+    }
+    setSurfaceSession(createSurfaceSession());
+    setSurfaceLayouts(readSurfaceLayouts());
+    setSurfaceFamily("Strips");
+    setSurfaceOpen(false);
     NEXT_ID = 9500;
     setStack([]);
     setSelIds([]);
@@ -2543,6 +2627,7 @@ export default function App() {
   /* --- nappaimisto --- */
   useEffect(() => {
     const onKey = (e) => {
+      if (surfaceOpen) return; // Surface Composer owns its keyboard interaction.
       const tag = (e.target.tagName || "").toLowerCase();
       const ityp = tag === "input" ? (e.target.type || "").toLowerCase() : "";
       if (tag === "input" && ityp === "range") { const rk = e.key.toLowerCase(); const rArrow = focusOn && e.key.startsWith("Arrow"); if (rk !== " " && rk !== "f" && rk !== "l" && rk !== "escape" && !rArrow) return; }
@@ -2596,8 +2681,24 @@ export default function App() {
   const primaryNode = lvl.nodes.find((n) => n.id === primary);
   const primaryOut = primary != null ? results[primary] : null;
   const primaryPS = primaryOut && primaryOut[0] && primaryOut[0].paths ? primaryOut[0] : EMPTY;
+  const stampExportWasActive = useRef(false);
+  useEffect(() => {
+    const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid);
+    if (active || stampExportWasActive.current) setGcode(null);
+    stampExportWasActive.current = active;
+  }, [primaryPS, prof]);
   const nativeReceipt = primaryPS.receiptText;
-  const receiptAvailable = !!(nativeReceipt?.lines?.length || primaryPS.paths.length);
+  const hasReceiptContent = !!nativeReceipt || primaryPS.paths.length > 0 || (Array.isArray(primaryPS.thermalText) && primaryPS.thermalText.length > 0);
+  const importEdit = primaryNode && (primaryNode.type === "svgimport" || primaryNode.type === "pdfimport") && primaryPS.paths.length
+    && !testCrop.active && !measureOn && !jigPlace ? (() => {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const path of primaryPS.paths) for (const [x, y] of path.pts) {
+        minX = Math.min(minX, x); minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      }
+      return { bbox: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
+        params: primaryNode.params, onChange: (delta) => setParamsMulti(primaryNode.id, delta) };
+    })() : null;
   /* --- Pop-out preview window (two-monitor workflow). No portal dependency:
      the drawing is written into the popup as an SVG string (toSVG), which keeps
      the file free of extra dependencies. CSS scales it to the window. --- */
@@ -2649,7 +2750,7 @@ export default function App() {
   useEffect(() => {
     if (!popout || popout.closed) return;
     const el = popout.document.getElementById("muusia-pop");
-    if (el) el.innerHTML = toSVG(primaryPS, { W: megaW, H: megaH });
+    if (el) el.innerHTML = primaryPS.brushInk ? brushInkSVG(primaryPS, {W:megaW,H:megaH}) : toSVG(primaryPS, { W: megaW, H: megaH });
   }, [popout, primaryPS, megaW, megaH]);
   useEffect(() => () => { if (popout && !popout.closed) popout.close(); }, [popout]);
   const stats = totalStats(primaryPS);
@@ -2695,17 +2796,77 @@ export default function App() {
 
   const [copied, setCopied] = useState(false);
   const [exportKind, setExportKind] = useState("gcode");
-  const [printUrl, setPrintUrl] = useState("http://127.0.0.1:8631");
-  const [printToken, setPrintToken] = useState("");
+  const [printUrl, setPrintUrl] = useState("http://127.0.0.1:8633");
   const [printCut, setPrintCut] = useState(true);
   const [printBusy, setPrintBusy] = useState(false);
   const [printStatus, setPrintStatus] = useState("");
+  const [nativeTests, setNativeTests] = useState([]);
+  const [nativeTestId, setNativeTestId] = useState("");
+  const [nativePreview, setNativePreview] = useState(null);
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeStatus, setNativeStatus] = useState("");
+  const [glyphCatalog, setGlyphCatalog] = useState(null);
+  const [glyphDetail, setGlyphDetail] = useState(null);
+  const [glyphConfig, setGlyphConfig] = useState({ page: 0, country: 0, font: "A", width: 1, height: 1, bold: false, underline: false, reverse: false, cut: true, text: "", hex: "" });
+  const [glyphPick, setGlyphPick] = useState("");
+  const [glyphPreview, setGlyphPreview] = useState(null);
+  const [glyphBusy, setGlyphBusy] = useState(false);
+  const [glyphStatus, setGlyphStatus] = useState("");
+  const [printToken, setPrintToken] = useState("");
   const gcodeRef = useRef(null);
   const loadRef = useRef(null);
   const [simOn, setSimOn] = useState(false);
   const [quickAdd, setQuickAdd] = useState(null); /* {cat: null|'gen'|..., query, sel} */
   const [catalogOpen, setCatalogOpen] = useState(false); /* visual node catalog overlay */
   const [stackOpen, setStackOpen] = useState(false); /* 3D layer stack overlay */
+  const [surfaceOpen, setSurfaceOpen] = useState(false);
+  const [surfaceSession, setSurfaceSession] = useState(createSurfaceSession);
+  const [surfaceLayouts, setSurfaceLayouts] = useState(() => readSurfaceLayouts());
+  const [surfaceFamily, setSurfaceFamily] = useState("Strips");
+  const activeSurfaceSession = surfaceFamily === "Strips" ? surfaceSession : surfaceLayouts[surfaceFamily];
+  const composedSurface = megaOn ? surfaceLayouts[megaKind] : null;
+  const customSurfaceOutput = !!composedSurface && (composedSurface.mode === "freeform" || composedSurface.source.kind !== "graph" || composedSurface.source.nodeId !== primary || JSON.stringify(composedSurface.source.graphPath) !== JSON.stringify(stack));
+  useEffect(() => {
+    const g = composedSurface?.composition?.generated;
+    if (!g) return;
+    setCanvasW(g.sheetWidthMm); setCanvasH(g.sheetHeightMm); setMegaC(g.columns); setMegaR(g.rows);
+    const current = composedSurface.composition.settings;
+    setMegaSeam(g.seamMm); setMegaMode(g.join); setMegaMarks(current.marks); setMegaMarkPen(current.markPen); setMegaLabels(current.labels);
+    setRollW(g.rollWidthMm); setRollLen(g.rollLengthMm); setRollStrips(g.rollCount); setRollSeg(current.pieceLengthMm);
+  }, [composedSurface?.composition]);
+  const changeActiveSurface = value => {
+    if (surfaceFamily === "Strips") setSurfaceSession(value);
+    else setSurfaceLayouts(old => ({ ...old, [surfaceFamily]: typeof value === "function" ? value(old[surfaceFamily]) : value }));
+  };
+  const surfaceEvaluate = useMemo(() => (W, H, graphPath, nodeId, surface) => {
+    const { result } = evaluateSurfaceGraph(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, evalLevel);
+    const output = result.out[nodeId]?.[0];
+    if (!output?.paths) throw new Error("Choose a node whose first output contains drawing paths.");
+    if (hasBrushPlan(output)) throw new Error("Brush jobs require their original operation plan. Place geometry before Brush / Ink Decay and export that node directly.");
+    if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
+      throw new Error("Stamp jobs keep their original operation plan. Set placement before Stamp / Ink Decay and export that node directly.");
+    return output;
+  }, [root, frameIdx, frameCount, prof]);
+  const surfaceCurrent = primaryNode && defOuts(primaryNode)[0]?.type === "paths" ? { id: primaryNode.id, path: stack } : null;
+  const switchSurfaceFamily = (family, mode) => {
+    if (family === "Strips") {
+      setMegaOn(false);
+      if (mode) setSurfaceSession(old => ({ ...old, mode }));
+      if (surfaceSession.source.kind === "graph" && !surfaceGraphLevel(root, surfaceSession.source.graphPath)?.nodes.some(n => n.id === surfaceSession.source.nodeId) && surfaceCurrent) setSurfaceSession(old => ({ ...old, source: { ...old.source, nodeId: surfaceCurrent.id, graphPath: [...surfaceCurrent.path] } }));
+    } else {
+      if (!surfaceLayouts[family]) {
+        const base = createSurfaceSession();
+        base.source = { ...base.source, nodeId: surfaceCurrent?.id ?? null, graphPath: [...stack] };
+        let created;
+        try { created = generateComposition(base, family, { sheetWidthMm: canvasW, sheetHeightMm: canvasH, columns: megaC, rows: megaR, rollWidthMm: rollW, rollLengthMm: rollLen, rollCount: rollStrips, pieceLengthMm: rollSeg, seamMm: megaSeam, join: megaMode, marks: megaMarks, markPen: megaMarkPen, labels: megaLabels }); }
+        catch (error) { alert(`Cannot open this paper layout: ${error.message} Check the paper size first.`); return; }
+        setSurfaceLayouts(old => old[family] ? old : { ...old, [family]: created });
+      }
+      setMegaKind(family); setMegaOn(true);
+    }
+    setSurfaceFamily(family); setSurfaceOpen(true); setGcode(null);
+  };
+  const openSurface = () => switchSurfaceFamily(megaOn ? megaKind : "Strips");
   const [helpOpen, setHelpOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState({ geometric: true });
   const [flatAZ, setFlatAZ] = useState(false);
@@ -2731,6 +2892,7 @@ export default function App() {
   const testSourcePS = testOut?.[0]?.paths ? testOut[0] : EMPTY;
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
+    if (kind === "gcode" && hasBrushPlan(testSourcePS)) { setTestCropError("Brush jobs require the complete physical plan; cropping would change ink and drying order."); return; }
     if (kind === "gcode" && (testSourcePS.inkDecay || testSourcePS.inkDecayInvalid)) {
       setTestCropError("Stamp jobs require their complete operation plan. Set the artwork canvas size before generating stamp points."); return;
     }
@@ -2757,6 +2919,7 @@ export default function App() {
   const directionOutputs = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
   const downloadDirectionPasses = (pass, sample) => {
     if (!directionOutputs || !gcodeProf || (sample && !testRect.fits)) return;
+    if (prof.toolMode === "brush" || directionOutputs.some(hasBrushPlan)) { setDirectionPassError("Brush jobs require their original physical sequence; direction passes cannot preserve it."); return; }
     if (prof.toolMode === "stamp" || directionOutputs.some(out => out?.inkDecay || out?.inkDecayInvalid)) {
       setDirectionPassError("Stamp jobs require the original Stamp / Ink Decay sequence. Direction passes cannot preserve ink order."); return;
     }
@@ -2830,15 +2993,18 @@ export default function App() {
       : `; ${note}\n` + toGcodeGated(t0, sheetCtx);
   };
   const doExport = () => { setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
-  const doExportSVG = () => { setGcode(megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
+  const doExportSVG = () => { setGcode(primaryPS.brushInk && !megaOn ? brushInkSVG(primaryPS, ctx) : megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
   const doExportDXF = () => { setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
   const doReceiptPrint = async () => {
     setPrintBusy(true);
     setPrintStatus(nativeReceipt ? "Preparing ASCII receipt…" : "Preparing 512-dot receipt…");
     try {
-      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH);
-      setPrintStatus(nativeReceipt ? `Sending ${receipt.lines.length} rows of ESC/POS text…` : `Sending ${Math.round(receipt.height / 180 * 25.4)} mm receipt…`);
-      const job = await sendReceipt(printUrl, printToken, receipt, printCut);
+      if (nativeReceipt && (primaryPS.paths.length || primaryPS.thermalText?.length)) throw new Error("Print ASCII layers separately from vector artwork or Thermal Text.");
+      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH, null, primaryPS.thermalText);
+      setPrintStatus(nativeReceipt ? `Sending ${asciiLayers(receipt).length} ASCII layer(s)…` : receipt.thermalText?.length
+        ? `Sending receipt with ${receipt.thermalText.length} Epson text block${receipt.thermalText.length === 1 ? "" : "s"}…`
+        : `Sending ${Math.round(receipt.height / RECEIPT_DOTS_PER_MM)} mm receipt…`);
+      const job = await sendReceipt(printUrl, receipt, printCut, printToken);
       setPrintStatus(`Printed · job ${job.id.slice(0, 8)}`);
     } catch (err) {
       setPrintStatus(`Print failed: ${err.message || err}`);
@@ -2846,9 +3012,93 @@ export default function App() {
       setPrintBusy(false);
     }
   };
+  const chooseNativeTest = async (id) => {
+    setNativeTestId(id);
+    setNativePreview(null);
+    const detail = await nativeFontTest(printUrl, id);
+    setNativePreview(detail);
+  };
+  const openNativeLab = async () => {
+    setNativeBusy(true);
+    setNativeStatus("Loading Epson font tests…");
+    try {
+      const [tests, catalog] = await Promise.all([nativeFontTests(printUrl), nativePageCatalog(printUrl)]);
+      setNativeTests(tests);
+      setGlyphCatalog(catalog);
+      if (tests.length) await chooseNativeTest(tests[0].id);
+      if (catalog.pages.length) await chooseGlyphPage(catalog.pages[0].id);
+      setNativeStatus("");
+    } catch (err) { setNativeStatus(`Printer Lab: ${err.message || err}`); }
+    finally { setNativeBusy(false); }
+  };
+  const printNativeTest = async () => {
+    if (!nativeTestId) return;
+    setNativeBusy(true);
+    setNativeStatus("Printing with Epson's internal font…");
+    try {
+      const job = await sendNativeFontTest(printUrl, nativeTestId);
+      setNativeStatus(`Font test printed · job ${job.id.slice(0, 8)}`);
+    } catch (err) { setNativeStatus(`Font test failed: ${err.message || err}`); }
+    finally { setNativeBusy(false); }
+  };
+  const downloadNativeTest = async () => {
+    if (!nativeTestId) return;
+    setNativeBusy(true);
+    try {
+      const blob = await nativeFontBinary(printUrl, nativeTestId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `muusia-${nativeTestId}.bin`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setNativeStatus("ESC/POS binary saved.");
+    } catch (err) { setNativeStatus(`Download failed: ${err.message || err}`); }
+    finally { setNativeBusy(false); }
+  };
+  const updateGlyph = (key, value) => setGlyphConfig(previous => ({ ...previous, [key]: value }));
+  const chooseGlyphPage = async (page) => {
+    const detail = await nativePageGlyphs(printUrl, Number(page));
+    setGlyphDetail(detail);
+    setGlyphConfig(previous => ({ ...previous, page: Number(page), text: detail.unicodeInput ? previous.text : "" }));
+    setGlyphPick("");
+    setGlyphPreview(null);
+  };
+  const addGlyphByte = () => {
+    if (!glyphPick) return;
+    setGlyphConfig(previous => ({ ...previous, hex: `${previous.hex.trim()} ${glyphPick}`.trim() }));
+  };
+  const previewGlyphComposition = async () => {
+    setGlyphBusy(true);
+    setGlyphStatus("");
+    try { setGlyphPreview(await previewNativeComposition(printUrl, glyphConfig)); }
+    catch (err) { setGlyphStatus(`Glyph preview: ${err.message || err}`); }
+    finally { setGlyphBusy(false); }
+  };
+  const downloadGlyphComposition = async () => {
+    setGlyphBusy(true);
+    try {
+      const blob = await nativeCompositionBinary(printUrl, glyphConfig);
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = `muusia-page-${glyphConfig.page}.bin`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setGlyphStatus("Native glyph ESC/POS binary saved.");
+    } catch (err) { setGlyphStatus(`Glyph download: ${err.message || err}`); }
+    finally { setGlyphBusy(false); }
+  };
+  const printGlyphComposition = async () => {
+    setGlyphBusy(true);
+    setGlyphStatus("Sending native glyphs to Epson…");
+    try {
+      const job = await sendNativeComposition(printUrl, glyphConfig);
+      setGlyphStatus(`Native glyphs printed · job ${job.id.slice(0, 8)}`);
+    } catch (err) { setGlyphStatus(`Glyph print: ${err.message || err}`); }
+    finally { setGlyphBusy(false); }
+  };
   const downloadReceiptFile = () => {
     try {
-      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH);
+      if (nativeReceipt && (primaryPS.paths.length || primaryPS.thermalText?.length)) throw new Error("Print ASCII layers separately from vector artwork or Thermal Text.");
+      const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH, null, primaryPS.thermalText);
       const data = nativeReceipt ? encodeAsciiReceipt(receipt, printCut) : JSON.stringify({ format: "muusia-receipt", version: 1, ...receipt, cut: printCut });
       const blob = new Blob([data], { type: nativeReceipt ? "application/octet-stream" : "application/json" });
       const url = URL.createObjectURL(blob);
@@ -2859,7 +3109,7 @@ export default function App() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-      setPrintStatus(nativeReceipt ? `ESC/POS saved · ${receipt.lines.length} text rows` : `Receipt file saved · ${receipt.width} × ${receipt.height} dots`);
+      setPrintStatus(nativeReceipt ? `ESC/POS saved · ${asciiLayers(receipt).length} ASCII layer(s)` : `Receipt file saved · ${receipt.width} × ${receipt.height} dots${receipt.thermalText?.length ? ` · ${receipt.thermalText.length} Epson text block${receipt.thermalText.length === 1 ? "" : "s"}` : ""}`);
     } catch (err) {
       setPrintStatus(`Receipt export failed: ${err.message || err}`);
     }
@@ -3000,7 +3250,7 @@ export default function App() {
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
   const exportAllFrames = (kind) => {
     if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf) || (kind === "receipt" && megaOn)) return;
-    const byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob;
+    const byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob && !primaryPS.brushInk;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
@@ -3023,11 +3273,11 @@ export default function App() {
       const out = res.out[primaryNode.id];
       const ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
       if (ps.receiptText) throw new Error("Use vector receipt output for frame exports.");
-      if (byPen && (ps.inkDecay || ps.needleJob || ps.inkDecayInvalid)) throw new Error("Tool plans cannot be split by pen.");
+      if (byPen && (ps.brushInk || ps.brushInkInvalid || ps.inkDecay || ps.needleJob || ps.inkDecayInvalid)) throw new Error("Tool plans cannot be split by pen.");
       const serialize = output => {
         if (kind === "receipt") return JSON.stringify({ format: "muusia-receipt", version: 1, ...renderAnimationReceipt(output.paths, canvasW, canvasH, f + 1, n), cut: true });
         const ordered = routeOpt ? routeOptimize(output, preserveDir) : output;
-        const text = kind === "svg" ? toSVG(ordered, ctxF) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
+        const text = kind === "svg" ? (ordered.brushInk ? brushInkSVG(ordered, ctxF) : toSVG(ordered, ctxF)) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
         if (kind==="gcode" && text.includes("export blocked")) throw new Error("Frame " + (f+1) + " · " + text);
         return text;
       };
@@ -3064,6 +3314,61 @@ export default function App() {
     setAnimBusy(0.001);
     doOne();
   };
+  const exportReceiptFrames = (continuous = false) => {
+    if (!primaryNode || animBusy || megaOn) return;
+    const n = Math.max(1, frameCount);
+    let f = 0;
+    const files = [];
+    const receipts = [];
+    const doOne = () => {
+      try {
+        const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
+        let level = root, res = evalLevel(root, ctxF, null);
+        for (const gid of stack) {
+          const g = level.nodes.find(nd => nd.id === gid);
+          if (!g || !g.data) break;
+          const gIns = g.data.bindings.map((b, k) => {
+            const e = level.edges.find(ed => ed.to === g.id && ed.toPort === k);
+            return e ? (res.out[e.from] || [])[e.fromPort || 0] : undefined;
+          });
+          level = g.data;
+          res = evalLevel(level, ctxF, gIns);
+        }
+        const out = res.out[primaryNode.id];
+        const ps = out && out[0] && out[0].paths ? out[0] : EMPTY;
+        const receipt = renderReceipt(ps.paths, canvasW, canvasH, { number: f + 1, count: n }, ps.thermalText);
+        if (continuous) {
+          if (receipt.thermalText?.length) throw new Error("Continuous strips do not support Thermal Text. Disconnect it or use separate receipt frames.");
+          if (receipt.height * n > RECEIPT_MAX_HEIGHT_DOTS) throw new Error("The animation strip exceeds 50 m. Reduce Frames or canvas height.");
+          receipts.push(receipt);
+        } else files.push({ name: `${projName || "patch"}-f${String(f + 1).padStart(3, "0")}.muusia-receipt.json`,
+          text: JSON.stringify({ format: "muusia-receipt", version: 1, ...receipt, cut: printCut, frame: f + 1, frameCount: n }) });
+        f++;
+        setAnimBusy(f < n ? f / n : 0);
+        if (f < n) { setTimeout(doOne, 8); return; }
+        if (continuous) files.push({ name: `${projName || "patch"}-animation-strip.muusia-receipt.json`,
+          text: JSON.stringify({ format: "muusia-receipt", version: 1, ...joinReceiptFrames(receipts), cut: printCut }) });
+        const single = files.length === 1;
+        const blob = single
+          ? new Blob([files[0].text], { type: "application/json" })
+          : new Blob([buildZip(files)], { type: "application/zip" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = single ? files[0].name : `${projName || "patch"}-frames-receipt.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      } catch (err) {
+        setAnimBusy(0);
+        setAnimExportError(`Receipt export failed: ${err.message || err}`);
+      }
+    };
+    setAnimPlay(false);
+    setAnimExportError("");
+    setAnimBusy(0.001);
+    doOne();
+  };
   const download = () => {
     if (megaOn) { downloadMega(exportKind); return; }
     try {
@@ -3083,7 +3388,7 @@ export default function App() {
   /* a generated file belongs to the profile that made it: switching profile or workflow clears the preview */
   useEffect(() => { setGcode(null); }, [machineIdx, prof.workflow]);
   const buildPatchJSON = () =>
-    JSON.stringify({ app: "muusia", v: 1, name: projName, canvas: { W: canvasW, H: canvasH }, jig: { mode: jigMode, magnets: manualMags }, mega: megaOn ? { C: megaC, R: megaR, seam: megaSeam, mode: megaMode, marks: megaMarks, markPen: megaMarkPen, labels: megaLabels, kind: megaKind, rollW, rollLen, rollStrips, rollSeg } : null, prof, machines, machineIdx, machineFormat: MACHINE_FILE_VERSION, customNodes, root }, null, 1);
+    JSON.stringify({ app: "muusia", v: 1, name: projName, canvas: { W: canvasW, H: canvasH }, animation: { frames: frameCount }, jig: { mode: jigMode, magnets: manualMags }, mega: megaOn ? { C: megaC, R: megaR, seam: megaSeam, mode: megaMode, marks: megaMarks, markPen: megaMarkPen, labels: megaLabels, kind: megaKind, rollW, rollLen, rollStrips, rollSeg } : null, surface: surfaceSession, surfaceLayouts, prof, machines, machineIdx, machineFormat: MACHINE_FILE_VERSION, customNodes, root }, null, 1);
   const savePatch = () => {
     const data = buildPatchJSON();
     try {
@@ -3103,6 +3408,8 @@ export default function App() {
     try {
       const data = JSON.parse(text);
       if (!data || data.app !== "muusia" && data.app !== "plotter-patcher" || !data.root) throw new Error("bad file");
+      const restoredSurface = readSurfaceSession(data.surface);
+      const restoredLayouts = readSurfaceLayouts(data.surfaceLayouts);
       /* rekisteroi custom nodet ennen graafin latausta */
       if (Array.isArray(data.customNodes)) {
         for (const c of data.customNodes) if (c && c.source) registerCustomNode(c.source, true);
@@ -3125,10 +3432,18 @@ export default function App() {
         }
       };
       scan(data.root);
+      fileLoadRef.current.clear();
+      if (Number.isInteger(data.animation?.frames) && data.animation.frames >= 1 && data.animation.frames <= 999) {
+        setAnimPlay(false); setFrameIdx(0); setFrameCount(data.animation.frames);
+      }
       NEXT_ID = maxId + 1;
       setStack([]);
       setSelIds([]);
       setRoot(data.root);
+      setSurfaceSession(restoredSurface);
+      setSurfaceLayouts(restoredLayouts);
+      setSurfaceFamily(data.mega?.kind === "Roll" ? "Roll" : data.mega ? "Sheets" : "Strips");
+      setSurfaceOpen(false);
       if (data.canvas) { setCanvasW(data.canvas.W || 300); setCanvasH(data.canvas.H || 200); }
       if (data.mega) { setMegaOn(true); setMegaC(data.mega.C || 2); setMegaR(data.mega.R || 2); setMegaSeam(data.mega.seam ?? 5); setMegaMode(data.mega.mode || "Overlap"); setMegaMarks(!!data.mega.marks); setMegaMarkPen(data.mega.markPen || 0); setMegaLabels(!!data.mega.labels); setMegaKind(data.mega.kind || "Sheets"); setRollW(data.mega.rollW || 530); setRollLen(data.mega.rollLen || 2400); setRollStrips(data.mega.rollStrips || 2); setRollSeg(data.mega.rollSeg || 800); } else { setMegaOn(false); }
       {
@@ -3180,7 +3495,7 @@ export default function App() {
   const registerCustomNode = (code, silent) => {
     try {
       const def = evaluateNodeDef(code);
-      DEFS[def.key] = def;
+      DEFS[def.key] = withBrushPlanGuard(def);
       setCustomNodes((cs) => [...cs.filter((c) => c.key !== def.key), { key: def.key, source: code }]);
       if (!silent) setSelIds([]); /* pakota render -> paletti paivittyy */
       return def.key;
@@ -3316,6 +3631,7 @@ export default function App() {
         <button style={toolBtn(true)} onClick={() => setQuickAdd({ cat: null, recent: true, query: "", sel: 0 })} title="Shift+N — all nodes, most recently updated first">Latest nodes</button>
         <button style={toolBtn(true)} onClick={() => setCatalogOpen(true)} title="B — browse every node as a live thumbnail: deep search, category + tag filters, Surprise me">Catalog</button>
         <button style={toolBtn(true)} onClick={() => setStackOpen(true)} title="S — 3D layer stack: preview frames or pens as stacked plexi/glass sheets">Stack</button>
+        <button style={toolBtn(true)} onClick={openSurface} title="Compose physical paper strips on a large surface">Surface Composer</button>
         <div style={{ width: 1, height: 18, background: T.line }} />
         <input type="text" value={projName} onChange={(e) => setProjName(e.target.value)}
           title="Project name (used for filenames)"
@@ -3382,6 +3698,8 @@ export default function App() {
             title="Paper size presets"
             style={{ background: T.panel2, color: T.text, border: "1px solid " + T.line, borderRadius: 3, padding: "2px 4px", fontSize: 10 }}>
             <option value="">Size preset</option>
+            <option value="72x100">Receipt · 72 × 100 mm</option>
+            <option value="72x250">Receipt strip · 72 × 250 mm</option>
             <option value="210x148">A5 wide</option>
             <option value="148x210">A5 tall</option>
             <option value="297x210">A4 wide</option>
@@ -3627,7 +3945,7 @@ export default function App() {
                 );
                 const nParams = numericParams(node).filter(pd=>pd.key!=="count" || !dynamicPorts || wiredParams.has(pd.key));
                 return (
-                  <div key={node.id} ref={regCard(node.id)}
+                  <div key={node.id} data-node-id={node.id} ref={regCard(node.id)}
                     onMouseDownCapture={() => raiseNode(node.id)}
                     style={{
                       position: "absolute", left: node.x, top: node.y, width: NODE_W,
@@ -3826,7 +4144,12 @@ export default function App() {
                               const locked = structural && (lvl.edges.some(e => e.to === node.id || e.from === node.id) || lvl.bindings?.some(b => b.nodeId === node.id));
                               const isNum = structural ? wiredParams.has(pd.key) : pd.type === "slider" || pd.type === "number" || pd.type === "seed" || pd.type === "check";
                               const hardLimit = structural || (node.type === "needlepunch" && pd.key === "depth") || (node.type === "needletest" && pd.key === "maxDepth");
-                              const pdE = locked ? { ...pd, label:pd.label+" · disconnect to edit" } :
+                              const pdE = pd.type === "patterngrid"
+                                ? { ...pd, grid: (pvals[node.id] || node.params).grid }
+                                : pd.type === "drawpath"
+                                ? { ...pd, closed: !!(pvals[node.id] || node.params).closed, smoothness: (pvals[node.id] || node.params).smoothness,
+                                  paperW: canvasW, paperH: canvasH, margin: (pvals[node.id] || node.params).margin }
+                                : locked ? { ...pd, label:pd.label+" · disconnect to edit" } :
                                 (!hardLimit && node.pmax && node.pmax[pd.key] != null) ? { ...pd, max: node.pmax[pd.key] } : pd;
                               return (
                                 <ParamRow key={pd.key} def={pdE} value={node.params[pd.key] ?? pd.def}
@@ -3846,7 +4169,7 @@ export default function App() {
                                     onMouseUp: (e) => finishWire(e, node.id, "p:" + pd.key, "value"),
                                   } : null}
                                   fileMode={def.fileImage || def.fileBinary ? "dataurl" : "text"}
-                                  fileLabel={def.fileImage ? "Choose image…" : (def.fileLabel || null)}
+                                  fileLabel={def.fileButtonLabels?.[pd.key] || (def.fileImage ? "Choose image…" : (def.fileLabel || null))}
                                   fileAccept={def.fileAccept || null}
                                   onPromote={!structural && stack.length > 0 ? () => {
                                     const gid = stack[stack.length - 1];
@@ -3858,6 +4181,7 @@ export default function App() {
                                     })));
                                   } : null}
                                   onFileText={pd.type === "file" && def.fileImage ? (dataUrl, name) => {
+                                    const imageSlot = def.fileImageSlots?.[pd.key] || "img";
                                     if (def.faceAnalysis || def.bgImage) {
                                       intakeImage(dataUrl, name).then(({ img, src }) => {
                                         setNodesL((ns) => ns.map((n) => n.id === node.id
@@ -3893,7 +4217,7 @@ export default function App() {
                                         rgb[i * 3 + 2] = Math.round(d[i * 4 + 2] * a + 255 * (1 - a));
                                       }
                                       setNodesL((ns) => ns.map((n) => n.id === node.id
-                                        ? { ...n, params: { ...n.params, [pd.key]: name }, data: { ...(n.data || {}), img: { w, h, g, rgb } } }
+                                        ? { ...n, params: { ...n.params, [pd.key]: name }, data: { ...(n.data || {}), [imageSlot]: { w, h, g, rgb } } }
                                         : n));
                                     };
                                     img.onerror = () => {
@@ -3903,21 +4227,58 @@ export default function App() {
                                     };
                                     img.src = dataUrl;
                                   } : pd.type === "file" && def.onFile ? (text, name) => {
-                                    try {
-                                      const parsed = def.onFile(text);
+                                    const loadKey = node.id + ":" + pd.key, token = {};
+                                    fileLoadRef.current.set(loadKey, token);
+                                    setNodesL((ns) => ns.map((n) => n.id === node.id
+                                      ? { ...n, params: { ...n.params, [pd.key]: `Loading ${name}…` }, data: { ...(n.data || {}), svg: undefined } } : n));
+                                    Promise.resolve().then(() => def.onFile(text)).then((parsed) => {
+                                      if (fileLoadRef.current.get(loadKey) !== token) return;
+                                      fileLoadRef.current.delete(loadKey);
+                                      const summary = def.fileAnimation && typeof parsed?.summary === "string" ? " · " + parsed.summary.slice(0, 180) : "";
+                                      if (def.fileAnimation && Number.isInteger(parsed?.frameCount) && parsed.frameCount >= 1 && parsed.frameCount <= 999) {
+                                        setAnimPlay(false); setFrameIdx(0); setFrameCount(parsed.frameCount);
+                                      }
                                       setNodesL((ns) => ns.map((n) => n.id === node.id
-                                        ? { ...n, params: { ...n.params, [pd.key]: name }, data: { ...(n.data || {}), svg: parsed } }
-                                        : n));
-                                    } catch (err) {
+                                        ? { ...n, params: { ...n.params, [pd.key]: name + summary,
+                                          ...(def.key === "svgimport" ? { visibleLayers: {} } : {}),
+                                          ...(def.key === "pdfimport" ? { page: 1 } : {}),
+                                          ...(["gif_receipt", "gif_gcode"].includes(def.key) ? { source: "GIF file" } : {}) },
+                                          data: { ...(n.data || {}), svg: parsed } } : n));
+                                    }).catch((err) => {
+                                      if (fileLoadRef.current.get(loadKey) !== token) return;
+                                      fileLoadRef.current.delete(loadKey);
                                       setNodesL((ns) => ns.map((n) => n.id === node.id
-                                        ? { ...n, params: { ...n.params, [pd.key]: "Error: " + err.message } }
-                                        : n));
-                                    }
+                                        ? { ...n, params: { ...n.params, [pd.key]: "Error: " + err.message } } : n));
+                                    });
                                   } : null}
                                   onChange={(v) => setParam(node.id, pd.key, v)} />
                               );
                             })
                           )}
+                          {setupFor !== node.id && node.type === "svgimport" && node.data?.svg?.layers?.length ? (() => {
+                            const layers = node.data.svg.layers;
+                            const current = node.params.visibleLayers || {};
+                            const isOn = (l) => current[l.id] ?? l.visible;
+                            const setAll = (on) => setParam(node.id, "visibleLayers", Object.fromEntries(layers.map(l => [l.id, on])));
+                            return <div style={{ borderTop: `1px solid ${T.line}`, marginTop: 8, paddingTop: 7, fontSize: 10 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
+                                <strong style={{ flex: 1, color: T.text }}>SVG layers · {layers.filter(isOn).length}/{layers.length}</strong>
+                                <button onClick={() => setAll(true)} style={{ background: "none", border: 0, color: T.accent, cursor: "pointer" }}>Show all</button>
+                                <button onClick={() => setAll(false)} style={{ background: "none", border: 0, color: T.dim, cursor: "pointer" }}>Hide all</button>
+                              </div>
+                              <div style={{ maxHeight: 150, overflowY: "auto" }}>
+                                {layers.map(l => <div key={l.id} style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 24 }}>
+                                  <input type="checkbox" checked={!!isOn(l)} onChange={e => setParam(node.id, "visibleLayers", { ...current, [l.id]: e.target.checked })} style={{ accentColor: T.accent }} />
+                                  <span title={l.name} style={{ flex: 1, color: isOn(l) ? T.text : T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
+                                  <button title={`Show only ${l.name}`} onClick={() => setParam(node.id, "visibleLayers", Object.fromEntries(layers.map(q => [q.id, q.id === l.id])))}
+                                    style={{ background: "none", border: `1px solid ${T.line}`, borderRadius: 3, color: T.dim, cursor: "pointer", fontSize: 9 }}>Solo</button>
+                                </div>)}
+                              </div>
+                            </div>;
+                          })() : null}
+                          {setupFor !== node.id && node.type === "pdfimport" && node.data?.svg?.pages?.length ? (
+                            <div style={{ color: T.dim, fontSize: 10, marginTop: 4 }}>{node.data.svg.pages.length} PDF page{node.data.svg.pages.length === 1 ? "" : "s"} · vector paths only</div>
+                          ) : null}
                           {setupFor !== node.id && def.faceAnalysis && node.data && node.data.src ? (
                             <AnalyzeButton data={node.data} T={T}
                               onResult={(analysis) => setNodesL((ns) => ns.map((n) => n.id === node.id
@@ -3977,7 +4338,7 @@ export default function App() {
                   <SimView machine={prof} ps={wPS.inkDecay ? wPS : testCrop.active && testRect.fits ? (routeOpt ? routeOptimize(cropTestPiece(wPS, testRect), preserveDir) : cropTestPiece(wPS, testRect)) : (routeOpt ? routeOptimize(wPS, preserveDir) : wPS)} W={testCrop.active && testRect.fits ? testRect.w : megaW} H={testCrop.active && testRect.fits ? testRect.h : megaH} width={fw} height={fh} />
                 ) : (
                   <ZoomBox width={fw} height={fh}>
-                    <PathsSVG ps={wPS} W={megaW} H={megaH} width={fw} height={fh} arrows={showArrows} pad={12} bg={previewBg} guides={guides} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} />
+                    <PathsSVG ps={wPS} W={megaW} H={megaH} width={fw} height={fh} arrows={showArrows} pad={12} bg={previewBg} guides={guides} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} importEdit={watchId === primary ? importEdit : null} />
                   </ZoomBox>
                 )}
               </div>
@@ -4010,17 +4371,21 @@ export default function App() {
                 style={{ cursor: "pointer", color: popout ? T.accent : T.dim, fontSize: 12, lineHeight: 1, padding: "0 4px" }}>
                 ⧉
               </div>
-              <div onClick={() => receiptAvailable && setBigPreview(true)}
+              <div onClick={() => hasReceiptContent && setBigPreview(true)}
                 title="Enlarge preview"
-                style={{ cursor: receiptAvailable ? "pointer" : "default", color: receiptAvailable ? T.accent : T.dim, fontSize: 13, lineHeight: 1, padding: "0 2px" }}>
+                style={{ cursor: hasReceiptContent ? "pointer" : "default", color: hasReceiptContent ? T.accent : T.dim, fontSize: 13, lineHeight: 1, padding: "0 2px" }}>
                 ⛶
               </div>
             </div>
             {primaryOut && !primaryPS.paths.length && (isStyle(primaryOut[0]) || typeof primaryOut[0] === "number") ? (
-              <OutPreview out={primaryOut} W={megaW} H={megaH} width={316} />
+              <>
+                <OutPreview out={primaryOut} W={megaW} H={megaH} width={316} />
+                {primaryGuides?.length > 0 && <PathsSVG ps={EMPTY} W={megaW} H={megaH} width={316}
+                  height={316 * (megaH / megaW)} guides={primaryGuides} pad={8} />}
+              </>
             ) : (
               <ZoomBox width={316} height={316 * (megaH / megaW)}>
-                <PathsSVG ps={primaryPS} W={megaW} H={megaH} width={316} bg={previewBg} guides={primaryGuides} height={316 * (megaH / megaW)} magnets={testCrop.active ? null : previewMagnets} onMagnets={!testCrop.active && jigMode === "Manual" ? setManualMags : null} placing={jigMode === "Manual" && jigPlace} measure={measureOn ? measurePts : null} onMeasure={measureOn ? setMeasurePts : null} measuring={measureOn} arrows={showArrows} pad={8} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} />
+                <PathsSVG ps={primaryPS} W={megaW} H={megaH} width={316} bg={previewBg} guides={primaryGuides} height={316 * (megaH / megaW)} magnets={testCrop.active ? null : previewMagnets} onMagnets={!testCrop.active && jigMode === "Manual" ? setManualMags : null} placing={jigMode === "Manual" && jigPlace} measure={measureOn ? measurePts : null} onMeasure={measureOn ? setMeasurePts : null} measuring={measureOn} arrows={showArrows} pad={8} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} importEdit={importEdit} />
               </ZoomBox>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
@@ -4040,7 +4405,7 @@ export default function App() {
               )}
               <div style={{ flex: 1 }} />
               <div style={{ fontSize: 10, color: T.dim, fontVariantNumeric: "tabular-nums", fontFamily: mono, whiteSpace: "nowrap" }}>
-                {nativeReceipt ? `${nativeReceipt.lines.length} ASCII rows · Font ${nativeReceipt.font}` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
+                {nativeReceipt ? `${asciiLayers(nativeReceipt).length} ASCII layer(s) · ${asciiLayers(nativeReceipt).reduce((n, layer) => n + layer.lines.length, 0)} text rows` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
               </div>
             </div>
             {primaryNode && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
@@ -4059,6 +4424,11 @@ export default function App() {
             {testCropControls}
             {directionPassControls}
           </div>
+          {primaryPS.brushInkInvalid && <div role="alert" style={{padding:12,color:T.terra}}>Brush operation plan invalidated. Select Brush / Ink Decay last; place modifiers before it.</div>}
+          {primaryNode?.type === "brushink" && primaryPS.brushInk && <BrushInkControls key={primaryNode.id} node={primaryNode} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
+            onMachineChange={setProf} onExport={doExport}
+            onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
+            onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}
           {primaryNode?.type === "inkdecay" && primaryPS.inkDecay && <InkDecayControls key={primaryNode.id} node={primaryNode} job={primaryPS.inkDecay} ps={primaryPS} machine={prof} ctx={ctx} T={T} mono={mono}
             onDataChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, data: { ...n.data, ...patch } } : n))}
             onParamsChange={patch => setNodesL(ns => ns.map(n => n.id === primaryNode.id ? { ...n, params: { ...n.params, ...patch } } : n))} />}
@@ -4097,6 +4467,7 @@ export default function App() {
                 ZIP: all sheets for one pen, then the next. Reuse the same numbered sheets with a fixed paper stop. Keep markers on the base pen. No fitting or centering between passes. Empty passes are listed and skipped.
               </div>}
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
+              <div hidden={customSurfaceOutput || !!nativeReceipt}>
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                 <button onClick={() => exportAllFrames("gcode")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths || !gcodeProf} title={gcodeProf ? "" : "External SVG profile \u2014 use SVG"}
                   style={{ flex: 1, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
@@ -4111,14 +4482,21 @@ export default function App() {
                   DXF {"\u00D7"} {frameCount}
                 </button>
               </div>
-              <button onClick={() => exportAllFrames("receipt")} disabled={!!nativeReceipt || animBusy > 0 || !primaryOut?.[0]?.paths || megaOn}
-                title={megaOn ? "Turn off Mega Canvas for 512-dot receipts" : "Export one print-ready receipt per animation frame with large L marks and frame numbers"}
-                style={{ width: "100%", marginTop: 6, padding: "6px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: primaryOut?.[0]?.paths ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
-                Receipt JSON {"\u00D7"} {frameCount}
+              <button onClick={() => exportReceiptFrames(false)} disabled={!!nativeReceipt || animBusy > 0 || !hasReceiptContent || megaOn}
+                title={megaOn ? "Turn off Mega Canvas for receipt frames" : "One numbered receipt per frame, with large L marks and a machine-readable frame number; downloads a ZIP when there are multiple frames"}
+                style={{ width: "100%", marginTop: 6, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: hasReceiptContent && !megaOn ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                Receipt {"\u00D7"} {frameCount}{animBusy > 0 ? " " + Math.round(animBusy * 100) + "%" : ""}
+              </button>
+              <button onClick={() => exportReceiptFrames(true)} disabled={!!nativeReceipt || animBusy > 0 || !hasReceiptContent || megaOn}
+                title="One continuous receipt file with every numbered frame in order. No cuts or feeds between frames; Cut applies only at the end. Maximum 50 m."
+                style={{ width: "100%", marginTop: 6, padding: "5px 0", borderRadius: 4, border: `1px solid ${T.line}`, background: "transparent", color: hasReceiptContent && !megaOn ? T.text : T.dim, fontSize: 10, fontFamily: mono, cursor: "pointer" }}>
+                Receipt strip {"\u00D7"} {frameCount}
               </button>
               <div style={{ fontSize: 9, color: T.dim, lineHeight: 1.4, marginTop: 5 }}>
-                Moving Lines, Move / Scale motion, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follow Play with Timeline. For other parameters, wire a Frame node (math). Receipt JSON adds larger L marks, a large F number and a machine-readable number strip to every 512-dot frame. Files download in a ZIP; All frames by pen separates only the plotter colour passes.
+                Noise, Venation, Moving Lines, Move / Scale motion, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follow Play with Timeline. For other parameters, wire a Frame node (math). Files download in a ZIP; All frames by pen separates the colour passes. Receipt exports separate files with L marks and frame numbers. Receipt strip joins all frames on one uncut paper strip, ready for colouring by hand; Cut applies at the end.
               </div>
+              </div>
+              {customSurfaceOutput && <div style={{ color: T.dim, fontSize: 10 }}>Export this paper layout in Surface Composer. Animation batches use the selected graph with a regular layout.</div>}
             </div>
             <div data-machine-setup="true" onClick={() => setMchOpen((v) => !v)}
               style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", marginBottom: 8 }}>
@@ -4158,9 +4536,19 @@ export default function App() {
                 {prof.toolMode === "stamp" && <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
                   Stamp: home and establish paper/pad Z before running. Stamp / Ink Decay controls contact depths, dwell, travel heights and speeds. Ink station and purge use absolute machine coordinates. G-code contains its own lift/move/contact sequence and leaves the tool lifted; ordinary profile start/end commands are not used.
                 </div>}
-                {prof.toolMode === "needle" && <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
-                  Needle: rigid holder, servo removed. Paper surface = Z0; maximum plunge 2 mm; lift 3 mm. About 4 mm of backing leaves about 2 mm clearance. Start with a 0.5 mm test. Connect Needle Punch LAST and use one pen. On Klipper run NEEDLE_MODE_ON, home, jog the tip to the paper surface, NEEDLE_ZERO_HERE, then lift before moving XY. Recalibrate after homing or changing the needle/material. Requires the needle macros in klipper/printer.cfg.
-                </div>}
+                {prof.toolMode === "needle" && <>
+                  <button style={toolBtn(true)} onClick={() => setProf(upgradeNeedleProfile)}>
+                    Update this needle profile · max 3 mm / lift 5 mm
+                  </button>
+                  <div style={{ fontSize: 11, color: T.text, lineHeight: 1.5, margin: "8px 0" }}>
+                    Needle: paper surface = Z0; maximum plunge {prof.needleMaxDepth ?? 2} mm; lift {prof.penUp} mm.
+                    Keep Contact Z at 0; set the punch depth in Needle Test or Needle Punch.
+                    Updating this profile preserves its work area, XY origin, Flip Y and speeds.
+                    Recalibrate the paper surface after changing the needle or material. For the 3 mm / 5 mm profile,
+                    update the Klipper needle calibration and lift macros too, including pause/cancel lifts.
+                    Start a new material at a shallow depth. Keep route optimization off to preserve test row order.
+                  </div>
+                </>}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
                   <div style={{ fontSize: 10, color: T.dim, width: 110 }}>Machine name</div>
                   <input type="text" value={prof.name} onChange={(e) => setProf((pr) => ({ ...pr, name: e.target.value }))}
@@ -4398,6 +4786,7 @@ export default function App() {
                 Preserve direction
               </label>
             </div>
+            {customSurfaceOutput ? <button onClick={openSurface} style={{ ...toolBtn(true), width: "100%", marginTop: 8 }}>Export layout in Surface Composer</button> : <>
             <button onClick={doExport} disabled={!primaryPS.paths.length || !gcodeProf || !!needleProblem}
               title={gcodeProf ? "" : "This machine profile uses the External SVG workflow \u2014 export SVG and open it in your plotter software"}
               style={{
@@ -4425,130 +4814,101 @@ export default function App() {
               }}>
               EXPORT DXF (laser cut, R12)
             </button>
+            </>}
             <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>
               <div style={{ fontFamily: disp, fontWeight: 700, fontSize: 11, letterSpacing: "0.08em", color: T.text }}>MUUSIA PRINT · TM-T88V</div>
               <div style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, margin: "4px 0 7px" }}>
-                {nativeReceipt ? `ASCII receipt · Font ${nativeReceipt.font} · ${nativeReceipt.lines[0]?.length || 0} columns × ${nativeReceipt.lines.length} rows. Printed with the printer's own characters; preview uses a substitute font.` : `Selected node → black lines on 80 mm thermal paper. Fits canvas width to 512 dots (72 mm print area); maximum ${Math.round(RECEIPT_MAX_HEIGHT_DOTS / 180 * 25.4)} mm long.`}
+                {nativeReceipt ? `ASCII receipt · ${asciiLayers(nativeReceipt).length} layer(s), overlaid at their original sizes. Printed with the printer’s own characters; preview uses a substitute font.` : <>Selected node → black lines on 80 mm thermal paper. Thermal Text adds Epson font text before or after the image. Fits canvas width to 512 dots (72 mm print area); maximum {Math.round(RECEIPT_MAX_HEIGHT_DOTS / RECEIPT_DOTS_PER_MM)} mm of image.</>}
               </div>
-              <input aria-label="Receipt server URL" value={printUrl} onChange={e => setPrintUrl(e.target.value)} placeholder="http://127.0.0.1:8631"
+              <input aria-label="Receipt server URL" value={printUrl} onChange={e => setPrintUrl(e.target.value)} placeholder="http://127.0.0.1:8633"
                 style={{ boxSizing: "border-box", width: "100%", background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, padding: "5px 7px", fontSize: 10, fontFamily: mono }} />
-              <input aria-label="Receipt server token" type="password" value={printToken} onChange={e => setPrintToken(e.target.value)} placeholder="Print server token"
+              <input aria-label="Receipt server token" type="password" value={printToken} onChange={e => setPrintToken(e.target.value)} placeholder="Legacy server token (optional)"
                 style={{ boxSizing: "border-box", width: "100%", marginTop: 5, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, padding: "5px 7px", fontSize: 10, fontFamily: mono }} />
               <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 10, marginTop: 6, color: T.text }}>
                 <input type="checkbox" checked={printCut} onChange={e => setPrintCut(e.target.checked)} /> Cut after print
               </label>
-              <button onClick={downloadReceiptFile} disabled={!receiptAvailable || megaOn}
-                title={megaOn ? "Turn off Mega Canvas for receipt export" : nativeReceipt ? "Save native ESC/POS text commands" : "Save a receipt file for LATU preview"}
-                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.line}`, background: "transparent", color: receiptAvailable && !megaOn ? T.text : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: receiptAvailable && !megaOn ? "pointer" : "default" }}>
+              <button onClick={downloadReceiptFile} disabled={!hasReceiptContent || megaOn}
+                title={megaOn ? "Turn off Mega Canvas for receipt export" : nativeReceipt ? "Save native ESC/POS text commands" : "Save a receipt file for Print; LATU currently previews the image only"}
+                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.line}`, background: "transparent", color: hasReceiptContent && !megaOn ? T.text : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: hasReceiptContent && !megaOn ? "pointer" : "default" }}>
                 {nativeReceipt ? "DOWNLOAD ESCPOS" : "DOWNLOAD RECEIPT FILE"}
               </button>
-              <button onClick={doReceiptPrint} disabled={!receiptAvailable || megaOn || printBusy}
+              <button onClick={doReceiptPrint} disabled={!hasReceiptContent || megaOn || printBusy}
                 title={megaOn ? "Turn off Mega Canvas for the first receipt print" : "Send the selected node to the local Raspberry Pi print server"}
-                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.value}`, background: "transparent", color: receiptAvailable && !megaOn && !printBusy ? T.value : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: receiptAvailable && !megaOn && !printBusy ? "pointer" : "default" }}>
+                style={{ width: "100%", marginTop: 6, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.value}`, background: "transparent", color: hasReceiptContent && !megaOn && !printBusy ? T.value : T.dim, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: hasReceiptContent && !megaOn && !printBusy ? "pointer" : "default" }}>
                 {printBusy ? "PRINTING…" : nativeReceipt ? "PRINT ASCII RECEIPT" : "PRINT RECEIPT"}
               </button>
               {printStatus && <div role="status" style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, marginTop: 5 }}>{printStatus}</div>}
+              <div style={{ borderTop: `1px solid ${T.line}`, marginTop: 12, paddingTop: 10 }}>
+                <div style={{ fontFamily: disp, fontWeight: 700, fontSize: 11, color: T.text, letterSpacing: "0.08em" }}>PRINTER LAB · NATIVE FONTS</div>
+                <div style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, marginTop: 4 }}>Font A/B, 1–8× scaling, typography and character pages. The Epson renders the actual glyphs.</div>
+                {!nativeTests.length ? <button onClick={openNativeLab} disabled={nativeBusy}
+                  style={{ width: "100%", marginTop: 7, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.line}`, background: "transparent", color: T.text, fontFamily: disp, fontWeight: 700, fontSize: 11 }}>LOAD FONT TESTS</button> : <>
+                  <select aria-label="Native font test" value={nativeTestId} onChange={e => chooseNativeTest(e.target.value).catch(err => setNativeStatus(err.message || String(err)))}
+                    style={{ boxSizing: "border-box", width: "100%", marginTop: 7, padding: "5px 7px", background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, fontSize: 10 }}>
+                    {nativeTests.map(test => <option key={test.id} value={test.id}>{test.name}</option>)}
+                  </select>
+                  {nativePreview && <><div style={{ color: T.dim, fontSize: 10, marginTop: 5 }}>{nativePreview.description}</div>
+                    <pre aria-label="Approximate native font preview" style={{ maxHeight: 130, overflow: "auto", whiteSpace: "pre", background: T.panel2, border: `1px solid ${T.line}`, padding: 7, color: T.text, fontSize: nativeTestId === "character-pages" ? 16 : 9, lineHeight: 1.4 }}>{nativePreview.preview.join("\n")}</pre>
+                    <div style={{ color: T.dim, fontSize: 9 }}>Preview is approximate; Epson uses its own bitmap fonts.</div></>}
+                  <div style={{ display: "flex", gap: 5, marginTop: 7 }}>
+                    <button onClick={downloadNativeTest} disabled={nativeBusy || !nativePreview} style={{ flex: 1, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.line}`, background: "transparent", color: T.text, fontFamily: disp, fontWeight: 700, fontSize: 10 }}>DOWNLOAD .BIN</button>
+                    <button onClick={printNativeTest} disabled={nativeBusy || !nativePreview} style={{ flex: 1, padding: "7px 0", borderRadius: 5, border: `1px solid ${T.value}`, background: "transparent", color: T.value, fontFamily: disp, fontWeight: 700, fontSize: 10 }}>PRINT TEST</button>
+                  </div>
+                </>}
+                {nativeStatus && <div role="status" style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, marginTop: 5 }}>{nativeStatus}</div>}
+                {glyphCatalog && <details style={{ borderTop: `1px solid ${T.line}`, marginTop: 11, paddingTop: 9 }}>
+                  <summary style={{ color: T.text, fontFamily: disp, fontWeight: 700, fontSize: 11, cursor: "pointer" }}>GLYPH EXPLORER · 42 PAGES</summary>
+                  <div style={{ color: T.dim, fontSize: 10, lineHeight: 1.4, marginTop: 6 }}>Cyrillic, Icelandic and other Epson ROM pages. Choose a glyph byte for any page; Unicode typing is available where its mapping is known.</div>
+                  <select aria-label="Native character page" value={glyphConfig.page} onChange={e => chooseGlyphPage(e.target.value).catch(err => setGlyphStatus(err.message || String(err)))}
+                    style={{ boxSizing: "border-box", width: "100%", marginTop: 7, padding: 5, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, fontSize: 10 }}>
+                    {glyphCatalog.pages.map(page => <option key={page.id} value={page.id}>{page.id} · {page.name}</option>)}
+                  </select>
+                  <select aria-label="Native international set" value={glyphConfig.country} onChange={e => updateGlyph("country", Number(e.target.value))}
+                    style={{ boxSizing: "border-box", width: "100%", marginTop: 5, padding: 5, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 4, fontSize: 10 }}>
+                    {glyphCatalog.countries.map(country => <option key={country.id} value={country.id}>{country.id} · {country.name}</option>)}
+                  </select>
+                  <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
+                    <select aria-label="Native font" value={glyphConfig.font} onChange={e => updateGlyph("font", e.target.value)} style={{ flex: 1, minWidth: 0, background: T.panel2, color: T.text, fontSize: 10 }}><option>A</option><option>B</option></select>
+                    <select aria-label="Native glyph width" value={glyphConfig.width} onChange={e => updateGlyph("width", Number(e.target.value))} style={{ flex: 1, minWidth: 0, background: T.panel2, color: T.text, fontSize: 10 }}>{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>W{i + 1}×</option>)}</select>
+                    <select aria-label="Native glyph height" value={glyphConfig.height} onChange={e => updateGlyph("height", Number(e.target.value))} style={{ flex: 1, minWidth: 0, background: T.panel2, color: T.text, fontSize: 10 }}>{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>H{i + 1}×</option>)}</select>
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 6, fontSize: 9, color: T.text }}>
+                    {[["bold", "Bold"], ["underline", "Underline"], ["reverse", "Reverse"], ["cut", "Cut"]].map(([key, label]) => <label key={key}><input type="checkbox" checked={glyphConfig[key]} onChange={e => updateGlyph(key, e.target.checked)} /> {label}</label>)}
+                  </div>
+                  <textarea aria-label="Native Unicode text" value={glyphConfig.text} onChange={e => updateGlyph("text", e.target.value)} disabled={!glyphDetail?.unicodeInput} rows={2} placeholder={glyphDetail?.unicodeInput ? "Type text in this page" : "Use byte codes for this page"}
+                    style={{ boxSizing: "border-box", width: "100%", marginTop: 7, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, fontSize: 10 }} />
+                  <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
+                    <select aria-label="Choose native glyph byte" value={glyphPick} onChange={e => setGlyphPick(e.target.value)} style={{ flex: 1, minWidth: 0, background: T.panel2, color: T.text, fontSize: 10 }}>
+                      <option value="">Choose byte…</option>
+                      {glyphDetail?.glyphs.map(glyph => <option key={glyph.hex} value={glyph.hex}>{glyph.hex} · {glyph.char || "ROM glyph"}</option>)}
+                    </select>
+                    <button onClick={addGlyphByte} disabled={!glyphPick} style={{ color: T.text, background: T.panel2, border: `1px solid ${T.line}`, fontSize: 10 }}>ADD</button>
+                  </div>
+                  <input aria-label="Native glyph bytes" value={glyphConfig.hex} onChange={e => updateGlyph("hex", e.target.value)} placeholder="Exact bytes, e.g. 8E 84 99"
+                    style={{ boxSizing: "border-box", width: "100%", marginTop: 5, padding: 5, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, fontSize: 10, fontFamily: mono }} />
+                  <div style={{ display: "flex", gap: 4, marginTop: 7 }}>
+                    <button onClick={previewGlyphComposition} disabled={glyphBusy} style={{ flex: 1, color: T.text, background: T.panel2, border: `1px solid ${T.line}`, fontSize: 9 }}>PREVIEW</button>
+                    <button onClick={downloadGlyphComposition} disabled={glyphBusy} style={{ flex: 1, color: T.text, background: T.panel2, border: `1px solid ${T.line}`, fontSize: 9 }}>.BIN</button>
+                    <button onClick={printGlyphComposition} disabled={glyphBusy} style={{ flex: 1, color: T.value, background: T.panel2, border: `1px solid ${T.value}`, fontSize: 9 }}>PRINT</button>
+                  </div>
+                  {glyphPreview && <pre aria-label="Native glyph composition preview" style={{ maxHeight: 120, overflow: "auto", whiteSpace: "pre", color: T.text, fontSize: 10 }}>{glyphPreview.preview.join("\n")}</pre>}
+                  {glyphStatus && <div role="status" style={{ color: T.dim, fontSize: 10, marginTop: 5 }}>{glyphStatus}</div>}
+                </details>}
+              </div>
             </div>
           </div>
 
-          {/* ---------- Mega canvas ---------- */}
-          <div style={{ padding: "10px 12px", borderTop: `1px solid ${T.line}` }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, color: megaOn ? T.text : T.dim, letterSpacing: "0.08em", cursor: "pointer", fontFamily: disp, fontWeight: 700 }}>
-              <input type="checkbox" checked={megaOn} onChange={(e) => setMegaOn(e.target.checked)} />
-              MEGA CANVAS
-              <span style={{ fontWeight: 500, color: T.dim, letterSpacing: 0 }}>multi-sheet work</span>
-            </label>
-            {megaOn && (
-              <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 7, fontSize: 11, color: T.text }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ color: T.dim }}>Kind</span>
-                  <select value={megaKind} onChange={(e) => setMegaKind(e.target.value)}
-                    style={{ background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }}>
-                    <option>Sheets</option>
-                    <option>Roll</option>
-                  </select>
-                  <span style={{ color: T.dim }}>{megaKind === "Roll" ? "wallpaper strips" : "grid of sheets"}</span>
-                </div>
-                {megaKind !== "Roll" && <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ color: T.dim }}>Sheets</span>
-                  <input type="number" value={megaC} min={1} max={6} onChange={(e) => setMegaC(Math.max(1, Math.min(6, Math.round(+e.target.value || 1))))}
-                    style={{ width: 40, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                  ×
-                  <input type="number" value={megaR} min={1} max={8} onChange={(e) => setMegaR(Math.max(1, Math.min(8, Math.round(+e.target.value || 1))))}
-                    style={{ width: 40, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                  <span style={{ color: T.dim }}>cols × rows</span>
-                </div>}
-                {megaKind === "Roll" && <>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ color: T.dim }}>Roll width</span>
-                    <input type="number" value={rollW} min={100} max={1200} step={1} onChange={(e) => setRollW(Math.max(100, Math.min(1200, +e.target.value || 100)))}
-                      style={{ width: 52, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                    <span style={{ color: T.dim }}>mm</span>
-                    <span style={{ color: T.dim }}>Strips</span>
-                    <input type="number" value={rollStrips} min={1} max={12} onChange={(e) => setRollStrips(Math.max(1, Math.min(12, Math.round(+e.target.value || 1))))}
-                      style={{ width: 40, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ color: T.dim }}>Length</span>
-                    <input type="number" value={rollLen} min={100} max={30000} step={10} onChange={(e) => setRollLen(Math.max(100, Math.min(30000, +e.target.value || 100)))}
-                      style={{ width: 52, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                    <span style={{ color: T.dim }}>mm</span>
-                    <span style={{ color: T.dim }}>Piece</span>
-                    <input type="number" value={rollSeg} min={50} max={2000} step={10} onChange={(e) => setRollSeg(Math.max(50, Math.min(2000, +e.target.value || 50)))}
-                      style={{ width: 52, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                    <span style={{ color: T.dim }}>mm</span>
-                  </div>
-                </>}
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ color: T.dim }}>Seam</span>
-                  <input type="number" value={megaSeam} min={0} max={40} step={0.5} onChange={(e) => setMegaSeam(Math.max(0, Math.min(40, +e.target.value || 0)))}
-                    style={{ width: 46, background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }} />
-                  mm
-                  <select value={megaMode} onChange={(e) => setMegaMode(e.target.value)}
-                    style={{ background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }}>
-                    <option>Overlap</option>
-                    <option>Gap</option>
-                  </select>
-                </div>
-                <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: T.dim }}>
-                  <input type="checkbox" checked={megaLabels} onChange={(e) => setMegaLabels(e.target.checked)} />
-                  {megaKind === "Roll" ? "Piece labels (S strip P piece, mark pen)" : "Tile labels (number + row/col, mark pen)"}
-                </label>
-                <button onClick={downloadMegaFull}
-                  title="One SVG of the whole composed work at full mega size - proofing reference, not a plottable tile"
-                  style={{ padding: "5px 8px", borderRadius: 4, border: "1px solid " + T.line, background: "transparent", color: T.accent, fontFamily: disp, fontWeight: 700, fontSize: 10, cursor: "pointer", letterSpacing: "0.03em", alignSelf: "flex-start" }}>
-                  Download full SVG (composed proof)
-                </button>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: T.dim, flex: 1 }}>
-                    <input type="checkbox" checked={megaMarks} onChange={(e) => setMegaMarks(e.target.checked)} />
-                    {megaKind === "Roll" ? "Registration ticks (piece boundaries)" : "Crop marks"}
-                  </label>
-                  {megaMarks && (
-                    <select value={megaMarkPen} onChange={(e) => setMegaMarkPen(+e.target.value)}
-                      title="Pen for crop marks — e.g. a pencil or fine liner, so marks stay faint or erasable"
-                      style={{ background: T.panel2, color: T.text, border: `1px solid ${T.line}`, borderRadius: 3, padding: "3px 5px", fontSize: 11, fontFamily: mono }}>
-                      {PENS.map((pn, i) => <option key={i} value={i}>{i}: {pn.name}</option>)}
-                    </select>
-                  )}
-                </div>
-                <div style={{ fontSize: 10, color: T.dim, lineHeight: 1.5 }}>
-                  {megaKind === "Roll" ? <>
-                    Total {megaW} × {megaH} mm · {rollStrips} strip(s) × {rollPieces} piece(s) of {rollW} × {rollSeg} mm (last piece {Math.round((rollLen - (rollPieces - 1) * rollSeg) * 10) / 10} mm).
-                    {megaMode === "Overlap" ? " Adjacent strips repeat the seam strip — overlap on the wall and double-cut." : " A seam-wide strip is skipped between strips — hang with spacing."}
-                    {" Pieces continue seamlessly along the roll: registration ticks mark every boundary — advance the roll, align the pen at y=0 with the plotted ticks."}
-                    {(rollW > prof.workW || rollSeg > prof.workH) ? " ⚠ Piece exceeds the machine work area." : ""}
-                  </> : <>
-                    Total {megaW} × {megaH} mm · {megaC * megaR} sheets of {canvasW} × {canvasH} mm.
-                    {megaMode === "Overlap" ? " Sheets repeat the seam strip — cut through it and butt-join." : " A seam-wide strip is skipped between sheets — mount with spacing."}
-                  </>}
-                  {" Export previews tile 1; Download saves all numbered tiles."}
-                </div>
-              </div>
-            )}
+          {/* ---------- Surface layout ---------- */}
+          <div id="surface-legacy" style={{ padding: "12px", borderTop: `1px solid ${T.line}` }}>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11, color: T.text }}><input type="checkbox" checked={megaOn} onChange={e => setMegaOn(e.target.checked)} />Surface layout enabled</label>
+            <button onClick={openSurface} style={{ ...toolBtn(true), width: "100%", marginTop: 8 }}>Open Surface Composer</button>
+            <div style={{ display: "flex", gap: 6, marginTop: 6 }}><button style={toolBtn(true)} onClick={() => switchSurfaceFamily("Sheets")}>Mega Canvas</button><button style={toolBtn(true)} onClick={() => switchSurfaceFamily("Roll")}>Roll Mode</button></div>
+            {megaOn && <p style={{ fontSize: 10, color: T.dim, lineHeight: 1.6 }}>{composedSurface?.mode === "freeform" ? "Freeform" : "Regular"} {megaKind === "Roll" ? "roll" : "sheet"} layout · edit paper positions and export the layout in Surface Composer.</p>}
+            {!customSurfaceOutput && megaOn && <button onClick={downloadMegaFull} style={toolBtn(true)}>Download full SVG (composed proof)</button>}
           </div>
 
           {/* ---------- Magnet jig (laser) ---------- */}
+          <div hidden={customSurfaceOutput}>
           <div style={{ padding: "10px 12px", borderTop: `1px solid ${T.line}` }}>
             <div style={{ fontSize: 10, color: T.text, letterSpacing: "0.08em", fontFamily: disp, fontWeight: 700 }}>
               MAGNET JIG <span style={{ fontWeight: 500, color: T.dim, letterSpacing: 0 }}>laser-guided paper hold-down</span>
@@ -4621,7 +4981,10 @@ export default function App() {
           </div>
 
 
-          {gcode && (
+          </div>
+          {customSurfaceOutput && <div style={{ padding: 12, fontSize: 10, color: T.dim }}>Magnet jig files use the selected graph with a regular layout.</div>}
+
+          {gcode && !customSurfaceOutput && (
             <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: 12, minHeight: 200 }}>
               <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
                 <div style={{ fontSize: 10, color: T.dim, letterSpacing: "0.08em", flex: 1 }}>
@@ -4724,7 +5087,7 @@ export default function App() {
                 "Set frame count in ANIMATE, add a Frame node (Math category), wire its outputs into any parameter.",
                 "t ramps 0\u21921 across frames; wave & ping-pong are seamless loops; frame # feeds Seeds for per-paper randomness.",
                 "\u25B6 previews the animation live. G-code / SVG / DXF \u00D7 N downloads one file per frame \u2014 plot each on its own paper, scan, assemble.",
-                "Timeline motion on Moving Lines, Move / Scale, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follows ANIMATE without a Frame wire. Other parameters need a frame-driven source to change. Add Reg Marks for scan alignment.",
+                "Timeline motion on Noise, Moving Lines, Move / Scale, Mold, Murmuration, Concrete Poetry and 3D Spikes modulation follows ANIMATE without a Frame wire. Other parameters need a frame-driven source to change. Add Reg Marks for scan alignment.",
               ]],
               ["CUSTOM NODES", [
                 "Node \u2913 imports a node definition file (.js). See MUUSIA-NODE-API.md \u2014 you can hand that spec to an AI and import the result.",
@@ -4756,6 +5119,14 @@ export default function App() {
       )}
 
       {/* ---------- Stack View (3D layer stack) ---------- */}
+      {surfaceOpen && activeSurfaceSession && <SurfaceComposer key={surfaceFamily} session={activeSurfaceSession} onChange={changeActiveSurface} onClose={() => setSurfaceOpen(false)}
+        family={surfaceFamily} onFamilyChange={switchSurfaceFamily}
+        onSave={savePatch} evaluateGraph={surfaceEvaluate} pens={PENS} projectName={projName} currentSelection={surfaceCurrent}
+        sourceNodes={(surfaceGraphLevel(root, activeSurfaceSession.source.graphPath)?.nodes || []).filter(n => defOuts(n)[0]?.type === "paths").map(n => ({ id: n.id, label: n.label || DEFS[n.type]?.name || n.type }))}
+        vectorServices={{ sliceMega, sliceRoll, fontStrokes, buildZip, gcodeEnabled: gcodeProf, machineName: prof.name, workW: prof.workW, workH: prof.workH,
+          preparePaths: ps => routeOpt ? routeOptimize(ps, preserveDir) : ps,
+          exportText: (kind, ps, W, H) => kind === "svg" ? toSVG(ps, { W, H, frameIdx, frameCount }) : kind === "dxf" ? toDXF(ps, { W, H, frameIdx, frameCount }) : toGcodeGated(ps, { W, H, frameIdx, frameCount }) }} />}
+
       {stackOpen && (
         <StackView PENS={PENS} T={T} mono={mono} disp={disp} W={canvasW} H={canvasH}
           key={primary} frameCount={frameCount} primaryPS={primaryPS}
@@ -4764,7 +5135,7 @@ export default function App() {
           sheetsCount={(() => { let m = 0; const walk = (g) => { for (const nd of g.nodes) { if (nd.type === "sheets") { const c = new Set(g.edges.filter((ed) => ed.to === nd.id && typeof ed.toPort === "number").map((ed) => ed.toPort)).size; if (c > m) m = c; } if (nd.type === "morphlayers" && nd.params && nd.params.output === "Sheets") { const c2 = Math.round(nd.params.layers) || 0; if (c2 > m) m = c2; } if (nd.type === "group" && nd.data) walk(nd.data); } }; walk(root); return m; })()}
           evalFrame={(f, n) => {
             if (!primaryNode) return EMPTY;
-            const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n };
+            const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
             let level = root, res = evalLevel(root, ctxF, null);
             for (const gid of stack) {
               const g = level.nodes.find((nd) => nd.id === gid);
@@ -4937,7 +5308,7 @@ export default function App() {
                 return (
                   <ZoomBox width={bw2} height={bh2}>
                     <PathsSVG ps={primaryPS} W={megaW} H={megaH} width={bw2} height={bh2}
-                      arrows={showArrows} pad={16} bg={previewBg} guides={primaryGuides} magnets={testCrop.active ? null : previewMagnets} onMagnets={!testCrop.active && jigMode === "Manual" ? setManualMags : null} placing={jigMode === "Manual" && jigPlace} measure={measureOn ? measurePts : null} onMeasure={measureOn ? setMeasurePts : null} measuring={measureOn} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} />
+                      arrows={showArrows} pad={16} bg={previewBg} guides={primaryGuides} magnets={testCrop.active ? null : previewMagnets} onMagnets={!testCrop.active && jigMode === "Manual" ? setManualMags : null} placing={jigMode === "Manual" && jigPlace} measure={measureOn ? measurePts : null} onMeasure={measureOn ? setMeasurePts : null} measuring={measureOn} testCrop={testCrop.active ? testRect : null} onTestCrop={changeTestCrop} importEdit={importEdit} />
                   </ZoomBox>
                 );
               })()

@@ -1,3 +1,4 @@
+import { densityStipple } from "../density-stipple.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -6,21 +7,26 @@ export default {
   cat: "gen",
   group: "textimg",
   fileImage: true,
-  desc: "Organic adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
+  desc: "Density dots uses image-weighted Voronoi relaxation for fixed-diameter circles: darkness controls density. Target dots is an upper target; white areas and minimum spacing may reduce the final count. Relaxation rounds improves spacing, Seed repeats placement, and dot diameter/gap are millimetres. Organic dots retains the original adaptive stippling (the Kusama look): darkness sets each dot's SIZE, and dots pack until they almost touch, so dark areas become a honeycomb of large filled cells while light areas thin out to sparse specks. Dots are placed by seeded dart-throwing with a radius-aware spacing rule — never a grid. Dot min/max set the size range, Gap is the constant white web between neighbours, Light spread adds extra spacing as the image fades to white (sparse fringes), Wobble deforms circles into organic blobs, Fill pitch is the concentric-fill spacing (match your pen width for solid blacks). Quality raises the packing attempt budget: higher = tighter, slower.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "mode", label: "Stipple mode", type: "select", options: ["Organic dots", "Density dots"], def: "Organic dots" },
+    { key: "count", label: "Target dots", type: "slider", min: 100, max: 4000, step: 100, def: 1600, showIf: p => p.mode === "Density dots" },
+    { key: "diameter", label: "Dot diameter mm", type: "slider", min: .1, max: 3, step: .05, def: .5, showIf: p => p.mode === "Density dots" },
+    { key: "iterations", label: "Relaxation rounds", type: "slider", min: 0, max: 30, step: 1, def: 12, showIf: p => p.mode === "Density dots" },
+    { key: "densityGap", label: "Minimum dot gap mm", type: "slider", min: 0, max: 3, step: .05, def: .1, showIf: p => p.mode === "Density dots" },
     { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
-    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35 },
-    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8 },
-    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4 },
-    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3 },
-    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
+    { key: "dotMin", label: "Dot min mm", type: "slider", min: 0.15, max: 3, step: 0.05, def: 0.35, showIf: p => p.mode !== "Density dots" },
+    { key: "dotMax", label: "Dot max mm", type: "slider", min: 0.5, max: 8, step: 0.1, def: 2.8, showIf: p => p.mode !== "Density dots" },
+    { key: "gap", label: "Gap mm", type: "slider", min: 0, max: 3, step: 0.05, def: 0.4, showIf: p => p.mode !== "Density dots" },
+    { key: "spread", label: "Light spread mm", type: "slider", min: 0, max: 12, step: 0.25, def: 3, showIf: p => p.mode !== "Density dots" },
+    { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35, showIf: p => p.mode !== "Density dots" },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
     { key: "cutoff", label: "White cutoff", type: "slider", min: 0, max: 0.9, step: 0.01, def: 0.08 },
     { key: "invert", label: "Invert", type: "check", def: false },
-    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5 },
-    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3 },
+    { key: "pitch", label: "Fill pitch mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "Density dots" },
+    { key: "quality", label: "Quality", type: "slider", min: 1, max: 8, step: 1, def: 3, showIf: p => p.mode !== "Density dots" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 421 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -49,6 +55,8 @@ export default {
       if (p.invert) d = 1 - d;
       return Math.pow(Math.max(0, Math.min(1, d)), p.gamma);
     };
+
+    if (p.mode === "Density dots") return applyStyle(densityStipple(img,{x:x0,y:y0,w:iw,h:ih},{...p,gap:p.densityGap}),ins[0]);
 
     const rmin = Math.min(p.dotMin, p.dotMax);
     const rmax = Math.max(p.dotMin, p.dotMax);

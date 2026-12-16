@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "2.131",
-  "sourceCommit": "6f5c0dff60c65765b2ae340446eafabe339c3250",
+  "version": "2.219",
+  "sourceCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
   "canvas": {
     "W": 297,
     "H": 210
@@ -66,7 +66,7 @@
     "inputs": [
       {
         "path": "learn/generate-assets.mjs",
-        "sha256": "d193e97be24cd3aaa088e8ec8c064adfc39e4fcc113b2254745272b4005608ca"
+        "sha256": "865886b169a399a7417b6e34a625e5daff440d84c40f0c7abf6d708f3769842f"
       },
       {
         "path": "learn/lib/fixtures.mjs",
@@ -74,7 +74,7 @@
       },
       {
         "path": "src/defs/helpers.js",
-        "sha256": "145a35cb3c7e6af3ed72a99785231d29c2a99ee79dbbaefba9d2af33429b07c0"
+        "sha256": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b"
       },
       {
         "path": "src/murmuration-scene.js",
@@ -86,11 +86,11 @@
       },
       {
         "path": "src/defs/nodes/grid.js",
-        "sha256": "45501affa0434717cfd6978fe713411eeb6ba3f4b627a7de208c44fb133f2ae2"
+        "sha256": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3"
       },
       {
         "path": "src/defs/nodes/aaltoilu.js",
-        "sha256": "3ddf01da7770ca6195ac5d04519c430b64cd198e9c1418fb29c388d25d378d3d"
+        "sha256": "794046d06dd40273ccbf67a96db141272b55284e41f5b15bf39f796ba0d96b90"
       },
       {
         "path": "src/defs/nodes/radat.js",
@@ -98,7 +98,7 @@
       },
       {
         "path": "src/defs/nodes/viiva.js",
-        "sha256": "ef272d6c15049e40606194a4a64f1c76d42858213e4ec6c637d0f10936e1d73c"
+        "sha256": "cbd25da6b21a42c94b2778e7158eb2aa6bf5f4d6dd01dcffcba3740c2964f191"
       },
       {
         "path": "src/defs/nodes/stamp.js",
@@ -110,7 +110,7 @@
       },
       {
         "path": "src/defs/nodes/merge.js",
-        "sha256": "a6b58bcb26f988f7d556e25e6e7fb6098c9f07598de006227e7685697381a6bf"
+        "sha256": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f"
       },
       {
         "path": "src/defs/nodes/arvo.js",
@@ -122,31 +122,31 @@
       },
       {
         "path": "src/defs/nodes/image.js",
-        "sha256": "3f10f98b6613ba4bda72ffa86e523b9b2ba67596141ca1590bbcec331aa3c4f4"
+        "sha256": "87a1531f16ce4a6d0802bf70fb40d5223fafb5c47db7e2d474ea774e32ca8270"
       },
       {
         "path": "src/defs/nodes/polystudio.js",
-        "sha256": "2700a406ff06d701add97269582e080c44399b45060133e805c7be6acaa05080"
+        "sha256": "dc1088ee019f09097b0c0ec21c6a9770263bdcc1d95692058d4c09ede4c1f73c"
       },
       {
         "path": "src/defs/nodes/travelsort.js",
-        "sha256": "fe0249e9f84eca4b1ff79108917a707e873e010d980f6ff3cba0965b7d98f977"
+        "sha256": "8f8dc2edc8596c90b05dbd10a0045f0505e1ae5dd1e5b8d886cc182d3c8814d8"
       },
       {
         "path": "src/defs/nodes/move_scale.js",
-        "sha256": "24e05802cad7793d1ff3e4b08f4951503af26072f7a5ceb8c054607289721021"
+        "sha256": "e2a4e0ff166d646d99a792e99cb53436dcf443c271454f6cd861c9fb8ddd72d2"
       },
       {
         "path": "src/defs/nodes/kierto.js",
-        "sha256": "7c588b660d64443fbe42c28e30de14db5033b0e577ebfbf1f402bedfee5d3bcc"
+        "sha256": "d900e272e08191350415b940fb84da72c1f545fd4230edd67d719d05928836fa"
       },
       {
         "path": "src/defs/nodes/hatch.js",
-        "sha256": "4f4a71a13d486458dcf981884c1fe43b44f3dd41da8aeaffba4745c9c83e6c28"
+        "sha256": "f68281c07869149389952a3add6e795cf57d8131d0e35710a2722379b72fcbd7"
       },
       {
         "path": "src/defs/nodes/container.js",
-        "sha256": "fb9b11583906d0c0678f8df117224aa41899aef9a13123b1f1bdf1b058a7d801"
+        "sha256": "931a889fe5cba30e024216ee590a775e4b8bcc550741954d56749ec4e033b509"
       },
       {
         "path": "src/defs/nodes/satunnainen.js",
@@ -154,7 +154,7 @@
       },
       {
         "path": "src/defs/nodes/matem.js",
-        "sha256": "ab965c8f945f17f096ce91e52526942448c6591b94b28e53c389be5cecedf5a5"
+        "sha256": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968"
       },
       {
         "path": "src/defs/nodes/murmuration.js",
@@ -372,11 +372,11 @@
       },
       {
         "path": "assets/comparisons/container-1.svg",
-        "sha256": "f21f40ddaa4f6633da4d04d8a2a0a7d7d168944d85886779e0e7b5ba331e2634"
+        "sha256": "dafa2b43942e10834bf12086a45bfa0e139f80de05a3068e5dda6c5082eb213f"
       },
       {
         "path": "assets/comparisons/container-2.svg",
-        "sha256": "59449f2ed8beedd7fc3a0b391d809b41bbd22a1d6db637040a92e2709ef9fc63"
+        "sha256": "36b64a351c02416ddc9faead9724d338c2fe6445f9025ab79167d8106e9d3d07"
       },
       {
         "path": "assets/comparisons/satunnainen-0.svg",
@@ -412,63 +412,63 @@
       },
       {
         "path": "examples/tutorial-first.muusia.json",
-        "sha256": "658658be0e38c0362ee3973900c8cf2d3fb9b5f967496bfb6e232063e4dc56e1"
+        "sha256": "753a9e6a550ba008bbfa047782cd8395d45f77236517947566122114d41c24e8"
       },
       {
         "path": "examples/tutorial-stamps.muusia.json",
-        "sha256": "8f0fe90df7c78e7aeb4e3f7f22de7195d933fb67a5596e310c873de4e7c9095c"
+        "sha256": "f20486cefbd259c32fa7398da27c09e64ea045c94509ae3746fc452139f770c3"
       },
       {
         "path": "examples/tutorial-two-pens.muusia.json",
-        "sha256": "bfedea602366526768a46c259b60590ba875e7a88a6012613ac786e45c9b09d6"
+        "sha256": "d12c77f417f9336e6c9c980fad1a5eaab1041720ee31bede4e38dcf320bbf3d8"
       },
       {
         "path": "examples/tutorial-svg-workflow.muusia.json",
-        "sha256": "e968c8b6da958130ce8869e9927339b02255cde5febf7cddbe234d2886c2c1b7"
+        "sha256": "08aa9271955ff7d28d634fa246053ec0b9c20555ba489e3a35efe9610c48a700"
       },
       {
         "path": "examples/tutorial-transform-fill.muusia.json",
-        "sha256": "78a5f220c832ffcfe47c24a639dc65b8d26e6d8183c74f81d4729159b3da5300"
+        "sha256": "725bb3d1063424c7b6f478a9910719ba337f606ae2f1aab252c0db938ad72aee"
       },
       {
         "path": "examples/tutorial-numbers.muusia.json",
-        "sha256": "e707897ec9ee2b1737ff9dce72aaaa5fd8ecae310f6014617c845b3b91efbc76"
+        "sha256": "517cb7ffd115635c0bc468a65329fe45b864fbcb5c54ed8896fe75467f7664d1"
       },
       {
         "path": "examples/tutorial-physical-plot.muusia.json",
-        "sha256": "40ad012f7f4a25944b6f1f497df0bef9d8ee9a9546c752b85fa6b9dabade8613"
+        "sha256": "d406843636e3662ef992df0712f886c4e92ee40f782a26cf9af2b1f998812a0b"
       },
       {
         "path": "examples/satunnainen.muusia.json",
-        "sha256": "1950126db2dd67ee4b99c748e44d96d78d96e06412dcecbe8eeaa58dbad9124d"
+        "sha256": "b6da8b43aff3fc94466b8e580aa70636f704b58fb8a3ecfee6b27c85f2e07845"
       },
       {
         "path": "examples/matem.muusia.json",
-        "sha256": "6dfd5159d45b4ed1117e27eee70972a889ed74de20a15860c62a3333dc4dad87"
+        "sha256": "f03064490fbae56c4cd0ee676fc750977724ab812715bfe76cc6f112ce1ba7b5"
       },
       {
         "path": "examples/move_scale.muusia.json",
-        "sha256": "67d93bbe402c2d7a29c9d75048a0b4b4b6c69e4833e94e7e43f7427145da3d86"
+        "sha256": "49d8fb915ce916b8b5d2c63aabf6386ce2118d5d67254f5f6a957f96810da885"
       },
       {
         "path": "examples/kierto.muusia.json",
-        "sha256": "5fa635d84944f2a983099fac2445becab15741ef888b6d36848b83c15c80afb0"
+        "sha256": "34b805cc9151b5e480b0069240fd39da27b5248f142eb4e72a316839711b3172"
       },
       {
         "path": "examples/hatch.muusia.json",
-        "sha256": "45d8f9916e06cf6f575d63d151ffc6006eeb7715658806666945f624ca3ff645"
+        "sha256": "3614a53c6c01cf9e9b164ab94d6cbfc9bff6a0204818a643c2e6f897fe943828"
       },
       {
         "path": "examples/container.muusia.json",
-        "sha256": "56abdda2acce42bde7a7e94af27ccf7ffbced8ded8c35b9d68318d10bcdbc594"
+        "sha256": "795561119a1e0e4953ccec0eb29e8e68dc584a2010018d07d8ebf15193a73fb5"
       },
       {
         "path": "examples/grid.muusia.json",
-        "sha256": "755205b5acb7aae380d4905c489be2be0af101b90d0bcf167fbdf808e229323f"
+        "sha256": "260f458b44a630d34a95dca312cec1182365ff0fc29ed8dd44f4b183ff117839"
       },
       {
         "path": "examples/aaltoilu.muusia.json",
-        "sha256": "aac3bd1e015e8d5c5f58730a9fbf510a5ed842b2eae899987139385b5558c5dc"
+        "sha256": "a4eb29371487c85afba4f5a2ef0d785afb01c40b04d3d14aab1060308c94f083"
       },
       {
         "path": "examples/radat.muusia.json",
@@ -476,39 +476,39 @@
       },
       {
         "path": "examples/viiva.muusia.json",
-        "sha256": "8b2da62dfaea3c8502d407627ca72db014057a0f134effa4590ab988a44511ba"
+        "sha256": "257d3c059c7ee1e62d44344657b9a9556b20c2e6d0c54e6210cbf1326f237cb9"
       },
       {
         "path": "examples/stamp.muusia.json",
-        "sha256": "6b0019136bf69984e040de6fb42bf8cf9aa6140392ce03703eb012ae526d53d2"
+        "sha256": "535f3f7de62956fa68e1a86964a04ca7f8467cc9b8e176e3eac4d5cc5d52688e"
       },
       {
         "path": "examples/setpen.muusia.json",
-        "sha256": "173c4b01751640e79642d3586cd5d8cf6139a37d01b078fcf2209daefb8b523e"
+        "sha256": "ce2d01f4c1f0ccca62fa59238681a13fd73d787bc248a4991d873aeea2717598"
       },
       {
         "path": "examples/merge.muusia.json",
-        "sha256": "bf88ef80650167c9a27db3750320c095d1e12e611bab25acaefbe0c6e13061dc"
+        "sha256": "e11bba36692398d127010adb4702855119db49d7ccf9dc4ccc0937bc44aaeff4"
       },
       {
         "path": "examples/arvo.muusia.json",
-        "sha256": "6f9b2993874e53b390a3aa29752f2ac83a104cdc10534f7b309ec3c73998691c"
+        "sha256": "1def24ab8a82fe994e2ab64fac6b8a9923a1abd5910e44d77635a75d4e17c584"
       },
       {
         "path": "examples/frame.muusia.json",
-        "sha256": "5e53fc0a05a3773ec6fc99a8632c6dad6d38b6f170c28cdbb266504252dee06b"
+        "sha256": "05c7d6c694b3243fc355840542e5ed2d089bb2ca5122fe9fe6c640305a2fd0d7"
       },
       {
         "path": "examples/image.muusia.json",
-        "sha256": "c4ccaedaeb99702fa8127ec2ab985e867d962c6958733b2de9cfe9f6056ee804"
+        "sha256": "e99f381fb998b64e7cd45f551c9c9c6207c45063c28486e02a9ec5cb36328f17"
       },
       {
         "path": "examples/polystudio.muusia.json",
-        "sha256": "41dfcc0f238c71892eeb491980bb11691a3983b0fdf954478cd1e6604801cb33"
+        "sha256": "1344259fd45c2439aea05444d814bfee8ab108fce7530d9c287a00e2394a864a"
       },
       {
         "path": "examples/travelsort.muusia.json",
-        "sha256": "ed6cbb296afc2251524eeb46ad7e557a0551d109f6e7e8400619137067c9eb90"
+        "sha256": "dd5936a65f98fda286e22a0faae0d46f19096304a92feb1864b9131a1459cb55"
       },
       {
         "path": "examples/blank.muusia.json",
@@ -576,7 +576,7 @@
       },
       {
         "path": "assets/results/container.svg",
-        "sha256": "7c72e476934b4e0d64c6249d184497726221edc8374b5ea6d1c92a57db0c0cd6"
+        "sha256": "539254824fd5797da4d6edd212552918f9fb6922e1a5db4ca3b73a4e12a36f4b"
       },
       {
         "path": "assets/results/satunnainen.svg",
@@ -652,7 +652,7 @@
       },
       {
         "path": "assets/results/tutorial-transform-fill.svg",
-        "sha256": "6bd0bb629a0573674c0df34715998b77c7303b6f230d3b13dca00ded6be90f1a"
+        "sha256": "2f5080fd2401ed6264a99ef14bb1c9defad086a0ae12b0d9bd4cfc7e50ae71b7"
       },
       {
         "path": "assets/results/tutorial-transform-fill-step-1.svg",
@@ -672,7 +672,7 @@
       },
       {
         "path": "assets/results/tutorial-transform-fill-step-5.svg",
-        "sha256": "406e5435d8c578c0f84b6160110a6251859ae3f17aa36907fbc4c2acd3fca3c7"
+        "sha256": "122f9e6815d3474cbad00e19e526ac9a2214a34e7505d833d4b271207446bd7b"
       },
       {
         "path": "assets/results/tutorial-numbers.svg",
@@ -729,6 +729,18 @@
       "group": "Geometric",
       "groupKey": "geometric",
       "params": [
+        {
+          "key": "wave",
+          "label": "Row wave",
+          "type": "slider",
+          "min": -1,
+          "max": 1,
+          "step": 0.05,
+          "def": 0,
+          "default": 0,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "vlines",
           "label": "Vertical lines",
@@ -841,6 +853,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -853,6 +866,7 @@
         "outputId": 9001
       },
       "exampleParams": {
+        "wave": 0,
         "vlines": 0,
         "hlines": 24,
         "margin": 24,
@@ -875,6 +889,98 @@
       "group": "Deform",
       "groupKey": "deform",
       "params": [
+        {
+          "key": "mode",
+          "label": "Wave field",
+          "type": "select",
+          "options": [
+            "Along path",
+            "Radial",
+            "Interference"
+          ],
+          "def": "Along path",
+          "default": "Along path",
+          "conditional": false,
+          "visibleByDefault": true
+        },
+        {
+          "key": "phaseDeg",
+          "label": "Phase °",
+          "type": "slider",
+          "min": 0,
+          "max": 360,
+          "step": 1,
+          "def": 0,
+          "default": 0,
+          "conditional": true,
+          "visibilityNote": "Shown for Radial and Interference; this shared-field phase is in degrees.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "angle",
+          "label": "Displacement angle °",
+          "type": "slider",
+          "min": -180,
+          "max": 180,
+          "step": 1,
+          "def": 90,
+          "default": 90,
+          "conditional": true,
+          "visibilityNote": "Shown for Radial and Interference; sets the common displacement direction.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "decay",
+          "label": "Decay / 100 mm",
+          "type": "slider",
+          "min": 0,
+          "max": 4,
+          "step": 0.05,
+          "def": 0.15,
+          "default": 0.15,
+          "conditional": true,
+          "visibilityNote": "Shown for Radial and Interference; attenuates waves with distance.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "sourceX",
+          "label": "Source X mm",
+          "type": "slider",
+          "min": 0,
+          "max": 594,
+          "step": 1,
+          "def": 148.5,
+          "default": 148.5,
+          "conditional": true,
+          "visibilityNote": "Shown for Radial and Interference; places the fallback source centre. Wired Wave sources replaces it.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "sourceY",
+          "label": "Source Y mm",
+          "type": "slider",
+          "min": 0,
+          "max": 594,
+          "step": 1,
+          "def": 105,
+          "default": 105,
+          "conditional": true,
+          "visibilityNote": "Shown for Radial and Interference; places the fallback source centre. Wired Wave sources replaces it.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "separation",
+          "label": "Source separation mm",
+          "type": "slider",
+          "min": 0,
+          "max": 180,
+          "step": 1,
+          "def": 65,
+          "default": 65,
+          "conditional": true,
+          "visibilityNote": "Shown for Interference; separates the fallback pair of sources.",
+          "visibleByDefault": false
+        },
         {
           "key": "amp",
           "label": "Amplitude mm",
@@ -908,13 +1014,18 @@
           "step": 0.05,
           "def": 0,
           "default": 0,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Shown for Along path; this legacy phase is in radians.",
           "visibleByDefault": true
         }
       ],
       "inputs": [
         {
           "type": "paths"
+        },
+        {
+          "type": "paths",
+          "label": "Wave sources"
         }
       ],
       "outputs": [
@@ -965,6 +1076,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -977,6 +1089,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -995,6 +1114,13 @@
         "outputId": 9002
       },
       "exampleParams": {
+        "mode": "Along path",
+        "phaseDeg": 0,
+        "angle": 90,
+        "decay": 0.15,
+        "sourceX": 148.5,
+        "sourceY": 105,
+        "separation": 65,
         "amp": 4,
         "wl": 45,
         "phase": 0
@@ -1173,6 +1299,19 @@
       "groupKey": "textimg",
       "params": [
         {
+          "key": "dot",
+          "label": "Dot stroke mm",
+          "type": "slider",
+          "min": 0.01,
+          "max": 5,
+          "step": 0.01,
+          "def": 0.14,
+          "default": 0.14,
+          "conditional": true,
+          "visibilityNote": "Shown for Dots and Dash-dot. Sets the length of each short pen stroke in millimetres.",
+          "visibleByDefault": false
+        },
+        {
           "key": "mode",
           "label": "Type",
           "type": "select",
@@ -1294,6 +1433,7 @@
             "key": "viiva",
             "name": "Stroke",
             "params": {
+              "dot": 0.14,
               "mode": "Dashed",
               "dash": 16,
               "gap": 5,
@@ -1307,6 +1447,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 14,
               "margin": 24,
@@ -1327,6 +1468,7 @@
         "outputId": 9002
       },
       "exampleParams": {
+        "dot": 0.14,
         "mode": "Dashed",
         "dash": 16,
         "gap": 5,
@@ -1534,6 +1676,7 @@
             "key": "viiva",
             "name": "Stroke",
             "params": {
+              "dot": 0.14,
               "mode": "Dashed",
               "dash": 16,
               "gap": 5,
@@ -1707,6 +1850,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -1719,6 +1863,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -1742,6 +1893,7 @@
             "key": "merge",
             "name": "Merge",
             "params": {
+              "weave": false,
               "count": 2,
               "penPer": false
             }
@@ -1810,6 +1962,15 @@
       "group": "Combiners",
       "groupKey": "duo",
       "params": [
+        {
+          "key": "weave",
+          "label": "Interleave paths",
+          "type": "check",
+          "def": false,
+          "default": false,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "count",
           "label": "Inputs",
@@ -1891,6 +2052,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -1903,6 +2065,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -1926,6 +2095,7 @@
             "key": "merge",
             "name": "Merge",
             "params": {
+              "weave": false,
               "count": 2,
               "penPer": false
             }
@@ -1957,6 +2127,7 @@
         "outputId": 9006
       },
       "exampleParams": {
+        "weave": false,
         "count": 2,
         "penPer": false
       },
@@ -2038,6 +2209,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -2058,6 +2230,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -2252,6 +2431,7 @@
             "key": "polystudio",
             "name": "Polyhedron Studio",
             "params": {
+              "fitCanvas": true,
               "shape": "Cube",
               "sides": 6,
               "freq": 2,
@@ -2374,12 +2554,53 @@
             "Short strokes",
             "Cross stitches",
             "Square weave",
-            "Rams contour"
+            "Rams contour",
+            "Vector dither",
+            "Centerline"
           ],
           "def": "Scanline wave",
           "default": "Scanline wave",
           "conditional": false,
           "visibleByDefault": true
+        },
+        {
+          "key": "traceThreshold",
+          "label": "Trace threshold",
+          "type": "slider",
+          "min": 0.05,
+          "max": 0.95,
+          "step": 0.01,
+          "def": 0.5,
+          "default": 0.5,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; selects the darkness treated as ink.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "traceResolution",
+          "label": "Trace resolution",
+          "type": "slider",
+          "min": 64,
+          "max": 512,
+          "step": 32,
+          "def": 384,
+          "default": 384,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; controls the bounded tracing raster.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "traceMinLength",
+          "label": "Min stroke mm",
+          "type": "slider",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "def": 0,
+          "default": 0,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Centerline; removes short traced strokes.",
+          "visibleByDefault": false
         },
         {
           "key": "cell",
@@ -2390,7 +2611,8 @@
           "step": 0.1,
           "def": 2.4,
           "default": 2.4,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace resolution instead.",
           "visibleByDefault": true
         },
         {
@@ -2402,7 +2624,8 @@
           "step": 0.05,
           "def": 0.8,
           "default": 0.8,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which traces thresholded strokes.",
           "visibleByDefault": true
         },
         {
@@ -2414,7 +2637,8 @@
           "step": 0.05,
           "def": 1,
           "default": 1,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace threshold instead.",
           "visibleByDefault": true
         },
         {
@@ -2426,7 +2650,8 @@
           "step": 0.01,
           "def": 0.06,
           "default": 0.06,
-          "conditional": false,
+          "conditional": true,
+          "visibilityNote": "Hidden for Centerline, which uses Trace threshold instead.",
           "visibleByDefault": true
         },
         {
@@ -2437,6 +2662,76 @@
           "default": false,
           "conditional": false,
           "visibleByDefault": true
+        },
+        {
+          "key": "ditherScreen",
+          "label": "Dither screen",
+          "type": "select",
+          "options": [
+            "Bayer 4×4",
+            "Bayer 8×8",
+            "Dispersed 16×16",
+            "Floyd–Steinberg"
+          ],
+          "def": "Bayer 8×8",
+          "default": "Bayer 8×8",
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Vector dither.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "ditherMark",
+          "label": "Dither mark",
+          "type": "select",
+          "options": [
+            "Circle",
+            "Short line",
+            "Outlined cell"
+          ],
+          "def": "Circle",
+          "default": "Circle",
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Vector dither.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "ditherSize",
+          "label": "Mark size mm",
+          "type": "slider",
+          "min": 0.1,
+          "max": 8,
+          "step": 0.1,
+          "def": 0.7,
+          "default": 0.7,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Vector dither.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "ditherThreshold",
+          "label": "Dither threshold",
+          "type": "slider",
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "def": 0.5,
+          "default": 0.5,
+          "conditional": true,
+          "visibilityNote": "Shown only when Render is Vector dither.",
+          "visibleByDefault": false
+        },
+        {
+          "key": "ditherAngle",
+          "label": "Mark angle °",
+          "type": "slider",
+          "min": -180,
+          "max": 180,
+          "step": 1,
+          "def": 0,
+          "default": 0,
+          "conditional": true,
+          "visibilityNote": "Shown for Vector dither when Dither mark is Short line.",
+          "visibleByDefault": false
         },
         {
           "key": "ramsAngle",
@@ -2772,7 +3067,7 @@
           "def": 139,
           "default": 139,
           "conditional": true,
-          "visibilityNote": "Hidden for Rams contour, which is determined entirely by the source tones and contour controls.",
+          "visibilityNote": "Hidden for Rams contour and deterministic Vector dither screens; shown for Dispersed 16×16 and the earlier seeded render modes.",
           "visibleByDefault": true
         },
         {
@@ -2848,11 +3143,19 @@
               "drawingWidth": 1.8,
               "drawingFill": false,
               "mode": "Scanline wave",
+              "traceThreshold": 0.5,
+              "traceResolution": 384,
+              "traceMinLength": 0,
               "cell": 2.4,
               "strength": 0.8,
               "gamma": 1,
               "cutoff": 0.06,
               "invert": false,
+              "ditherScreen": "Bayer 8×8",
+              "ditherMark": "Circle",
+              "ditherSize": 0.7,
+              "ditherThreshold": 0.5,
+              "ditherAngle": 0,
               "ramsAngle": 0,
               "ramsDepth": 14,
               "ramsSmooth": 1.2,
@@ -2893,11 +3196,19 @@
         "drawingWidth": 1.8,
         "drawingFill": false,
         "mode": "Scanline wave",
+        "traceThreshold": 0.5,
+        "traceResolution": 384,
+        "traceMinLength": 0,
         "cell": 2.4,
         "strength": 0.8,
         "gamma": 1,
         "cutoff": 0.06,
         "invert": false,
+        "ditherScreen": "Bayer 8×8",
+        "ditherMark": "Circle",
+        "ditherSize": 0.7,
+        "ditherThreshold": 0.5,
+        "ditherAngle": 0,
         "ramsAngle": 0,
         "ramsDepth": 14,
         "ramsSmooth": 1.2,
@@ -2945,6 +3256,15 @@
       "group": "Space",
       "groupKey": "space",
       "params": [
+        {
+          "key": "fitCanvas",
+          "label": "Fit canvas",
+          "type": "check",
+          "def": true,
+          "default": true,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "shape",
           "label": "Shape",
@@ -3305,6 +3625,7 @@
             "key": "polystudio",
             "name": "Polyhedron Studio",
             "params": {
+              "fitCanvas": true,
               "shape": "Icosahedron",
               "sides": 6,
               "freq": 2,
@@ -3335,6 +3656,7 @@
         "outputId": 9001
       },
       "exampleParams": {
+        "fitCanvas": true,
         "shape": "Icosahedron",
         "sides": 6,
         "freq": 2,
@@ -3375,6 +3697,15 @@
       "group": "Pen & Output",
       "groupKey": "penout",
       "params": [
+        {
+          "key": "lock",
+          "label": "Lock source order",
+          "type": "check",
+          "def": false,
+          "default": false,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "reverse",
           "label": "Allow reversing",
@@ -3447,6 +3778,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 16,
               "margin": 24,
@@ -3459,6 +3791,7 @@
             "key": "travelsort",
             "name": "Travel Sort",
             "params": {
+              "lock": false,
               "reverse": true,
               "rotate": true,
               "bypen": true
@@ -3477,6 +3810,7 @@
         "outputId": 9002
       },
       "exampleParams": {
+        "lock": false,
         "reverse": true,
         "rotate": true,
         "bypen": true
@@ -3497,6 +3831,15 @@
       "group": "Transform",
       "groupKey": "transform",
       "params": [
+        {
+          "key": "envelope",
+          "label": "Show full motion bounds",
+          "type": "check",
+          "def": false,
+          "default": false,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "dx",
           "label": "Move X mm",
@@ -3746,6 +4089,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 20,
               "dy": -5,
               "scale": 70,
@@ -3775,6 +4119,7 @@
         "outputId": 9002
       },
       "exampleParams": {
+        "envelope": false,
         "dx": 20,
         "dy": -5,
         "scale": 70,
@@ -3903,6 +4248,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 20,
               "dy": -5,
               "scale": 70,
@@ -3969,6 +4315,15 @@
       "group": "Fill & Style",
       "groupKey": "fillstyle",
       "params": [
+        {
+          "key": "connect",
+          "label": "Join adjacent rows",
+          "type": "check",
+          "def": false,
+          "default": false,
+          "conditional": false,
+          "visibleByDefault": true
+        },
         {
           "key": "region",
           "label": "Region",
@@ -4133,6 +4488,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 20,
               "dy": -5,
               "scale": 70,
@@ -4164,6 +4520,7 @@
             "key": "hatch",
             "name": "Hatch Fill",
             "params": {
+              "connect": false,
               "region": "Inside shapes",
               "invMargin": 8,
               "angle": 90,
@@ -4202,6 +4559,7 @@
         "outputId": 9004
       },
       "exampleParams": {
+        "connect": false,
         "region": "Inside shapes",
         "invMargin": 8,
         "angle": 90,
@@ -4228,6 +4586,20 @@
       "group": "Combiners",
       "groupKey": "duo",
       "params": [
+        {
+          "key": "rule",
+          "label": "Wired regions",
+          "type": "select",
+          "options": [
+            "Union",
+            "Even-odd"
+          ],
+          "def": "Union",
+          "default": "Union",
+          "conditional": true,
+          "visibilityNote": "Shown for Wired region. Union fills overlapping areas. Even-odd leaves a hole inside nested outlines.",
+          "visibleByDefault": true
+        },
         {
           "key": "shape",
           "label": "Shape",
@@ -4394,7 +4766,7 @@
           "src": "assets/comparisons/container-1.svg",
           "stats": {
             "paths": 57,
-            "points": 5147,
+            "points": 166,
             "drawingMm": 4514.7,
             "travelMm": 482.4
           }
@@ -4403,10 +4775,10 @@
           "label": "Keep Outside · Draw region on",
           "src": "assets/comparisons/container-2.svg",
           "stats": {
-            "paths": 65,
-            "points": 1367,
-            "drawingMm": 1487.2,
-            "travelMm": 810.4
+            "paths": 64,
+            "points": 196,
+            "drawingMm": 1487.3,
+            "travelMm": 789
           }
         }
       ],
@@ -4430,6 +4802,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 20,
               "dy": -5,
               "scale": 70,
@@ -4461,6 +4834,7 @@
             "key": "hatch",
             "name": "Hatch Fill",
             "params": {
+              "connect": false,
               "region": "Inside shapes",
               "invMargin": 8,
               "angle": 90,
@@ -4477,6 +4851,7 @@
             "key": "container",
             "name": "Container",
             "params": {
+              "rule": "Union",
               "shape": "Rectangle",
               "cx": 148.5,
               "cy": 105,
@@ -4524,6 +4899,7 @@
         "outputId": 9005
       },
       "exampleParams": {
+        "rule": "Union",
         "shape": "Rectangle",
         "cx": 148.5,
         "cy": 105,
@@ -4539,7 +4915,7 @@
       "outputId": 9005,
       "stats": {
         "paths": 57,
-        "points": 5147,
+        "points": 166,
         "drawingMm": 4514.7,
         "travelMm": 482.4
       }
@@ -4635,6 +5011,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -4657,6 +5034,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -4714,7 +5098,8 @@
             "min",
             "max",
             "A ^ B",
-            "A mod B"
+            "A mod B",
+            "Clamp 0…B"
           ],
           "def": "A + B",
           "default": "A + B",
@@ -4804,6 +5189,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -4834,6 +5220,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -5796,6 +6189,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -5808,6 +6202,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -5856,6 +6257,7 @@
             "key": "viiva",
             "name": "Stroke",
             "params": {
+              "dot": 0.14,
               "mode": "Dashed",
               "dash": 16,
               "gap": 5,
@@ -5950,6 +6352,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -5962,6 +6365,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -5985,6 +6395,7 @@
             "key": "merge",
             "name": "Merge",
             "params": {
+              "weave": false,
               "count": 2,
               "penPer": false
             }
@@ -6051,6 +6462,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -6063,6 +6475,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -6086,6 +6505,7 @@
             "key": "merge",
             "name": "Merge",
             "params": {
+              "weave": false,
               "count": 2,
               "penPer": false
             }
@@ -6179,6 +6599,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 20,
               "dy": -5,
               "scale": 70,
@@ -6210,6 +6631,7 @@
             "key": "hatch",
             "name": "Hatch Fill",
             "params": {
+              "connect": false,
               "region": "Inside shapes",
               "invMargin": 8,
               "angle": 90,
@@ -6226,6 +6648,7 @@
             "key": "container",
             "name": "Container",
             "params": {
+              "rule": "Union",
               "shape": "Rectangle",
               "cx": 148.5,
               "cy": 105,
@@ -6274,7 +6697,7 @@
       },
       "stats": {
         "paths": 57,
-        "points": 5147,
+        "points": 166,
         "drawingMm": 4514.7,
         "travelMm": 482.4
       }
@@ -6326,6 +6749,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 24,
               "margin": 24,
@@ -6366,6 +6790,13 @@
             "key": "aaltoilu",
             "name": "Wave",
             "params": {
+              "mode": "Along path",
+              "phaseDeg": 0,
+              "angle": 90,
+              "decay": 0.15,
+              "sourceX": 148.5,
+              "sourceY": 105,
+              "separation": 65,
               "amp": 4,
               "wl": 45,
               "phase": 0
@@ -6440,6 +6871,7 @@
             "key": "container",
             "name": "Container",
             "params": {
+              "rule": "Union",
               "shape": "Rectangle",
               "cx": 30,
               "cy": 30,
@@ -6458,6 +6890,7 @@
             "key": "container",
             "name": "Container",
             "params": {
+              "rule": "Union",
               "shape": "Triangle",
               "cx": 70,
               "cy": 30,
@@ -6476,6 +6909,7 @@
             "key": "grid",
             "name": "Grid",
             "params": {
+              "wave": 0,
               "vlines": 0,
               "hlines": 3,
               "margin": 0,
@@ -6488,6 +6922,7 @@
             "key": "move_scale",
             "name": "Move / Scale",
             "params": {
+              "envelope": false,
               "dx": 50,
               "dy": 50,
               "scale": 10,
@@ -6509,6 +6944,7 @@
             "key": "merge",
             "name": "Merge",
             "params": {
+              "weave": false,
               "count": 3,
               "penPer": false
             }

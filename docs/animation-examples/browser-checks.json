@@ -3,22 +3,23 @@
   "scope": "Actual in-app Muusia Load, selected final node, Frames 36, Optimize route off, SVG ×36 ZIP downloads. Every ordered SVG path matches current graph evaluation at 0.01 mm; existing comparison signatures unchanged. No hardware.",
   "sourceHashes": {
     "src/defs/nodes/frame.js": "a54eda291087ba7e5c3b532ffca182412d6925e2cabf7b6e579d16e8c01ba204",
-    "src/defs/nodes/matem.js": "ab965c8f945f17f096ce91e52526942448c6591b94b28e53c389be5cecedf5a5",
+    "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/nodes/lfo.js": "d7c1775ecf804d627ba361841f8166158b4ed4608f4628910ce37797542627b9",
-    "src/defs/nodes/moire_disc.js": "6c072b96b5aef4d0003ce9b78853d821c353cc9e323e4e23b82d51758f4923e4",
+    "src/defs/nodes/moire_disc.js": "0866cdfbc5bdc45936eb6f03612da12faad0990e1dcd0aa1945e077ba685b9b1",
     "src/defs/nodes/zigzag_path.js": "8af4f46ea950ae5a3726daf4f755819a7bfacfd2f7b751669daace866c8e0759",
-    "src/defs/nodes/grid.js": "45501affa0434717cfd6978fe713411eeb6ba3f4b627a7de208c44fb133f2ae2",
-    "src/defs/nodes/lens.js": "bfa2d5c24184edad32ad28cae0425b2d1d96bc13b4bd5cc68d4c99260257e26e",
-    "src/defs/nodes/merge.js": "a6b58bcb26f988f7d556e25e6e7fb6098c9f07598de006227e7685697381a6bf",
-    "src/defs/nodes/hersheytext.js": "e2b669fb4405df3d56ee866c94f6c6fe35ceca2748f16f3f0a1302b94b62ec61",
+    "src/defs/nodes/grid.js": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3",
+    "src/defs/nodes/lens.js": "f417c90ff9822eb90128298431544d003cce098bf99477e05a211d8dedeee30a",
+    "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
+    "src/defs/nodes/hersheytext.js": "0123eac198ac8ac6ab9a7f86b87787b933eed27632a7fdbbfc1e781b609d1fb7",
     "src/defs/nodes/chop.js": "cb47b6bd402e6396d137fd73c32a179a0b559a188df500942db9460a8541dfe9",
     "src/defs/nodes/explosion.js": "1cba589dfd741c9a3c5ab98741a339e5eabc594664cfca1d59022dbe3908f399",
-    "src/defs/nodes/concrete.js": "10b326b2408e6d35081b120ec4918112ad80d025b5ededa1a9ae2cc5e3a91913",
-    "src/defs/nodes/blobmesh.js": "480302321bc33e274b2aa4c764e57e860746e2a18cecbb91c13baf6753551e4c",
-    "src/defs/helpers.js": "145a35cb3c7e6af3ed72a99785231d29c2a99ee79dbbaefba9d2af33429b07c0"
+    "src/defs/nodes/concrete.js": "1b9510c1280a71331b6100cabc79f3b12310f6869a2a1b95a9122f3ca739a412",
+    "src/defs/nodes/blobmesh.js": "95e37ef6590c9cf758aa44eaeaf5742a5d32c746edc1e434b83e307efb0aba39",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
+    "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1"
   },
-  "engineScopeSha256": "0c32e3d0011b81cb75719ce5f4806badb83db87ef359923abc374610e998a73b",
-  "exportScopeSha256": "b60aa67322e83d0f432af7065cf80d5002ba06f5b01d039cb13ddaebc7ec01ad",
+  "engineScopeSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "patchHashes": {
     "travelling-wave": "ff167aea8edc4fa0ef0d60002303718d447c48c58c207a012eea8d8670128545",
     "sliding-moire": "2216948bb5983d143600086b1c6b4807a964ccae87d83b4b4d9d97d714dbfa76",
@@ -169,5 +170,130 @@
       "frames": 36,
       "totalPoints": 50976
     }
-  }
+  },
+  "refreshes": [
+    {
+      "date": "2026-10-19",
+      "appVersion": "2.130",
+      "sourceCommit": "808481f47dc0aec266ac29a85b0321d1c59e5902",
+      "sourceWorkingTree": "codex/line-drape; uncommitted Craft suite. Source hashes identify this local implementation.",
+      "key": "travelling-pinch",
+      "dependency": "src/defs/nodes/lens.js",
+      "method": "Actual in-app Load, original unchanged patch, final node selected, 36 frames, route optimization off, SVG ×36 ZIP. All 36 frames match actual evaluator/exporter exactly; all 24/36/48 frames also match the original node definition.",
+      "zip": "learn-travelling-pinch.zip",
+      "sha256": "d5c2c47848aec1fc30dcc881f2acc2ed46bed0de67bda1c43d4153302c4d1004",
+      "frames": 36,
+      "totalPoints": 244296,
+      "hardwareTested": false
+    },
+    {
+      "date": "2026-11-12",
+      "appVersion": "2.176",
+      "sourceCommit": "46d8c46a41a54152f3e571b003b801e280bcc12e",
+      "sourceWorkingTree": "codex/tvnoise-no-antennas; uncommitted canvas-fit change. Source hashes identify this local build.",
+      "key": "living-volume",
+      "dependency": "src/defs/nodes/blobmesh.js",
+      "method": "Actual local Muusia Load, final node selected, 36 frames, route optimization off, SVG ×36 ZIP. All 36 ZIP frames and ZIP SHA-256 match the existing reference exactly.",
+      "zip": "living-volume.zip",
+      "sha256": "03afe60743175bbb83cd3afb8f5dc033b77de838be773afea5c82e69549a9f63",
+      "frames": 36,
+      "totalPoints": 50976,
+      "hardwareTested": false
+    },
+    {
+      "date": "2026-11-12",
+      "appVersion": "2.176",
+      "sourceCommit": "46d8c46a41a54152f3e571b003b801e280bcc12e",
+      "sourceWorkingTree": "codex/tvnoise-no-antennas; uncommitted canvas-fit change. Source hashes identify this local build.",
+      "key": "reassembly",
+      "dependency": "src/defs/nodes/hersheytext.js",
+      "method": "Actual local Muusia Load, final node selected, 36 frames, route optimization off, SVG ×36 ZIP. All 36 ZIP frames and ZIP SHA-256 match the existing reference exactly.",
+      "zip": "reassembly.zip",
+      "sha256": "fda2e9182478cfc8cdbef4e995268a36e833d394d910cc2a607e6cb82e89d198",
+      "frames": 36,
+      "totalPoints": 33012,
+      "hardwareTested": false
+    },
+    {
+      "date": "2026-11-12",
+      "appVersion": "2.176",
+      "sourceCommit": "46d8c46a41a54152f3e571b003b801e280bcc12e",
+      "sourceWorkingTree": "codex/tvnoise-no-antennas; uncommitted canvas-fit change. Source hashes identify this local build.",
+      "key": "sliding-moire",
+      "dependency": "src/defs/nodes/moire_disc.js",
+      "method": "Actual local Muusia Load, final node selected, 36 frames, route optimization off, SVG ×36 ZIP. All 36 ZIP frames and ZIP SHA-256 match the existing reference exactly.",
+      "zip": "sliding-moire.zip",
+      "sha256": "1bd413b07fbd82f45b99edb6ac5df71815638607b4a9a91c46e5f676fc689d71",
+      "frames": 36,
+      "totalPoints": 146268,
+      "hardwareTested": false
+    },
+    {
+      "date": "2026-11-12",
+      "appVersion": "2.176",
+      "sourceCommit": "46d8c46a41a54152f3e571b003b801e280bcc12e",
+      "sourceWorkingTree": "codex/tvnoise-no-antennas; uncommitted canvas-fit change. Source hashes identify this local build.",
+      "key": "travelling-wave",
+      "dependency": "src/defs/nodes/moire_disc.js",
+      "method": "Actual local Muusia Load, final node selected, 36 frames, route optimization off, SVG ×36 ZIP. All 36 ZIP frames and ZIP SHA-256 match the existing reference exactly.",
+      "zip": "travelling-wave.zip",
+      "sha256": "74d8d08f1d07972988cb5edd6fdc7a3f7c27a6603b30e8a2d953eef4e83a8f82",
+      "frames": 36,
+      "totalPoints": 43452,
+      "hardwareTested": false
+    },
+    {
+      "date": "2026-11-16",
+      "appVersion": "2.193",
+      "sourceCommit": "3d2d50a6eaa2994fa2ca06c1123440d70e93b27f",
+      "sourceWorkingTree": true,
+      "scope": "Actual local browser re-export after native ASCII Merge support. Vector paths unchanged; no hardware run. Historical screenshots and other independent output nodes remain unchanged.",
+      "key": "sliding-moire",
+      "frames": 36,
+      "zipSha256": "1bd413b07fbd82f45b99edb6ac5df71815638607b4a9a91c46e5f676fc689d71",
+      "download": "Renkaiden välinen syke-frames-svg (2).zip",
+      "allFramesEqual": true
+    }
+  ],
+  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86
+      ]
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
 }

@@ -36,7 +36,7 @@ function SheetPreview({ settings, sheet, guides }: { settings: SheetSettings; sh
   const frames = framesOnSheet(settings, sheet);
   const byCell = new Map(frames.map(f => [f.index, f.frame + 1]));
   const fontSize = Math.min(l.cw, l.ch) * 0.22;
-  const dark = settings.paperTone === 'dark', paperColor = dark ? '#161e24' : '#fffef9', inkColor = dark ? '#d7f69f' : '#454b3d';
+  const dark = settings.paperTone === 'dark', paperColor = dark ? '#0e0d0b' : '#fffaf2', inkColor = dark ? '#ff8a26' : '#24201c';
   const receipt = settings.captureMode === 'receipts';
   const view = receipt && settings.pad > 0 ? l.cells[0]!.crop : { x: 0, y: 0, w: settings.W, h: settings.H };
   return <svg className="sheet" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} role="img" aria-label={`Sheet ${sheet + 1}: ${frames.length} frames in ${settings.cols} columns and ${settings.rows} rows`}>
@@ -45,9 +45,9 @@ function SheetPreview({ settings, sheet, guides }: { settings: SheetSettings; sh
     <rect width={settings.W} height={settings.H} fill={paperColor} />
     {l.cells.map(({ index, cell, window, crop }) => <g key={index} className={byCell.has(index) ? 'occupied' : 'empty'}>
       {guides && <rect {...rectProps(cell)} className="cell-guide" />}
-      <rect {...rectProps(receipt ? cell : individualFrames(settings) ? crop : window)} className="frame-window" style={dark ? { fill: '#29392e', stroke: '#789d61' } : undefined} />
+      <rect {...rectProps(receipt ? cell : individualFrames(settings) ? crop : window)} className="frame-window" style={dark ? { fill: '#24180f', stroke: '#ff6a00' } : undefined} />
       {byCell.has(index) && (settings.crop === 'Full cell' || settings.pad > 0) && <rect {...rectProps(crop)} className="crop-guide" />}
-      <text x={window.x + window.w / 2} y={window.y + window.h / 2} fontSize={fontSize} textAnchor="middle" dominantBaseline="central" fill={dark ? '#d7f69f' : byCell.has(index) ? '#526638' : '#92978b'}>{byCell.get(index) ?? '—'}</text>
+      <text x={window.x + window.w / 2} y={window.y + window.h / 2} fontSize={fontSize} textAnchor="middle" dominantBaseline="central" fill={dark ? '#ff8a26' : byCell.has(index) ? '#b94c00' : '#8b7868'}>{byCell.get(index) ?? '—'}</text>
     </g>)}
     {receipt ? l.cells.map(({ index, cell }) => { const arm = Math.min(4, cell.w / 10, cell.h / 10); return <g key={index} fill="none" stroke={inkColor} strokeWidth=".3"><path d={`M${cell.x},${cell.y + arm}V${cell.y}h${arm} M${cell.x + cell.w - arm},${cell.y}h${arm}v${arm} M${cell.x + cell.w},${cell.y + cell.h - arm}v${arm}h${-arm} M${cell.x + arm},${cell.y + cell.h}h${-arm}v${-arm}`} /></g>; }) : individualFrames(settings) ? l.cells.map(({ index, cell }) => <g key={index}><rect {...rectProps(cell)} fill="none" stroke={inkColor} strokeWidth=".3" /><circle cx={cell.x - 2.5} cy={cell.y - 2.5} r={1.5} fill="none" stroke={inkColor} strokeWidth=".3" /></g>) : l.markers.map((m, i) => <g key={i}>
       <rect x={m.x - settings.markSize / 2} y={m.y - settings.markSize / 2} width={settings.markSize} height={settings.markSize} fill={settings.markerStyle === 'outline' ? 'none' : 'url(#marker-hatch)'} stroke={inkColor} strokeWidth=".3" />
@@ -146,7 +146,7 @@ export default function App() {
   }
 
   return <main>
-    <header><a className="wordmark" href="./">Liike<span>↗</span></a><span className="tagline">From paper to motion</span></header>
+    <header><a className="wordmark" href="./">Liike<span>↗</span></a><a className="secondary" href="#receipt">Receipt animation →</a></header>
     <ProjectBar state={{ name: projectName, settings, adjustments, sequence, exportOptions, resolution, stabilize }} photos={library.photos} disabled={library.busy || library.photos.some(p => p.detection?.status === 'running' || p.numberDetection?.status === 'running')} saveIssue={issues[0] ?? ''} setName={setProjectName} onBusy={setProjectBusy} onLoad={restore} loaded={projectRevision > 0} />
     <div inert={projectBusy} key={projectRevision}>
     <nav aria-label="Workflow"><ol className="steps">{['Sheet', 'Photos', 'Register', 'Adjust', 'Sequence', 'Export'].map((name, i) => <li key={name} aria-current={i === step ? 'step' : undefined}><button onClick={() => setStep(i)} disabled={library.busy || (i > 0 && !layout) || (i === 2 && !registrationPhoto) || (i === 3 && !selectedPhoto)}><span className="step-number">{i + 1}</span>{name}</button></li>)}</ol></nav>

@@ -2,7 +2,7 @@
 
 This directory mirrors the Python service and dashboard installed at
 `/home/print/muusia-print/` on `print.local` on 16 November 2026. It is the
-active server source; the older files in `print-server/` are the initial minimal
+active server source; the older files in `print-server/legacy/` are the initial minimal
 prototype and must not overwrite the Pi service.
 
 The **Clock** page offers digital Epson font output and an analog 512-dot face.

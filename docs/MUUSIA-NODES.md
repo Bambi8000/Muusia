@@ -1,6 +1,6 @@
 # MUUSIA — Node Reference
 
-All 321 built-in nodes in the current Muusia source. Conventions used below:
+All 376 built-in nodes in the current Muusia source. Conventions used below:
 most generators accept a **Style** input (wire a Stroke node to get dashes etc.)
 and have **Margin**, **Seed** and
 **Pen** parameters; those are not repeated in every entry. All numeric parameters
@@ -19,34 +19,304 @@ input with a connected wire keeps a compact connection row so the wire can
 still be disconnected; it does not show an unused slider. Visibility follows
 live wired values as well as stored settings, including in Muusia Guide.
 
+*Fit canvas* on decorative generators centers fixed-position drawings, reduces
+oversized work to the selected paper and enlarges a few very small defaults on
+A2. Switch it off when a node's millimetre size or position must be exact.
+Single Marker, Card Sheet and Needle Test keep their physical dimensions:
+Single Marker can deliberately sit outside a changed canvas, and a Needle Test
+returns no punches when its specified calibration grid cannot fit.
+
 ---
 
-## Generators (205)
+## Generators (240)
 
-**Stamp / Ink Decay** — physical single-colour stamping from image darkness or
-wired points. Stamp diameter stays constant while Tone Steps selects tones from
-an explicitly simulated or manually measured ink-decay LUT. Toolpath offers
-Sequential, Distance Priority, Ink Priority and Balanced; the latter weights XY
-travel time, ink loading and purge cycles. Optimization reorders operations,
-keeping each artwork position and tone fixed and preserving the original order
-of overlapping stamps. Calibration always prints full, numbered physical series
-with one reload per repeat. The selected-node panel provides the curve, tone
-histogram, physical operation simulator, nominal print time and distance,
-Sequential comparison, repeatability statistics and named calibration profiles
-with import/export. Use Stamp Z and select this node last for G-code. Artwork
-uses the machine origin / Flip Y; ink station and purge are absolute machine
-coordinates. Export verifies physical limits and safe lifts. Time excludes the
-unknown initial approach/lift, acceleration and controller delays. Help includes
-Tone ramp, Ink-efficient ramp and Calibration. See docs/MUUSIA-INK-DECAY.md for
-physical calibration and limitations. This differs from the Stamp decorator.
+**Brush / Ink Decay** — a physical brush operation planner for fixed-length
+image marks or existing curved geometry. Single, Center Out, Outside In, Full
+and Offset Dual share overlap geometry, with Fixed stroke length or Fixed
+footprint sizing. Each physical stroke loads separately. Ink depletion follows
+contact distance; conditioning strokes consume ink in a separate machine-space
+purge tray. Three-point, ramp, fade and periodic Z envelopes support per-stroke,
+global-footprint or independent A/B pressure. Pressure is Z displacement, not
+measured force. Distance LUT profiles keep optical density, coverage and width
+separate and record brush/ink/paper/loading conditions. Calibration and Z
+calibration produce repeatable fresh-loaded tests. Dedicated or batched drying
+keeps the brush lifted and applies nozzle XY offset after artwork origin/Flip Y.
+Simulated appearance, pressure, direction/order and full machine-operation views
+are available. Keep this node last: transformed/merged/cropped plans are refused
+for machine output. Use Brush Bed Z profile and set measured stations/limits.
+Seven Help starters; no physical calibration or hardware installation is implied. Source Paths offers Path strokes: Follow path (legacy contour), Along path (separate tangent strokes), or Across path (90° marks). Stroke spacing mm sets mark centres along the source; length and paired-stroke settings apply to each mark. Movement switches between continuous motion and contact stops without lifts, with Even/Random placement, independent stop spacing, offset and dwell; Seed repeats random stops.
+
+**Stamp / Ink Decay** — physical single-colour stamping from an image or wired
+points, with fixed stamp size and simulated or measured ink depletion. Tone Steps
+selects usable shades; Sequential, Distance Priority, Ink Priority and Balanced
+plan the exact ink loading, artwork and purge operations while preserving tone
+assignments and overlapping-stamp order. The panel shows physical playback,
+nominal print time, travel, tone error and a Sequential comparison. Calibration
+prints numbered repeated series; manual LUTs and measured repeats supply named
+importable/exportable profiles. Ink Residue previews the exact purge impressions
+as a separate work and exports a millimetre SVG and ordered JSON operation log.
+Purge layouts include Sequential grid, Serpentine grid, Spiral, seeded Random and
+Phyllotaxis, with safe footprint spacing and actual fitted capacity. Use Stamp Z,
+set measured ink/purge machine coordinates and Z limits, and export this node
+last. Artwork uses machine origin / Flip Y; ink and purge remain absolute machine
+coordinates. Ink Residue adds no presses and prints as part of the complete job.
+See docs/MUUSIA-INK-DECAY.md and the four Stamp / Ink Decay Help starters.
 
 **Avatar 3D** — adult male and female human figures from the CC0 MakeHuman mesh, with repeatable anatomy seeds and 25 body adjustments. Independent head, torso, arm and leg controls supply natural pose presets, smooth pose transitions, walk cycles and running with a flight phase. **Stand / walk / run** blends between Standing, Walking and Running while preserving the shared step phase; speed, stride and arm swing remain adjustable. **Brush** creates minimal broad-ink centerlines; **Contours**, **Hatching** and **Contours + hatching** make fine-pen drawings, with 0.35 mm width and a separate drawing seed. Front, side, back and manual rotation work with anatomical Bust, Feet and Band slicing. Outputs are **Drawing**, **Silhouette** and the complete posed **Full body mesh**, which connects to Mesh Slice. Help includes Run cycle, Stand, walk, run, Walk cycle, Pose transition and Seated pen study starters.
+
+**GIF to G-code** — animated GIFs become genuine pen-plotter XY paths. Open a GIF
+or start with the colour demo. Contours traces joined closed tonal boundaries,
+including holes; Contours + hatching adds shading. Hatching uses straight
+page-anchored lines with stable tonal levels. Crosshatching adds a perpendicular
+family in shadows. Stipple draws real closed 12-point circles, with fixed seeded
+Density or tone-dependent Size. Dot diameter is physical and capped to 90% of
+its cell spacing. Drawing, Contours and Shading are separate blue outputs.
+Contour threshold selects the traced tone; Simplify and Min path length remove
+tiny moves. Line / dot spacing is in millimetres. Sampling controls the tonal
+field; frame-independent worst-case bounds may uniformly reduce sampling or
+increase spacing, retaining complete frames within the point budget.
+Contain/Cover, Scale, Rotation, offsets and Keep aspect ratio use the original
+GIF proportions. Unlock for independent Stretch X/Y. Colour channel, brightness,
+contrast, gamma, black/white points and inversion tune colour conversion.
+File intake reuses GIF to Receipt's tested full-frame decoder and frozen RGB
+format: transparency, interlace, local palettes, disposals and original delays.
+Import sets ANIMATE Frames. Manual selects a still; Timeline follows Play.
+Matching frame counts, one Cycle and zero Phase visit each source once; Original
+timing samples delays. Saved projects retain all decoded frames and timeline count.
+Select Drawing and use GENERATE G-CODE for one frame or ANIMATE G-code × N for
+a ZIP with one complete machine-profile program per frame. The existing origin,
+speed, pen-lift and workflow gates apply. SVG/DXF contain the same actual strokes;
+there is no raster-width approximation. Downloading does not run the plotter.
+Limits match GIF to Receipt: 20 MB / 240 frames / 4 million source canvas pixels,
+uniformly downsampled to at most 6 million frozen pixels and a 1024 px long side.
+
+
+**GIF to Receipt** — open animated GIFs and convert every frame to black receipt
+linework. Import sets ANIMATE Frames and preserves all frames, transparency,
+frame disposal and delays. A built-in colour demo works without a file.
+Scale, Rotation and offsets position the image; Keep aspect ratio uses the
+original GIF proportions. Unlock it for independent Stretch X/Y. Contain or
+Cover sets the initial fit; Margin crops at the paper edge.
+Luminance, Average, individual RGB or Darkest channel feed Brightness, Contrast,
+Gamma, Black/White points and Invert. Monochrome offers fixed Bayer 4×4/8×8,
+Floyd–Steinberg, Atkinson or Threshold, with strength and alternating scans.
+Drawing Outlines leaves white interiors for colouring by hand; Outlines + light
+tone and Ink amount create a faint colouring guide. Outline threshold controls
+edge detail. Detail is uniformly reduced if necessary to keep complete frames
+within the point budget; the grid stays fixed during animation.
+Manual selects a source still. Timeline Every source frame visits each source
+once with matching frame counts, one Cycle and zero Phase. Original timing
+samples delays into equally spaced timeline frames. Play previews motion.
+**Receipt strip × N** joins all numbered, registered frames into ONE continuous
+receipt file, without cuts or extra feed between frames. Cut applies only at
+the end; turn Cut off to leave even the strip attached. Maximum strip length
+is 50 m including registration margins. **Receipt × N** retains separate files.
+The strip is useful for hand-colouring then rephotographing the animation.
+Downloads do not print. Native receipt output honours each sampled row's width;
+SVG/preview use the same hint, while G-code/DXF remain centreline geometry.
+GIF intake supports up to 20 MB, 240 frames and 4 million canvas pixels; all
+frames are kept with uniform downsampling to at most 6 million frozen pixels
+in total (long side ≤1024). The portable project includes these decoded RGB
+frames and the saved ANIMATE frame count, so the original file is unnecessary
+after saving. Malformed or larger
+files report an error instead of silently dropping frames. Browser import uses
+ImageDecoder with a disposal/interlace-aware image-bitmap fallback.
+
+
+**Text Roll** — two constructions around a three-dimensional Drum or Ring.
+Raised ribbon is one continuous, periodically closed band. The same horizontal
+rows pass through spaces, rise into the lettering and return to the band inside
+counters. The rows follow the ribbon's horizontal direction before camera
+projection; they are not nested letter outlines. Horizontal lines sets density,
+Letter depth raises the text, Relief shoulder rounds its transitions and Ribbon
+padding adds blank borders. Empty text leaves the plain band. The complete
+surface, including the base in counters and spaces, participates in hidden-line
+removal. The ribbon always spans a full circle. Mesh/point/work budgets adapt
+the whole surface uniformly or refuse it; no partial strip is exported.
+
+Floating letters preserves the original separate solid glyph sculptures exactly,
+including old patches with no Construction setting. Contour slices repeat their
+outlines through Letter depth, making curved side walls visible. Arc applies
+only to this construction. Round and Block use the shared uppercase stroke
+alphabet, thickened into a union with real face triangles and closed counters.
+Text supports ÄÖÅ; unsupported characters become ?. Radius, Letter height, Arc,
+Repeats, Weight and Tracking change the sculpture; Wave, integer Waves and Twist
+deform the travelling letters. Scroll makes full turns, Rock sways and Tumble
+turns the whole object. Direction reverses motion. Manual Phase chooses a still;
+Timeline follows ANIMATE with zero to four whole Loops and exact endpoints.
+Every pose reconstructs independently. The camera uses a phase-invariant
+envelope, preserving framing through the loop; View angle/elevation/roll and
+Perspective change the projection. Hidden lines uses two-sided solid letter
+faces and side walls, leaving counters and empty space genuinely open. Disable
+it to retain all back contours. It has a bounded 420-cell depth-buffer resolution,
+so very fine visibility edges are approximate. Size and Margin set the fitting
+box shown by the guide. Ordinary XY output exports through SVG, G-code and the
+native receipt animation pipeline; apparent depth never becomes machine Z.
+Up to 64 normalised characters and four repeats. Work and complete geometry are
+bounded; dense text uniformly reduces slices/resolution or is refused whole at
+120k points. No later characters are silently dropped. Four live 72 × 100 mm
+Help starters retain the drum, ring, rippled scroll and rocking receipt. Three
+additional starters demonstrate Raised ribbon, Wave ribbon and Raised ring.
+
+**Pixel Blast** — eight seeded animated black pixel effects: Firework, falling
+Willow trails, three-burst Volley, rising Mushroom cloud, Ground blast,
+concentric Shockwave, opposing-beam Collision and a jetted Fountain. Designed
+for 72 × 100 mm receipts as well as ordinary vector output. Manual Phase selects
+a still; Timeline adds the current frame and an integer Loops per timeline.
+Phase offsets the cycle. A short empty interval resets each event; loop endpoints
+match exactly and scrubbing never accumulates old particles. Each pose uses the
+same physical grid and framing. Pixel size is in canvas millimetres; Pixel fill
+controls the gap. At 100%, adjacent filled cells merge into scanline runs. Filled
+pixels are real tightly spaced serpentine strokes; Pixel outlines retains each
+cell's outline. No SVG fill or screen-only opacity is required. Source paths
+therefore work with SVG, G-code and the normal black receipt raster renderer.
+Trails, Gravity, Wind, Smoke and Rings appear for the effects that use them.
+Mushroom cloud now grows from a short hot core into a feeding stem, a broad
+billowing cap and two counter-rotating folds, then tears into drifting smoke.
+Cloud rise adjusts its height, Cap width sets the crown's spread and Cap roll
+changes the overturning motion and internal light seams. Seeded texture follows
+individual billows, keeping adjacent poses coherent on the fixed pixel grid.
+Centre, Blast size, Grain and Seed change the composition. Guides never export.
+Grid work is bounded at 45k cells; dense results uniformly increase pixel size
+and retry before allocating paths. The complete result fits 110k points or is
+refused whole. Extreme aspect ratios that cannot hold a square grid are refused.
+No tail of a drawing or later receipt rows are silently truncated.
+
+Help includes eight live receipt-sized starters and a static 72 × 480 mm strip
+of six manual firework poses on the same 1 mm grid. For individually numbered
+animation receipts, choose 24 or 32 ANIMATE frames and Receipt × N: the existing
+export downloads a ZIP with frame numbers and registration marks. DOWNLOAD
+RECEIPT FILE saves the selected still. Sending files to the printer is separate.
+These are graphic particle models, without a physical explosion/collision solver.
+
+**Slice Raster** — one registered image or wired drawing interpreted with different halftones
+in up to eight slices. Strips uses a shared Slice angle; Grid uses Columns;
+Collage makes seeded non-overlapping rectangular partitions. Each active slice
+has its own Raster selector. Advanced slice settings exposes Size share, raster
+Angle, Raster pitch, Ink strength and Pen independently. Size share sets strip
+width, per-row Grid width or target Collage area. Raster choices are Lines
+(tone-lengthened hatch marks), Dots (filled round spirals), Crosshatch (an extra
+shadow screen), Waves (tone-modulated broken wave hatches), Squares, Diamonds
+and Off. Dot fill pitch is actual spiral spacing; match it to the physical nib.
+Changing pitch produces the coarse/fine collage effect across one image.
+The blue *Drawing* input accepts another node's Paths, including text and shapes.
+Source Auto prioritises a connected drawing, including an empty one. Drawing
+(wired) requires that input; Image file and Tone study ignore the wire. Style
+keeps its original input index. Drawing stroke mm sets the interpreted source
+line width; Fill closed shapes fills even-odd interiors per source pen while
+retaining stroke borders. Open paths remain strokes. Source paths are interpreted
+as black; each slice's Pen controls output ink. Drawings retain their canvas
+coordinates and are clipped to Margin, independent of Image fit. Every slice
+samples one stationary drawing raster. Source caps: 30k paths / 120k points;
+bounded raster work coarsens the complete field or refuses the whole request.
+Help: Slice Raster · Wired lettering.
+Without a wire, Auto starts with the original Tone study until a PNG/JPG is loaded.
+Image file requires a valid image; Tone study explicitly ignores the file.
+Contain fits the whole picture; Cover crops it to the paper margin. All slices
+sample this one shared mapping and retain the image's proportions and position.
+Gap leaves empty seams. Mask phase moves the region masks over a stationary
+image and stationary raster fields, wrapping at the edges; it does not move
+the photograph. Motion Timeline follows ANIMATE with integer Cycles and no
+duplicated endpoint. Manual exposes Mask phase for scrubbing or a Frame wire.
+One slice is static. The partition and screen grids are deterministic;
+Collage seed changes only that partition. White cutoff, Contrast, Gamma and
+Invert apply to the shared image, before each slice's Ink strength.
+Every mark is a real pen path, clipped to its convex slice and image bounds.
+The region guides are never plotted. Dense requests coarsen all pitches, spiral
+fill and sampling together until complete output fits the work/110k-point budget
+before Style. No later slice is silently discarded. Extreme impossible requests
+return empty. Four Help starters: Four screens, Diagonal resolutions,
+Collage in six rasters and Moving raster windows. Search: slicer, halftone,
+collage, rasteri, viipale.
+
+
+**Word Shape** — words arranged as a typographic silhouette. Shorten rows
+starts with the complete text and removes letters from End, Start or Both sides.
+Triangle down reproduces ABRACADABRA down to A. Other presets are Triangle up,
+Diamond, Hourglass, Circle, Heart (two top lobes), Square and Hexagon.
+Rows from text uses the character count; Diamond/Hourglass use 2N-1 rows.
+These built-in shortened compositions fit a centred Width/Height box, rather
+than clipping text against a polygon. Repeat text and Whole words instead flow
+through the actual preset region. Whole words never splits a word.
+Shape source Auto uses incoming closed paths at their existing canvas coordinates,
+including even-odd holes and disconnected regions; empty Auto uses the preset.
+Wired shape explicitly requires a valid region and ignores Built-in width/height.
+Built-in ignores the Shape wire. Place text Inside fills the region; Outside
+fills the surrounding page within Margin, leaving the region empty.
+Wired regions always use geometric flow, including Shorten rows (the longest
+text prefix/suffix that fits each available interval). Glyphs stay upright,
+complete and uncut; conservative character boxes and Clearance can leave small
+empty gaps at tight corners. The source shape is only a guide and is never
+added to Text output. Merge it separately to draw its outline.
+Plotter and Serif are true single-line capital strokes, including ÄÖÅ.
+Unsupported characters become ?, whitespace and | become spaces. Letter height
+is cap height; accents and serifs count in the fitting/clearance box. Fit text
+can reduce that height to fit Rows. For Whole words it fits the longest word,
+while Repeat text wraps without shrinking a whole phrase to one line.
+Row alignment, Letter spacing and Row spacing shape the typography.
+Text is capped at 240 characters and 160 rows. Extreme requests return empty
+as a whole at work/2,500-letter/100,000-point limits, before Style; later words
+are never silently truncated by a budget. Six Help starters include the reference
+triangle, Diamond, Hourglass, Heart of words, Inside a letter and Around your shape.
+Search: word, calligram, concrete poetry, sana, muoto, kolmio.
+
+
+**Adaptive Grid** — a square grid that refines its cells near a focus point,
+an incoming drawing, or a seeded noise field. *Detail source* selects Focus,
+Input drawing or Noise. Focus X/Y and Influence radius locate the fine area;
+connect Draw Path or any path set to Influence to follow a drawing. An unwired
+Input drawing leaves the coarse grid. Max cell determines the base lattice;
+Min cell and Refine levels bound the subdivision. Detail controls how readily
+cells split. Noise size and Seed shape a repeatable field. Grid outputs each
+shared edge only once, avoiding overplotting. Cells outputs individual closed
+rectangles for Hatch Fill and other region effects. Both outputs respect Margin
+and Pen. Large requests are rejected whole rather than partly plotted. Help:
+Focus field and Follow a drawing.
+
+**Pattern Tile** — paint a small square grid motif in the node, with click/drag
+drawing, erasing, Clear, Fill, Invert and a 3×3 repeat preview. Grid cells
+resamples the painted motif from 3×3 to 16×16. Cell size sets physical pitch in
+millimetres. Outline joins adjacent painted cells into contours without internal
+grid lines. Line draws a stroke through each painted cell: Line angle turns it
+from horizontal (0°) through diagonal (45°) to vertical (90°), and strokes
+that meet across painted cells join without pen lifts. Slash and Cross make
+fixed marks in each painted cell. Shift X/Y move the periodic motif by whole
+cells, Margin clips it to the paper, and
+Pen selects the drawing layer. Pattern outputs the full-page vector repeat;
+Tile outputs one centred, paper-fitted unit to connect to Seamless Tile or other
+modifiers. Both outputs keep the painted grid in the saved patch. Very large
+output is rejected whole at 120k points instead of exporting a partial motif.
+Help: Painted page repeat, Angled lines and Motif into Seamless Tile.
+
+**Draw Path** — draw one open line or closed region directly in the node.
+Points mode adds points on the small paper, drags any point and offers exact X/Y
+percent fields; Freehand replaces the stroke with a continuous pointer gesture.
+The editor stores up to 128 points with the patch and thins long gestures so
+the tail is retained. The editor shows a smooth guide and the control polygon;
+the main paper preview shows the plotted result without covering it with raw
+control-point guides. Smoothness removes small
+wobbles from densely sampled freehand strokes before shaping the curve;
+zero keeps the original point-to-point line. At 100 the remaining curve uses
+Catmull–Rom interpolation, sampled at about
+1.2 mm and bounded to 100k output points. Closed shape requires at least three
+distinct points and returns one closed path; open lines require two. Margin
+maps the normalized editor drawing into the safe paper rectangle and clips
+curve overshoot to that rectangle. Connect Drawing to Barbed Wire, Hatch Fill,
+Seamless Tile or any path modifier. There is no seed: the saved drawing is
+stable across frames. Help: Open barbed curve, Closed hatch shape and Freehand
+smoothing.
+
+**Strand Bundle** — A pen-width-aware dense stem that frays at the end or splits and returns as a ribbon. Fan and Flow preserve ordered non-crossing graphs; Wander drifts and Tangle adds backwards loops and crossings in the loose zone. Straight, Sine or seeded Meander stems are independent of thread style. Pen width and Ink overlap determine the maximum centreline pitch: nib × (1 − overlap/100). Each strand remains one complete open pen path through the release and rejoin. Release/rejoin envelopes have zero displacement and first derivative at their boundaries. Tip variation applies only to Fray end. Split and return clamps Rejoin at to at least ten percentage points after Release at. One to six bundles fit separate row/column cells, shrinking only; a physical nib radius is reserved at the margin. No automatic enlargement increases ink spacing. Above 110k points, lower all curve sampling uniformly, then narrow all cores equally while retaining every strand and bundle. Core pitch mm reports the maximum fitted pitch; Core width mm reports the minimum fitted physical width including the nib. Standard preview/SVG use their display stroke; Pen width plans real plotting density. A dashed Style deliberately breaks the solid core. Numeric inputs are clamped and Seed is deterministic. Help: Neat fan, Wandering ends, Ribbon return and Tangled return. Length now accepts up to 2000 mm before shrink-only paper fitting. Start cut ° and End cut ° independently trim the ends against straight planes in the stem frame (−75…75°). Zero retains the original exact geometry and free tip variation; angled cuts trim to a common plane, discarding disconnected offcuts. Steep angles are reduced when necessary to protect the release/rejoin region. Each retained strand remains one connected path. Help also includes Angled ends · A2. Colour selection can replace the Base pen of selected whole strands with an Accent pen: By number accepts 1-based lists and inclusive ranges, Spaced selects a first strand/count/interval, and Random uses a separate Colour seed with unique nested selections. Numbering follows the original core order before rotation and repeats in each bundle; invalid or out-of-range indices are ignored. Colouring does not alter, duplicate or reorder geometry, and a wired Style retains the selected pen layers. Off preserves monochrome patches. Help: One coloured thread and Several coloured threads. Space 3D adds a genuinely circular core and radial XYZ fibre geometry. Axis rotation rolls the object around its length; View angle/elevation control the orthographic camera, and Angle controls the page. Fan opens radially, Flow twists a cyclic ordered set, and Wander/Tangle deviate in all dimensions. Core pitch is circumferential in 3D; the circular core uses additional fibres under the same uniform point budget. 3D numbering runs around the core. A fixed cylindrical envelope prevents roll-dependent zoom/recentering. Coloured fibres and cut planes rotate with the object. Transparent wire rendering retains all strands. Outputs contain XY only, with tiny end marks for exact end-on collapse. Space 2D preserves the published geometry. Help: 3D radial fan, 3D tangled return and 3D axial rotation (Frame rot degrees → Axis rotation). In 3D, Start turn/lift and End turn/lift bend the two ends independently with rigid section rotations and smooth zero-derivative joins. Start bends up to Release at; the packed end bends after Rejoin at, or the final 30% of each free tail bends in Fray end. Cuts occur before bending. Zero directions preserve the original 3D geometry. Help also includes 3D bent ends. Whole bend (Off / Arc / S-curve) curves the entire 3D object, including its loose middle. Bend angle sets signed curvature; Bend plane rotates its plane around object X. Arc uses a circular centreline and S-curve reverses curvature smoothly at the midpoint; cross-sections rotate rigidly. Independent Start/End turn/lift are applied first, so whole-body and end bending work together. Off or a zero Bend angle preserves all previous geometry exactly. Whole bending precedes Axis rotation and camera projection; roll keeps its fixed framing. Help: 3D whole bend and 3D whole bend + ends.
+
+
+**Handwriting** — Original single-stroke Cursive and Print handwriting, preserving upper/lowercase, Finnish ä/ö/å, digits and common punctuation. Each occurrence has seeded shape, width, height, slant and baseline variation; a/e/r/s/t in Cursive and a/g/r/t/y in Print also have alternate constructions. Variation zero uses regular masters. Cursive joins merges lowercase bodies within words and defers dots, accents and crossbars until the body finishes; spaces, capitals, punctuation and newlines lift the pen. Print ignores the hidden join control. Lowercase height is requested x-height in mm, not total capital height. Word wrap splits oversized words; Align and Vertical position place the full ink bounds within Margin, shrinking the complete block only when needed. Both | and actual newlines work; explicit blank rows are retained. Up to 1200 normalized characters, with visible question marks for unsupported characters. Oversized messages are rejected whole; curve sampling coarsens uniformly above the 110k-point budget without dropping letters. Style uses the standard stroke processing. All paths are open pen strokes, so 2D to 3D should use Stroked paths. This font is authored in the node, with no font asset or external service. The supplied commercial Einstein TTF is not included. Help: Cursive note and Printed notebook.
+
 
 **Needle Test** — needle puncture calibration in horizontal rows. Every row
 uses one fixed depth and one fixed point spacing, with at least 20 punches.
 All combinations of Depth steps and Spacing steps appear on separate rows:
 spacing increases first, then the next depth begins. Depth ranges from
-Max depth / Depth steps to Max depth, default maximum 0.5 mm, capped at 2 mm
+Max depth / Depth steps to Max depth, default maximum 0.5 mm, capped at 3 mm
 including wired values. One depth step uses Max depth; one spacing step uses
 Max spacing. Reversed spacing limits are sorted. Punches per row defaults to
 20 and cannot go below 20, including old projects and wired values. Row gap
@@ -56,6 +326,65 @@ preview message: enlarge the canvas or reduce settings. Calibration distances
 are never scaled. Connect directly to output without Needle Punch or
 modifiers. Use the Needle Z profile and G-code to preserve depth; SVG/DXF cannot.
 Help includes Needle Test · Depth and spacing.
+The existing needle profile needs its explicit 3 mm / 5 mm update before
+exporting depths over 2 mm; old profiles retain their previous 2 mm limit.
+
+**SVG Batch Layout** — Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. A page above 240k geometry points is empty with Overflow 1; reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first. Tutorial: Weave, build and prepare.
+
+**Recursive Structure** — Recursive octant subdivision with seeded occupancy. Junction beams connects each occupied cell centre to its retained child centres with three axis-aligned beams; Nested boxes draws retained cell cages. Depth is bounded to 4 and occupancy to 75% to keep the complete structure affordable; the complete depth is lowered uniformly if the mesh would exceed 110k triangles. Retained children are a deterministic prefix as Depth increases. Drawing and Mesh share the same normalized object and camera; Mesh Render can supply other surface treatments. Beams are overlapping closed boxes, not a boolean-unioned watertight solid. Hidden-line removal is an approximate depth raster. Size fits the complete bounding sphere inside the margin. Tutorial: Weave, build and prepare.
+
+**3D Automata** — A bounded 3D cellular automaton: each generation counts live neighbours in the selected 6-, 18- or 26-cell neighbourhood. Birth and Survival are comma-separated counts or ranges (for example 4-6,9); blank Survival means none. Finite boundaries remain dead; there is no wrap. Single seed or seeded noise initializes the volume. Manual Generation or Timeline reconstructs exactly that generation, not a cumulative union: cells may die. Only exposed voxel faces are emitted. Drawing uses a shared approximate depth raster; thin distant edges can disappear. Mesh is a normalized closed voxel boundary for Mesh Render / Slice / Spikes. Simulation max 22³ cells and 24 generations; mesh max 120k triangles, with volume resolution lowered uniformly when needed. Nothing moves machine Z. Tutorial: Weave, build and prepare.
+
+**Venation** — Grow a branching vein network towards seeded attractor points. Each attractor influences its nearest branch within Influence radius; branches advance by Branch step and consume attractors within Kill distance. Unlike Root Web noise walks or L-System grammar, targets organise the forks. Wire closed Region paths to grow inside a silhouette with even-odd holes; unwired gives an ellipse. Optional Roots uses path centres (up to 16), or a root near the bottom of the region. Growth and Timeline reconstruct a deterministic prefix; keep Seed, Attractors and structural controls fixed. Branches never cross the boundary: a full segment test rejects crossings, including holes. Colours maps branch order or age to 1–4 pens. Attractors output is a diagnostic dot field, not part of Drawing. Work is bounded at 2500 branches / 1800 attractors / 160 cycles; growth can stop when targets cannot be reached. Tutorial: Packing, stitching and growth / Venation.
+
+**Tessellation** — Shared-edge tilings, not overlapping stamps. Rhombus projects the stepped surface of a monotone cube pile; seeded legal cube flips change the lozenge pattern without gaps. Floret uses six pentagons around each flower centre: each pentagon has one 60° and four 120° corners. Cell edge is requested millimetres; the complete Rhombus hexagon shrinks uniformly if needed to fit Margin. Floret fills the page at the requested scale, with a minimum scale for dense jobs. Edges draws each shared edge once; Inset bands draws nested contours inside each tile. Both combines the two. Colours assigns pens by tile orientation. A wired Region clips the linework exactly, preserving even-odd holes; clipped contours can become open paths. No region means the paper margin. Tutorial: Packing, stitching and growth / Tessellation.
+
+**Hitomezashi** — Alternating horizontal and vertical stitches form Hitomezashi patterns. Each row and column has a binary phase: Seeded picks repeatable phases, Alternating makes a regular rhythm, and Binary strings repeats your 0/1 sequences. Pitch sets the physical grid spacing; Angle rotates the grid before exact clipping to Margin and an optional closed Region, including even-odd holes. Colours 1 uses Pen 1; 2 separates horizontal and vertical; 3 or 4 alternates pens along each axis. Stitch ratio below 100 leaves a gap at each stitch end. Large pages and tiny pitches automatically raise the effective grid pitch to keep the whole page within a bounded stitch count. Seed never changes during animation unless you wire it. Tutorial: Packing, stitching and growth / Hitomezashi.
+
+**Cell Strands** — Parallel strands travel through a shared distorted cell network. Hex strands routes edge bundles through convex hexagons; Ribbon cells uses square cells. Every shared edge uses the same stations, so adjacent bundles meet exactly when both routes reach it. Carry adds routes to otherwise unused cell edges; Density leaves some cells empty. Cell edges is an optional separate pen. Displacement is uniformly reduced until all cells remain convex and inside the margin. Phase moves the deformation in a repeatable loop. Hex weave pairs opposite edges into three bundles. Local over/under priorities rotate by cell; exact intersections cut clearance gaps from lower strands. Bundle width controls edge coverage and Bundle pens colours route families; priorities are local, not a global alternating knot. Curve affects bundle bowing. Original strand modes keep their crossing behaviour. Tutorial: Weave, build and prepare.
+
+**Block Field** — A real 3D column terrain or scattered cube field. Heights come from coherent Noise or a loaded Image darkness map. Terraces quantizes heights; zero means smooth heights. Cell gap separates columns. Drawing shows visible faces with outlines or paper-spaced hatching and raster hidden-line removal. Mesh contains complete closed blocks, centred and normalized by the standard mesh contract, for Mesh Render, Mesh Slice and 3D Spikes. View angle/elevation change Drawing only; downstream mesh consumers use their own camera. Phase shifts noise in a deterministic loop. Image requires a loaded file. Preview uses a fixed bounding envelope across noise motion; Mesh normalization can change as actual bounds change. The mesh contains complete outward-wound closed boxes, including touching internal faces; it is not a boolean-unioned terrain. Normalized Mesh dimensions may refit while noise moves; Drawing keeps a phase-independent envelope. Hidden drawing uses a bounded raster depth buffer and can show pixel-scale residuals at edges. Downstream camera/size are independent. Image darkness is sampled at column centres; missing image produces empty outputs. Help: Stepped noise terrain.
+
+**Isometric Blocks** — A page of separate illustrated blocks with exact 30°
+isometric top edges. Columns, Rows and Stagger rows lay them out; Density leaves
+seeded open cells. Height pattern chooses Terraces, Stairs, Wave or Random,
+quantized by Height levels. Max height × width sets the tallest cuboid and
+Cell gap × width separates the blocks. The complete composition scales to fit
+Margin. Artwork draws each visible edge once; Side hatch adds differently
+spaced lines to the left and right faces, while All faces also hatches the top.
+Top taper changes each cuboid into a truncated pyramid while keeping its base
+fixed; 0 is a full-size top and 1 narrows the top to 20% width. Wire Frame's
+wave loop directly to Top taper for a repeating shape morph. Height motion
+offers Pulse, Sweep and Ripple; wire Frame t 0→1 to Motion phase 0–1 and set
+Motion amount to animate the heights smoothly. The seed and occupied cells stay
+fixed, and a shared maximum-height envelope keeps every frame registered.
+Edge, Left shade, Right shade and Top shade pens can be assigned separately.
+Top faces, Left faces and Right faces are closed region outputs for Hatch Fill
+and other effects. Style affects Artwork only. Help: Animated morph, Terraced
+city and Rising staircase.
+
+**Reaction Patterns** — Tonal Turing optionally varies local feed and kill rates using a darkness image, fitted across the simulation margin, or a closed even-odd Tone input. Mid-grey is neutral; Tone influence controls modulation. Seeds and Region keep their original roles. This guides the texture rather than tracing or reproducing every image detail. A seeded Gray–Scott reaction–diffusion surface, drawn as vector contours. Coral branches, Maze stripes and Spots emerge from local chemical exchange rather than a growing outline. Wired Seeds starts the reaction inside closed paths (even-odd holes) or along open strokes; unwired Seeds scatters small germs. Optional Region masks the sampled simulation, including holes; contour boundaries have grid-resolution error. Use Container afterwards for exact clipping. Pattern scale changes the solver grid, Detail sets its longest dimension (bounded to 128 / 12k cells), and Steps sets the mature simulation time. Manual Growth or Timeline deterministically reconstructs the same prefix on every frame; keep Seed, Steps and structural settings fixed. Growth 0 shows the initial germs, not an empty drawing. Level selects chemical concentration, Contours draws neighbouring levels, and pens cycle by level. Boundary wrap connects opposite page edges only. No playback cache or outside service is used. Tutorial: Weave, build and prepare.
+vector contours: Coral, Maze, Spots or Custom Feed/Kill. Style / Seeds / Region
+inputs; closed seed shapes use even-odd holes, open strokes use Seed width,
+unwired Seeds creates Fallback germs. Region masks sampled solver cells, with
+reflecting edges; contour boundaries have grid-resolution error, so use Container
+for exact clipping. Detail / Pattern scale bound the solver to 128 samples on an
+axis and 12k cells; Mature steps caps simulation time. Manual Growth % or Timeline
+reconstructs the same simulation prefix without mutable state. Growth 0 shows
+the initial germs. Contour level, neighbouring Contours and Pens describe chemical
+concentration. Boundary wrap connects opposite grid edges. Dense Style output
+coarsens uniformly. Help: Living maze.
+
+**Crystal Growth** — Quartz / Needles as actual faceted triangle meshes.
+Primary crystals have six-sided shafts and pointed terminations; Branching adds
+lateral daughters. Competition limits tips near earlier generated stem envelopes,
+allowing shared roots. Seed, Length, Width, Spread and Lean shape the cluster.
+Manual Growth / Timeline reconstructs a deterministic prefix. Drawing keeps the
+mature framing and shows wire edges on both sides; Mesh is normalized independently
+per frame to the established contract, so downstream renderers may refit growth.
+Use Drawing for fixed-size growth, or wire downstream Size too. Mesh Render adds
+hidden contours, illumination and shadows; Mesh can also feed 3D Spikes.
+Help: Quartz cluster and Crystal illustration.
 
 **Moving Lines** — a standalone animated field of open lines, with no eyes,
 rings or closed motifs. *Streaks* moves repeated segments along each track;
@@ -322,6 +651,21 @@ reuses that field for pen, width, band, size and placement edits; changing Form,
 Seed, Density, Growth or Edge texture recalculates it and can take a few seconds.
 Style-compatible, with a 112,000-point limit before Style. Help includes
 Coral · Brain study and Coral · Radial colours.
+
+**Reaction Labyrinth** — a circular, seeded reaction-diffusion drawing with two
+plotter modes. *Continuous path* uses the simulated field to bend one long
+spiral from the rim toward the centre. It is a single open pen path, with no
+internal lifts; it is a field-guided composition rather than an exact contour
+of the simulation. *Separate contours* traces the closed boundaries of the
+Gray–Scott field, making many independent loops with pen lifts between them.
+*Pattern scale*, *Evolution* and *Seed* change the shared simulated field.
+*Turns* and *Meander* appear for the single line; *Threshold* and *Contour
+bands* appear for the independent contours. *Diameter mm*, *Centre X/Y %* and
+*Margin mm* fit and place the result on paper. Both modes output ordinary
+vector paths and accept Style. Dense contour output is sampled evenly to stay
+within the 110,000-point budget. Help includes Reaction Labyrinth · One line
+and Reaction Labyrinth · Separate contours. For arbitrary region, seed and image
+inputs rather than a circular composition, use Reaction Patterns.
 
 **Iris** — large, seeded eye studies drawn as organic radial fibres. *Eye shape*
 chooses Human (round), Cat (vertical almond), Goat (horizontal rounded rectangle)
@@ -595,7 +939,18 @@ from the ribbon corner to the margin box on *Guide pen*, the way the pencil
 guides survive on the original drawing (corners already on the sheet edge get
 none). Each ribbon line is one continuous stroke end to end.
 
-**Gravity** — a regular grid of stamps lets go from the bottom up: rows
+**Gravity** — Mode Falling grid preserves the original effect below.
+Rigid bodies treats each Input path as an independent conservative convex envelope,
+or repeats the entire input as one motif. Concave envelopes simplify to twelve
+support directions; holes are not combined in Input paths, so choose Motif copies
+for a whole letter including its inner contour. Contacts simulate translation,
+rotation, Bounce and Friction in a walled tray. Thin body width protects degenerate
+line envelopes. Unwired input supplies 20 boxes; motif copies shrink to their initial
+grid. Time seconds or Timeline / Duration reconstructs a fixed-step prefix from
+Seed; the animation restarts at its boundary. Maximum 64 bodies / 118k source points.
+Output clips to the tray; extremely overlapping/oversized initial bodies or overfull
+trays can remain unresolved. No physical hardware is driven by preview playback.
+Help: Falling letters. Original Falling grid: a regular grid of stamps lets go from the bottom up: rows
 below the *Release* line detach, fall and pile into a heap on the floor of
 the margin box while the top of the grid stays intact — the falling-dots
 print. *Stamp* is a Dot, Ring, Square, Diamond or Cross, or the wired
@@ -738,7 +1093,53 @@ drift, ragged over/undershooting ends, broken strokes and the occasional missed
 line. *Edges* draws the construction lines (corner lines, block edges, door
 frames, far wall) with *Edge pen*. Point budget 112k with early stop.
 
-**Drape** — a mesh cloth laid over hidden objects, drawn in 3D with true
+**Drape** — Surface Flying maps text or any vector drawing on the fourth input,
+Cloth artwork, onto a freely floating sheet. Artwork is the default (no grid);
+Artwork + grid, Grid and Threads reveal the sheet. Whole source canvas coordinates
+map to UV; outside art is clipped, never clamped onto the rim. Source pens stay
+with the artwork; Pen controls the optional grid. Word Shape can supply a panel
+of repeated words, a calligram, or text inside/outside a wired shape.
+Movement selects Flutter (original wind), Roll (the whole sheet winds and unwinds
+through up to 540°), Loop (a continuously bent open coil, 306–450°), or Corkscrew
+(a full helical turn whose orientation travels). Motion along selects Width or
+Length. Motion amount 0% returns the exact original Flutter output; 100% is the
+full new profile, with intermediate values blending the geometry. Existing waves,
+twist and edge curl add local folds to every profile. Choose Free attachment to
+see the complete wrap; anchored parts stay fixed after all deformations. A small
+spiral pitch separates rolling layers so the front can hide the back. Loop stays
+open because the source is a rectangular sheet, without stitching its edges.
+Each profile uses fixed framing over its whole cycle, including a fixed camera
+centre; tight coiling naturally makes the sheet occupy less of the page. Help
+also includes Flying roll, Flying loop and Flying corkscrew.
+Wave height % is relative to sheet width; Wavelength % is a sheet-width distance,
+Wave direction turns the wave, Twist rotates across the length, and signed Edge
+curl rolls both side edges. Attachment: Free, four Corners, Top edge, Left edge,
+or Centre. Attached points remain at rest in every pose. Cloth detail sets the
+grid and rendering detail. Yaw, Elevation and Perspective set the camera; Hidden
+lines uses both sides of the opaque sheet so foreground folds conceal artwork
+behind them. The sheet itself need not be drawn. Occlusion compares exact
+perspective-correct triangle depth rather than approximate pixel-centre depth.
+Manual Phase chooses a still; Timeline adds frame position with integer Loops
+per timeline (0 freezes, 1–8 complete cycles). Endpoints are identical, scrubbing
+is independent of playback order, and a conservative envelope fixes framing for
+the whole loop. Pause and export the current frame, or use the existing animation
+ZIP exports. Flying is an analytic periodic deformation, not cloth collision
+physics; surfaces can intersect. The result is ordinary XY pen strokes, not
+machine Z. Put pressure/depth modifiers last. Dense requests coarsen sampling
+uniformly and are refused whole if the complete result cannot fit 118k points.
+Help: Flying typography, Flying drawing, Flying curled edges.
+
+Surface Draped preserves the original solver described below.
+Hanging / Flag use a deterministic pinned mass-spring sheet, with Attachment,
+Cloth detail, Gravity, Elasticity, Damping, Wind, Phase and an optional Pull point.
+Cloth drawing selects Grid, Threads, Artwork or Artwork + grid; Weave crossings
+break alternate strand intersections. The fourth input, Cloth artwork, maps source
+canvas coordinates onto the sheet. Manual Phase or Timeline reconstructs a periodic
+wind pose without playback state. A two-sided depth buffer hides folded surfaces;
+framing stays fixed over Phase and output clips to Margin. The new solver does not
+collide with Objects/Mesh or solve cloth self-collision. Inactive draped controls
+hide. Help: Flag typography. Original Draped mode: a mesh cloth laid over hidden
+objects, drawn in 3D with true
 hidden-line removal. Seeded spheres, boxes, cones or a mix sit on a table; a
 grid sheet is dropped over them and relaxed with *Tension* until it rests on
 the tops and sags between them (each pass averages a point with its
@@ -954,6 +1355,44 @@ into Yaw orbits the galaxy without size jumps. *Dot shape*: Circle (small
 ring), Dash (a stroke streaking along the galactic rotation — star-trail
 look) or Point (0.1 mm pen poke).
 
+**Engrave Image** — turns a local PNG/JPG into four plotter-ready layers on
+one sheet. Flow bends long hatching strokes through the image tones;
+Straight keeps parallel diagonal lines; Facets makes short strokes whose
+direction follows local tone boundaries. Line spacing mm, Base angle,
+Contrast and White cutoff set the main marks. Darker areas gain a second
+hatch pass; Crosshatch shadows adds a separately penned pass above Shadow
+threshold. Contour outlines traces one image tone boundary, and Light dots
+can mark midtones. Outline, Hatch, Shadow and Dot pens are independent. The
+Artwork output combines all four; the remaining outputs let each be wired
+separately. Hand wobble and Seed are deterministic. The image fits inside
+Margin without cropping; very dense settings coarsen uniformly. Processing
+stays local. Help: Engrave Image · Flow study, Straight hatch and Facets.
+
+**Image Compare** — loads two local images independently and lays out two or
+four plotter studies on one sheet. Image A fills the left column and Image B
+the right; if only one image is loaded, it fills both columns. A–D each choose Flow (curved tone hatch), Straight
+(diagonal hatch), Facets (short gradient-aligned strokes) or Spiral (one
+continuous tonal route inside its panel). All panels share Line spacing,
+Contrast and White cutoff, so style differences are easy to judge. Panel gap,
+Margin and optional frames set the layout; each panel has a separate Pen and
+output, in addition to the complete Sheet output. The panel letters are plotted
+as strokes. Both images remain on the device. In the default four-panel
+arrangement the top row uses Flow for A/B and the bottom row uses Spiral for
+A/B. Help: Two images, two styles.
+
+**Spiral Image** — turns a local PNG/JPG into exactly one continuous open
+spirographic line, from centre to rim or the reverse. Ellipse fills more of a
+wide/tall source; Circle gives a round engraving. Turn spacing mm sets the
+spiral density. Darker pixels make the single path oscillate radially; Tone
+wiggle mm, Wiggle wavelength mm, Contrast and White cutoff shape the ink
+texture. The base spiral still travels through white areas, so this is a
+one-pen route rather than a background removal tool. Strong wiggle can cross
+neighbouring turns. Center X/Y %, Start angle and Direction position the
+route. The whole line stays within the image's fitted margin and within the
+paper; overly dense settings enlarge the effective turn spacing uniformly.
+There is no Style input, because dashes would break the one-line guarantee.
+No seed is needed and processing stays local. Help: One continuous line.
+
 **Photo Trace** — recovers a real object's outline at true physical size and
 position from a photo. Print `public/markers/muusia-markers-a4.png` (or `-a3`)
 at 100% scale — the bar on the sheet must measure exactly 100.0 mm — lay the
@@ -969,7 +1408,9 @@ around the blank spot, then glue the object back in. Chain into Wind Tunnel's
 Obstacle or Container. The sheet plane is perspective-corrected but object
 height adds a small safe-side parallax, so tall objects trace slightly large.
 
-**Image** — turn a local PNG/JPG or any wired path drawing into vector pen
+**Image** — *Vector dither* adds Bayer 4×4/8×8, a seeded dispersed 16×16 screen and Floyd–Steinberg error diffusion. Tone controls occupancy of fixed-size circles, short lines or outlined cells. Cell / spacing and Mark size are in paper millimetres. Dither threshold biases density; Gamma, Strength and White cutoff tune source tones. Ordered/dispersed patterns remain fixed when sources animate, while error diffusion can move marks between neighbours. Dense requests enlarge spacing across the complete image. Select the existing file or blue Drawing source. The original render modes are unchanged.
+
+Turn a local PNG/JPG or any wired path drawing into vector pen
 marks. Connect a blue output to *Drawing*. *Source* Auto prioritises a connected
 drawing and otherwise uses the file; Image (file) and Drawing (wired) force the
 source. An empty connected drawing stays empty. *Drawing stroke mm* controls
@@ -1058,7 +1499,7 @@ splits) while short-range repulsion keeps it self-avoiding and cohesion keeps it
 smooth — the organic meander classic. Circle or canvas bounds (guide overlay),
 optional history rings every N iterations for the nested look. Point-capped.
 
-**Test Card** — calibration sheets: line weight sweep, converging line spacing, hatch density, arcs & tight circles, pen-lift dot grid, fill swatches, registration marks, speed-ramp zigzag, and a *Pen palette* drawing one labelled swatch per pen (all 12). The three pen tests also come as *(thick)* variants with series chosen for 2 mm+ nibs — gaps 8→2 mm, hatch 8→2.5 mm, wider pass offsets and 4 mm numerals (they shrink with the cell). *Label size mm* scales every numeral and the cell titles — a 2.3 mm marker wants ~10 mm to stay legible; the header band grows with it and long titles wrap onto two lines. Or set *Pen* to the thick pen and keep *Label pen* fine. Line-spacing groups each stay in their own lane with labels on two alternating rows, hatch labels sit below their squares. The grid auto-shrinks its cells to fit the current canvas.
+**Test Card** — calibration sheets: line weight sweep, converging line spacing, hatch density, arcs & tight circles, pen-lift dot grid, fill swatches, registration marks, speed-ramp zigzag, and a *Pen palette* drawing one labelled swatch per pen (all 12). The three pen tests also come as *(thick)* variants with series chosen for 2 mm+ nibs — gaps 8→2 mm, hatch 8→2.5 mm, wider pass offsets and 4 mm numerals (they shrink with the cell). *Label size mm* scales every numeral and the cell titles — a 2.3 mm marker wants ~10 mm to stay legible; the header band grows with it and long titles wrap onto two lines. Or set *Pen* to the thick pen and keep *Label pen* fine. Line-spacing groups each stay in their own lane with labels on two alternating rows, hatch labels sit below their squares. The grid auto-shrinks its cells to fit the current canvas. Set **Card → Thermal receipt** for a 72 × 100 mm Epson TM-T88V print-quality card: 1–4-dot vertical and cross grids, concentric circles and tight arcs, diagonal lines, five ordered-halftone swatches from white to black, small type and dots, and alternating thermal-load bars. The grayscale swatches are deterministic black/white dot patterns, since Muusia's receipt output is one bit per pixel; this tests the full Muusia-to-printer path rather than printer-native grayscale.
 
 **CMYK Registration** — prepress furniture as art: thirteen authentic
 registration and control marks (crosshair target, letterpress bullseye,
@@ -1162,20 +1603,23 @@ are real pen strokes, so the result plots like any other geometry — and loop
 letters (O 0 D Q 8 Ö, dots) come out as real closed shapes, so Pattern Fill,
 Container and the other region nodes see them.
 
-**Receipt ASCII** — native ESC/POS character art for 80 mm receipt paper,
+**Receipt ASCII** — Merge overlays multiple outputs at their original positions, preserving different fonts and sizes. Native printing uses one stable area per bounded Page mode page, with explicit horizontal positions and font-scaled baselines (TM-T88V A:21/B:16 dots), rather than concatenating strips; up to 32 flattened layers. Requires Print asciiOverlayVersion 2 to avoid the clipped native overlay in 2.193. A long composition must have a shared glyph-free row boundary within 1024 dots, otherwise native export asks for a larger Row gap or shorter canvas before any print is queued.  native ESC/POS character art for 80 mm receipt paper,
 inspired by an accidental error print. Error weave makes small drifting groups
 and diagonal waves; Waves, Stream and Noise offer alternate rhythms. Characters
 accepts printable ASCII (spaces remain gaps); control codes and non-ASCII are
 removed. Density, Repeat columns, Drift per row, Wave, Wave rows and Corruption
-control the composition. Seed repeats it exactly. Font B supports up to 56
-columns, Font A up to 42; the block is centred in the 512-dot print area.
-Canvas aspect sets the roll length, bounded to 65,535 dots; Row gap dots adds
+control the composition. Seed repeats it exactly. Character size × enlarges width and height together from 1× to 8× using native
+GS ! scaling. Columns automatically fit the enlarged glyphs; row count follows
+the enlarged line height plus Row gap. At 1×, Font B supports up to 56
+columns and Font A up to 42; the block is centred in the 512-dot print area.
+Canvas aspect sets the roll length, bounded to 353,357 dots; Row gap dots adds
 space above the font's minimum line height. All rows remain in long rolls.
 Select this node and use PRINT ASCII RECEIPT (updated print server required),
 or DOWNLOAD ESCPOS for a native command file. Preview uses a substitute
 monospace font with the same characters and layout; the device uses Epson's
-built-in glyphs. This is receipt text rather than path geometry: path modifiers,
-plotter exports and animation frame export do not apply. LATU currently reads
+built-in glyphs. Use **Rows %** to reveal the design. Native output can feed
+Merge. Enable **Convert text to pen paths** for path modifiers, plotter output
+or animation frame export. LATU currently reads
 image receipts only. Help: Receipt ASCII · Beautiful error and Dense stream.
 
 **Braille** — Grade 1 braille as a grid of dot circles at standard geometry
@@ -1253,10 +1697,10 @@ feed it to Warp, Stretch or Lens to bend space itself.
 **Tracks** — concentric rings (athletics-track offsets) around a centre. Ring count,
 spacing, start radius.
 
-**Flow Field** — streamlines traced through a noise vector field. Scale sets feature
-size, steps set line length. The classic organic-flow workhorse.
+**Flow Field** — Trace a noise field, or choose Vortex, Sinks or Mixed poles. Even spacing grows lines forwards and backwards, stopping them near existing traces. Separation mm controls density; Steps and Trails remain upper limits. Wire closed marker centres or open path starts to Poles; otherwise a ring supplies them. Poles phase turns the fallback ring. Dots marks each trace with real tiny circles. Seed and phase are repeatable; wire Frame rot degrees to Poles phase for motion. Even spacing traces both directions; the separation is a stopping-distance floor rather than an exact equal gap. Poles takes at most 24 marker paths. Curve endpoints stop near older traces; very short proposals are rejected. Even placement and Dots uniformly bound trace work. Original Noise / Random starts / Lines output is unchanged. Help: Even pole streams.
 
-**Truchet** — tiled quarter-circle patterns. *Tiles* mode draws arc or diagonal tiles; *Tile fill* leaves a seeded share of tiles empty; *Separate* clamps arc radii and forces an edge gap so strands never meet or cross. *Loop* mode grows a spanning tree and emits **one single closed line** that fills the canvas — a maze you can plot without lifting the pen.
+**Truchet** — Tiled quarter-circle patterns. Pattern mask (Tiles mode) changes tile orientation inside closed Mask paths, including holes, or a loaded darkness image fitted across the whole canvas. Inside orientation % blends random orientation with the mask; it does not clip tiles. Closed text outlines work, open centreline text does not define an interior. Custom tile adds a draggable corner gesture with fixed quarter-edge anchors: edit points in the corner diagram or with X/Y numbers, add/remove points and toggle Square corner. Linked mirrors one gesture across four corners, Alternate swaps axes on alternate corners, Paired shares opposite corners, Independent edits each separately. Rotations preserve the matching edge anchors. Inset copies shrink inside each tile and deliberately do not join across edges. Colours cycles corners/copies through up to four pens. Dense custom grids enlarge the effective tile size uniformly. The editor diagram is the control polygon; the paper preview is the smooth result.  Tiles mode draws arc or diagonal tiles; Tile fill leaves a seeded share of tiles empty; Separate clamps arc radii and forces an edge gap so strands never meet or cross. Concentric bands and Butterfly add outlined or arc-hatched bands; Band width controls the dark-to-gap ratio and Row offset sets Butterfly orientation rhythm. Loop mode grows a spanning tree and emits one single closed line that fills the canvas - a maze you can plot without lifting the pen. Tutorial: Weave, build and prepare.
+
 
 **Truchet Multiscale** — the Carlson-style multiscale sibling of Truchet:
 strands cross cell edges at fixed stations, and the node **chains** them tile
@@ -1285,9 +1729,25 @@ turns it into a harmonograph decay spiral.
 
 **Phyllotaxis** — sunflower-seed spiral (golden angle); dot size can grow with index.
 
-**L-System** — turtle-graphics rewriting systems. Presets (plant, Koch, dragon,
-Sierpinski, Lightning with midpoint displacement) plus editable rules, angle jitter
-and stochastic rule choice.
+**L-System** — turtle rewriting: Koch, Dragon, Plant, Sierpinski, Hilbert,
+Lightning, Sparse tree, Bush, Fern and Custom. **Generation per frame** cycles from the axiom to the selected iteration count. Original presets keep their exact
+output when the new controls are neutral. For plants, **Stochastic rules** selects
+Continue / Branch / End productions using repeatable Seed and relative weights
+(no required total; all zero ends tips). **Branch scale %** shortens nested branches
+and restores the parent length on return. **Branch angle**, **Angle variation %**
+and **Length variation %** separate structure from the original Jitter. Custom
+accepts weighted alternatives such as `X=50:FX|35:F[+X][-X]|15:F;F=FF`; enable
+Stochastic rules to choose by weight, or disable it to use the first alternative.
+**Composition Forest** fits one independently seeded plant per cell: Plants,
+Columns, Spacing and Height variation control layout, with roots aligned to each
+row's baseline. If margins/gaps leave no drawing area, output is empty. **Growth %**
+reveals the complete final drawing in turtle order with fixed framing; Forest
+reveals each plant simultaneously. Wire **Frame t → Math ×100 → Growth %** for
+animation; keep Seed and structural settings fixed. This is a drawing reveal.
+Enhanced systems cap whole rewrite iterations per plant so later trees survive;
+very dense Style patterns coarsen uniformly within the output budget. Lightning
+retains its original generator and gains Growth. Margin/cell guides are not plotted.
+Help examples: Seeded forest and Growing fern.
 
 **Spirograph** — hypo/epitrochoid gear curves: ring/wheel teeth ratio and pen offset.
 
@@ -1323,17 +1783,20 @@ rotating table. Continuity-safe branch selection; auto-fits to canvas.
 **Contours** — marching-squares contour lines over fBm terrain or wave interference;
 segments are chained into long polylines.
 
-**Circle Packing** — non-overlapping circles grown by rejection sampling; size range
-and optional noise-weighted density.
+**Circle Packing** — Pack non-overlapping circles, optionally inside a wired closed Region with even-odd holes. Fill chooses original Outline, one open Spiral per circle, or nested Rings. Pitch is the radial spacing in millimetres and stays the same in small and large circles. Clearance separates neighbouring circles and keeps them off the region boundary. Colour by Size puts small-to-large circles on the selected pens; Sequence cycles the circles. Dense fills reduce curve sampling detail uniformly while preserving physical pitch. If the minimum ring samples still exceed the budget, fewer seeded packing attempts are used across the whole page. Outline with no region and zero clearance preserves the original drawing. Very detailed regions above 4000 points are rejected; simplify them first. Tutorial: Packing, stitching and growth / Spiral Packing.
+
 
 **Barcode** — vertical bars of varying width filled with boustrophedon strokes;
 a stark rhythm generator (feed it to Stretch).
 
 **Solids** — wireframe 3-D: Sphere (lat/lon rings; *Solid* hides the back
 hemisphere, *Transparent* shows all), Cube, Tetra/Octa/Icosa/Dodecahedron (edges
-derived from geometry). Rotate X/Y/Z, perspective 0–1, position. Rotations are
-value-drivable — the animation star. Visible sphere arcs remain continuous across
-each ring's sampling seam and are clipped at the back-visibility boundary.
+derived from geometry). *Fit canvas* keeps an existing sphere on a receipt even
+when its stored X/Y point to a larger sheet; on A2 it centers and enlarges a
+small default. Turn Fit canvas off to use exact Center X/Y millimetres.
+Rotate X/Y/Z and perspective remain value-drivable. Visible sphere arcs remain
+continuous across each ring's sampling seam and are clipped at the back-visibility
+boundary.
 
 **Mountains** — fBm heightfield rendered as ridge lines with true hidden-line removal
 (screen-space horizon buffer). Perspective (rows converge and compress with depth),
@@ -1380,6 +1843,22 @@ face, chained, so interior folds appear too) and **Mesh** for Mesh Slice. The
 mesh is centred and normalised exactly like an imported STL, so both sources
 slice identically. Keep Rings x Segments low while sculpting and raise it before
 slicing.
+
+**Topology** — six distinct 3D surfaces and links with a plotted grid, a
+separate **Boundary** path output and a normalized triangle **Mesh** output.
+Möbius strip is one-sided with one continuous boundary; 1, 3 or 5 Half twists
+keep that property, and Twist direction reverses it. Cylinder band has two
+boundaries. Torus and Trefoil tube are closed single-component surfaces, while
+Hopf link contains two interlocked closed tori. Klein bottle is a closed
+one-sided immersion that necessarily crosses itself in 3D. Band width and Tube
+radius shape the relevant forms; Around/Across segments set mesh resolution,
+and Draw every Nth line simplifies the plotting preview without changing the
+mesh. Size, centre, margin and view angles affect Drawing only. Boundary pen
+highlights the open sheet edges within Drawing and on the separate output.
+Wire Mesh to Mesh Render for hidden-line or shaded views. Möbius and Cylinder
+are open sheets, and Klein self-intersects: use those for imaging, not solid
+slicing. Torus, Trefoil and Hopf have closed triangle surfaces. Help: Möbius
+one edge, Möbius mesh render and Linked torus loops.
 
 **Mesh Slice** — imports an STL and cuts it into flat sheet contours for
 building a layered object (lamp, sculpture) out of cardboard or plexi. Takes geometry from either
@@ -1447,7 +1926,7 @@ conifer-spike tops and optional trunk texture; *City*: stepped building skyline 
 height distribution, antennas and window dashes (some dark). Shares its Horizon Y
 convention with Water.
 
-**Tiles** — grid of tiles, each a separate closed path: parametric **Superellipse**, Circle, Triangle, Hexagon, Star, Reuleaux, Cross, with per-tile rotation and jitter. Layout: *Grid*, *Brick* (offset rows) or *Hex pack* (0.866 pitch — circles and hexagons at Size 100 touch their neighbours); *Alternate flip* rotates every other tile 180° so triangles tessellate. The natural Explosion input.
+**Tiles** — Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input. Tutorial: Weave, build and prepare.
 
 **Reg Marks** — registration marks in selectable corners (+ optional centre):
 cross, printer's circle-and-cross, or inward corner-L; adjustable insets. For
@@ -1478,12 +1957,21 @@ and center are value ports, so the dial can be driven.
 **Noise** — animated analog-TV snow made from square/circle pixels or horizontal
 *scanline dashes*, with size/position jitter and rolling *interference bands*.
 *Mode: Full sheet* keeps the original open field. *Patent TV* draws a plotter-ready
-line illustration of a vintage CRT set, with rabbit-ear antenna, recessed screen,
-knobs, vents, numbered leader lines and FIG. 1 caption; the snow stays within the
-curved screen. *Motion: Timeline* changes the snow on each ANIMATE frame without
-wiring; *Manual* selects a frame number, and *Still* holds the seed. Scrubbing and
-exporting a given frame produce the same geometry. The cabinet stays fixed while
-the snow changes. Output is budget-capped.
+line illustration of an antenna-free vintage CRT set, with recessed screen, knobs,
+vents, numbered leader lines and FIG. 1 caption. Wire any path node to the blue
+*Program* input: its canvas is scaled into the screen and clipped to the rounded
+glass, with its pen colours retained in normal mode. *Screen signal: Auto* shows the wired
+program, or snow when nothing is wired; *Snow*, *Program* and *Program + snow*
+select the other combinations. *Black frame chance %* inserts seeded blackout
+frames into either signal, drawn as dense real pen strokes inside the screen.
+*Invert screen* reverses the screen's black and white by plotting dense monochrome
+scanlines around the original strokes, which become white gaps. This also makes
+a black interruption an empty white screen. The TV cabinet is unaffected.
+The first Timeline frame stays visible unless the chance is 100%. *Motion:
+Timeline* follows ANIMATE without wiring; *Manual* selects a frame number, and
+*Still* holds the seed. Scrubbing and export are repeatable. The cabinet stays
+fixed. Dense blackout frames take longer to plot. Help: Noise · Patent TV and
+Noise · Program signal and Noise · Inverted broadcast.
 
 **Net** — netting with selectable mesh: Diamond (fishing net), Square, Triangle,
 Hexagon (chicken wire, drawn without doubled edges). Whole net sags like it hangs;
@@ -1613,7 +2101,9 @@ Understands G90/G91, G20/G21 and G2/G3 arcs (IJ and R forms, tessellated at
 macros pass through as non-motion. Simplify drops points closer than the given
 pitch. Deterministic — no seed.
 
-**Import SVG** — load an SVG file's paths onto the canvas (no text/CSS support).
+**Import SVG** — load vector paths from an SVG. **Groups %** reveals groups in source order while keeping hidden layers off. Source groups become separately visible layers: Show all, Hide all, each checkbox, and Solo. Hidden source layers start hidden but can be shown. Drag the import in Preview, use its lower-right handle to resize and its top handle to rotate. Offset X/Y, Size %, and Rotation also have numeric controls. Text and CSS styling are not converted. Example: import a grouped logo, solo one group, then wire the result to a pen modifier.
+
+**Import PDF** — import drawn vector paths from a PDF, page by page. Choose Page, fit to the canvas or use physical PDF scale, then drag, resize and rotate in Preview with the same handles as Import SVG. Embedded images and text are skipped; a scanned page has no vector paths to plot. Example: import a two-page vector illustration, choose page 2, set a single pen, and export SVG or G-code.
 
 **Stroke** — not geometry: produces a *style* (dash patterns etc.) for generators'
 Style inputs.
@@ -1726,9 +2216,21 @@ segments and lines alternate direction (serpentine).
 
 **Hyperbolic Truchet Maze** — Truchet arcs on a polar grid whose rings crowd toward the center or the rim (Ring Crowding), so the maze reads as a hyperbolic disc. Arc strands connect seamlessly across cells; *Solve* traces the strand network and recolors one strand running from the center to the outer rim onto the Solve pen (arcs style only).
 
-**Voronoi** — seeded sites carved into cells by half-plane clipping, with optional
-Lloyd relaxation (0-3) for even cell sizes. Shared edges are emitted exactly once,
-so no line is drawn twice. Optional site crosses.
+**Voronoi** — Classic preserves the original half-plane diagram, Lloyd relaxation
+and optional site crosses. Bounded adds Canvas/Circle or wired closed Boundary
+paths with even-odd holes, up to 2,000 sites, Random/Even/Hex placement, up to
+eight density-weighted relaxation passes, and Linear/Radial density gradients.
+Holes outputs inset closed contours with Web width mm (half on each adjacent
+cell), fitted rounded corners and Min hole size. Edges emits each shared edge
+once; Include outline adds the region rings once. Cells and Seeds are separate
+outputs: separated cell regions and a small closed start loop in each piece.
+Wire them to Differential Growth Boundary and Start; use Bounded there and keep
+at most 64 pieces within its shared point budget. Multiple cells require lifts.
+Regions wrapping around a boundary hole receive material bridges, which may
+split a cell. Small or vanished holes stay solid. Style affects Drawing only.
+Wired boundaries retain their coordinates; Margin affects built-in boundaries.
+Invalid/excessive geometry returns empty. No kerf compensation. Based on the
+Voronoi Studio idea by Gilbert Chen, using d3-delaunay and Clipper2-TS.
 
 **Metaballs** — a blob field (sum of r²/d²) contoured with marching squares into
 1-5 nested iso-bands; segments are stitched into closed organic loops that merge
@@ -1743,7 +2245,7 @@ oscillators per axis trace one continuous stroke that spirals inward as it dies.
 Near-integer frequency ratios plus a small detune give the iconic almost-closing
 loops.
 
-**FM Rose** — FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and *Ring pens* cycles successive rings through that many pens.
+**FM Rose** — Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen. Tutorial: Weave, build and prepare.
 
 **Conway** — Game of Life replayed deterministically from a seeded board for N
 generations per compute; wire a value into Generations to animate growth. Live
@@ -1763,19 +2265,36 @@ artwork in for a low-poly version.
 by normalized iteration count. The c-parameters accept value wires, so an LFO
 turns the fractal into a living, loop-seamless organism.
 
-**Differential Growth** — the classic organic-growth algorithm: a seed circle
-whose points repel neighbours and split stretched edges until the line fills
-space like coral. Deterministic (position-hashed chaos); wire Iterations to
-animate. Heavier at high iteration counts.
+**Differential Growth** — **Classic** keeps the original seeded-circle simulation
+and Iterations behavior unchanged. **Bounded** grows the final line inside a
+closed **Boundary** input (blue port 1) or a built-in Circle/Canvas. Auto uses a
+wired boundary when supplied; Wired requires one. Nested closed contours are
+even-odd holes. **Start** input (blue port 2) accepts simple open or closed lines;
+Auto uses them or makes a small circle in the roomiest region. Circle and Line
+ignore the wired start, with **Start size %** measured against local clearance.
+One start grows inside one connected region; provide starts for other islands.
+Imported lines are clipped at boundary edges/holes and disconnected pieces stay
+separate; crossing, touching, degenerate or oversized starts are refused.
+**Growth %** controls simulation progress up to **Steps**. **Spacing mm** controls
+repulsion reach/density, not a guaranteed physical nib clearance. **Max points**
+caps all strands together (200–12,000). Seed and Chaos give repeatable variations.
+Boundary/segment checks hold back invalid motion, including whole segments across
+holes, with a valid fallback and a 16-million node-step work budget. Large requests
+may stop before all Steps; lower Spacing needs more detail and time. Initial
+built-in circles are sampled evenly to the point budget. Fixed-checkpoint caching
+makes increasing Growth faster and scrubbing deterministic. A first dense growth
+can take a few seconds. Only final strands export; boundary guides and history
+do not. One strand stays one stroke; separate strands need lifts. Style is port 0
+and applies last, so dashes can split strokes. No spline smoothing after the
+geometry check. Based on Gilbert Chen’s MIT Line Growth; see
+`MUUSIA-LINE-GROWTH-NOTICE.md`. Help: **Bounded disc**, **Keep the hole**,
+**Grow a drawn line**, **Own boundary**.
 
 **Runes** — asemic writing: a seeded alphabet of invented angular glyphs laid out
 in words and lines. Repeating letters from a finite alphabet make it read as
 language; every seed is a new script.
 
-**Network** — a seeded graph laid out by deterministic force simulation:
-nearest-neighbour links plus a few long-range ones untangle into constellation
-diagrams. Edges stop at node circles; node size can follow connection count;
-wire Iterations to animate the untangling.
+**Network** — A seeded graph laid out by force simulation (nodes repel, edges pull), replayed deterministically for N iterations - wire a value into Iterations to watch it untangle. Drift instead moves a seeded population through looping noise and rebuilds radius-limited nearest connections each frame. Use Timeline and ANIMATE or wire Drift phase. Nearest-neighbour links plus a few long-range ones give constellation diagrams; node circles can scale by connection count. Drift rebuilds undirected nearest-neighbour edges within Connection radius. Links per node caps each point’s proposals, not final degree. Fixed node identities move along a closed noise-domain phase; topology changes at distance thresholds. Timeline excludes a duplicated endpoint; Manual Drift phase accepts Frame rot degrees. Help: Drifting neighbourhoods.
 
 **Tubes** — tubes wandering and crossing in 3D, projected with perspective and
 drawn with real hidden lines: tubes break where they pass behind each other and
@@ -1888,6 +2407,20 @@ small circles on stalk tips (sometimes clustered), and loose open cup flowers.
 Tip mix balances berries against cups; Leaves adds pointed ovals; a light ink
 wobble is baked in — chain into Hand Drawn for more.
 
+**Leaf Field** — a page of separate botanical leaves. *Leaves*, Length, Size
+variation, Width / length and Shape control the silhouettes: Lance, Oval,
+Lobed, Serrated or a seeded Mixed assortment. Scatter moves from even rows to
+loose placement; Direction can align the leaves, wave them across the page or
+turn them into a Whorl around its centre. Base angle and Angle spread steer
+the blades, while Leaf bend curves each midrib. Vein pairs and Stems add
+details. *No overlap* places each complete leaf, including its stem, clear of
+every other leaf by at least *Leaf gap mm*. If all requested leaves cannot fit,
+the remainder are omitted; the switch defaults off to preserve older patches.
+Artwork combines Leaf pen outlines and Vein pen details. The Leaves
+output is closed outlines for Hatch Fill; Veins is open detail strokes. All
+three stay inside Margin, and Style affects Artwork only. Help: Leaves apart,
+Breezy scatter and Whorl.
+
 **Power Pole** — wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). Wires hangs catenary cables from the insulators; rotate with Yaw/Pitch, wire Frame to orbit.
 
 **Parallel Lines** — a dense field of vertical lines rising from the bottom
@@ -1907,13 +2440,7 @@ concentric collar rings and converging radials, the center opening cut through.
 *Surface* picks Solid (hide back) or Transparent. Adaptive refinement keeps
 funnel walls curved. Rot X/Y to spin — wire Frame for a rotating meteor.
 
-**Glyph Halftone** — a designer's halftone: each grid cell renders its darkness
-as a glyph — filled dot, donut ring, mini-dot cluster, stripe stack or stacked
-chevron (checkboxes). Source is a seeded noise field or an imported image
-(PNG/JPG, fitted to the margin box). *Type by Value* assigns glyphs by darkness
-band, *Random* picks freely; *Big cells* merges 2×2 giants for scale contrast;
-*Pens used* sprays glyphs across pens. Fill pitch is the concentric-fill spacing
-— match it to the pen width for solid blacks.
+**Glyph Halftone** — A designer's halftone: a grid where each cell renders its darkness as a glyph — a filled dot, a donut ring, a cluster of mini dots, a stack of stripes, or a stacked chevron. Source is either a seeded noise field (create from nothing) or an imported image (PNG/JPG, fitted to the margin box). Type by Value assigns glyphs by darkness band (clusters in light areas through to filled dots in dark ones, like classic poster halftones); Random picks freely per cell. Big cells merges some cells into 2×2 giants for scale contrast, Size jitter loosens the grid, Pens used sprays glyphs across several pens starting from the base pen. Select Motifs: Wired motif and connect any drawing to the second input to replace the built-in marks. Size maps darkness to motif area; Occupancy keeps fixed-size motifs and varies their count. Tone gradient aligns to tonal contours. Keep motif pens preserves every source pen, or Cell pen assigns the whole motif to one pen. Each cell is one explicit group. Complex motifs enlarge the cell spacing over the whole page; a motif above 108,000 points is refused rather than truncated. Fill pitch is the concentric-fill line spacing — match it to your pen width for solid blacks.
 
 **Pebble** — a rock two ways. *Spiral shells* fills a pebble outline with
 continuous spirals winding from the edge into 1–3 eye points — Edge packing
@@ -1990,13 +2517,35 @@ print, Edge roughens the cap rim, Fade breaks lines into a dusty falloff that
 strengthens toward the rim, Dust scatters spore specks (own pen), Rim band adds
 a dense edge ring. Count drops up to six varied caps on one sheet.
 
-**Double Pendulum** — a real double pendulum drawing its chaotic trace (RK4,
-fixed step, fully deterministic — no seed). Trace Bob 2 / Bob 1 / Both /
-Midpoint; Traces runs up to eight pendulums with a tiny Perturb offset so chaos
-tears the bundle apart, optionally one pen per trace. Damping spirals the line
-into rest for a finite drawing; the trace provably stays inside Arm 1 + Arm 2
-around the Pivot. Chain into Brush Z (Ramp down) for a chaotic brush stroke
-fading with the energy.
+**Double Pendulum** — two modes. **Gravity** retains the real coupled RK4
+simulation: two arms fall and swing under gravity; Trace selects Bob 2, Bob 1,
+Both or Midpoint; Traces and Perturb compare chaotic trajectories, optionally
+with one pen per trace. Damping settles the passive motion towards the bottom.
+**Full disc** is a driven drawing extension: incommensurate rotating arm phases
+with a bounded RK4 perturbation and slow radial breathing distribute a single
+continuous stroke around the whole circular area. **Bounce %** blends this with
+seeded, irregular flights between outer and inner waypoints: 0 preserves the
+original orbit, 70–100 produces more radial bouncing; **Seed** changes the
+repeatable route. Rounded turns keep the pen moving through the corners. At 100,
+the random flights replace the arm dynamics and Gravity controls flight tempo.
+All flights still use Traces and the shared retracing protection. **Fill centre** removes the
+unequal-arm inner hole; equal arms already reach the centre. The inner arm-circle
+guide is omitted in this mode. **Avoid retracing** defaults on: **Line spacing mm**
+sets clearance from older near-parallel ink, including reverse-direction passes.
+Short, checked smooth detours can rejoin later free motion without lifting or
+teleporting; every connector is tested against prior ink. The bounded search
+ends the one open path if it cannot continue, so Time is an upper limit in this
+mode. **Traces** (1–8) adds successive runs to the same continuous drive, with
+**Time** per run and **Perturb deg** gradually changing the second arm phase
+after the first run. More runs add density until the clearance, search or point
+budget limits it. All runs share one ink history; they never restart on top of
+the first stroke. Crossings at other angles are allowed; this does not guarantee
+paper wear is impossible with any physical pen/pressure/paper. Trace and Pen per
+trace controls are hidden in Full disc, which uses one pen and one path before
+Style. Dashed Styles or cutting modifiers can split it. Fit canvas fits the whole circular
+guide first, preserving the clearance in final millimetres. Help includes
+**Double Pendulum · Full disc**, **Fill centre**, **Dense full disc** and
+**Random bounce**.
 
 **Gyroid** — the triply periodic minimal surface sliced into stacked contour
 rings with the Retro Mesh camera (Perspective, Rot X/Y, fit). Cells sets the
@@ -2074,17 +2623,7 @@ Alchemy symbols, or Asemic — the Seed generates a whole coherent invented scri
 the same letter always maps to the same glyph. Tracking goes negative for piled
 scrawl.
 
-**Mini Squares** — a field of axis-aligned squares packed on a hidden grid: larger
-multi-cell squares (*Max square*) are placed first, then single cells fill in around
-them against an occupancy grid, so neighbours share edges like a mosaic. Density is
-patchy fBm noise multiplied by a *Spread* falloff (Full / Corner / Center / Linear,
-strength via *Fade*) so the field crumbles away at its edge. *Nest depth* tucks
-smaller squares inside squares — concentric insets or corner-anchored knots (*Mixed*
-picks per square; each square keeps its own rng stream keyed to its cell, so its
-interior is stable while other params move). *Gap* shrinks every top-level square so
-shared edges separate. Structural invariant (validated): any two squares are
-interior-disjoint or strictly nested. Chain into Container or Wind Tunnel as an
-obstacle field, or drive Density with a value wire for animated growth.
+**Mini Squares** — A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth. Rectangles packs integer-width and height modular cells with separate Max width/height, Gap and Corner radius. Square nesting controls are bypassed. At Density 1 all allocated rectangles draw; very large gaps may remove their visible outlines. Extreme density coarsens Cell uniformly. Help: Rounded rectangle mosaic.
 
 **Color Mesh** — crumpled-paper facet field filled with fine cross-hatch mesh. The
 sheet is fractured into convex facets by random BSP cuts; each facet gets its own
@@ -2099,6 +2638,8 @@ modulation (facets facing away from the Light go denser; normalized so Relief 0
 reproduces Flat line-for-line), then tilts the sheet (*Tilt*) and refits it to the
 margin box. Lines alternate direction per facet for efficient plotting; *Outline*
 draws facet borders, folded too in 3D.
+
+**Weave Draft** — Draw a textile from a repeatable over/under draft. Warp runs vertically, weft horizontally. Plain, 2/2 Twill, 2/2 Basket and 5-end Satin are built in; Custom rows uses 1 for warp over and 0 for weft over, with | between equal-length rows (up to 16×16). Warp and weft colour sequences use pen-slot:thread-count entries, for example 1:8,2:4,3:8. Pen slots refer to the selected Pen 1–4 controls, not machine pen numbers. Repeat repeats bands, Mirror doubles the end bands, Point turns back without repeating either end band. Underpass clearance removes the lower thread beneath the full crossing band. Parallel lines gives each thread physical width; dense requests reduce parallel lines uniformly, retaining all requested warp and weft threads. Fit to margin only shrinks an oversized cloth; Keep pitch clips it to the margin. Pitch used and Lines used report the actual drawing values. This is drawn textile structure, not loom instructions.
 
 **Loom** — a dense woven mesh: warp (row) and weft (column) threads on a
 regular grid; *Density* is the thread spacing in mm, auto-coarsened to the
@@ -2348,7 +2889,7 @@ plot, which needs *Optimize route* switched off, since a nearest-neighbour sort
 sees two identical crosses as zero travel and plots them back to back. The
 square is on its own pen, every mark and label on a second.
 
-**BG Fill** — seven full-sheet background fills in one node, picked with *Mode*.
+**BG Fill** — eight full-sheet background fills in one node, picked with *Mode*.
 *Drape*: concentric fur-stroke arc bands folded by sharp creases like hanging
 fabric. *Magnet*: iron-filing dashes tracing a two-pole field, *Attract* or
 *Repel*. *Grain*: dense woodgrain lines that part around voids — seeded blobs,
@@ -2359,14 +2900,109 @@ into Void and IT becomes the rip, rays leaving it *From center* or
 *Perpendicular* (open lines ray both sides). *Pleat*: vertical lines pinched
 into a diamond pleat grid like folded wallpaper. *Circles*: greedy largest-first
 circle packing, tangent at *Gap* 0 for the Apollonian look; *Rings* fills every
-circle with concentric rings at *Line pitch*. The Void input works in every mode
+circle with concentric rings at *Line pitch*. *Guilloché* tiles banknote plates
+(Rosette, Rings, Fan, Weave or Spiral) across the sheet. Motif size, Overlap and
+Fill control the field; Accent assigns curves to a second pen, including Spiral.
+At high density, sampling and lattice spacing adjust evenly across the whole
+sheet to stay within the point budget. Growth appears for the ring-based plate
+styles, where it changes the radial step between copies. The Void input works in every mode
 with Negative Space semantics: closed interiors cut out, and every wired line —
 open or closed — carves a *Void clearance* band, so a Ribbon clears its own
 channel; in Grain the flow also bends around wired shapes like riverbanks.
 *Line pitch* is the master density. Tip: two BG Fills on different pens with
 different modes make an instant layered backdrop.
 
-## Modifiers (80)
+**Tick Grid** — a lattice of small marks where every grid intersection makes
+its own decision. The sheet is divided into *Cell* mm squares; for each lattice
+node a seeded coin roll (from *Seed*) places or withholds one short tick, so the
+whole surface sits anywhere between an orderly matrix and a sparse constellation
+— *Density* picks that point. Each mark is turned *Angle* ± *Scatter* degrees,
+shifted off its node by up to half a cell × *Jitter*, stretched to *Length* % of
+the cell ± *Length variation* %, and bowed into a single soft arc by *Bend*. A
+share of *Accent* % of the marks is drawn in a second pen without changing
+their geometry. The lattice never
+truncates the sheet mid-way: if the full drawing would exceed the plotter's
+point budget, cells grow silently larger instead, so every sheet stays whole.
+Marks are clipped at the sheet edge. Tip: Angle 90° with low Scatter gives
+leaning columns; Cell 4–6 mm reads as dense texture, 12 mm and up as a
+starfield. 
+
+**Guilloché** — the fine-line plates of banknotes: a whole family of seeded,
+near-identical curves drawn on one sheet. *Mode* picks the construction: Rosette
+rotates one wavy ring through the sheet, Rings marches a serrated circle inward
+(seal-like), Fan radiates from an off-centre point, Weave turns the ring family
+into a woven lattice and Spiral sweeps it into a rosette turn. *Waves* is the
+lobe count, *Copies* the family size, *Amplitude* the wave depth and *Growth*
+the radial step between successive copies in Rosette, Rings and Weave; Growth
+is hidden for Fan and Spiral. *Jitter* adds the seeded hand-cut
+wobble that separates these sheets from machined engraving; *Angle* rotates the
+family. *Accent* % of the family draws in a second pen, like the faint underlayer
+beneath a dark plate. The family centres on the sheet inside *Margin* and clips
+at the paper edge into open arcs, discarding off-page curves without adding
+border lines. Accent also applies to the single Spiral curve. Over the point
+budget it thins sampling rather than cutting
+the drawing, so exports stay complete. Tip: Waves 60–160 with low Amplitude and
+steady Growth reads as security printing; raise Jitter above 0.5 for a looser,
+hand-drawn rosette. Export SVG or G-code, or chain into Brush or Warp downstream.
+
+## Modifiers (93)
+
+**Thermal Text** — adds text in the Epson TM-T88V's own Font A or Font B to a
+receipt. Wire an image into *Image*, select Thermal Text's output, then use
+**PRINT RECEIPT** or **DOWNLOAD RECEIPT FILE**. Leave the input unwired for a
+text-only receipt. *Place* chooses Before or After the image; *Align* chooses
+Left, Center or Right. Width and Height independently scale 1–8×. Bold,
+Underline and Reverse can be combined. Choose any of the printer's 42 fixed
+character pages and 18 international sets; enter exact glyph bytes in hex when
+a page lacks Unicode conversion. In *Text*, `|` starts a new line. Up to eight
+Thermal Text nodes can be chained for multiple blocks. Epson text prints on
+paper, so the Muusia canvas and SVG/G-code exports show only the image. Example:
+**Test Card** (*Card → Thermal receipt*) → **Thermal Text** (*Text → MUUSIA*,
+*Place → Before*, *Align → Center*, *Width/Height → 2×*, *Bold → On*) → select
+Thermal Text → **PRINT RECEIPT**. The image and text travel in one job and the
+paper cuts once at the end.
+
+**Colour Neighbours** — assigns a chosen palette of two to six pens to
+closed input shapes. Touch distance mm treats shared borders, corners,
+overlaps and nearby edges as neighbours. The deterministic assignment tries
+to give neighbours different pens while preserving every input coordinate,
+path order and open path's original pen. Colored is the drawing; Conflicts
+marks unresolved same-pen neighbours when the palette is too small or the
+colouring search cannot avoid them. Duplicate pen choices reduce the effective
+palette. Inputs over 2200 closed regions or 50000 vertices pass through whole
+to avoid partially coloured drawings. Wire Adaptive Grid Cells or other closed
+regions into Regions. Help: Four inks and Shared colour grid.
+
+**Drip** — grows falling ink marks from an incoming path drawing. Open strokes
+can drip along their entire length. For closed shapes, *Facing flow* uses only
+the edges whose outward side points along *Flow direction*; *All edges* removes
+that restriction. Round makes narrow-necked, bulb-ended open contours;
+Pointed tapers to a sharp end; Thread draws one centreline per drip. *Drop fill*
+adds Cross hatch inside Round or Pointed contours. Hatch spacing and Angle set
+two perpendicular line passes; Hatch inset draws them back from the outline.
+Separate hatch pen assigns the fill its own pen, while the source and outlines
+retain their original pen. Thread has no enclosed area and ignores fill.
+Spacing, Density, Length, Length variation, Width, Sway and Seed control the rhythm.
+Keep source determines whether Result includes the original paths. Drips is a
+second output containing just the added marks, useful for a different pen or
+further effects. Clip drips to margin bounds only the new marks; it does not
+move or trim the source drawing. Original pen layers are inherited. Excessive
+requests return empty whole, without a partial run. Existing saved patches
+default to no fill. Help: Cross-hatched drops, Flowing ink line and Melting
+outline.
+
+**Barbed Wire** — turns every incoming line into plotter paths shaped like
+barbed wire. *Star barbs* draws a twisted double strand with straight crossed
+spikes and small wire knots; *Spikes per side* controls the number of arms.
+*Twisted pair* draws two crossing strands and paired hooks;
+*Alternating thorns* uses one strand with sharp hooks; *Razor blades* adds
+pointed closed blades. *Barb spacing*, *Barb length*, *Barb lean* and *Barb sides*
+set the pattern. Both double-strand modes expose *Strand gap* and *Twist pitch*; Razor
+blades exposes *Blade width*. *Variation* and *Seed* loosen the regularity.
+The source pen is inherited unless *Inherit source pens* is off. Open and
+closed input paths work; twists wrap around closed loops without a seam.
+*Clip to paper* cuts barbs at the selected margin. Very dense input is evenly
+thinned to keep the drawing bounded. Help includes Barbed Wire · Four strands.
 
 **Wind** — bends paths in the selected wind direction. *Wind direction* uses
 page angles: 0° blows right, 90° down. *Position X/Y %* places the wind source
@@ -2384,16 +3020,73 @@ bulges with the wind. *Single anchor* holds one windward point instead, and
 seam point. Pens and path metadata are preserved. Help includes Wind · Anchored loop
 and Wind · Free tips.
 
-**Barbed Wire** — turns every incoming line into plotter paths shaped like
-barbed wire. *Twisted pair* draws two crossing strands and paired hooks;
-*Alternating thorns* uses one strand with sharp hooks; *Razor blades* adds
-pointed closed blades. *Barb spacing*, *Barb length*, *Barb lean* and *Barb sides*
-set the pattern. Twisted pair exposes *Strand gap* and *Twist pitch*; Razor
-blades exposes *Blade width*. *Variation* and *Seed* loosen the regularity.
-The source pen is inherited unless *Inherit source pens* is off. Open and
-closed input paths work; twists wrap around closed loops without a seam.
-*Clip to paper* cuts barbs at the selected margin. Very dense input is evenly
-thinned to keep the drawing bounded. Help includes Barbed Wire · Four strands.
+**Plot Prepare** — One preparation stage for culling short paths, simplifying, joining ends and sorting travel. The built-in node reuses Muusia Cull, Simplify, Join Ends and Travel Sort. Groups above 600 paths skip the quadratic join stage. Joins are always same-pen, never cross explicit groups; when Preserve direction is on joins and reversals are disabled. Scope chooses the whole pen set or separate explicit path.group groups. Simplify only open paths so a closed contour cannot collapse to two vertices. All operations default off except pen grouping / travel sorting; no duplicate-removal claim is made. Before / After lifts are path count minus one and Travel saved measures straight pen-up travel from page origin in mm, excluding machine start/end macros and physical pen changes. A negative saving is possible because shortening, grouping or sorting changes path endpoints. Outputs are analysis, not machine time estimates. Tutorial: Weave, build and prepare.
+
+**Continuous Fill** — Fill closed even-odd regions with continuous routes on a sampled lattice. Tree walk draws one closed, retraced depth-first walk per connected lattice component; every tree edge is drawn twice, so ink can build up. Pitch is the lattice spacing, not uniform hatch spacing. Scan rows makes boustrophedon runs and only joins neighbouring runs when the complete connector lies inside the region. Holes and detached islands may need extra routes. Output Route count and Lifts describe the actual result; there is no universal one-line guarantee. Angle rotates the lattice, not the source. Region borders are tested exactly along connectors; very thin areas between lattice centres can be missed. The lattice coarsens uniformly above 18k samples. No outside shortcut and no cross-pen join is introduced. Source is not included. Tutorial: Weave, build and prepare.
+
+**Fragment Layout** — Rearrange existing fragments without losing their internal contours. Group by explicit path.group identifiers, closed-outline containment, or individual paths. Containment assigns a path only when all its vertices and edge samples lie in an outer outline; crossing fragments stay separate. Explicit groups are the reliable option for overlapping illustrations. Row shelves and Columns use physical gap; Radial places groups on separated concentric rings. Sort by bounding area, total path length, direction or original order. Keep size leaves geometry at original millimetres and reports overflow; Fit page uniformly shrinks the complete arrangement when needed. Blend 0 preserves original coordinates, Blend 100 completes the layout; intermediate positions may overlap. Pen layers, path direction and extra point components are preserved. Tutorial: Weave, build and prepare.
+
+**Marbling** — displace any incoming drawing as ink on water. Drop is radial,
+Rake pulls one soft current, Comb repeats across parallel tines, and Swirl rotates
+around a soft centre. Direction, Radius, Pull, Tine spacing and Strength shape the
+field; Phase cycles the force and accepts animation wires. Strength 0 passes the
+source through exactly. The first version uses parameter-driven repeatable gestures,
+without mouse-stroke recording. Sparse paths are resampled; dense sources coarsen
+sampling uniformly. Source caps 20k paths / 120k points. Pens and closed paths stay
+with the drawing. No fit/crop: displaced ink may leave the page; use Crop or Test
+crop when appropriate. Help: Combed grid.
+
+**Path Bend** — Drawing + Spine: map a complete drawing along one selected
+polyline, with source X becoming spine distance and Y becoming transverse offset.
+Vertical swaps source axes. Fit to spine stretches the longitudinal dimension;
+Actual length keeps source millimetres. Width, Normal offset, Start and Reverse
+control placement. Closed spines can wrap; open spines extrapolate their endpoint
+tangents. Vertex tangents interpolate continuously through the joins; consecutive
+duplicate spine vertices are removed. Sparse drawing paths
+resample before deformation; dense sources coarsen sampling uniformly. Source caps
+20k paths / 120k points. Pens and closed paths survive. Sharp spine corners can fold
+wide artwork; no automatic crop/refit. Help: Curved grid ribbon.
+
+**Seamless Tile** — wrap arbitrary line art across a periodic rectangular unit.
+Straight uses one cell, Half drop uses a two-column unit, and Mirror uses a 2×2
+reflected unit so the exported rectangle repeats correctly. Fit motif scales the
+source to a cell; Actual mm retains its physical size before Scale. Shift moves the
+motif through the seam. Single unit is true size, centred on the page; 3×3 preview
+shrinks the whole repeat only when needed to fit Preview margin. Export Single unit
+as the repeat master. Clipped closed contours become open fragments without new
+border strokes. Source caps 12k paths / 120k points; oversized clip work/output is
+rejected whole (1M segment clips / 118k points). Help: Mirrored repeat.
+
+**Mesh Render** — Mesh + Style into Drawing, plus normalized Mesh pass-through.
+Wire a mesh source, load a local binary/ASCII STL (up to 120k triangles), or start
+with Sphere / Cube. One camera renders visible world-axis contours, silhouette,
+normal creases and light-driven cross-hatching. Light-space depth tests provide
+self-shadow, while mesh projection onto the base plane gives a floor shadow hidden
+behind the object. Shadow can use its own pen. Illustration, Contours, Hatch and
+Edges hide irrelevant controls. View angle, Elevation and Perspective share a fixed
+bounding-sphere Size; moving the light does not refit the object. Raster detail
+uniformly coarsens for dense meshes; thin features may disappear. Margin clips the
+render and long floor shadows. Dense output coarsens the whole raster/Style rather
+than dropping source components. Output is 2D plotting geometry, not machine Z.
+Help: Crystal illustration.
+
+**Line Drape** — generate parallel pen lines bent by any text or drawing wired
+into *Shape*. The source is a mask and is not drawn. *Orientation °* sets the
+background direction; *Bend angle °* sets the relative direction inside the mask.
+*Strength %* blends the fields, *Softness mm* smooths their boundary and *Shift mm*
+slides one field against the other. *Line pitch mm* is the perpendicular spacing
+outside the shape; fold transitions can crowd more tightly. *Phase mm* shifts
+levels and accepts animation wires. *Fill closed shapes* uses even-odd interiors
+per pen, preserving holes; open paths use *Stroke width mm* in either setting.
+Turn Fill off to thicken every path, including closed strokes. Empty Shape gives
+a straight field. *Pens* cycles whole levels from Pen. *Detail mm* requests the
+mask raster resolution: thin features may disappear. Dense jobs uniformly
+coarsen Detail or Pitch; no page-prefix truncation. Input cap: 120k points / 30k
+paths; output cap: 118k points. All output clips to Margin. Use Lettering with
+Depth 0 / Outline for filled text, Text with a thicker Stroke width for single
+strokes, or any shape source. Style is applied last. Help: Line Drape · Folded type
+and Line Drape · Angled shape.
+
 
 **2D to 3D** — five ways to turn paths or an image into a real 3D surface.
 Connect vector geometry to *2D paths*. Mode *Inflate* swells closed outlines
@@ -2540,7 +3233,7 @@ its own pen.
 
 **Apply Style** — applies a Stroke style to existing paths.
 
-**Wave** — sinusoidal displacement along/across paths.
+**Wave** — Deform incoming paths with Along path waves, circular Radial waves or multi-source Interference. The original mode follows each path independently. The new modes share a canvas-space field: wire marker centres to Wave sources or use the fallback centre/pair. Wavelength is in paper mm; Phase degrees moves the field, Decay attenuates distance, and Displacement angle controls the common direction. No automatic fit or crop: leave room for the amplitude. The new field amplitude is the average of source waves. Supplied closed paths contribute vertex-average centres, open paths their first point (24 maximum); a wired input replaces the fallback centre or pair. Phase degrees is separate from the legacy Phase radians. All incoming paths keep their pens. No refit or crop. Help: Two-source interference.
 
 **Squiggle** — replaces each line with a waveform travelling along it in the
 path's own frame. *Loops* draws overlapping pen coils (trochoid — loops appear
@@ -2574,9 +3267,14 @@ Run before export to reduce pen lifts.
 
 **Simplify** — removes points within a tolerance (Douglas-Peucker-style).
 
-**Lens** — bulge/pinch distortion inside a circle (guide overlay).
+**Lens** — original Bulge/pinch, plus Twist and Vortex. Twist angle turns the
+interior with radial Falloff; Vortex winds more tightly toward the centre. Angle 0
+passes the source through exactly; exterior geometry stays fixed. New modes
+resample sparse paths and uniformly coarsen dense ones. Wire Frame to Twist angle
+for animation. Centre coordinates hide when Use canvas centre is on; mode-only
+controls hide and are ignored. No automatic fit/crop. Help: Vortex.
 
-**Warp** — 4-corner perspective or full lattice grid deformation.
+**Warp** — Warp a drawing with four corner offsets, a smooth Grid lattice or piecewise bilinear Cell interpolation. Cell interpolation keeps horizontal and vertical runs straight inside each coarse cell and bends them at the shared edges. Prevent folds uniformly reduces displacement until every cell has positive corner Jacobians. Cell phase drives repeatable continuous lattice motion; edges stay fixed. The two original modes keep their original output. Cell interpolation inserts exact source crossings at coarse grid boundaries. Prevent folds scales all displacement vectors together until every cell corner has positive Jacobian. It preserves cell orientation, not arbitrary source-path simplicity. Dashed overlay is the undeformed reference cage. Help: Piecewise woven grid.
 
 **Mirror** — reflection orbits around a movable centre: left-right, up-down,
 quad (4), or full 8-way D4 (cardinal + diagonal). Axes shown as guides. Mirrored
@@ -2693,6 +3391,23 @@ a single stroke.
 
 **Mycelium Fill** — grows organic flesh along a line network: parallel strands follow each input line and the width swells near junctions (3+ path ends meeting, or crossings between paths), so joints read thicker — a slime-mould look on a Voronoi or Network input. Strands invading a neighbouring strut's territory are cut, except near junctions where they merge; *Waviness* adds hyphal wobble, *Taper* thins open ends.
 
+**Line Shadows** — fill wired closed regions with parallel pen lines and fan
+1–12 projected copies around their shared bounding-box Bottom/Top/Left/Right
+hinge. Line angle and source Line spacing define the hatch; Fan angle spans
+0 to ±80° across the Layers. Foreshorten compresses the projected height;
+turning it off makes pure sheared planes. Shift / layer slides copies along the
+hinge. Even-odd filling preserves holes independently of pen and contour winding;
+open source paths are ignored. Draw outlines adds each projected contour. Single
+pen makes dark overlapping shadows; Cycle pens uses Pens used consecutive slots
+starting at First pen. Fit to margin centres the entire stack and shrinks it only
+if oversized; Keep coordinates neither fits nor clips. Spacing used mm reports
+source spacing before projection/fit; Fit scale % reports uniform final scale.
+The active-edge sweep coarsens spacing for the whole drawing to stay within
+118k output points, never truncating later regions or planes. More than 24k
+source contour points, or outlines alone over budget, produce an empty result.
+Guides show the common hinge and optional fit region. Try Container with Draw
+region on, or filled Lettering O. Frame may drive Fan angle or Shift / layer.
+
 **Hatch Fill** — fills closed shapes with hatching (angle, spacing, inset from both
 edges with parity checking); *Outside* region mode inverts via a synthetic frame
 ring.
@@ -2767,20 +3482,22 @@ ink is lost at the seams. Amount selects how many tiles join the shuffle.
 center and replicates it N times, mirroring alternate copies. A mandala from
 anything.
 
-**To Polar** (deform) — cartesian-to-polar remap: x becomes angle, y becomes
-radius, bending any horizontal composition into rings, discs or fans. Turns,
-start angle and inner radius shape the wrap.
+**To Polar** — Wrap a drawing into polar rings or a continuous spiral. Morph blends from the original paper coordinates into the target; local noise varies the blend spatially. In Spiral, each horizontal revolution also increases radius by Spiral rise. The default Rings / Morph 100 preserves the original mapper. At Morph 0 the source passes through exactly. Wire Frame t through Math times 100 to Morph, or animate Start angle. Spiral rise reallocates radial progression from source Y to source X. Morph variation locally reduces the blend, including at 100; use variation 0 for a complete target. This is coordinate remapping, not two-source shape matching. Help: Spiral morph.
 
 **Fourier** (deform) — elliptic Fourier reconstruction of closed shapes from the
 first K harmonics: K=1 is an ellipse, K=64 the original. Wire a value into
 Harmonics to morph detail in over an animation; optional epicycle ghost circles.
 
-**SDF Contours** (deform) — distance-field isolines around ALL input geometry:
-unlike per-path Offset, nearby shapes merge into one smooth halo, like
-metaballs. Inside adds negative offsets within closed shapes; open lines get
-stadium-shaped halos.
+**SDF Contours** — Distance-field isolines around ALL input geometry: unlike per-path Offset, nearby shapes merge into one smooth halo, like metaballs. Start/step/count set the contour distances; Inside adds negative offsets within closed shapes. Cell controls field resolution. Soft union rasterizes filled regions or thickened strokes, builds a signed-distance field, then Gaussian-blends that field before tracing. Blend radius softens and joins nearby forms independently of Contour offset, which may be zero or negative. Even-odd preserves counters and cancels overlapping fills; Union treats each closed outline as solid. Open paths use Stroke width in either interpretation. Source interiors remain present at offset zero; large blends can close small holes. Negative offset erodes the result. Resolution adapts across the whole sheet, never truncating the last contours. Keep source retains the original paths as well.
 
-**3D View** (deform) — puts the drawing into 3D and views it from any angle:
+**3D View** (deform) — Surface bend None preserves the original projection.
+Bend / Twist / Cylinder deform a resampled drawing before that camera. Bend axis
+chooses the source direction; Bend / twist angle and Cylinder radius shape the
+surface. Cylinder wraps physical source arc length. These are projected sheets
+with all input paths visible, without solid hidden-surface removal; use 2D to 3D
+and Mesh Render for a solid surface. New mode sampling coarsens uniformly to bound
+output. Controls for Z sources and surface modes hide when inactive. Help: Twisted
+type. The camera puts the drawing into 3D and views it from any angle:
 yaw/pitch/roll with adjustable perspective (0 = isometric, 1 = dramatic).
 Z source Flat tilts the sheet like paper, Pens stacked gives each pen layer its
 own depth (parallax when rotated), Noise relief bends the drawing over a
@@ -2928,7 +3645,26 @@ Satellite companion rings shape the look. The point budget is shared between
 input paths by arc length and an oversubscribed path thins evenly along its
 whole length — large radii never leave loops or tails blank.
 
-## Combiners (22)
+## Combiners (24)
+
+**Emblem Composer** — compose one to four fitted motifs within a shield, oval,
+diamond or banner. Optional double border and Plain, Per pale, Per fess,
+Quartered or Saltire field divisions are real pen paths. Wire any drawing or
+Import SVG into Motif; an unconnected input uses an original star. Empty wired
+motifs retain the frame only. Size and rotation operate before clipping every
+segment to the actual shape. Keep motif pens preserves input pen assignments;
+Border, Motif and Division pens are otherwise independent. Boundary is a
+separate closed path for Hatch or Continuous Fill. No online artwork is loaded.
+
+**Shape Packing** — Motif + Region: place seeded copies entirely inside a
+closed region with Clearance between envelopes and boundary. Unwired Region is the
+margin rectangle; all region contours use even-odd parity, preserving holes.
+Copies is an upper bound, Largest size / Size variation / Rotation vary copies, and
+Draw region optionally includes the boundary. Conservative convex envelopes keep
+source ink apart; very complex hulls use a rectangle, so concave/open motifs may
+leave extra space. Search has bounded attempts and geometric checks. Motif caps
+12k points / 2k paths; Region caps 12k points; complete output caps at 118k points.
+Pens stay with the motif. Help: Stars inside O.
 
 **Frame Grid** — animation frame imposition: frames land in a grid on one
 sheet with photo_trace-compatible fiducial markers (hatch-filled squares,
@@ -2988,11 +3724,18 @@ working)* — clips paths by closed mask shapes (keep inside/outside). Use
 **Container**, which does the same for wired shapes and adds parametric
 regions, rotation, ±Gap and bisection-accurate cuts.
 
-**Merge** — combines up to several path inputs; later inputs plot later.
+**Merge** — preserves native Receipt ASCII layers as an overlaid receipt (including nested Merges), with each layer’s font, size and row positions intact. Native thermal text blocks are retained too. The default draws one input at a time. **Interleave paths** takes one path from each input in turn. **Pen change per input** assigns a pen to each branch.
 
 **Split** — separates paths into multiple outputs by rule (e.g. layer, index).
 
-**Array** — grid/linear repetition of the input with per-copy deltas.
+**Array** — Linear preserves the original per-copy translate/rotate/scale.
+Grid, Radial and Spiral centre the input as one motif at Motif size; independent
+Grid X/Y pitch, Radius, Turns, Start angle and Follow layout control the arrangement.
+Helix 3D and Sphere 3D place flat motifs on tangent planes and project them with a
+shared View angle / Elevation / Perspective. All copies remain visible: this is
+flat instancing without solid occlusion. Pens can cycle per copy. New layouts
+reject complete requests above 118k points instead of dropping later copies.
+No automatic fit/crop. Help: Spatial helix.
 
 **Group** — a subgraph in a box (created with Cmd+G); double-click to enter.
 
@@ -3136,7 +3879,16 @@ mm on that axis. Trim marks, fold ticks or dashed fold lines and panel frames go
 on the Mark pen. Compare **Zine** (booklet imposition, page order by folds) and
 **Mini Canvas** (contact sheets and one-sided production runs).
 
-## Math (10)
+## Math (12)
+
+**Focal Point** — one X %, Y % and Radius mm controller with five numeric
+outputs: X %, Y %, X mm, Y mm and Radius mm. The percentage outputs can feed
+Focus X/Y on Adaptive Grid or Portrait and Center X/Y on Spiral Image; the
+millimetre outputs use full paper coordinates. Its selected preview shows a
+point and radius guide that is never plotted. Frame can animate any of its
+three controls. Help: Shared colour grid.
+
+**Surface Context** — numeric paper context for Surface Composer Independent Content. Outputs: stable paper number, visible print rank/count, global centre X/Y, clockwise angle, original physical width/length, distance from surface centre, stable per-ID seed and normalized print index. Wire Paper # to Grid vertical lines, or Seed to a seeded generator. Independent evaluation uses each original paper's full dimensions, including when printing only a resumed segment. Mapped content and the normal graph use the single-canvas fallback. Moving a paper can change position-driven content, while its ID seed stays stable. Example: `surface-context-assembly.muusia.json` (four local grids with 1, 2, 3 and 4 lines).
 
 **Frame** — the animation clock. Outputs: `t 0→1` linear ramp (last frame = 1),
 `frame #` integer, `wave loop` and `ping-pong` (seamless: frame N continues into
@@ -3182,15 +3934,25 @@ frame; use Triangle for seamless loops.
 release as fractions of the loop. Starts and ends at zero, ideal for animations
 that appear, hold, and fade.
 
-**Portrait** (gen / textimg) draws a photo the way a portraitist works. **String art** turns the photo into one continuous thread of straight chords
-between equally spaced nails around a circle. **Nails (24–400)** adjusts the
-anchors; **Thread lines (100–6000)** caps the route, which can stop early when
-no next chord improves the tonal fit. The photo is centre-cropped to the circle.
-No face analysis is needed. Pen width / Ink strength tune simulated thread
-darkness, Detail sets fitting resolution, and Gamma, White cutoff, Focus and
-Seed apply. Nail markers are guides only. The plain path has no lifts between
-chords in SVG or G-code; dashed Styles and cutting modifiers can split it.
-Help includes **Portrait · String art** as an A3 starter.
+**Portrait** (gen / textimg) draws a photo the way a portraitist works.
+In String art, **Thread fitting** offers Fine thread and Classic. Classic
+uses Pen width and a maximum of 6000 chords. Fine thread uses Thread width
+and the higher line limit described below.
+**String art** turns the photo into one continuous thread of straight chords
+between equally spaced circular nails. **Nails (24–400)** sets the anchors
+(default 250); **Thread lines (100–20000)** caps the route (default 6000).
+**Thread width mm** controls actual preview/SVG width and simulated coverage;
+the fine 0.035 mm default lets thousands of thin chords build facial detail.
+Match the width to the physical pen for plotting. The fitter integrates subpixel
+coverage, models accumulated density, protects local contrast and refines route
+sections; a short two-step search avoids stopping at the first unhelpful nail.
+It can still stop early when its bounded search finds no useful continuation.
+Thread lines reveals an exact prefix. Detail, Quality, Ink strength, Gamma,
+White cutoff, Focus and Seed apply. The photo is centre-cropped; no face analysis
+is needed. Nail markers are guides only, and chords may cross white areas.
+Plain output has no lifts between chords in SVG or G-code. Dashed Styles and
+cutting modifiers can split it. Help includes **Portrait · String art** as an A3
+starter.
 
 Scribble turns a photo into one continuous wandering line without face analysis:
 irregular loops build the shadows and local gradients tighten facial details.
@@ -3292,3 +4054,74 @@ put. Wire a channel into any value port.
 
 **Route** — legacy in-graph route optimizer (hidden from the palette; routing now
 lives in the export panel as *Optimize route* + *Preserve direction*).
+
+## Region Hatch — image regions and pen strokes
+
+**Region Hatch** divides a loaded image into tonal regions and fills them with
+real pen paths. **Posterize** joins adjacent cells in the same tone band;
+**SLIC** iteratively balances tone similarity with spatial compactness. This
+implementation uses grayscale tone and position for segmentation, then mean RGB
+for optional pen assignment. It is not a colour-space SLIC implementation.
+Disconnected islands are separated; **Min region cells** absorbs small ones into
+adjacent regions. **Resolution** is the working grid's long side (32–144 cells),
+**Cell size** is SLIC spacing in those cells, and **Compactness** controls spatial
+regularity. Smooth passes blur the tone field before region formation.
+
+Outputs: **Hatching** first, **Region outlines** second. The latter consists of
+closed, grid-derived contours with opposite winding for holes. Regions sharing
+an edge each retain that edge. The second output is not included in the first;
+use Merge if both are wanted. Ink threshold omits faint regions from both.
+Angle mode Region shape uses each region's physical principal axis, constrained
+to Angle min/max; Fixed ignores Angle max. Pen width, mean darkness, Ink gamma
+and Ink strength determine nominal spacing within Min/Max spacing. These are
+coverage approximations, not calibrated optical density.
+
+Use **Colours** to select 1–4 existing pens. Tone bands runs from Pen 1 (lightest) to
+Pen 4 (darkest); Source colours selects the nearest chosen pen to the region's
+mean RGB. One pen is used per region: no CMYK overprint or subtractive ink model.
+Old grayscale-only images fall back to tone bands. Hidden higher-numbered pens
+have no effect. Hand wobble holds clipped interval endpoints and clips excursions
+back to the same region. Seed and Wobble wave are ignored when wobble is zero.
+Dense work widens hatch spacing and coarsens wobble sampling uniformly rather than
+truncating later regions or pen layers. Input images are frozen in the patch;
+computation is browser-local. See `learn/regions/` for two English tutorials,
+three patches, an original source PNG and actual exports of both outputs and
+Merge. The source PNG can be replaced through Choose image.
+
+
+## Scanner modifier
+
+**Scanner** — moves vector artwork while a virtual scanner reads it. Smooth
+keeps each input stroke continuous; Bands cuts at physical scan-strip boundaries
+without drawing across displaced jumps. Scan direction, Motion X/Y mm, Speed,
+repeatable Shake, changing Zoom and animatable Phase control the shared spatial
+field. Optional Motion uses the first Draw Path as a recorded gesture, normalised
+to the chosen X/Y amplitudes and played forwards/backwards. All source paths use
+the same motion at the same scan coordinate, independent of input sampling.
+Pen, stroke-width and interpolated Z metadata survive. Output may leave the
+canvas: leave margins or add Fit/Crop. Photos first need Portrait/Image Contours;
+this first version distorts paths. Zero amplitudes preserve exact input geometry.
+Invalid or excessive input/detail returns empty as a whole (120,000 point cap).
+Three Help starters demonstrate continuous scans, broken bands and drawn motion.
+
+
+Guilloché banknote correction (unreleased, 2026-12-01): Rosette and Weave use
+radial plus transverse harmonics for looping engine-turned linework. Fan waves
+move across their supporting chord. Smooth 24-sample waves, coherent family
+phase and periodic jitter remove polygonal spikes and closed-curve seams.
+Default: 24 waves, 32 copies, amplitude .22, Growth .002, Jitter 0. Shared
+Guilloché geometry also improves the BG Fill plates. Extreme point-budget
+settings reduce sampling; use fewer waves/copies for fine engraving.
+
+
+Drawingbots additions (unreleased, 2026-12-01): Image → Centerline traces raster
+stroke middles with threshold, resolution and minimum stroke length. Stipple →
+Density dots uses image-weighted centroidal Voronoi relaxation for fixed-size
+circles and variable density; target count can reduce at the spacing limit.
+Continuous Fill → Fermat spiral follows interleaved offset arms, respecting
+even-odd holes and splitting at topology changes. This is a bounded
+contour-based variant, not the complete published CFS decomposition algorithm.
+Guilloché and newly loaded Import SVG support adaptive curve sampling in paper
+mm. Old frozen SVGs retain their stored paths until reimported. Very dense
+Guilloché families retain bounded uniform fallback; SVG requests over 100k
+points are refused instead of truncating the drawing.

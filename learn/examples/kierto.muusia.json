@@ -28,6 +28,7 @@
         "x": 350,
         "y": 30,
         "params": {
+          "envelope": false,
           "dx": 20,
           "dy": -5,
           "scale": 70,

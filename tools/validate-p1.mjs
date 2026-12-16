@@ -18,7 +18,8 @@ const code = names.map(name => {
 const DEFS={};
 for(const file of fs.readdirSync("src/defs/nodes").filter(f=>f.endsWith(".js"))) {
   const def=withParameterVisibility((await import("../src/defs/nodes/"+file)).default);
-  assert.equal(def.key+".js",file);
+  assert.equal(def.key === "surfacecontext" ? "surface-context.js" : def.key+".js",file);
+  assert.ok(!Object.hasOwn(DEFS,def.key), "Duplicate node "+def.key);
   DEFS[def.key]=def;
 }
 const palette = name => {
@@ -94,7 +95,8 @@ for(const value of [NaN,Infinity,-1,301]) {
   assert.match(refusal,/export blocked/);
   assert.doesNotMatch(refusal,/^G[01] /m);
 }
-assert.ok(run([node(1,"receiptascii"),node(2,"merge")],[wire(1,2)]).errors[2]);
+assert.ok(run([node(1,"receiptascii"),node(2,"merge")],[wire(1,2)]).out[2][0].receiptText);
+assert.ok(run([node(1,"receiptascii"),node(2,"simplify")],[wire(1,2)]).errors[2]);
 assert.ok(run([node(1,"needlepunch",{depth:4})]).errors[1]);
 assert.ok(run([node(1,"receiptascii",{vector:true})]).out[1][0].paths.length);
 assert.match(toGcode(path,ctx,{...machine,zMode:"servo"}),/Servo mode ignores brush pressure/);
@@ -142,6 +144,10 @@ assert.equal(joined.paths[0].layer,0);
 assert.ok(warnings[0].includes("on 1 joins") && guides.length===1);
 const sorted=DEFS.travelsort.compute([ridge],node(1,"travelsort",{lock:true}).params,ctx);
 assert.equal(routeOptimize(sorted,false),sorted);
+const rotation=run([node(1,"frame"),node(2,"solids")],[wire(1,2,"p:ry",4)],{...ctx,frameIdx:9});
+assert.equal(rotation.pvals[2].ry,270);
+const oldPen = DEFS.splitpens.compute([paths(line([[0,0],[1,1]],1),line([[0,0],[1,1]],0))],{preview:PENS[1].name});
+assert.deepEqual(oldPen[0].paths.map(path=>path.layer),[1]);
 const slot=DEFS.switch.compute([1,mask,EMPTY,target],{fixed:true});
 assert.equal(slot.paths.length,0);
 assert.deepEqual(DEFS.fan.compute([0],{count:3,step:2,mode:"Symmetric"}),[-2,0,2]);

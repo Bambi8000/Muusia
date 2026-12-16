@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "2.130",
+  "capturedAt": "2026-10-19",
+  "sourceCommit": "e3d4e7dfd20b09076adde7c98610495271bcff52",
+  "scope": "Actual local development build with eight extended nodes and Cell Strands / Block Field. Ten actual SVG downloads, twenty unretouched UI screenshots and eight actual 12-frame SVG ZIP downloads. Optimize route off. No physical machine run or publication.",
+  "engineScopeSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
+  "sourceHashes": {
+    "src/defs/nodes/flow.js": "9188ae1d69911cb9cbb57be8531cdf79054e4cb2501a2a182d0c679352919dda",
+    "src/defs/nodes/aaltoilu.js": "794046d06dd40273ccbf67a96db141272b55284e41f5b15bf39f796ba0d96b90",
+    "src/defs/nodes/grid.js": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3",
+    "src/defs/nodes/topolar.js": "d809c7d4c1bdb0826c472a0ccae4e37dfac7ce7a57db74f9c9efec07e0af835c",
+    "src/defs/nodes/warp.js": "011974f2832ffd852cbe6189295cc20c65850d08429c2d5311cafa6c61ee544b",
+    "src/defs/nodes/truchet.js": "0294c8360174f578b7ef1a461e1974b3cf9d7ae2ceec1dec8d49c84d739c5f87",
+    "src/defs/nodes/tiles.js": "6441d528fd265fbf4b08bbad3ccf9b6bd894645c4cf56ad6ba56548fb88f2aca",
+    "src/defs/nodes/mini_squares.js": "ff808b8962ec6c155dbdd4940d050ab3a8c99342b6e5309bd4da394cc3921b99",
+    "src/defs/nodes/network.js": "d68a843aa4b9f57e473bbd4a5ad76c75f6187e16198691cd41f483ef76576e9a",
+    "src/defs/nodes/cell_strands.js": "c0d209c5ecbcae0b0c131d8b4fcbd28a5fd69be43ec03f902d40bba452f1b5aa",
+    "src/defs/nodes/block_field.js": "e43038d8b58ca378a69df04c3f26e230989f8f2747d458365fa5edbefbed888e",
+    "src/defs/nodes/frame.js": "a54eda291087ba7e5c3b532ffca182412d6925e2cabf7b6e579d16e8c01ba204",
+    "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
+    "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684"
+  },
+  "lessons": [
+    {
+      "id": "flow-poles",
+      "patch": {
+        "file": "patches/flow-poles.muusia.json",
+        "sha256": "0aef8d06180c4cca36ae1bcb7991e9898875b1bfe863a34d24186538266c89a2"
+      },
+      "svg": {
+        "file": "assets/flow-poles.svg",
+        "sha256": "cc853fffaf23cb8cd2af67ba559de6e236af08dcbe39809a304e0555ed502f1c"
+      },
+      "gcode": {
+        "file": "verification/flow-poles.gcode",
+        "sha256": "bbff6822da6f0a44f0ba13235c287342d38ca11cebb5df175cd6b4d7a8c9af30"
+      },
+      "captures": [
+        {
+          "file": "assets/flow-poles-graph.png",
+          "sha256": "073a4a91a0567545c88ca7995d4895bb85ede3a8230dfbdf02c1ac0df5367472",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/flow-poles-focus.png",
+          "sha256": "1a6363b24199a60742ce47a746b994702e934645161882503606181eaa837f23",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/flow-poles.zip",
+        "sha256": "17543aa16d6738128dca64c27bccda6c4bb027eb20ca7b0481864ebdfe177fc9",
+        "frames": 12,
+        "patch": {
+          "file": "patches/flow-poles-animation.muusia.json",
+          "sha256": "2e1d49a4ec47f289a9a823b6da0706bc15931dc9f33833e4dcccbab6d1b8404b"
+        }
+      }
+    },
+    {
+      "id": "wave-interference",
+      "patch": {
+        "file": "patches/wave-interference.muusia.json",
+        "sha256": "0da4861a45ff47100ef821a8bab6c3252fe901de2275da4f661515a0978279a5"
+      },
+      "svg": {
+        "file": "assets/wave-interference.svg",
+        "sha256": "c7f62c94f118b33210eb80868a7a3f4018d80da4d2c834a16576868de9e4247a"
+      },
+      "gcode": {
+        "file": "verification/wave-interference.gcode",
+        "sha256": "a0cc64e7618a964151ba4184ee51333ad4ac2d6701d8e5f98f6450d33d762cd7"
+      },
+      "captures": [
+        {
+          "file": "assets/wave-interference-graph.png",
+          "sha256": "db0244a0433d7c4cb3a80935eaf94f37236c95dcab2987822d6cf2dfc0bdfa46",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/wave-interference-focus.png",
+          "sha256": "e33c01975adb9188b3ed43f1967b4ecc744549d872dfd92d1282eefac7b8be9f",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/wave-interference.zip",
+        "sha256": "b515466314eb98c9afdcb0f3ef11cbe9374906b14c4a2589b1c0153bd501d1d5",
+        "frames": 12,
+        "patch": {
+          "file": "patches/wave-interference-animation.muusia.json",
+          "sha256": "366b77f38b11ae3b0cdb99662349b935c382a8b7dd609384638b8547f9429fc4"
+        }
+      }
+    },
+    {
+      "id": "spiral-morph",
+      "patch": {
+        "file": "patches/spiral-morph.muusia.json",
+        "sha256": "581fecfb610d988300c828ca4798db7d7f446c8981553a615b41196323c01f51"
+      },
+      "svg": {
+        "file": "assets/spiral-morph.svg",
+        "sha256": "20b89dbbfa9b14b13a2f97630630ff7412043a41bfb8bee2b0fde434e0c2f3eb"
+      },
+      "gcode": {
+        "file": "verification/spiral-morph.gcode",
+        "sha256": "d3e6ac3bd898cd8e1b84e12c544684dbdea1fa8b5db69c60f5ec955640021207"
+      },
+      "captures": [
+        {
+          "file": "assets/spiral-morph-graph.png",
+          "sha256": "47fe0d82420f334ba74d8ea90352e51a59ab6ec7a604d4285df4ebf57617c41b",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/spiral-morph-focus.png",
+          "sha256": "249f9d4166ee7fb4dec91c53827e9e4a448f0208a900f77c6acc411d5e40b0eb",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/spiral-morph.zip",
+        "sha256": "264edcca19a1fee5492ebe09fb4112c3d7f3392522faab0cdeb43626373abc07",
+        "frames": 12,
+        "patch": {
+          "file": "patches/spiral-morph-animation.muusia.json",
+          "sha256": "0205142aeccc4e2b0e2cef88269c92104f3c21308fece864ce991f1c0a9bee13"
+        }
+      }
+    },
+    {
+      "id": "cell-warp",
+      "patch": {
+        "file": "patches/cell-warp.muusia.json",
+        "sha256": "5b57462aa966960b4b8541609bdad61301b8e2488275f2fff6044fb518eb3820"
+      },
+      "svg": {
+        "file": "assets/cell-warp.svg",
+        "sha256": "9aaa0b357f38bda7d46ffbac1cf1555239496e4f5c81a8af9a71f55533e6a148"
+      },
+      "gcode": {
+        "file": "verification/cell-warp.gcode",
+        "sha256": "84b4a43201547c8a9ff5d7a664a15ec1ef4b355d737e4a1f90bf701e19948d72"
+      },
+      "captures": [
+        {
+          "file": "assets/cell-warp-graph.png",
+          "sha256": "8bf84a5db90d5eb838469ee52314c913ec508a0300509e81f0eb56ed837d649c",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/cell-warp-focus.png",
+          "sha256": "56209e87509e1e404ec37a1b603e9992703c7ef6b3c7433d024606f3fb0972f2",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/cell-warp.zip",
+        "sha256": "ed1fb353a40dd7f31219d25c42ad7fc1bdd144108ad5ccee9b39bb5d77b9b6a0",
+        "frames": 12,
+        "patch": {
+          "file": "patches/cell-warp-animation.muusia.json",
+          "sha256": "16a52b1ea78672ce7f3c91cbe77cf6dcdd2dae874e213366eddada1547464410"
+        }
+      }
+    },
+    {
+      "id": "truchet-bands",
+      "patch": {
+        "file": "patches/truchet-bands.muusia.json",
+        "sha256": "d87bca47fc0f5f3af4fbd9a0fcec7cbc71ba630b15401fd60b1ca5d2b17875b7"
+      },
+      "svg": {
+        "file": "assets/truchet-bands.svg",
+        "sha256": "5202e4ea673cf3ff9870a4d5ced84d86b245db9a59bc90f42327c2c883b45de1"
+      },
+      "gcode": {
+        "file": "verification/truchet-bands.gcode",
+        "sha256": "c07f7958f7a9146f37ab441cd26572fefffdfdaf2962187fc953e45a573f785d"
+      },
+      "captures": [
+        {
+          "file": "assets/truchet-bands-graph.png",
+          "sha256": "e9f70e8c726fcd20061866201b447c9148e8d323a6535243d7b313de355e54bf",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/truchet-bands-focus.png",
+          "sha256": "be6934fc881e31e1981ebdfbbf137d833640c1f6db5b7a982817d4afe8b01448",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "maintenance": {
+        "date": "2026-10-20",
+        "appVersion": "2.131",
+        "basedOnCommit": "364852cf002de5e5e5d2615b6126a8302172e7fd",
+        "scope": "Actual SVG, G-code, graph and Focus recaptured after opt-in Pattern Mask; existing static Butterfly geometry preserved. This lesson has no animation patch. Local build, no physical plotting."
+      }
+    },
+    {
+      "id": "tiles-field",
+      "patch": {
+        "file": "patches/tiles-field.muusia.json",
+        "sha256": "9c12162cff01f199bc1140d28eb1408ddd5bf672b25ef8c8e95c12271e4bcfe1"
+      },
+      "svg": {
+        "file": "assets/tiles-field.svg",
+        "sha256": "893c8fc3141a900835309d205eab7a2ba2a80f240b3d9ebfa037e73153c25b21"
+      },
+      "gcode": {
+        "file": "verification/tiles-field.gcode",
+        "sha256": "69623b7eef1cf65f750551de094608b6f4bad65db94a0f8226adc47d20e109fc"
+      },
+      "captures": [
+        {
+          "file": "assets/tiles-field-graph.png",
+          "sha256": "87d2f9ca822611c4bae58218c72d20af734c9252c7476e3f1cc2d12724b212d0",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/tiles-field-focus.png",
+          "sha256": "cc03cbad8902ecc821618e0456a53b5ce4ee72268311a4c26ec009b869b30d56",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/tiles-field.zip",
+        "sha256": "c817c2bb9ab7edaa6c2dcd7fc8841c75a1f016eab150b2e1fb3e3f749efead21",
+        "frames": 12,
+        "patch": {
+          "file": "patches/tiles-field-animation.muusia.json",
+          "sha256": "c83267815df7eeb089f91821ee8408e69723f5d2f426252d42f24c76a05def0b"
+        }
+      },
+      "maintenance": {
+        "date": "2026-10-20",
+        "appVersion": "2.131",
+        "basedOnCommit": "364852cf002de5e5e5d2615b6126a8302172e7fd",
+        "scope": "Actual SVG, graph and Focus captures, and 12-frame SVG ZIP recaptured after opt-in PlotterFiles modes; existing geometry preserved. Local build, no physical plotting."
+      }
+    },
+    {
+      "id": "packed-rectangles",
+      "patch": {
+        "file": "patches/packed-rectangles.muusia.json",
+        "sha256": "27b4d87400ac94c2eb0ef74539fbd32774810c9028fb6923c39c1b7901264aa4"
+      },
+      "svg": {
+        "file": "assets/packed-rectangles.svg",
+        "sha256": "508edb2a8da3d2e92650b324255a4027cc0a8d31c26fa79a21782af18e3e4a9c"
+      },
+      "gcode": {
+        "file": "verification/packed-rectangles.gcode",
+        "sha256": "ddd769660b5aa168952b1665c9f364185314cef3d941c9a8a116d8da21212da1"
+      },
+      "captures": [
+        {
+          "file": "assets/packed-rectangles-graph.png",
+          "sha256": "1d5e3a42ce7283e4e1bc969a12d328247c9d168463853ec70778df7342af183d",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/packed-rectangles-focus.png",
+          "sha256": "c6d9afb400a33cc5d6ac4a0d2e9147b8bf50df999090264d267e8998fe0659c5",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    },
+    {
+      "id": "network-drift",
+      "patch": {
+        "file": "patches/network-drift.muusia.json",
+        "sha256": "3d8a83087bedc39e50735d63985a6a86d7ec9df1c8924002f1619b0d2ac2aa17"
+      },
+      "svg": {
+        "file": "assets/network-drift.svg",
+        "sha256": "50f58142310bd2c0836453b54070f0a4594531849c27e32ee66816d30defea3b"
+      },
+      "gcode": {
+        "file": "verification/network-drift.gcode",
+        "sha256": "cabfc32e630fb97f0da6666969778f86b8771dcb58f1c465427dd5260d82f394"
+      },
+      "captures": [
+        {
+          "file": "assets/network-drift-graph.png",
+          "sha256": "e4bcd72a37503a8c53f248fdbd1c7f160560328c3066f6c5b89b543fee81afda",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/network-drift-focus.png",
+          "sha256": "c45d190e9b67cb0923747c51737653ef09cd08e59a8becb97c75ecd9e71c5462",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/network-drift.zip",
+        "sha256": "cee90f6604f9eb9ad6e5a0a3405dd0971f3983e2de13667d84c86ab562470607",
+        "frames": 12,
+        "patch": {
+          "file": "patches/network-drift-animation.muusia.json",
+          "sha256": "87e75c822fae640fc78b3f6d2fe13b9becbe3640e56c6ace7a8f6868e1cc01df"
+        }
+      }
+    },
+    {
+      "id": "cell-strands",
+      "patch": {
+        "file": "patches/cell-strands.muusia.json",
+        "sha256": "b8aafdcd140f45051151815bab59d3d9c7db8230c4e49cf22de5fc42510af651"
+      },
+      "svg": {
+        "file": "assets/cell-strands.svg",
+        "sha256": "4aeec0fd85968459024d183d9acf3dfd78df84c8964b463bd70611b2de7d4747"
+      },
+      "gcode": {
+        "file": "verification/cell-strands.gcode",
+        "sha256": "ec66d199838c4eae034e647ceb1370ff80b2d5abb4811b82818995bcb52db169"
+      },
+      "captures": [
+        {
+          "file": "assets/cell-strands-graph.png",
+          "sha256": "4034e556b67b26bedee522a410fabebfa38f36768b3179f59a15be2f7a5804a3",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/cell-strands-focus.png",
+          "sha256": "8ce5734219926b5d76722f7503d71c0d7fe1251101d1515467404034f6bddca3",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/cell-strands.zip",
+        "sha256": "95d04bd5c68419570d8eea377f44ed894ab518798424d97911f7337e549cff8a",
+        "frames": 12,
+        "patch": {
+          "file": "patches/cell-strands-animation.muusia.json",
+          "sha256": "5f55cd6de45a69807e373075cfc39be5e1b399544575155f9788bcefb28530c0"
+        }
+      },
+      "maintenance": {
+        "date": "2026-10-20",
+        "appVersion": "2.131",
+        "basedOnCommit": "364852cf002de5e5e5d2615b6126a8302172e7fd",
+        "scope": "Actual SVG, graph and Focus captures, and 12-frame SVG ZIP recaptured after opt-in PlotterFiles modes; existing geometry preserved. Local build, no physical plotting."
+      }
+    },
+    {
+      "id": "block-field",
+      "patch": {
+        "file": "patches/block-field.muusia.json",
+        "sha256": "11adab8caed549761bb157c157304530b7c5cc150d3ea257b3d6b3a7f9d81443"
+      },
+      "svg": {
+        "file": "assets/block-field.svg",
+        "sha256": "d8d1be7661a96ec24a265c07f0ed9ba7657399c03e33abfcb6bb6054b7baca67"
+      },
+      "gcode": {
+        "file": "verification/block-field.gcode",
+        "sha256": "46f7e7a9c2531e5d1f51df6a0e6d2098ff502ef5529c22914a6b24ac23601b08"
+      },
+      "captures": [
+        {
+          "file": "assets/block-field-graph.png",
+          "sha256": "72a88944b0eba3a81d7a57c9d95f8dbdf4cc2343f7c1d5ca306a8b7267513054",
+          "view": "graph",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "file": "assets/block-field-focus.png",
+          "sha256": "39a12fd3b9835f8cd4b7d5c4d5a9fafd116863992b1bb903358ddd81ab7d98a3",
+          "view": "focus",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "animation": {
+        "file": "animations/block-field.zip",
+        "sha256": "61b65908178b5b34b33366b8b81caffd558c4c412caf1ffd152c081d4d223626",
+        "frames": 12,
+        "patch": {
+          "file": "patches/block-field-animation.muusia.json",
+          "sha256": "7472edfaacb48f0857f15d19441616961577737a4a0665c0a187abdb159df476"
+        }
+      }
+    }
+  ],
+  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ]
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
+}

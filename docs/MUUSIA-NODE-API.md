@@ -73,6 +73,17 @@ Everything flowing through blue wires is a **path set**:
   first point at the end yourself).
 - `layer` — integer pen index `0..11` (12 pens; colors/names user-editable in the app). Layers
   become pen-change stops in G-code and `<g>` groups in SVG export.
+- `strokeWidth` — optional finite positive stroke width in millimetres. Preview
+  and SVG honour it (capped at 10 mm); paths without it keep the historical
+  appearance byte-for-byte in SVG. This is a presentation/coverage hint, not
+  a physical pen command: G-code and DXF remain centreline geometry. Modifiers
+  that reconstruct paths may discard optional presentation metadata.
+
+- `receiptStrokeWidth` — optional finite positive coverage width in millimetres,
+  capped at 10 mm, honoured only by receipt rasterization. GIF to Receipt opts
+  in so its sampled dot rows keep their coverage. Existing paths (including
+  paths with only `strokeWidth`) retain their historical receipt pixels.
+  G-code and DXF remain centreline geometry; modifiers may discard this hint.
 
 Curves do not exist: everything is a polyline. Sample curves densely enough
 (typically a point every 0.5–2 mm) to look smooth.
@@ -101,13 +112,20 @@ that silently loses later details, pen layers and Merge inputs.
 | `bgImage` | flag (2.51) | Background-underlay node: the file param intakes via the Portrait image pipeline (EXIF orientation honored, long side 1280 px, JPEG dataURL frozen at `node.data.src` + dims/grayscale at `node.data.img`), and the preview draws the node's `bgRender()` UNDER the paths — always visible, not only when selected. One bgImage node renders at a time. The image travels inside the patch. |
 | `bgRender` | function (2.51) | `(params, ctx, node) => {src, cx, cy, w, h, rotDeg, opacity, gray} \| null` — what the preview draws for a `bgImage` node, in canvas mm. Never plotted, never exported. Must never throw; return `null` to hide. |
 | `hidden` | flag | Hides the node from the palette while old patches keep loading and rendering unchanged — the legacy-alias mechanism (Route since 2.3x, Trace Image since 2.51). |
-| `onFile` | function, optional | `(text) => data` — parse a file for a `type:"file"` param. **The result is stored at `node.data.svg`** (the `.svg` key is a historical artifact of Import SVG and applies to every file node — Point Cloud reads its point data from there too); `compute` must read `node && node.data && node.data.svg`. |
+| `onFile` | function, optional | `(text) => data | Promise<data>` — parse a file for a `type:"file"` param. **The result is stored at `node.data.svg`** (the `.svg` key is a historical artifact of Import SVG and applies to every file node — Point Cloud reads its point data from there too); `compute` must read `node && node.data && node.data.svg`. |
 | `fileLabel` | string, optional | Label for the file picker button (default "Choose SVG…"). **Definition-level field** — set it next to `key`/`name`, not inside the param descriptor. |
+| `fileButtonLabels` | object, optional | Per-file-param button text, e.g. `{ file: "Choose image A…", file2: "Choose image B…" }`. Overrides `fileLabel` and the usual image picker label for those keys. |
 | `fileAccept` | string, optional | `accept` attribute for the file input, e.g. `".geojson,.json"` (default `.svg`). **Definition-level field**; a `fileAccept` placed inside the param descriptor is silently ignored. |
 | `fileBinary` | boolean, optional | Definition-level flag (v2.49). The file is read as a **dataURL** (like `fileImage`) but routed to the normal `onFile` branch, so `onFile` receives the dataURL string and can base64-decode binary formats (see Sound Line's WAV parser). Result still lands at `node.data.svg`. Set `fileAccept` too — it now wins over the `image/*` default. |
-| `fileImage` | boolean, optional | Definition-level flag. The file picker reads a **dataURL** and the engine decodes the raster itself; the button label becomes "Choose image…" automatically. The result is frozen at **`node.data.img`** = `{ w, h, g, rgb }`: `w`/`h` are the downsampled pixel dimensions (long side capped at 160 px), `g` is a `w*h` array of **darkness** 0..1 (1 = black, alpha composited over white), and `rgb` (since 2.61) is a `w*h*3` array of 0..255 channel bytes in the same pixel order, also flattened over white. Read a pixel as `img.g[y * img.w + x]` / `img.rgb[(y * img.w + x) * 3 + channel]`. **`rgb` may be absent** on photos loaded by a pre-2.61 build — always guard (`img.rgb && img.rgb.length === img.w * img.h * 3`) and fall back to `g` (see Image Rasterise, which degrades to a K-only separation). `compute` must read `node && node.data && node.data.img` and return `EMPTY` when it is missing. |
+| `fileAnimation` | boolean, optional | Opt-in for animated file nodes with `onFile`. A successful result can include integer `frameCount` (1–999) to stop Play, reset to the first frame and set ANIMATE Frames; an optional short `summary` is appended to the file label. Only the most recently selected file for the same node/param can commit an asynchronous result. Frozen frames still belong at `node.data.svg`. GIF to Receipt and GIF to G-code decode in the browser only during import, then evaluate saved RGB data synchronously. |
+| `fileImage` | boolean, optional | Definition-level flag. The file picker reads a **dataURL** and the engine decodes the raster itself; the button label becomes "Choose image…" automatically. The result is frozen at **`node.data.img`** = `{ w, h, g, rgb }`: `w`/`h` are the downsampled pixel dimensions (long side capped at 160 px by default, or `imageMax` up to 1600), `g` is a `w*h` array of **darkness** 0..1 (1 = black, alpha composited over white), and `rgb` (since 2.61) is a `w*h*3` array of 0..255 channel bytes in the same pixel order, also flattened over white. Read a pixel as `img.g[y * img.w + x]` / `img.rgb[(y * img.w + x) * 3 + channel]`. **`rgb` may be absent** on photos loaded by a pre-2.61 build — always guard (`img.rgb && img.rgb.length === img.w * img.h * 3`) and fall back to `g`. `compute` must read frozen data and return `EMPTY` when it is missing. |
+| `fileImageSlots` | object, optional | For multiple `fileImage` picker params, map each param key to a distinct `node.data` field, e.g. `{ file: "img", file2: "img2" }`. Without a mapping, each picker writes `node.data.img`. Saved patches include both frozen images. Image Compare shows the two-image pattern. |
 | `faceAnalysis` | boolean, optional | Definition-level flag. File intake switches to the portrait pipeline (EXIF orientation honored, long side resized to 1280 px, re-encoded JPEG frozen at `node.data.src`) and the inspector shows an **Analyze face** button when a photo is loaded. The result is frozen to `node.data.analysis` (schema: MUUSIA-PORTRAIT-SPEC.md); a new photo invalidates it. Compute reads only frozen data. |
 
+
+Saved Muusia projects may include `animation: { frames: 24 }` (integer 1–999).
+Loading restores the timeline count at its first frame with Play stopped. Help
+examples may opt into a starting count with a top-level `frames` field.
 
 **File intake needs two halves.** The definition-level fields above configure how
 a file is read (`onFile`, `fileBinary`, `fileImage`, `fileAccept`, `fileLabel`),
@@ -202,6 +220,8 @@ wires — you get modulation for free.
 | `multi` | `options: ["A", "B"]`, array default | A checklist with one green value input per option, using `p:<key>[<zero-based option index>]`. Each wire controls only that choice with the checkbox threshold; `p[key]` remains an array of selected option strings. Unwired choices and saved manual selections survive. Keep option order stable for saved wires. |
 | `pen` | — | 12 color dots → integer 0–11. |
 | `text` | — | Single-line text field. |
+| `tilepoints` | Array default `[[x,y,curve], ...]` | Draggable corner knots in normalized local 0–1 coordinates, with exact X/Y percent fields and square/curve toggles. `curve=0` means square; 1 means smooth. One to six points; the consuming node defines fixed anchors. Stored as an array in params, without a numeric wire. |
+| `drawpath` | Array default `[[x,y], ...]` | Draw an open or closed path in a normalized 0–1 paper editor. Points mode adds, drags and removes control points, with exact X/Y percent fields; Freehand captures a stroke and thins it to at most 128 stored points. The node chooses whether to close the path and how to map the normalized drawing onto the canvas. Stored with the patch, without a numeric wire. |
 | `file` | — | File picker; pair with `onFile`. **This row is what renders the picker.** `onFile`, `fileBinary`, `fileAccept` and `fileLabel` are all definition-level and none of them creates a button: a node declaring every one of them but no `type: "file"` param opens an inspector with no way to load anything (v2.65 Mesh Slice reached the browser like that). |
 
 Compute must tolerate any numeric value: wires can push values outside min/max, and
@@ -346,3 +366,53 @@ Save the file as e.g. `myname.plotternode.js` → **Node ⇣** in the toolbar �
 appears in its palette category immediately. The definition source travels inside saved
 patch files, so patches using custom nodes are self-contained. Re-importing the same
 `key` replaces the previous version.
+
+### Optional fragment identity (local PlotterFiles expansion)
+
+A path may carry a primitive `group` identifier (string or number) to keep its
+related contours together. SVG Batch Layout assigns the slot index; Fragment
+Layout's Explicit group and Plot Prepare preserve these boundaries. This is
+optional metadata, not a new pin type. Modifiers that rebuild path objects can
+lose it (including Import SVG); use closed-containment grouping there, or assign
+explicit groups at the source. Do not infer that every existing node preserves
+this field. When transforming a group, apply the same affine transform to all
+its paths; do not lay out holes and interior details as separate illustrations.
+
+### Surface Composer context (2.183)
+
+Independent Content evaluates the actual graph at each original paper's physical
+`ctx.W` / `ctx.H`. Its optional, immutable `ctx.surface` contains `number`
+(stable array index + 1), `printRank` and `count` (visible print order),
+`centerXmm`, `centerYmm`, `rotationDeg` (clockwise), `widthMm`, `lengthMm`,
+`distanceMm` (from surface centre), `seed` (stable ID + contentSeed uint32),
+and `t` (0–1 visible print rank). Surface Context exposes these as numeric pins.
+Normal graph, catalog and mapped evaluation omit the field; nodes must provide
+a canvas fallback. Bound group inputs receive the same context. A partial print
+range crops the original paper evaluation; it never changes context or refits
+content. No device or mutable live state enters compute.
+
+## Brush / Ink Decay physical plan contract
+
+`brushink` returns `[PS, reloadCount, contactDistanceMm]`. Its ordinary path points
+use the existing immersion-depth third component. `PS.brushInk` version 1 holds
+settings, measured-or-simulated samples, source physical strokes, explicit ordered
+operations and statistics; operation stroke points carry absolute Z. Path markers
+`__brushInk` hold stroke IDs and appearance samples, not machine instructions.
+Artwork and machine coordinate spaces are explicit. Drying targets are mapped
+and nozzle-compensated exactly once by `brush-ink-export.js`.
+
+Both built-in registry definitions and imported custom definitions use
+`withBrushPlanGuard`. Identity output pass-through retains a physical plan;
+reconstructed path output from any physical input is marked `brushInkInvalid`.
+Errors in those computations also retain invalid-plan tracking. Generic route
+optimisation preserves physical jobs. UI machine export dispatches only canonical,
+complete brush plans to the ordered exporter and refuses transformed/cropped jobs.
+Do not strip a marker or metadata in order to export derived geometry as brush
+G-code. Put modifiers before this node and regenerate the physical plan.
+
+Brush calibration files use app `muusia-brush-ink-profile`, version 1 and
+`distanceUnit: "mm"`; samples contain strictly increasing `distance` starting at
+zero, independent `density`/`coverage` in 0–1, and positive `width` in mm.
+Profiles also retain conditions and metadata. These are incompatible with Stamp
+count calibration. See [Brush / Ink Decay](MUUSIA-BRUSH-INK.md) for user workflow,
+export limitations and unmeasured hardware work.

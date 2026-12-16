@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "2.131",
+  "basedOnCommit": "8b4fe0177ef511dcd1e010795af9d0ad7f96b76a",
+  "date": "2026-10-20",
+  "scope": "Actual local development app, five additions not yet published. Six SVG downloads, five G-code downloads, twelve SVG growth frames, six unretouched Focus captures converted from JPEG to PNG, and actual Custom Tile drag + corner toggle + Save. Route optimization off. Machine A Servo 330x240 mm is an illustrative software-check profile, not calibrated hardware. No physical plotting.",
+  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
+  "sources": {
+    "src/defs/nodes/circpack.js": "4fe9211b9d7d4e0acc7343582c8eb7111b14aa47f05b110a3c3931b20fcf936f",
+    "src/defs/nodes/hitomezashi.js": "ae6319867c0c2ad2aba418368303c08cadc1f6cf2a071c73c52d1968d96d36d0",
+    "src/defs/nodes/tessellation.js": "4822d12751028b5b052d0ae019627dca885c486e385f8f18f5ceae8724ca258d",
+    "src/defs/nodes/venation.js": "811d4fec87caa12bb1410cc274be168295b3342065795409b4135f20060c9b14",
+    "src/defs/nodes/truchet.js": "0294c8360174f578b7ef1a461e1974b3cf9d7ae2ceec1dec8d49c84d739c5f87",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
+    "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684",
+    "src/tile-editor.jsx": "ec9c2f901d01c6afd462abc9131aadd90abca6bd3d95af72b6375f23499b1c55"
+  },
+  "files": [
+    {
+      "file": "patches/spiral-packing.muusia.json",
+      "sha256": "826fa8aae3065a62887737993596387a39a2ac89d4f3d5f1a932e9ec7df85a62"
+    },
+    {
+      "file": "assets/spiral-packing.svg",
+      "sha256": "da8fdc6a385c355c6eb5fca9c79ba4c4893149b730e15fd90d84d4da4e0aa3bc"
+    },
+    {
+      "file": "assets/spiral-packing-focus.png",
+      "sha256": "0cd5c3a0ed55d5b9d03afa4c6bf764f59830b0ef6568d643e48bef61fd8ba579"
+    },
+    {
+      "file": "verification/spiral-packing.gcode",
+      "sha256": "7b820450dd0cb544dc96ef258a97881bd7389be5f9b13e68caf95eabac8f7377"
+    },
+    {
+      "file": "patches/hitomezashi.muusia.json",
+      "sha256": "8ccd9171e8a11aa5f5ca663d4a1680952f957d2b68048a81924d65090d3bccaa"
+    },
+    {
+      "file": "assets/hitomezashi.svg",
+      "sha256": "9ceddaa1f14c0fa814fba9802a740c3c3790f88751fa2b493885231a1e10771c"
+    },
+    {
+      "file": "assets/hitomezashi-focus.png",
+      "sha256": "118d03456482c2793d2b286e2a79da3a965c4e04bdca479d3994860247e413c5"
+    },
+    {
+      "file": "verification/hitomezashi.gcode",
+      "sha256": "4ee1ff147cbe97a79a49c40f3e3b5ea58473d6c216fa09dec59892c31fe9650d"
+    },
+    {
+      "file": "patches/tessellation.muusia.json",
+      "sha256": "663e575662affaffe6b13087c165bb0762ab33aa41e81712e75f4326bea89523"
+    },
+    {
+      "file": "assets/tessellation.svg",
+      "sha256": "67b6939a059f9947959b990db214dd576cfbf316cf220c17558115193dc1f797"
+    },
+    {
+      "file": "assets/tessellation-focus.png",
+      "sha256": "234cafb86d2240411fe80c45698d5a180a94be7fadaaaa9cce32b9698824cb0f"
+    },
+    {
+      "file": "verification/tessellation.gcode",
+      "sha256": "88221cd4cba35341ccf7cf572791a8fdb7637ba38c1608e0544b937534e74706"
+    },
+    {
+      "file": "patches/venation.muusia.json",
+      "sha256": "d26b279b689440136981c8c22c0fddd3a4730950c2279e569e540e87aa70998d"
+    },
+    {
+      "file": "assets/venation.svg",
+      "sha256": "97005cc782bc91174eb851df6159c2dcf5613abe43280deec73d242331d07899"
+    },
+    {
+      "file": "assets/venation-focus.png",
+      "sha256": "74d93357dd9b04a0a1294906b7b5113882e97e4beed13b93c210a8d227503a17"
+    },
+    {
+      "file": "verification/venation.gcode",
+      "sha256": "f5f29ff8acc3ad5d7704b7a6147b31fc3ee43e0e9ef3a8b8a208d4accbbad4db"
+    },
+    {
+      "file": "patches/custom-tile.muusia.json",
+      "sha256": "0e422d8d444362d5745b0439c7a670d953b8f63fe3b315508fa3cd5020e361a9"
+    },
+    {
+      "file": "assets/custom-tile.svg",
+      "sha256": "68f4cfd53ce263491a9accef94a134cc93f966e824d07402aa6e4ad573567caa"
+    },
+    {
+      "file": "assets/custom-tile-focus.png",
+      "sha256": "4909266e7cb5a7fc5a191c005417c5a2882416e70861de917a1adeb7cd29682f"
+    },
+    {
+      "file": "verification/custom-tile.gcode",
+      "sha256": "f4b5248b78e57c10b64a10260640a944e6c8776dbe0053f4e286c23cfc173b00"
+    },
+    {
+      "file": "patches/floret.muusia.json",
+      "sha256": "67dcd27f1d9e8f062ede6576230d55f8eab56134e7f6f9341903bac7ca208461"
+    },
+    {
+      "file": "assets/floret.svg",
+      "sha256": "b3b861838e10f668a7c0c0a881856e7a2c0d78a5787c1cd5c0a4170f7c588e61"
+    },
+    {
+      "file": "assets/floret-focus.png",
+      "sha256": "701a71d3d7d766d9d559b845df3cfc044900c704d1961261469c5ca535f64acd"
+    },
+    {
+      "file": "patches/venation-animation.muusia.json",
+      "sha256": "db6995345a9313db30bc931f01f5681255128478fe1cfa4582074a198ad6d645"
+    },
+    {
+      "file": "assets/venation-frames.zip",
+      "sha256": "34b965370953956d3f8d33552b9a050ec89aca2b3ebd005865dda0b75590f205"
+    },
+    {
+      "file": "verification/custom-edited.muusia.json",
+      "sha256": "c0304b8ae5b45acd34d04114c796bb0de618da15d60f39d0c736726b00046ed4"
+    }
+  ],
+  "maintenance": [
+    {
+      "date": "2026-10-20",
+      "appVersion": "2.131",
+      "basedOnCommit": "364852cf002de5e5e5d2615b6126a8302172e7fd",
+      "scope": "Custom Tile neutral defaults, actual SVG, G-code and Focus recaptured after Pattern Mask was added. Original geometry unchanged; existing custom-editor interaction evidence retained."
+    }
+  ],
+  "sourceRecapture": "2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).",
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        76
+      ]
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { Pin, applyStyle } from "../helpers.js";
+import { fitCanvasPaths } from "../canvas-fit.js";
 
 export default {
   key: "solids",
@@ -6,15 +7,16 @@ export default {
     params: [
       { key: "shape", label: "Shape", type: "select", options: ["Sphere", "Cube", "Tetrahedron", "Octahedron", "Icosahedron", "Dodecahedron"], def: "Sphere" },
       { key: "size", label: "Size mm", type: "slider", min: 10, max: 250, step: 1, def: 120 },
-      { key: "rx", label: "Rotate X °", type: "slider", min: -180, max: 180, step: 1, def: -20 },
-      { key: "ry", label: "Rotate Y °", type: "slider", min: -180, max: 180, step: 1, def: 30 },
-      { key: "rz", label: "Rotate Z °", type: "slider", min: -180, max: 180, step: 1, def: 0 },
+      { key: "rx", label: "Rotate X °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: -20 },
+      { key: "ry", label: "Rotate Y °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: 30 },
+      { key: "rz", label: "Rotate Z °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: 0 },
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
       { key: "lat", label: "Latitudes (sphere)", type: "slider", min: 3, max: 24, step: 1, def: 9 },
       { key: "lon", label: "Longitudes (sphere)", type: "slider", min: 4, max: 24, step: 1, def: 12 },
       { key: "sstyle", label: "Sphere style", type: "select", options: ["Solid (hide back)", "Transparent"], def: "Solid (hide back)" },
-      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
-      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
+      { key: "fitCanvas", label: "Fit canvas", type: "check", def: true },
+      { key: "px", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
+      { key: "py", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
@@ -124,7 +126,7 @@ export default {
           }
         }
       }
-      return applyStyle({ paths }, ins[0]);
+      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
     },
   
 };

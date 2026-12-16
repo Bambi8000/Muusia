@@ -1,15 +1,17 @@
 import { Pin, EMPTY, mulberry32, noise2, resample, pathLength, applyStyle, signedArea } from "../helpers.js";
+import { guillocheFamily, guillocheSamples, guillocheCurveCount } from "../guilloche-family.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
 
 export default {
   key: "bg_fill",
   name: "BG Fill",
   cat: "gen",
   group: "geometric",
-  desc: "Six full-sheet background fills in one node, picked with Mode. Drape: concentric fur-stroke arc bands folded by sharp creases like hanging fabric. Magnet: iron-filing dashes tracing a two-pole field, Attract or Repel. Grain: dense parallel woodgrain lines that part around voids and leave them blank. Scales: staggered fish-scale rows rendered as rain of vertical dashes, best with a light pen on dark paper. Torn: fine straight strokes fanning off a diagonal spine and stopping at a wobbly lens-shaped rip. Pleat: vertical lines pinched into a diamond pleat grid like folded wallpaper. The optional Void input cuts wired geometry out of every mode - closed interiors AND a Void clearance band around every line, open or closed, so a wired Ribbon carves its stroke out of the fill; in Grain mode the flow also bends around them (built-in seeded voids are used when nothing is wired) while open lines deflect the flow like riverbanks, and in Torn mode a wired path becomes the rip itself: rays shoot out of it From center or Perpendicular to the line, open polylines raying both sides. Circles: greedy largest-first circle packing, tangent at Gap 0 for the Apollonian look; Rings fills every circle with concentric rings at Line pitch. Line pitch is the master density - halve it for double ink. Tip: two BG Fills on different pens with different modes make an instant layered backdrop.",
+  desc: "Eight full-sheet background fills in one node, picked with Mode. Drape: concentric fur-stroke arc bands folded by sharp creases like hanging fabric. Magnet: iron-filing dashes tracing a two-pole field, Attract or Repel. Grain: dense parallel woodgrain lines that part around voids and leave them blank. Scales: staggered fish-scale rows rendered as rain of vertical dashes, best with a light pen on dark paper. Torn: fine straight strokes fanning off a diagonal spine and stopping at a wobbly lens-shaped rip. Pleat: vertical lines pinched into a diamond pleat grid like folded wallpaper. Circles: greedy largest-first circle packing, tangent at Gap 0 for the Apollonian look; Rings fills every circle with concentric rings at Line pitch. Guilloché: a real security-paper backdrop - identical banknote plates (Rosette, Rings, Fan, Weave or Spiral) tiled edge to edge across the whole sheet, so the fine lines fill every corner instead of one round region. Motif size and Overlap set the lattice spacing; Waves, Copies, Amplitude, Growth and Jitter shape each motif exactly like the Guilloché node; Fill collapses each plate's ring family toward its centre so every motif becomes a complete bullseye and the tiled field covers every millimetre - lower it for a mesh of open rings; Angle rotates the whole lattice, and an optional Accent share draws part of every motif in a second pen; the Margin frame trims the lattice like every other mode - set it to 0 for true edge-to-edge engraving. The field reduces sampling and, when necessary, grows the lattice spacing evenly to keep the whole sheet within the point budget; enlarge Motif size for smoother lines. The optional Void input cuts wired geometry out of every mode - closed interiors AND a Void clearance band around every line, open or closed, so a wired Ribbon carves its stroke out of the fill; in Grain mode the flow also bends around them (built-in seeded voids are used when nothing is wired) while open lines deflect the flow like riverbanks, and in Torn mode a wired path becomes the rip itself: rays shoot out of it From center or Perpendicular to the line, open polylines raying both sides. Line pitch is the master density for the other modes - halve it for double ink. Tip: two BG Fills on different pens with different modes make an instant layered backdrop.",
   ins: [Pin("style", "Style"), Pin("paths", "Void")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Mode", type: "select", options: ["Drape", "Magnet", "Grain", "Scales", "Torn", "Pleat", "Circles"], def: "Grain" },
+    { key: "mode", label: "Mode", type: "select", options: ["Drape", "Magnet", "Grain", "Scales", "Torn", "Pleat", "Circles", "Guilloché"], def: "Grain" },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "pitch", label: "Line pitch", type: "slider", min: 0.6, max: 4, step: 0.05, def: 1.2 },
     { key: "folds", label: "Folds", type: "slider", min: 0, max: 12, step: 1, def: 5, showIf: (p) => p.mode === "Drape" },
@@ -47,6 +49,18 @@ export default {
     { key: "cellH", label: "Diamond height", type: "slider", min: 15, max: 80, step: 1, def: 30, showIf: (p) => p.mode === "Pleat" },
     { key: "foldP", label: "Fold depth", type: "slider", min: 0, max: 1, step: 0.01, def: 0.6, showIf: (p) => p.mode === "Pleat" },
     { key: "stagger", label: "Stagger", type: "check", def: true, showIf: (p) => p.mode === "Pleat" },
+    { key: "gStyle", label: "Plate", type: "select", options: ["Rosette", "Rings", "Fan", "Weave", "Spiral"], def: "Rosette", showIf: (p) => p.mode === "Guilloché" },
+    { key: "gWaves", label: "Waves", type: "slider", min: 4, max: 360, step: 1, def: 48, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gCopies", label: "Copies", type: "slider", min: 1, max: 200, step: 1, def: 14, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAmp", label: "Amplitude", type: "slider", min: 0, max: 2, step: 0.01, def: 0.18, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gGrowth", label: "Growth", type: "slider", min: 0, max: 1, step: 0.002, def: 0.012, showIf: (p) => p.mode === "Guilloché" && p.gStyle !== "Fan" && p.gStyle !== "Spiral" },
+    { key: "gJit", label: "Jitter", type: "slider", min: 0, max: 5, step: 0.01, def: 0.15, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAngle", label: "Angle °", type: "slider", min: -360, max: 360, step: 1, def: 0, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gSize", label: "Motif size", type: "slider", min: 20, max: 600, step: 5, def: 180, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gOver", label: "Overlap", type: "slider", min: 0, max: 0.95, step: 0.01, def: 0.45, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gFill", label: "Fill", type: "slider", min: 0, max: 1, step: 0.01, def: 1, showIf: (p) => p.mode === "Guilloché" },
+    { key: "gAccent", label: "Accent %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: (p) => p.mode === "Guilloché" },
+    { key: "pen2", label: "Accent pen", type: "pen", def: 3, showIf: (p) => p.mode === "Guilloché" },
     { key: "vClear", label: "Void clearance", type: "slider", min: 0, max: 20, step: 0.25, def: 2 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 10 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -66,6 +80,13 @@ export default {
         const ux = Math.cos(ang), uy = Math.sin(ang);
         g.push({ kind: "point", x: W / 2 - ux * d, y: H / 2 - uy * d });
         g.push({ kind: "point", x: W / 2 + ux * d, y: H / 2 + uy * d });
+      }
+      if (p.mode === "Guilloché") {
+        const size = Math.max(20, p.gSize || 180);
+        const N = Math.max(1, Math.round(p.gCopies || 14));
+        const growth = p.gStyle === "Fan" || p.gStyle === "Spiral" ? 0 : Math.max(0, p.gGrowth || 0);
+        const ext = size * (1 + (N - 1) * growth) + size * Math.max(0, p.gAmp || 0) * (1 + 0.5 * Math.max(0, p.gJit || 0)) + 2;
+        g.push({ kind: "circle", cx: W / 2, cy: H / 2, r: ext });
       }
       if (p.mode === "Torn") {
         const a = ((p.spineAng || 0) * Math.PI) / 180;
@@ -723,6 +744,166 @@ export default {
           }
           emit(pts, true);
           if (!rings) break;
+        }
+      }
+    }
+
+    /* ---- Guilloché: identical banknote plates tiled edge to edge, so the fine
+       lines fill every corner of the sheet - not just a round region around one
+       centre. The lattice bleeds off all four edges of the Margin box (staggered
+       half-step grid, seeded drift per cell, whole-lattice Angle rotation) and is
+       cut by the same inBox / void rules as every other mode; each motif is drawn
+       with the same shared guilloche-family mathematics as the Guilloché node
+       but on its own per-plate seed, and the field thins its sampling to stay
+       under the point budget instead of cutting the sheet. A wired Void carves
+       its stroke out of the field. ---- */
+    if (p.mode === "Guilloché") {
+      const num = (v, d, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+      const style = typeof p.gStyle === "string" && p.gStyle ? p.gStyle : "Rosette";
+      const size = num(p.gSize, 180, 20, 600);
+      const over = num(p.gOver, 0.45, 0, 0.95);
+      const k = Math.round(num(p.gWaves, 48, 1, 4000));
+      const N = Math.round(num(p.gCopies, 14, 1, 200));
+      const e = num(p.gAmp, 0.18, 0, 2);
+      const g = style === "Fan" || style === "Spiral" ? 0 : num(p.gGrowth, 0.012, 0, 1);
+      const j = num(p.gJit, 0.15, 0, 5);
+      const rot = num(p.gAngle, 0, -3600, 3600) * Math.PI / 180;
+      const fill = num(p.gFill, 1, 0, 1);
+      const accentF = num(p.gAccent, 0, 0, 100) / 100;
+      const layer2 = Math.max(0, Math.min(11, Math.round(num(p.pen2, 3, 0, 11))));
+      const ext = size * (1 + Math.max(0, N - 1) * g) + size * e * (1 + 0.5 * j) + 2;
+
+      const rngL = mulberry32((seed ^ 0x51ab7) | 0);
+      const jx = rngL() * 2 - 1, jy = rngL() * 2 - 1;   // per-sheet lattice drift
+      const tilt = (rngL() * 2 - 1) * j * 0.15;         // per-motif hand-cut nudge
+      const a2 = rot + tilt;
+      const cosA = Math.cos(rot), sinA = Math.sin(rot);
+
+      const emitG = (pts, closed, pen) => {
+        // Clip crossing segments too: both sampled endpoints can be outside
+        // while the line between them is visible on the sheet.
+        for (const part of clipPolylineToRect(pts, closed, lox, loy, hix, hiy)) {
+          if (!hasVoid) { emitRaw(part.pts, part.closed, pen); continue; }
+          let cur = [], cut = false;
+          let lastGood = part.pts[0];
+          const flush = () => {
+            if (cur.length >= 2) emitRaw(cur, false, pen);
+            cur = [];
+          };
+          // Long clipped chords must also respect the Void input between their
+          // endpoints. Probe the mask, retaining vertices only at real cuts.
+          const visit = (pt, vertex) => {
+            if (inAnyVoid(pt[0], pt[1])) {
+              if (cur.length && Math.hypot(cur.at(-1)[0] - lastGood[0], cur.at(-1)[1] - lastGood[1]) > 1e-6) cur.push(lastGood);
+              cut = true; flush();
+            } else {
+              if (!cur.length || vertex) cur.push(pt);
+              lastGood = pt;
+            }
+          };
+          visit(part.pts[0], true);
+          for (let i = 0; i < part.pts.length - (part.closed ? 0 : 1); i++) {
+            const a = part.pts[i], b = part.pts[(i + 1) % part.pts.length];
+            const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5));
+            for (let j = 1; j <= steps; j++) visit([
+              a[0] + (b[0] - a[0]) * j / steps, a[1] + (b[1] - a[1]) * j / steps,
+            ], j === steps);
+          }
+          if (cut) flush(); else emitRaw(part.pts, part.closed, pen);
+        }
+      };
+      const emitRaw = (pts, closed, pen) => {
+        if (pts.length < 2) return;
+        cnt += pts.length;
+        paths.push({ pts, closed: !!closed, layer: pen });
+      };
+
+      // Budget the entire lattice before drawing any plate. On dense sheets
+      // grow its spacing uniformly, keeping a full family and at least sixteen
+      // samples per curve at every surviving motif, including the bottom rows.
+      const diag = Math.hypot(W, H) / 2;
+      // Huge growing rings need not add thousands of far-away motifs. Keep
+      // nearby plates around the whole page and bound the off-page halo.
+      const halo = Math.min(ext, diag * 2);
+      const corners = [[lox, loy], [hix, loy], [lox, hiy], [hix, hiy]].map(([x, y]) => [
+        (x - W / 2) * cosA + (y - H / 2) * sinA + W / 2,
+        -(x - W / 2) * sinA + (y - H / 2) * cosA + H / 2,
+      ]);
+      const xmin = Math.min(...corners.map((q) => q[0])) - halo;
+      const xmax = Math.max(...corners.map((q) => q[0])) + halo;
+      const ymin = Math.min(...corners.map((q) => q[1])) - halo;
+      const ymax = Math.max(...corners.map((q) => q[1])) + halo;
+      const curvesPerPlate = guillocheCurveCount(style, N);
+      const maxPlates = Math.min(1200, Math.floor(BUDGET / (curvesPerPlate * 17)));
+      const layout = (sp) => {
+        const centers = [];
+        const driftX = jx * sp * 0.35, driftY = jy * sp * 0.35;
+        for (let row = Math.floor((ymin - driftY) / sp); row * sp <= ymax - driftY; row++) {
+          const rowOff = row % 2 ? sp * 0.5 : 0;
+          for (let col = Math.floor((xmin - driftX - rowOff) / sp); col * sp + rowOff <= xmax - driftX; col++) {
+            const px = col * sp + rowOff + driftX, py = row * sp + driftY;
+            const rx = (px - W / 2) * cosA - (py - H / 2) * sinA + W / 2;
+            const ry = (px - W / 2) * sinA + (py - H / 2) * cosA + H / 2;
+            if (Math.hypot(rx - W / 2, ry - H / 2) > diag + halo) continue;
+            centers.push([rx, ry]);
+            if (centers.length > maxPlates) return null;
+          }
+        }
+        return centers;
+      };
+      let spacing = Math.max(6, size * (1 - over));
+      let centers = layout(spacing);
+      while (centers === null) {
+        spacing *= 1.15;
+        centers = layout(spacing);
+      }
+      // Open curves have S+1 points; reserving that extra point also bounds
+      // closed curves. Clipping can add intersection points, handled below.
+      const S = Math.max(16, Math.min(
+        guillocheSamples(style, k, N),
+        Math.floor(BUDGET / curvesPerPlate / Math.max(1, centers.length)) - 1));
+
+      for (let i = 0; i < centers.length; i++) {
+        const [cx, cy] = centers[i];
+        const pseed = (seed ^ Math.imul(i + 1, 0x9e3779b9) | 0) >>> 0;
+        const fam = guillocheFamily({ mode: style, waves: k, copies: N, amplitude: e, growth: g, jitter: j, angle: a2, seed: pseed, R: size, cx, cy, accent: accentF, samples: S });
+        // Fill collapses the ring family toward the plate centre (shape-preserving
+        // star scaling): at 1 every motif is a complete bullseye, so the tiled
+        // field covers every millimetre of sheet; lower it for open ring meshes.
+        const m1 = Math.max(1, N - 1);
+        for (let i = 0; i < fam.length; i++) {
+          const f = fam[i];
+          let pts = f.pts;
+          if (fill > 0 && style !== "Spiral") {
+            // Star-scale toward the centre; clamp so every promised copy survives
+            // as at least a tiny bullseye ring instead of vanishing.
+            const s = Math.max(0.03, 1 - (fill * i) / m1);
+            pts = f.pts.map((q) => [cx + (q[0] - cx) * s, cy + (q[1] - cy) * s]);
+          }
+          emitG(pts, f.closed, f.slot === 1 ? layer2 : layer);
+        }
+      }
+      // Intersection points can take clipped curves over the raw-point
+      // allocation. Thin every region together, never stop at a top-row prefix.
+      while (cnt > BUDGET) {
+        const before = cnt;
+        for (const path of paths) {
+          // Do not replace void-following bends with chords through the mask.
+          if (hasVoid || path.pts.length <= (path.closed ? 3 : 2)) continue;
+          const pts = [path.pts[0]];
+          for (let i = 2; i < path.pts.length - 1; i += 2) pts.push(path.pts[i]);
+          pts.push(path.pts.at(-1));
+          if (path.closed && pts.length < 3) pts.splice(1, 0, path.pts[1]);
+          cnt -= path.pts.length - pts.length;
+          path.pts = pts;
+        }
+        if (cnt === before) {
+          let kept = 0;
+          cnt = 0;
+          for (let i = 0; i < paths.length; i += 2) {
+            paths[kept++] = paths[i]; cnt += paths[i].pts.length;
+          }
+          paths.length = kept;
         }
       }
     }

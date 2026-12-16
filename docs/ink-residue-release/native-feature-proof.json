@@ -1,0 +1,132 @@
+{
+  "status": "passed",
+  "release": "Muusia 2.215",
+  "source": "Actual browser-native downloads independently replayed against current release modules",
+  "layouts": [
+    {
+      "layout": "Sequential grid",
+      "svg": {
+        "path": "/Users/daniel/Downloads/ink-residue.svg",
+        "sha256": "bce3cfc9402075714ec1730310abfa7b18c2c38b08a69bf9829b68686a2beef3",
+        "circleCount": 65,
+        "xmlValid": true,
+        "noOverlay": true
+      },
+      "json": {
+        "path": "/Users/daniel/Downloads/ink-residue.muusia-ink-residue.json",
+        "sha256": "3794ddaa3ea1da9c27c801ccb5bc0f0d9ed3a747a8affec8fba7d01dcc5b731f",
+        "stampCount": 65,
+        "exactJobMatch": true
+      },
+      "sourceOperations": 120
+    },
+    {
+      "layout": "Serpentine grid",
+      "svg": {
+        "path": "/Users/daniel/Downloads/ink-residue (1).svg",
+        "sha256": "93b9bfe9e8373a4e3c585a8f3f2eb16182892f2e83f7bc3d4e92283c468c300c",
+        "circleCount": 65,
+        "xmlValid": true,
+        "noOverlay": true
+      },
+      "json": {
+        "path": "/Users/daniel/Downloads/ink-residue.muusia-ink-residue (1).json",
+        "sha256": "2bd5c7b28703d469d59a0fe001bb2625dc7e228fdc52ddd329f03804c103f6c4",
+        "stampCount": 65,
+        "exactJobMatch": true
+      },
+      "sourceOperations": 120
+    },
+    {
+      "layout": "Spiral",
+      "svg": {
+        "path": "/Users/daniel/Downloads/ink-residue (2).svg",
+        "sha256": "928f7dcf5e32deebf281368df5f42f0d3474fd03fd670279b3fe0748d450a6a0",
+        "circleCount": 65,
+        "xmlValid": true,
+        "noOverlay": true
+      },
+      "json": {
+        "path": "/Users/daniel/Downloads/ink-residue.muusia-ink-residue (2).json",
+        "sha256": "53b0560e1e4fc3b3f9c3f010a1aa3a9d6c3aea5bc8bd3419841b40056d0b6ef6",
+        "stampCount": 65,
+        "exactJobMatch": true
+      },
+      "sourceOperations": 120
+    },
+    {
+      "layout": "Random",
+      "svg": {
+        "path": "/Users/daniel/Downloads/ink-residue (3).svg",
+        "sha256": "45d40b90a0082bc5fa514041ac97697376a66037d1be6e5ab32ea45212fdcc57",
+        "circleCount": 65,
+        "xmlValid": true,
+        "noOverlay": true
+      },
+      "json": {
+        "path": "/Users/daniel/Downloads/ink-residue.muusia-ink-residue (3).json",
+        "sha256": "bb23a331aa18d43e0efb9f9195a5eda422127aa8e4144cd7fc088e7893b57577",
+        "stampCount": 65,
+        "exactJobMatch": true
+      },
+      "sourceOperations": 120
+    },
+    {
+      "layout": "Phyllotaxis",
+      "svg": {
+        "path": "/Users/daniel/Downloads/ink-residue (4).svg",
+        "sha256": "98e46807460490023142570072ec373277174c3582d9b7f142b9d680c26ea836",
+        "circleCount": 65,
+        "xmlValid": true,
+        "noOverlay": true
+      },
+      "json": {
+        "path": "/Users/daniel/Downloads/ink-residue.muusia-ink-residue (4).json",
+        "sha256": "af2b0b871b86a2a113dc04b98987ebb47eb527392b3df6e38f2fca8cfda1d7b1",
+        "stampCount": 65,
+        "exactJobMatch": true
+      },
+      "sourceOperations": 120
+    }
+  ],
+  "overlayAndReveal": [
+    {
+      "path": "/Users/daniel/Downloads/ink-residue (5).svg",
+      "sha256": "45d40b90a0082bc5fa514041ac97697376a66037d1be6e5ab32ea45212fdcc57",
+      "circleCount": 65,
+      "fullRandomProof": true,
+      "noOverlay": true
+    },
+    {
+      "path": "/Users/daniel/Downloads/ink-residue (6).svg",
+      "sha256": "45d40b90a0082bc5fa514041ac97697376a66037d1be6e5ab32ea45212fdcc57",
+      "circleCount": 65,
+      "fullRandomProof": true,
+      "noOverlay": true
+    }
+  ],
+  "gcode": {
+    "path": "/Users/daniel/Downloads/ink215-residue-random.gcode",
+    "sha256": "9686e0f40e0db869d93eb43eb6d6b40e40e0fb20967018e4d12000c7f2faafad",
+    "exactJobMatch": true,
+    "operations": 120,
+    "artworkStamps": 45,
+    "purgeStamps": 65,
+    "reloads": 10,
+    "physicalContacts": 120,
+    "allXYAtFullLift": true,
+    "finalZ": 3,
+    "machine": "E — Stamp Z"
+  },
+  "project": {
+    "path": "/Users/daniel/Downloads/ink215-residue-random.muusia (1).json",
+    "sha256": "74b0d2dd66184fd8311578abcf223433a718b61f2c3ae5176b55ea82432e151e",
+    "layout": "Random",
+    "seed": 17,
+    "persisted": true,
+    "savedActiveMachine": "A — Servo Z (multi-tip brush)"
+  },
+  "notes": [
+    "The saved project retains active Servo profile A; the separately generated Gcode uses Stamp Z profile E. Both use origin 0,0 with Flip Y off, so source XY and residue proofs match."
+  ]
+}

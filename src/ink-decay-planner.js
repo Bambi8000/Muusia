@@ -1,6 +1,8 @@
 /* Deterministic, bounded physical stamp planning. Optical assignments never
    change here: only independent artwork impressions may change order. */
 import { inkDecayStatistics, machineStampPoint, stampCycleSeconds } from "./ink-decay-stats.js";
+import { inkPurgeLayout } from "./ink-decay-layout.js";
+export { inkPurgeLayout } from "./ink-decay-layout.js";
 
 export const INK_OPTIMIZATION_MODES = Object.freeze(["Sequential", "Distance Priority", "Ink Priority", "Balanced"]);
 const MAX_POINTS = 25000, MAX_OPERATIONS = 200000, MAX_OVERLAP_CHECKS = 500000, MAX_OVERLAP_EDGES = 200000;
@@ -26,27 +28,6 @@ function normalizePoints(points, curve) {
     if (!finite(density) || Math.abs(density - curve[step - 1]) > EPS) throw new Error("A stamp point's assigned density does not match its physical ink step.");
     return { ...point, id, density, desiredDensity: point.desiredDensity ?? density };
   });
-}
-
-export function inkPurgeLayout(settings = {}) {
-  const p = { ...defaults, ...settings };
-  if (p.mode === "Calibration" || !p.purgeEnabled) return { columns: 0, rows: 0, pitch: 0, capacity: 0,
-    point() { throw new Error("This job does not use a purge area."); } };
-  if (![p.diameter, p.purgeX, p.purgeY, p.purgeWidth, p.purgeHeight, p.purgeSpacing, p.purgeCapacity].every(finite)
-    || p.diameter <= 0 || p.purgeWidth < 0 || p.purgeHeight < 0 || p.purgeSpacing <= 0
-    || !Number.isInteger(p.purgeCapacity) || p.purgeCapacity < 0)
-    throw new Error("Purge coordinates, dimensions, spacing and capacity must be valid finite numbers.");
-  const pitch = Math.max(p.purgeSpacing, p.diameter);
-  const columns = Math.max(0, Math.floor((p.purgeWidth - p.diameter) / pitch + 1 + 1e-9));
-  const rows = Math.max(0, Math.floor((p.purgeHeight - p.diameter) / pitch + 1 + 1e-9));
-  const capacity = Math.min(columns * rows, p.purgeCapacity);
-  return { columns, rows, pitch, capacity, point(index) {
-    if (!Number.isInteger(index) || index < 0 || index >= capacity) throw new Error("The purge area is full; no partial stamp job was generated.");
-    let col = index % columns;
-    const row = Math.floor(index / columns);
-    if (p.purgeLayout === "Serpentine grid" && row % 2) col = columns - 1 - col;
-    return { x: p.purgeX + p.diameter / 2 + col * pitch, y: p.purgeY + p.diameter / 2 + row * pitch };
-  } };
 }
 
 export function sequentialInkSummary(inputPoints, curve, settings = {}) {

@@ -1,8 +1,9 @@
 # klipper/ — machine-side configs
 
 The opt-in rigid-needle mode and its commissioning steps are documented in
-[Needle setup](../docs/needle/README.md). Paper surface is work Z0; Muusia's
-Needle Z preset limits exported plunges to 2 mm and lifts to Z3 for travel.
+[Needle setup](../docs/needle/README.md). Paper surface is work Z0. Older
+profiles retain the 2 mm limit until explicitly updated. Check the linked
+profile notes for the 3 mm limit and 5 mm lift and verify machine compatibility.
 The needle configuration was installed on viivain on 2026-10-17 after a
 backup and validation with its installed Jinja2/Mainsail. Klipper restarted
 successfully and reports ready; needle mode remains off and uncalibrated.
@@ -237,3 +238,7 @@ Macros is the third home button. The macro run button is above the parameter
 scroll area with a 72 px minimum height, and macro grids align at the top.
 Only the actual-machine config was narrowly patched and backed up before restart.
 Klipper and KlipperScreen returned ready; no motion was issued by this update.
+
+## Alternative block-calibrated setup
+
+The [block-based settings](block-profile/README.md) belong to the previous fixed-block hardware. The active files in this directory use the magnetic rack. Keep the two sets separate. Do not mix their macros, coordinate references or startup sequences.

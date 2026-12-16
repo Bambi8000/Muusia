@@ -57,34 +57,23 @@
     "outcome": "Three built-in-node A3 multicolour examples with actual public-app SVG exports and screenshots. Shared Warp with Array and optional same-seed separate-branch registration drift. No source change or release.",
     "checks": "All three patches loaded and final output selected in public Muusia 2.134; actual SVG exports checked for 3/4 pen groups, path counts and A3 dimensions; deterministic shared-Warp geometry and paper bounds checked."
   },
-  "lastNeedleIntegration": {
-    "version": "2.177",
-    "branch": "codex/needle-profile-3mm",
-    "checkout": "/private/tmp/muusia-needle-profile.yvJTgn",
-    "commit": "aec4b7432e756fbc5ad8450cf814351794f4a071",
-    "published": true,
-    "note": "Primary checkout still contains older uncommitted needle and other user work; do not publish its old App version or apply wholesale. Integration is on current origin/main. Existing user Chrome project was inspected and used to export 56-hole potato; original tab was not reloaded/replaced. Public release verified in separate IAB. Hardware macros NOT installed or restarted."
-  },
   "lastHardwareUpdate": {
     "date": "2026-11-12",
-    "installed": true,
     "needleDepthMm": 3,
     "needleLiftMm": 5,
     "needleLiftFeedMmMin": 300,
+    "needleAtStartup": true,
+    "calibrationRequiredAfterRestart": true,
+    "manualPens": true,
+    "touchscreenMacros": "home item third, run button above parameters, grids aligned at top",
+    "offsetsPreserved": true,
+    "installed": true,
     "startupNeedleMode": true,
     "calibrated": false,
-    "manualPens": true,
     "storedOffsetsPreserved": true,
     "macroButtons": "Macros third on home; run button above parameters, 72 px minimum; groups top aligned",
     "backup": "output/needle-test/viivain-baseline-backup-20261112",
     "pending": "Hardware source/UI changes remain in primary checkout; installed and verified on Viivain. App release published separately."
-  },
-  "lastAppsRelease": {
-    "commit": "73118d335153e76fb051fc75f99eee44866c2ac7",
-    "pagesRunId": 43294386022,
-    "date": "2026-11-12",
-    "status": "published; public Liike byte-identical to tested build; Latu and Print pending local copies already superseded publicly",
-    "validation": "Liike 170, Latu 75, Print 7, machine 62, Learn 37914; standalone builds and receipt selectors in actual browser"
   },
   "lastSurfaceComposer": {
     "date": "2026-11-13",
@@ -344,8 +333,6 @@
       },
       "publication": "local only; no push"
     },
-    "commit": "5f4ec588289641971973aa070750ecfa4be74309",
-    "physicalConfirmationCommit": "38fb61b9c3812cf29b390432f5447579e41c34cc",
     "visualEdgeAngles": {
       "version": "2.184",
       "baseCommit": "38fb61b9c3812cf29b390432f5447579e41c34cc",
@@ -389,8 +376,7 @@
       "publication": "local only",
       "module": "src/surface-angles.js",
       "validator": "tools/validate-surface-angles.mjs",
-      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-angles",
-      "commit": "5097233b1aa88af4c0df08dd79d28dfe6b89db74"
+      "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-angles"
     },
     "endLabelFeedMeasurement": {
       "version": "2.185",
@@ -431,8 +417,7 @@
       "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-end-label-measurement",
       "profileDefaultMm": 17,
       "explicitSavedSettingsPreserved": true,
-      "physicalOutput": "none",
-      "commit": "4f7b2cf80c0d2554b9bfd19d017ec3e147346159"
+      "physicalOutput": "none"
     },
     "publishedRelease": {
       "version": "2.188",
@@ -496,55 +481,9 @@
       "artifacts": "/Users/daniel/.codex/visualizations/2026/11/12/01a1d172-3f43-72a0-91d6-0585656a8b60/surface-bezels",
       "commit": "200a150ef4c2bec948860a9c887b66ad0ccd8193",
       "pagesRunId": 43408064698
-    }
-  },
-  "lastPrintLongReceiptUpdate": {
-    "date": "2026-11-13",
-    "installed": true,
-    "host": "print.local",
-    "sourceCommit": "73d7cef153bf61362b6fa233553bf3681b03f048",
-    "sourceWorktree": "/private/tmp/muusia-long-rolls-release-20261113",
-    "backup": "/home/print/muusia-print/before-long-receipts-20261113-125854",
-    "installedHashes": {
-      "server.py": "ad40c2572f18d210b12133a770dc9c12816b080a5aef7e0304d4aa0674b65ee5",
-      "dashboard.js": "b80d51a3e1c6c318975bb0bd73e9486858df66399e5c3dcb15d2ebab0f3edac9"
     },
-    "maxHeight": 65535,
-    "maxBody": 6000000,
-    "validation": {
-      "verifiedReceipts": [
-        {
-          "height": 19200,
-          "requestBytes": 1638499,
-          "normalEndpointBodyLimitPassed": true,
-          "inspectAccepted": true,
-          "pixelsUnchanged": true
-        },
-        {
-          "height": 65535,
-          "requestBytes": 5592419,
-          "normalEndpointBodyLimitPassed": true,
-          "inspectAccepted": true,
-          "pixelsUnchanged": true
-        }
-      ],
-      "health": {
-        "ready": true,
-        "queued": 0,
-        "mode": "USB",
-        "device": "/dev/usb/lp0"
-      },
-      "jobsCreated": 0,
-      "clock": {
-        "running": false,
-        "interval": "second",
-        "lastLine": null,
-        "lastQueuedAt": null,
-        "error": null
-      },
-      "physicalPrintSent": false
-    },
-    "artifact": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/print-long-runtime-fix/runtime.json"
+    "commit": "5f4ec588289641971973aa070750ecfa4be74309",
+    "physicalConfirmationCommit": "38fb61b9c3812cf29b390432f5447579e41c34cc"
   },
   "validation": {
     "receipt50m": {
@@ -562,13 +501,9 @@
       "piUndervoltage": "active 0x50005; causal connection unproven",
       "artifacts": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/receipt-50m-seam-test",
       "publication": "Muusia 2.190 published and verified; live Print updated",
+      "retry10mJob": "13f48f8bdb3d40c6aa32c1734bf17cfd",
       "commit": "730e6c26abf9eb8baf483fb3a90d8c45c8b05c17",
       "pagesRunId": 43422962847,
-      "publicAppMatchesLocal": true,
-      "piReady": true,
-      "queuedJobs": 0,
-      "snapshot": "/private/tmp/muusia-receipt-50m-snapshot-20261113",
-      "retry10mJob": "13f48f8bdb3d40c6aa32c1734bf17cfd",
       "retry10mLastConfirmedRows": 34720,
       "retry10mLastConfirmedMm": 4912.88,
       "retry10mPhysicalResult": "Horizontal banding; user requested stop before completion",
@@ -605,6 +540,8 @@
         "former65535RowLimitCrossed": true,
         "physicalResult": "User confirmed entire 10 m Ribbon and reference lines intact and continuous, past OLD 65535 to END 10M"
       },
+      "piReady": true,
+      "queuedJobs": 0,
       "continuousCommit": "4b179d4413f13fc76ca4f5688b7686ebe05ced0a",
       "continuousPagesRunId": 43495038418,
       "continuousPublication": "pushed; successful Pages build/deploy"
@@ -669,11 +606,7 @@
       "nextStep": "No automatic continuation or further test queued. Any full 50 m retry needs sufficient paper, printer power cycle and a new user instruction.",
       "lastVisibleMarker": "R315392",
       "lastVisibleMarkerMm": 44627.968,
-      "jobDurationSeconds": 406.512,
-      "resultCommit": "50be76e2d8ad8c6bd3d4b9e311d141acd49c5e11",
-      "pagesRunId": 43498173473,
-      "publication": "success, exact Pages run and public source/assets verified",
-      "snapshot": "/private/tmp/muusia-receipt-50m-snapshot-20261113"
+      "jobDurationSeconds": 406.512
     }
   },
   "lastReceiptAscii": {
@@ -1094,6 +1027,543 @@
     "matchesTestedBuild": true,
     "url": "https://bambi8000.github.io/Muusia/"
   },
+  "lastUserConfirmedCompletedWork": {
+    "date": "2026-11-17",
+    "items": [
+      "bed origin",
+      "clock source code",
+      "KlipperScreen visual changes"
+    ],
+    "source": "Direct user confirmation; no further verification or changes requested."
+  },
+  "lastWordShape": {
+    "date": "2026-11-17",
+    "branch": "codex/word-shape",
+    "worktree": "/private/tmp/muusia-word-shape-20261117",
+    "baseCommit": "54049d536d318f31d46817d723c87c68b4b12531",
+    "status": "Published and verified in Muusia 2.202; implementation and checks retained; release c070526bc2113bcdca0c698d9b77621edeed04a0",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/word-shape",
+    "validation": {
+      "focused": 436,
+      "helpExamples": 206,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "Exact eleven ABRACADABRA rows; triangle native SVG 242 paths / G-code 242 lowers and 524 draw moves; wired Outside star SVG 1466 paths / G-code 1466 lowers and 5084 draw moves, no bounds warnings; switched star Inside (495 paths); whole-word O (1343 paths) preserves hole."
+    },
+    "physicalPrintSent": false,
+    "limits": "Uppercase SFONT-based Plotter/Serif (ÄÖÅ); unsupported glyphs become ?. Complete character boxes can leave gaps at corners. Wired inputs keep coordinates. Dense requests refused whole, not truncated."
+  },
+  "lastSliceRaster": {
+    "date": "2026-11-18",
+    "branch": "codex/slice-raster",
+    "worktree": "/private/tmp/muusia-slice-raster-20261117",
+    "baseCommit": "33a004b6e8a53bc9fd709a649d5f94b218cb9386",
+    "status": "Published and verified in Muusia 2.202; implementation and checks retained; release c070526bc2113bcdca0c698d9b77621edeed04a0",
+    "reference": "https://www.instagram.com/p/Df11A5UjRB1/?img_index=1 — toan_vu_huu caption and video verified in user-opened Chrome tab; independent plotter implementation, no copied reference code/media",
+    "behavior": "One shared image fit across up to eight Strips/Grid/Collage regions with independent Lines/Dots/Crosshatch/Waves/Squares/Diamonds, size, angle, pitch, ink and pen; moving masks and Timeline cycles. Filled spiral marks are real paths.",
+    "validation": {
+      "focused": 544,
+      "wordShapeRegression": 436,
+      "helpGraphs": 210,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "Loaded fixture portrait through actual image chooser (640 square); four screens SVG 4735 paths, G-code 4735 lowers / 43447 moves, no bounds warning; changed Slice 2 raster (4748 paths); six-slice Collage 4382 paths / 52665 points; Timeline frame 2 changes to 4372 paths / 47290 points; Manual restores exact output; actual saved project matches final source."
+    },
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/slice-raster",
+    "nativeEvidence": "browser-checks.json and photo-collage.muusia.json in artifact directory; photo project is local only, not committed",
+    "physicalPrintSent": false,
+    "drawingInputUpdate": "Published and verified in Muusia 2.205; see lastSliceRasterInputRelease and docs/slice-raster-input-release-checks.json for the blue Drawing source input."
+  },
+  "lastFlyingCloth": {
+    "date": "2026-11-18",
+    "branch": "codex/flying-cloth",
+    "worktree": "/private/tmp/muusia-flying-cloth-20261118",
+    "baseCommit": "02288e3cfde73c80aecbcc69b52358be1a1c097e",
+    "status": "Published and verified in Muusia 2.202; implementation and checks retained; release c070526bc2113bcdca0c698d9b77621edeed04a0",
+    "behavior": [
+      "Drape Surface Flying; whole-canvas fourth-input UV artwork with clipping and source pens",
+      "Artwork default without grid; optional Artwork + grid, Grid, Threads",
+      "Wave height, wavelength, direction, twist, signed edge curl",
+      "Free, Corners, Top edge, Left edge, Centre attachments",
+      "Manual phase, Timeline 0–8 whole cycles; exact endpoints and fixed framing",
+      "Perspective camera and two-sided perspective-correct hidden-surface removal",
+      "Three Help starters and self-contained portable projects",
+      "Complete bounded XY geometry; uniform dense resampling or whole refusal; no machine Z from cloth depth"
+    ],
+    "validation": {
+      "focused": 378,
+      "wordShape": 436,
+      "sliceRaster": 544,
+      "helpExamples": 213,
+      "legacy": "Nine parent byte-parity cases plus original Drape validator pass",
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "nativeBrowser": "676-stroke SVG matches source bytes; 676 G-code lowers / 16299 moves, no bounds warning; all 48 actual SVG batch frames match source bytes. Own artwork and controls checked. Old Craft static SVG and twelve animation frames recaptured byte-identically."
+    },
+    "evidence": "docs/flying-cloth-checks.json",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/flying-cloth",
+    "physicalPrintSent": false,
+    "snapshot": "/private/tmp/muusia-flying-cloth-snapshot-20261118 (local only; refreshed after commit)"
+  },
+  "lastFlyingClothMotions": {
+    "date": "2026-11-18",
+    "baseCommit": "78c0520424acad1cd2bebb2e5e19b136cb214084",
+    "branch": "codex/flying-cloth",
+    "worktree": "/private/tmp/muusia-flying-cloth-20261118",
+    "status": "Published and verified in Muusia 2.202; implementation and checks retained; release c070526bc2113bcdca0c698d9b77621edeed04a0",
+    "validation": {
+      "focused": 782,
+      "helpExamples": 216,
+      "legacy": "All original Drape checks and exact parent Flutter parity",
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "nativeBrowser": "144 actual new-motion SVG frames match source; Roll G-code 538 lowers / 8132 drawing moves, no bounds warning. Settings and fresh reload checked. Historical Craft exports recaptured unchanged."
+    },
+    "evidence": "docs/flying-cloth-motions-checks.json",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/flying-cloth-motions",
+    "snapshot": "/private/tmp/muusia-flying-cloth-snapshot-20261118 (refresh after commit)",
+    "physicalPrintSent": false
+  },
+  "lastWordSliceClothRelease": {
+    "version": "2.202",
+    "date": "2026-11-18",
+    "baseCommit": "fae3417517e5df52c83ec5fd8b017e89af431ac8",
+    "branch": "codex/word-slice-cloth-release",
+    "worktree": "/private/tmp/muusia-word-slice-cloth-release-20261118",
+    "releaseCommit": "c070526bc2113bcdca0c698d9b77621edeed04a0",
+    "pagesRunId": 44193790243,
+    "published": true,
+    "status": "verified public 2.202; Word Shape, Slice Raster and Flying cloth; exact tested app bytes",
+    "moduleCount": 364,
+    "registryCount": 366,
+    "checks": {
+      "wordShape": 436,
+      "sliceRaster": 544,
+      "flyingCloth": 782,
+      "legacyDrape": "passed",
+      "helpGraphs": 216,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "publicBrowser": "Version, all three rendered starters, Hidden lines off and zero errors verified"
+    },
+    "publicAppSha256": "59cb422738479b83a2e5f342c4ae56de50275138681c293d06b9aa0f5c6534ca",
+    "matchesTestedBuild": true,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "evidence": "docs/word-slice-cloth-release-checks.json",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-word-slice-cloth-release-snapshot-20261118 (refreshed after final metadata commit)"
+  },
+  "lastPixelBlast": {
+    "date": "2026-11-18",
+    "baseCommit": "f37850d433c0d19d85878264f67c5d91d1587b75",
+    "branch": "codex/pixel-explosions",
+    "worktree": "/private/tmp/muusia-pixel-explosions-20261118",
+    "status": "Published and verified in Muusia 2.203; implementation and receipt export evidence retained; release 7f772fce0e7fe988fb0c3b89ea421b0c1ac0bf81",
+    "models": [
+      "Firework",
+      "Willow",
+      "Volley",
+      "Mushroom cloud",
+      "Ground blast",
+      "Shockwave",
+      "Collision",
+      "Fountain"
+    ],
+    "validation": {
+      "focused": 764,
+      "helpGraphs": 225,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "nativeBrowser": "All eight models; real SVG/G-code, 24 source-identical Mushroom SVG frames, 192 actual receipt frames and one 480 mm contact strip. Offline Print parser accepts all files without queueing.",
+      "lint": "passed"
+    },
+    "evidence": "docs/pixel-blast-checks.json",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/pixel-blast",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-pixel-blast-snapshot-20261118 (refresh after commit)",
+    "mushroomRefinement": "See lastPixelMushroom and docs/pixel-mushroom-checks.json for the newer cloud motion and receipt batch."
+  },
+  "lastPixelMushroom": {
+    "date": "2026-11-18",
+    "baseCommit": "0e8f229cbfddb4fabd077f41ec2a0bf3c2e294a4",
+    "branch": "codex/pixel-explosions",
+    "worktree": "/private/tmp/muusia-pixel-explosions-20261118",
+    "status": "Published and verified in Muusia 2.203; implementation and receipt export evidence retained; release 7f772fce0e7fe988fb0c3b89ea421b0c1ac0bf81",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/pixel-mushroom-v2",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-pixel-mushroom-snapshot-20261118 (refresh after commit)",
+    "validation": {
+      "focused": 841,
+      "otherEffectByteParity": 28,
+      "helpGraphs": 225,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "309 paths / 1854 points; exact SVG bytes and 24 source-identical native SVG frames; 24 validated receipt frames; controls, Play/Pause, fresh load and zero console errors checked."
+    },
+    "evidence": "docs/pixel-mushroom-checks.json"
+  },
+  "lastPixelBlastRelease": {
+    "version": "2.203",
+    "date": "2026-11-18",
+    "baseCommit": "872b5aca00dd053d48f2794ec3b4362d75ae3bbc",
+    "branch": "codex/pixel-blast-release",
+    "worktree": "/private/tmp/muusia-pixel-explosions-20261118",
+    "status": "Verified public Muusia 2.203; all eight Pixel Blast starters and refined mushroom motion; exact tested app bytes",
+    "published": true,
+    "moduleCount": 365,
+    "registryCount": 367,
+    "checks": {
+      "pixelBlast": 841,
+      "helpGraphs": 225,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "implementationNativeBrowser": "See docs/pixel-blast-checks.json and docs/pixel-mushroom-checks.json for actual SVG/G-code/receipt captures, exact source parity and no queued printing.",
+      "publicBrowser": "All eight Help starters match source stats; mushroom controls and Play/Pause verified; 309 paths / 1854 points restored; no warning/error logs."
+    },
+    "testedAppSha256": "b56c63ce9f3fe7584f077141f3767bb5cd313132b983e9a191fadce4f444ed0f",
+    "url": "https://bambi8000.github.io/Muusia/",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-pixel-blast-release-snapshot-20261118 (refreshed after final metadata commit; local only)",
+    "evidence": "docs/pixel-blast-release-checks.json",
+    "releaseCommit": "7f772fce0e7fe988fb0c3b89ea421b0c1ac0bf81",
+    "pagesRunId": 44286154604,
+    "publicAppSha256": "b56c63ce9f3fe7584f077141f3767bb5cd313132b983e9a191fadce4f444ed0f",
+    "matchesTestedBuild": true,
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/pixel-blast-release"
+  },
+  "lastTextRoll": {
+    "date": "2026-11-18",
+    "baseCommit": "55e93007deaf1c0f50c052b63e1e693f774edd95",
+    "branch": "codex/text-roll",
+    "worktree": "/private/tmp/muusia-text-roll-20261118",
+    "status": "Published and verified in Muusia 2.204; implementation evidence retained; release d7b8124eea8444c0abe4a62a913a7d85e61d7881",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/text-roll",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-text-roll-snapshot-20261118 (refresh after commit; local only)",
+    "validation": {
+      "focused": 786,
+      "helpGraphs": 229,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "Four exact-stat Help starters; editable text, all movements, transparent/restored ink, Play/Pause and fresh built-in load; 283-path source-identical SVG, complete G-code and 24 exact native SVG frames; 24 validated receipt frames; no final-load warning/error logs."
+    },
+    "evidence": "docs/text-roll-checks.json",
+    "ribbonUpdate": "See lastTextRibbon and docs/text-ribbon-checks.json for continuous horizontal rows and the preserved Floating mode.",
+    "clippingUpdate": "See lastTextRollClipping and docs/text-roll-clipping-checks.json for corrected hidden-line seam joins and current portable projects/animations. Earlier capture statistics describe the pre-fix source.",
+    "published": true,
+    "releaseEvidence": "docs/text-roll-release-checks.json"
+  },
+  "lastTextRibbon": {
+    "date": "2026-11-18",
+    "baseCommit": "148741528753599d71e542a529644cd584b65837",
+    "branch": "codex/text-roll",
+    "worktree": "/private/tmp/muusia-text-roll-20261118",
+    "status": "Published and verified in Muusia 2.204; implementation evidence retained; release d7b8124eea8444c0abe4a62a913a7d85e61d7881",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/text-ribbon",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-text-ribbon-snapshot-20261118 (refresh after commit; local only)",
+    "validation": {
+      "ribbonFocused": 438,
+      "floatingRegression": 786,
+      "unchangedFloatingPoses": 24,
+      "helpGraphs": 232,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "Three new ribbon starters and original Floating drum; complete 56-row SVG, 399-path visible source-identical SVG, complete G-code, 24 source-identical SVG frames and 24 unique native receipts; no warning/error logs."
+    },
+    "evidence": "docs/text-ribbon-checks.json",
+    "clippingUpdate": "See lastTextRollClipping and docs/text-roll-clipping-checks.json for corrected hidden-line seam joins and current portable projects/animations. Earlier capture statistics describe the pre-fix source.",
+    "published": true,
+    "releaseEvidence": "docs/text-roll-release-checks.json"
+  },
+  "lastTextRollClipping": {
+    "date": "2026-11-18",
+    "baseCommit": "48f64163c464c6de976248cc6bfd47a9e9537cad",
+    "branch": "codex/text-roll",
+    "worktree": "/private/tmp/muusia-text-roll-20261118",
+    "status": "Published and verified in Muusia 2.204; implementation evidence retained; release d7b8124eea8444c0abe4a62a913a7d85e61d7881",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/text-roll-clean",
+    "snapshot": "/private/tmp/muusia-text-roll-clean-snapshot-20261118 (refresh after final commit; local only)",
+    "validation": {
+      "clipping": 1607,
+      "computeFrames": 392,
+      "floating": 786,
+      "ribbon": 438,
+      "transparentParityFrames": 168,
+      "helpGraphs": 232,
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "lint": "passed",
+      "nativeBrowser": "Four original Help starters match corrected stats; 290-path source-identical static SVG, complete G-code, 24 exact SVG frames and 24 unique validated receipts; fresh-load logs empty."
+    },
+    "evidence": "docs/text-roll-clipping-checks.json",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "published": true,
+    "releaseEvidence": "docs/text-roll-release-checks.json"
+  },
+  "lastTextRollRelease": {
+    "version": "2.204",
+    "date": "2026-11-18",
+    "baseCommit": "718a2e7de227c95b0f96de8f6628ea8e6dcc2758",
+    "remoteBaseCommit": "55e93007deaf1c0f50c052b63e1e693f774edd95",
+    "branch": "codex/text-roll-release",
+    "worktree": "/private/tmp/muusia-text-roll-20261118",
+    "status": "Verified public Muusia 2.204; Floating letters, continuous Raised ribbon and corrected clipping; exact tested app bytes",
+    "published": true,
+    "moduleCount": 366,
+    "registryCount": 368,
+    "checks": {
+      "floating": 786,
+      "ribbon": 438,
+      "clipping": 1607,
+      "clippingComputeFrames": 392,
+      "helpGraphs": 232,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "implementationNativeBrowser": "See docs/text-roll-clipping-checks.json and docs/text-ribbon-checks.json for exact native SVG/G-code/receipt checks. The version-only release leaves that geometry unchanged.",
+      "learn": 37914,
+      "publicBrowser": "All seven starters match source stats; Raised ribbon advances to frame 3/24, Hidden lines off yields 56 complete rows and restores exact visible ink; no warning/error logs."
+    },
+    "testedAppSha256": "ca237d6c54b7cc6b70b9ebb67323dd7d879924aad5e805e98e6625f8b59057ea",
+    "publicAppSha256": "ca237d6c54b7cc6b70b9ebb67323dd7d879924aad5e805e98e6625f8b59057ea",
+    "matchesTestedBuild": true,
+    "releaseCommit": "d7b8124eea8444c0abe4a62a913a7d85e61d7881",
+    "pagesRunId": 44303632044,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/text-roll-release",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-text-roll-release-snapshot-20261118 (refreshed after final metadata commit; local only)",
+    "evidence": "docs/text-roll-release-checks.json"
+  },
+  "lastSliceRasterInput": {
+    "date": "2026-11-18",
+    "baseCommit": "9cfb0ff17a83e5a81c5fdb2a529fd37161255bf9",
+    "branch": "codex/slice-raster-input",
+    "worktree": "/private/tmp/muusia-slice-raster-input-20261118",
+    "status": "Published and verified in Muusia 2.205; implementation evidence retained; release f774747b76dcb9eff1595c631c094c60c4a839b5",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/slice-raster-input",
+    "snapshot": "/private/tmp/muusia-slice-raster-input-snapshot-20261118 (refresh after final commit; local only)",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "published": true,
+    "evidence": "docs/slice-raster-input-checks.json",
+    "validation": {
+      "drawingWithBaseline": 793,
+      "legacyByteParityCases": 144,
+      "wiredAnimationFrames": 90,
+      "legacySliceRaster": 545,
+      "helpGraphs": 233,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "learn": 37914,
+      "nativeBrowser": "Visible blue Drawing wire from Lettering; Source precedence, closed fill, line width, empty text and restoration checked; 622-path source-byte-identical SVG, 622 G-code lowers / 16007 draw moves; no bounds warning or browser warning/error logs."
+    },
+    "releaseEvidence": "docs/slice-raster-input-release-checks.json"
+  },
+  "lastSliceRasterInputRelease": {
+    "version": "2.205",
+    "date": "2026-11-18",
+    "baseCommit": "f349893709d8b8ba8f484b6761100d4ade777562",
+    "remoteBaseCommit": "9cfb0ff17a83e5a81c5fdb2a529fd37161255bf9",
+    "branch": "codex/slice-raster-input-release",
+    "worktree": "/private/tmp/muusia-slice-raster-input-20261118",
+    "status": "Verified public Muusia 2.205; Slice Raster blue Drawing source and wired starter; exact tested app bytes",
+    "published": true,
+    "moduleCount": 366,
+    "registryCount": 368,
+    "checks": {
+      "drawingWithBaseline": 793,
+      "legacyCasesByteIdentical": 144,
+      "actualWiredAnimationFrames": 90,
+      "legacySliceRaster": 545,
+      "helpGraphs": 233,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "implementationNativeBrowser": "docs/slice-raster-input-checks.json records blue wire, live controls, empty source/restoration and source-identical native SVG/G-code. Version-only release leaves geometry unchanged.",
+      "learn": 37914,
+      "publicBrowser": "All five starters match source stats; Drawing wire visible; Fill off gives 376 paths / 2885 points; Timeline advances to frame 3/24 (643 / 15518); Manual/reset restores 622 / 16629; no warning/error logs."
+    },
+    "testedAppSha256": "9495145360854c16c3e5ae96b5e79ac10b5da646a202ccc3aef56548f92f9150",
+    "publicAppSha256": "9495145360854c16c3e5ae96b5e79ac10b5da646a202ccc3aef56548f92f9150",
+    "matchesTestedBuild": true,
+    "releaseCommit": "f774747b76dcb9eff1595c631c094c60c4a839b5",
+    "pagesRunId": 44323205833,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/slice-raster-input-release",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "snapshot": "/private/tmp/muusia-slice-raster-input-release-snapshot-20261118 (refreshed after final metadata commit; local only)",
+    "evidence": "docs/slice-raster-input-release-checks.json"
+  },
+  "lastEyelashes": {
+    "date": "2026-11-18",
+    "baseCommit": "fafaf7c4747a00cd4357313e5c7a149490e43208",
+    "branch": "codex/eyelashes",
+    "worktree": "/private/tmp/muusia-eyelashes-20261118",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/eyelashes",
+    "snapshot": "/private/tmp/muusia-eyelashes-release-snapshot-20261118 (refresh after final metadata commit; local only)",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "status": "Published and verified in Muusia 2.206; implementation evidence retained",
+    "evidence": "docs/eyelashes-checks.json",
+    "validation": {
+      "eyelashes": 2196,
+      "actualAnimationFrames": 144,
+      "helpGraphs": 239,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "implementationNativeBrowser": "See docs/eyelashes-checks.json for actual import/baked UI, masked closure, complete spike G-code, 24 source-identical SVG frames and 24 offline-validated native receipts.",
+      "learn": 37914
+    },
+    "published": true,
+    "releaseEvidence": "docs/eyelashes-release-checks.json"
+  },
+  "pendingUserRequests": [],
+  "lastEyelashesRelease": {
+    "version": "2.206",
+    "date": "2026-11-18",
+    "baseCommit": "fafaf7c4747a00cd4357313e5c7a149490e43208",
+    "branch": "codex/eyelashes",
+    "worktree": "/private/tmp/muusia-eyelashes-20261118",
+    "status": "Verified public Muusia 2.206; Eyelashes with masked blinking eye and tapered spikes; exact tested app bytes",
+    "published": true,
+    "moduleCount": 367,
+    "registryCount": 369,
+    "checks": {
+      "eyelashes": 2196,
+      "actualAnimationFrames": 144,
+      "helpGraphs": 239,
+      "lint": "passed",
+      "catalog": "passed",
+      "build": "passed",
+      "implementationNativeBrowser": "See docs/eyelashes-checks.json for actual import/baked UI, masked closure, complete spike G-code, 24 source-identical SVG frames and 24 offline-validated native receipts.",
+      "learn": 37914,
+      "publicBrowser": "All six starters match source stats; wired image fully hidden at frame 19/24 (1042 paths / 17510 points) and restored open at 1058 / 17656; no warning/error logs."
+    },
+    "testedAppSha256": "8157a7daf2905f69e91f0549692cc968cc0edcbc29e4fa27982423a9c3a8dcb7",
+    "publicAppSha256": "8157a7daf2905f69e91f0549692cc968cc0edcbc29e4fa27982423a9c3a8dcb7",
+    "matchesTestedBuild": true,
+    "releaseCommit": "dd4cde334e6fdd28dcd6425fb179e33e39cd35dc",
+    "pagesRunId": 44403120381,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/eyelashes",
+    "snapshot": "/private/tmp/muusia-eyelashes-release-snapshot-20261118 (refreshed after final metadata commit; local only)",
+    "physicalPrintSent": false,
+    "primaryDirtyWorkspaceChanged": false,
+    "evidence": "docs/eyelashes-release-checks.json"
+  },
+  "lastGifReceipt": {
+    "date": "2026-11-19",
+    "status": "verified_public_2.207",
+    "baseCommit": "176ff8b4fca5506f0c04df353835970fe549915b",
+    "branch": "codex/gif-to-receipt",
+    "worktree": "/private/tmp/muusia-gif-to-receipt-20261118",
+    "outcome": "Animated GIF import with frozen RGB frames, aspect-preserving transforms and colour/monochrome controls; hand-colouring outlines and one continuous numbered receipt strip without inter-frame cuts.",
+    "validation": "1373 focused checks, 120 computed frames, 66 browser checks, 244 Help graphs, 62 long rolls, 50 m limits, catalog/build/37914 Learn. Native 24 SVG and receipt frames verified; continuous strip byte-identical; Print accepted offline and cut only at end.",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/gif-receipt",
+    "proof": "docs/gif-receipt-checks.json",
+    "publication": "Muusia 2.207 published and checked on 2026-11-19; all five starters, native GIF import and a complete uncut 24-frame strip verified",
+    "physicalPrintSent": false,
+    "releaseEvidence": "docs/gif-receipt-release-checks.json",
+    "published": true,
+    "releaseCommit": "15cdd484b5e9440a55ce46131bb76fde4b507567",
+    "pagesRunId": 44418804368,
+    "publicAppSha256": "f808e8ad76b27aad693983497007cda0f08f3b672049936059d1b2f62440a94b"
+  },
+  "lastGifGcode": {
+    "date": "2026-11-19",
+    "status": "verified_public_2.208",
+    "baseCommit": "2d99c4a53229ca40ef80b0a5168b41cf9d9db614",
+    "branch": "codex/gif-to-gcode",
+    "worktree": "/private/tmp/muusia-gif-to-gcode-20261119",
+    "outcome": "GIF to G-code generator with real closed contours/holes, hatching/crosshatching, physical stipple circles, aspect transforms, colour/tone controls and per-frame native G-code export.",
+    "validation": "1604 focused checks / 120 demo frames; 304 browser checks / 145 imported frames; all five live starters; exact native static and 24-frame SVG/G-code, no bounds warnings; 1373 GIF Receipt regressions; 249 Help graphs; catalog/build/37914 Learn.",
+    "proof": "docs/gif-gcode-checks.json",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/gif-gcode",
+    "publication": "Muusia 2.208 published and verified on 2026-11-19; five starters, real 24-frame GIF intake/playback and complete source-identical G-code batch",
+    "physicalPlotSent": false,
+    "releaseEvidence": "docs/gif-gcode-release-checks.json",
+    "published": true,
+    "releaseCommit": "d489b1dfd6b8a14be568a3fdb619bd8a0a6c4dbb",
+    "pagesRunId": 44505089489,
+    "publicAppSha256": "dd9ea39db67d3c0d529125f77562a00071ac03db9d4bbafabfe7d33738bebd18"
+  },
+  "lastEyelashesRemoval": {
+    "date": "2026-11-19",
+    "status": "released_with_2.209",
+    "baseCommit": "38aa43d7d9980040107ca542ff65395ec9f34d1d",
+    "branch": "codex/remove-eyelashes",
+    "worktree": "/private/tmp/muusia-remove-eyelashes-20261119",
+    "completeRemoval": true,
+    "legacySupport": false,
+    "userDecision": "No old-project support needed; user did not create projects with Eyelashes.",
+    "outcome": "Deleted Eyelashes node, its six Help starters, dedicated preview/validator, reference/tags/catalog/recency entries. GIF preview uses a standalone generic path renderer.",
+    "validation": "No active source/tool references; real palette/Help/catalog/quick-search absence, no browser errors; GIF G-code 1604, GIF Receipt 1373, 243 Help graphs, lint/catalog/build/37914 Learn; GIF gallery byte-identical.",
+    "proof": "docs/remove-eyelashes-checks.json",
+    "artifacts": "/Users/daniel/.codex/visualizations/2026/11/17/01a1eb31-8a04-78c3-9430-da3c3d177d03/remove-eyelashes",
+    "publication": "Requested by Daniel 2026-11-22; integrated into Muusia 2.209 on codex/qwen-minimal-grid together with Tick Grid."
+  },
+  "lastTickGrid": {
+    "date": "2026-11-21",
+    "baseCommit": "38aa43d7d9980040107ca542ff65395ec9f34d1d",
+    "branch": "codex/qwen-minimal-grid",
+    "worktree": "/Users/daniel/muusia-qwen",
+    "outcome": "Tick Grid generator: every lattice node makes its own seeded decision - occupancy (Density), turn (Angle +/- Scatter), length (% of cell +/- Length variation), position offset (Jitter) and single-arc Bend; optional Accent share on a second pen; budget-safe full sheet (cells grow instead of truncating); marks clipped to canvas.",
+    "checks": "47-check node validator ALL OK (flat lattice 27x18 on A4 landscape, determinism, seed sensitivity, angle dot 1.0000, length range, bend bulge, accent pen assignment, 300-config fuzz in-bounds, Viivain fine lattice under point budget, style pass-through, NaN/degenerate ctx); validate-examples 253 OK incl. four new Tick Grid Help examples; validate-catalog 372 ok; npm run build (app + Learn) ok; check:learn 37914 ok. Counts then 370 modules / 372 registry entries / 237 generators / 253 Help examples; merged-tree counts recorded in the 2.209 release entry.",
+    "browserCheck": "Published build verified at byte and string level in the public HTML (version 2.209, both nodes present, zero eyelashes refs); in-app screenshots skipped because the single-file app exceeds the conversation browser render budget. Node validator + all Help graphs stand as proof.",
+    "published": true
+  },
+  "lastGuilloche": {
+    "date": "2026-11-22",
+    "baseCommit": "38aa43d7d9980040107ca542ff65395ec9f34d1d",
+    "branch": "codex/qwen-minimal-grid",
+    "worktree": "/Users/daniel/muusia-qwen",
+    "outcome": "Guilloché generator: banknote fine-line plates. One node draws a whole family of seeded near-identical curves in five constructions - Rosette (rotated wavy ring), Rings (inward serrated circles, seal-like), Fan (radial), Weave (woven lattice), Spiral (rossette turn). Waves/Copies/Amplitude/Growth shape the family; Jitter adds seeded hand-cut wobble; Angle rotates; Accent % runs a second pen. Family centres inside Margin, clips at sheet edge; point budget thins sampling and caps radius, never cuts curves.",
+    "checks": "65-check node validator ALL OK (five-mode geometry bounds, determinism per seed, wobble amplitude, accent pen assignment, 300k-point budget thinning keeps every curve whole, NaN/degenerate ctx); validate-examples 250 OK incl. three new Guilloché starters; 47-check Tick Grid validator ALL OK on the same tree; validate-catalog ok (tags/search/recency); npm run build + check:learn ordered gate green with reference provenance unchanged. Final counts 370 modules / 372 registry entries / 237 generators / 250 Help examples.",
+    "browserCheck": "Published build verified at byte and string level in the public HTML (version 2.209, both nodes present, zero eyelashes refs); in-app screenshots skipped because the single-file app exceeds the conversation browser render budget. Node validator + all Help graphs stand as proof.",
+    "published": true
+  },
+  "lastNodeRemoval": {
+    "date": "2026-11-26",
+    "node": "bust",
+    "requestedBy": "Daniel",
+    "branch": "codex/remove-bust",
+    "published": true,
+    "scope": "Standalone node, four Help starters, dedicated validator/renderer, feature reference text, tags, registry/recency and release-evidence file. Original Avatar 3D remains unchanged.",
+    "checks": "docs/remove-bust-checks.json",
+    "version": "2.214",
+    "commit": "acea09641103aa30a0afde7607a3abd3295a2d99",
+    "pagesRunId": 45853635877
+  },
   "lastInkResidue": {
     "date": "2026-11-30",
     "version": "2.215",
@@ -1168,7 +1638,7 @@
     "url": "https://bambi8000.github.io/Muusia/",
     "matchesTestedBuild": true,
     "publicAppSha256": "1c735b1851fb8f1b665c7a34f0cd4fd180585eeb0f6474af1a1511fd988245eb",
-    "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot",
+    "snapshot": "/private/tmp/muusia-drawingbot-algorithms-snapshot (after final metadata commit)",
     "metadataCommit": "0da461538dc82987e1f3761eed9a4a1c5b7a3099"
   },
   "lastBrushInk": {
@@ -1193,11 +1663,11 @@
     "hardwareExecuted": false,
     "snapshot": "/Users/daniel/plotter-patcher/wip/brush-ink-snapshot (refreshed after final metadata commit; local only)",
     "nextStep": "Physical ink/Z/drying calibration remains; software publication complete.",
-    "commit": "1402fa3e2829db6507f3549a750415166577e49c",
     "version": "2.218",
     "releaseCommit": "f85618b7162d7b00329394c4fa4db91d758c9648",
     "pagesRunId": 47072219894,
-    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645"
+    "publicAppSha256": "a040c2bf17a17bf36e3432dd9a30a6b1a6446f2bce708c766ff09829d8ec7645",
+    "commit": "1402fa3e2829db6507f3549a750415166577e49c"
   },
   "lastBrushInkRelease": {
     "version": "2.218",
@@ -1338,18 +1808,21 @@
   },
   "lastBrushPathRelease": {
     "version": "2.219",
-    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
-    "pagesRunId": 47081059944,
     "date": "2026-12-03",
-    "url": "https://bambi8000.github.io/Muusia/",
-    "matchesTestedBuild": true,
-    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
-    "checks": "docs/brush-path-release-checks.json",
+    "baseCommit": "984af7e3e28660a865245db894f55c893e5ef532",
     "branch": "codex/brush-path-strokes",
     "worktree": "/private/tmp/muusia-brush-path-strokes",
     "status": "verified_public",
     "published": true,
     "hardwareExecuted": false,
+    "checks": "docs/brush-path-release-checks.json",
+    "testedAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
+    "testedLearnIndexSha256": "b813ff98f244e36093a1eab732ca082fdb5fa00297505519afda29a8e99dd279",
+    "commit": "8e996b5dc0354fded269170057eb7312b0e65c3c",
+    "pagesRunId": 47081059944,
+    "url": "https://bambi8000.github.io/Muusia/",
+    "matchesTestedBuild": true,
+    "publicAppSha256": "f08f99a660134b0e40be60b2f9658b9a51b8d280ae4b4f6f77e1babcefedc2d2",
     "publicBrowser": {
       "version": "2.219",
       "directions": [
@@ -1365,5 +1838,68 @@
       "browserErrors": 0
     },
     "snapshot": "/private/tmp/muusia-brush-path-snapshot"
+  },
+  "lastNeedleIntegration": {
+    "version": "2.177",
+    "branch": "codex/needle-profile-3mm",
+    "checkout": "/private/tmp/muusia-needle-profile.yvJTgn",
+    "commit": "aec4b7432e756fbc5ad8450cf814351794f4a071",
+    "published": true,
+    "note": "Primary checkout still contains older uncommitted needle and other user work; do not publish its old App version or apply wholesale. Integration is on current origin/main. Existing user Chrome project was inspected and used to export 56-hole potato; original tab was not reloaded/replaced. Public release verified in separate IAB. Hardware macros NOT installed or restarted."
+  },
+  "lastAppsRelease": {
+    "commit": "73118d335153e76fb051fc75f99eee44866c2ac7",
+    "pagesRunId": 43294386022,
+    "date": "2026-11-12",
+    "status": "published; public Liike byte-identical to tested build; Latu and Print pending local copies already superseded publicly",
+    "validation": "Liike 170, Latu 75, Print 7, machine 62, Learn 37914; standalone builds and receipt selectors in actual browser"
+  },
+  "lastPrintLongReceiptUpdate": {
+    "date": "2026-11-13",
+    "installed": true,
+    "host": "print.local",
+    "sourceCommit": "73d7cef153bf61362b6fa233553bf3681b03f048",
+    "sourceWorktree": "/private/tmp/muusia-long-rolls-release-20261113",
+    "backup": "/home/print/muusia-print/before-long-receipts-20261113-125854",
+    "installedHashes": {
+      "server.py": "ad40c2572f18d210b12133a770dc9c12816b080a5aef7e0304d4aa0674b65ee5",
+      "dashboard.js": "b80d51a3e1c6c318975bb0bd73e9486858df66399e5c3dcb15d2ebab0f3edac9"
+    },
+    "maxHeight": 65535,
+    "maxBody": 6000000,
+    "validation": {
+      "verifiedReceipts": [
+        {
+          "height": 19200,
+          "requestBytes": 1638499,
+          "normalEndpointBodyLimitPassed": true,
+          "inspectAccepted": true,
+          "pixelsUnchanged": true
+        },
+        {
+          "height": 65535,
+          "requestBytes": 5592419,
+          "normalEndpointBodyLimitPassed": true,
+          "inspectAccepted": true,
+          "pixelsUnchanged": true
+        }
+      ],
+      "health": {
+        "ready": true,
+        "queued": 0,
+        "mode": "USB",
+        "device": "/dev/usb/lp0"
+      },
+      "jobsCreated": 0,
+      "clock": {
+        "running": false,
+        "interval": "second",
+        "lastLine": null,
+        "lastQueuedAt": null,
+        "error": null
+      },
+      "physicalPrintSent": false
+    },
+    "artifact": "/Users/daniel/.codex/visualizations/2026/11/13/01a1d45d-5dba-77c2-a4e6-f7be7ec6c664/print-long-runtime-fix/runtime.json"
   }
 }

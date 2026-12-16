@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-01",
+  "catalog": "https://kaik.pictures/tools",
+  "priorRepoReferenceFound": false,
+  "method": "Actual nine embedded applications inspected in native browser, controls and preview; compared with current registered nodes. No third-party artwork or source copied.",
+  "tools": [
+    {
+      "url": "https://kaik.pictures/urpm",
+      "name": "Ultimate Receipt Printing Mechanism",
+      "muusia": "Thermal/receipt output and Drape/Fabric already cover core workflows; realistic receipt mockup is outside plot geometry."
+    },
+    {
+      "url": "https://kaik.pictures/mct",
+      "name": "Mega Crack Tool",
+      "muusia": "Cracked Paint, Cellular Mosaic, Eraser and related modifiers overlap the main textures."
+    },
+    {
+      "url": "https://kaik.pictures/uimm",
+      "name": "Ultimate Image Moving Mechanism",
+      "muusia": "Array, Scatter, Frame, Move/Scale and physics/generative nodes overlap animation/composition."
+    },
+    {
+      "url": "https://kaik.pictures/udbga",
+      "name": "Design Boredom Killing Algorithm",
+      "muusia": "Creative questionnaire; no missing plot geometry algorithm."
+    },
+    {
+      "url": "https://kaik.pictures/gradient",
+      "name": "Gradient Studio",
+      "muusia": "Useful visual reference, but smooth raster colour blur does not directly become pen paths; existing tone/image workflows remain appropriate."
+    },
+    {
+      "url": "https://kaik.pictures/ugi",
+      "name": "Graphic Illusionist",
+      "muusia": "Image, Halftone, Moire, Lens and contour/flow nodes cover the main effects; inspected Vasarely mode and its lens/grid controls."
+    },
+    {
+      "url": "https://kaik.pictures/coam",
+      "name": "Coat of Arms Mechanism",
+      "muusia": "New Emblem Composer adds the missing shield/field/motif composition, with local source paths and original fallback stars."
+    },
+    {
+      "url": "https://kaik.pictures/uvtm",
+      "name": "SVG Transforming Mechanism",
+      "muusia": "Import SVG plus existing decorators/deformers/fills cover core path effects."
+    },
+    {
+      "url": "https://kaik.pictures/ufvm",
+      "name": "Flag Visualizer",
+      "muusia": "Fabric Flag and Drape Flag already cover plot-native cloth deformation."
+    }
+  ],
+  "implementation": "src/defs/nodes/emblem.js",
+  "assetLibrariesCopied": false
+}

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Photo } from './photos';
+import type { Quad } from './homography';
+
+type OverlayPhoto = { name: string; url: string; width: number; height: number; points: Quad | null };
 
 type Props = {
-  previous?: Photo;
+  previous?: OverlayPhoto;
   busy: boolean;
   onCapture: (file: File) => Promise<void>;
 };
@@ -94,7 +96,7 @@ export default function CameraCapture({ previous, busy, onCapture }: Props) {
     } finally { setCapturing(false); }
   }
 
-  const points = previous?.points.every(Boolean) ? previous.points : null;
+  const points = previous?.points;
   return <section className="camera-capture" aria-label="Camera capture">
     <div className="camera-heading"><div><p className="eyebrow">Camera experiment</p><h2>Line up the next shot</h2><p className="hint">Use the last photo as a translucent guide while taking the next one.</p></div>
       <button className="secondary" type="button" onClick={open ? stopCamera : () => { void startCamera(); }}>{open ? 'Close camera' : 'Open camera'}</button>
@@ -118,7 +120,7 @@ export default function CameraCapture({ previous, busy, onCapture }: Props) {
         <label className="checkbox"><input type="checkbox" checked={showPrevious} disabled={!previous} onChange={event => setShowPrevious(event.target.checked)} />Show previous photo</label>
         <label className="camera-opacity"><span>Previous photo · {opacity}%</span><input type="range" min="0" max="70" step="5" value={opacity} disabled={!previous || !showPrevious} onChange={event => setOpacity(Number(event.target.value))} /></label>
       </div>
-      <p className="hint camera-note">{previous ? `Guide: ${previous.name}. The overlay and grid are not saved in the photo.` : 'Take the first photo to enable the previous photo overlay.'} {ready && `${size.width} × ${size.height} px camera stream.`} Save the project before leaving this page.</p>
+      <p className="hint camera-note">{previous ? `Guide: ${previous.name}. The overlay and grid are not saved in the photo.` : 'Take the first photo to enable the previous photo overlay.'} {ready && `${size.width} × ${size.height} px camera stream.`} Keep this page open until you export the animation.</p>
       <p className="hint camera-note">Liike currently aligns receipt L marks when making the animation, so deliberate camera moves and zooms are straightened out in the export.</p>
       {message && ready && <p className="camera-message" role="status">{message}</p>}
     </>}

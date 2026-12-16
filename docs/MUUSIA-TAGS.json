@@ -1,5 +1,14 @@
 {
  "inkdecay": ["dots", "image", "machine", "grid", "texture"],
+ "avatar3d": [
+  "3d",
+  "animation",
+  "creatures",
+  "hatch",
+  "human",
+  "mesh",
+  "organic"
+ ],
  "aaltoilu": [
   "deform",
   "warp",
@@ -54,15 +63,6 @@
  "attractor": [
   "chaos",
   "scientific"
- ],
- "avatar3d": [
-  "3d",
-  "animation",
-  "creatures",
-  "hatch",
-  "human",
-  "mesh",
-  "organic"
  ],
  "barbed_wire": [
   "decoration",
@@ -214,7 +214,13 @@
  "circpack": [
   "geometric",
   "noise",
-  "round"
+  "round",
+  "packing",
+  "circles",
+  "spiral",
+  "rings",
+  "multicolor",
+  "region"
  ],
  "circuit": [
   "fill",
@@ -259,6 +265,13 @@
   "hatch",
   "mesh",
   "region"
+ ],
+ "colour_neighbours": [
+  "colour",
+  "grid",
+  "pens",
+  "region",
+  "tiling"
  ],
  "colour_scribble": [
   "abstract",
@@ -382,6 +395,8 @@
   "grid"
  ],
  "diffgrowth": [
+  "region",
+  "connect",
   "animation",
   "chaos",
   "organic",
@@ -405,6 +420,8 @@
   "warp"
  ],
  "double_pendulum": [
+  "round",
+  "connect",
   "chaos",
   "physics",
   "scientific",
@@ -414,7 +431,38 @@
   "3d",
   "mesh",
   "grid",
-  "weave"
+  "weave",
+  "cloth",
+  "text",
+  "animation",
+  "deform"
+ ],
+ "drip": [
+  "drip",
+  "ink",
+  "organic",
+  "deform",
+  "plotter"
+ ],
+ "drawn_path": [
+  "editable",
+  "line",
+  "organic",
+  "region"
+ ],
+ "adaptive_grid": [
+  "grid",
+  "adaptive",
+  "geometric",
+  "field",
+  "region"
+ ],
+ "pattern_tile": [
+  "editable",
+  "grid",
+  "pattern",
+  "repeat",
+  "tile"
  ],
  "duga": [
   "3d",
@@ -441,6 +489,13 @@
   "dots",
   "flow",
   "round"
+ ],
+ "engrave_image": [
+  "image",
+  "hatch",
+  "flow",
+  "dots",
+  "pens"
  ],
  "eraser": [
   "clip",
@@ -507,10 +562,18 @@
   "structural",
   "wave"
  ],
+ "focal_point": [
+  "animation",
+  "focus",
+  "math",
+  "region"
+ ],
  "fmrose": [
   "chaos",
   "geometric",
+  "maurer",
   "pens",
+  "polar",
   "repeat",
   "warp"
  ],
@@ -579,6 +642,19 @@
   "penout",
   "pens"
  ],
+ "gif_gcode": [
+  "animation",
+  "image",
+  "hatch",
+  "trace",
+  "dots"
+ ],
+ "gif_receipt": [
+  "animation",
+  "image",
+  "raster",
+  "retro"
+ ],
  "girih": [
   "geometric",
   "grid",
@@ -608,7 +684,8 @@
   "image",
   "pens",
   "scatter",
-  "text"
+  "text",
+  "motif"
  ],
  "granulate": [
   "deform",
@@ -639,6 +716,16 @@
   "hatch",
   "organic",
   "pens",
+  "seed",
+  "texture"
+ ],
+ "guilloche": [
+  "geometric",
+  "grid",
+  "spiral",
+  "wave",
+  "weave",
+  "chaos",
   "seed",
   "texture"
  ],
@@ -728,7 +815,19 @@
   "hatch",
   "image",
   "portrait",
-  "terrain"
+  "terrain",
+  "dither",
+  "bayer",
+  "raster"
+ ],
+ "image_compare": [
+  "compare",
+  "engrave",
+  "hatch",
+  "image",
+  "pens",
+  "portrait",
+  "spiral"
  ],
  "image_rasterise": [
   "dots",
@@ -778,6 +877,16 @@
   "nature",
   "organic",
   "texture"
+ ],
+ "isometric_blocks": [
+  "geometric",
+  "isometric",
+  "cubes",
+  "animation",
+  "morph",
+  "hatch",
+  "pens",
+  "repeat"
  ],
  "jitter": [
   "deform",
@@ -841,6 +950,13 @@
   "type",
   "grid",
   "round",
+  "pens"
+ ],
+ "leaf_field": [
+  "nature",
+  "plants",
+  "scatter",
+  "field",
   "pens"
  ],
  "lens": [
@@ -979,13 +1095,6 @@
   "retro",
   "spiral"
  ],
- "mold": [
-  "organic",
-  "nature",
-  "growth",
-  "animation",
-  "branching"
- ],
  "mooncraters": [
   "3d",
   "mesh",
@@ -1059,6 +1168,12 @@
   "mesh",
   "scientific"
  ],
+ "needletest": [
+  "dots",
+  "grid",
+  "machine",
+  "scientific"
+ ],
  "needlepunch": [
   "dots",
   "noise",
@@ -1066,12 +1181,6 @@
   "round",
   "text",
   "wave"
- ],
- "needletest": [
-  "dots",
-  "grid",
-  "machine",
-  "scientific"
  ],
  "negspace": [
   "clip",
@@ -1252,6 +1361,7 @@
  "portrait": [
   "connect",
   "flow",
+  "geometric",
   "halftone",
   "image",
   "organic",
@@ -1301,15 +1411,12 @@
   "hatch",
   "region"
  ],
- "receiptascii": [
-  "text",
-  "receipt",
-  "ascii",
-  "error",
-  "glitch",
-  "thermal",
-  "escpos",
-  "kuitti"
+ "reaction_labyrinth": [
+  "growth",
+  "line",
+  "maze",
+  "organic",
+  "reaction diffusion"
  ],
  "rectcollage": [
   "clip",
@@ -1450,7 +1557,10 @@
  "sdfcontours": [
   "deform",
   "region",
-  "terrain"
+  "terrain",
+  "soft union",
+  "typography",
+  "contours"
  ],
  "seams": [
   "pathops"
@@ -1585,6 +1695,13 @@
   "geometric",
   "round"
  ],
+ "spiral_image": [
+  "continuous",
+  "image",
+  "line",
+  "spiral",
+  "portrait"
+ ],
  "split": [
   "clip",
   "combine"
@@ -1686,7 +1803,14 @@
   "warp"
  ],
  "svgimport": [
-  "text"
+  "text",
+  "import",
+  "svg",
+  "layer"
+ ],
+ "pdfimport": [
+  "import",
+  "image"
  ],
  "sweep3d": [
   "3d",
@@ -1715,10 +1839,16 @@
   "round",
   "structural"
  ],
+ "thermal_text": [
+  "text",
+  "machine"
+ ],
  "textpath": [
   "text"
  ],
  "tiles": [
+  "disarray",
+  "field",
   "geometric",
   "grid",
   "round",
@@ -1733,6 +1863,12 @@
  "topolar": [
   "deform",
   "round"
+ ],
+ "topology": [
+  "3d",
+  "mesh",
+  "round",
+  "structural"
  ],
  "torn": [
   "chaos",
@@ -1755,8 +1891,13 @@
   "pathops"
  ],
  "truchet": [
+  "custom tile",
+  "editable",
   "geometric",
+  "image",
+  "mask",
   "maze",
+  "multicolor",
   "plants",
   "round",
   "tiling"
@@ -1853,7 +1994,13 @@
  "voronoi": [
   "clip",
   "geometric",
-  "mesh"
+  "mesh",
+  "cells",
+  "holes",
+  "bounded",
+  "density",
+  "rounded",
+  "growth"
  ],
  "warp": [
   "3d",
@@ -1932,5 +2079,213 @@
   "grid",
   "repeat",
   "structural"
- ]
+ ],
+ "mold": [
+  "organic",
+  "nature",
+  "growth",
+  "animation",
+  "branching"
+ ],
+ "line_shadows": [
+  "hatch",
+  "repeat",
+  "transform",
+  "optical"
+ ],
+ "line_drape": [
+  "deform",
+  "text",
+  "warp",
+  "hatch",
+  "wave"
+ ],
+ "marbling": [
+  "ink",
+  "marbling",
+  "comb",
+  "swirl",
+  "distortion",
+  "animation"
+ ],
+ "shape_packing": [
+  "packing",
+  "motif",
+  "region",
+  "collision",
+  "typography"
+ ],
+ "path_bend": [
+  "path",
+  "bend",
+  "spine",
+  "typography",
+  "warp"
+ ],
+ "seamless_tile": [
+  "pattern",
+  "tile",
+  "seamless",
+  "repeat"
+ ],
+ "reaction_patterns": [
+  "animation",
+  "growth",
+  "image",
+  "maze",
+  "organic",
+  "reaction diffusion",
+  "tone"
+ ],
+ "crystal_growth": [
+  "crystal",
+  "quartz",
+  "growth",
+  "3d",
+  "mesh",
+  "animation"
+ ],
+ "mesh_render": [
+  "mesh",
+  "stl",
+  "3d",
+  "shadow",
+  "hatching",
+  "render"
+ ],
+ "cell_strands": [
+  "animation",
+  "grid",
+  "hex",
+  "organic",
+  "pattern",
+  "weave"
+ ],
+ "block_field": [
+  "3d",
+  "mesh",
+  "grid",
+  "animation"
+ ],
+ "region_hatch": [
+  "image",
+  "hatch",
+  "segmentation",
+  "posterize",
+  "slic",
+  "colour",
+  "regions"
+ ],
+ "hitomezashi": [
+  "geometric",
+  "pattern",
+  "stitch",
+  "grid",
+  "multicolor",
+  "region"
+ ],
+ "tessellation": [
+  "geometric",
+  "tiling",
+  "rhombus",
+  "floret",
+  "multicolor",
+  "region"
+ ],
+ "venation": [
+  "organic",
+  "growth",
+  "branches",
+  "leaf",
+  "animation",
+  "region"
+ ],
+ "automata_3d": [
+  "3d",
+  "animation",
+  "cellular",
+  "mesh",
+  "structural"
+ ],
+ "continuous_fill": [
+  "continuous",
+  "fill",
+  "pathops",
+  "region"
+ ],
+ "fragment_layout": [
+  "layout",
+  "packing",
+  "transform"
+ ],
+ "plot_prepare": [
+  "export",
+  "optimize",
+  "pathops",
+  "plotting"
+ ],
+ "recursive_structure": [
+  "3d",
+  "fractal",
+  "mesh",
+  "structural"
+ ],
+ "svg_batch": [
+  "import",
+  "layout",
+  "production",
+  "svg"
+ ],
+ "weave_draft": [
+  "weave",
+  "textile",
+  "grid",
+  "multicolor",
+  "pattern"
+ ],
+ "handwriting": [
+  "text",
+  "organic",
+  "random",
+  "stroke"
+ ],
+ "strand_bundle": [
+  "organic",
+  "hatch",
+  "stroke",
+  "random"
+ ],
+ "surfacecontext": [
+  "math",
+  "surface",
+  "paper",
+  "position",
+  "seed",
+  "independent"
+ ],
+ "receiptascii": [
+  "text",
+  "receipt",
+  "ascii",
+  "error",
+  "glitch",
+  "thermal",
+  "escpos",
+  "kuitti"
+ ],
+ "scanner": [
+  "scanner",
+  "glitch",
+  "distortion",
+  "motion",
+  "continuous",
+  "bands"
+ ],
+ "word_shape": ["text", "geometric", "region", "fill"],
+ "slice_raster": ["image", "hatch", "dots", "texture", "animation", "pens", "text", "paths"],
+ "pixel_blast": ["pixel", "animation", "receipt", "particles", "firework", "kuitti"],
+ "text_roll": ["text", "typography", "3d", "animation", "roll", "ring", "receipt", "teksti", "rulla"],
+ "tick_grid": ["geometric", "grid", "chaos", "seed", "texture"],
+ "emblem": ["geometry", "pattern", "text", "symmetry"],
+ "brushink": ["image", "machine", "paths", "texture"]
 }

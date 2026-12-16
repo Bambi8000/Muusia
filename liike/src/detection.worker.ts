@@ -3,7 +3,7 @@ import { detectCloseup } from './closeup-detection';
 import type { DetectionSettings } from './detection';
 import type { Raster } from './sampling';
 import { detectFrameNumber } from './number-detection';
-import { detectReceipt, readReceiptNumber } from './receipt-detection';
+import { detectLargeReceipt as detectReceipt, readLargeReceiptNumber as readReceiptNumber } from './receipt-detection';
 import type { Quad } from './homography';
 import type { DetectionResult } from './detection';
 

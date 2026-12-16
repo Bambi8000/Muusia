@@ -1,19 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderAnimationReceipt, ANIMATION_RECEIPT } from '../../src/thermal-print.js';
-import { detectReceipt, readReceiptNumber } from '../src/receipt-detection.ts';
+import { renderAnimationReceipt, renderReceipt, ANIMATION_RECEIPT } from '../../src/thermal-print.js';
+import { detectLargeReceipt, readLargeReceiptNumber } from '../src/receipt-detection.ts';
 
 function receipt(frame) {
   const previous = globalThis.document;
   globalThis.document = { createElement: () => ({
-    // The artwork is blank. The real receipt encoder adds the marks and frame ID.
-    getContext: () => ({
-      fillRect() {},
-      setTransform() {},
-      getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }),
-    }),
+    getContext: () => ({ fillRect() {}, setTransform() {}, getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }) }),
   }) };
-  try { return renderAnimationReceipt([], 72, 100, frame, 12); }
+  try { return renderReceipt([], 72, 100, { number: frame, count: 12 }); }
   finally { globalThis.document = previous; }
 }
 
@@ -39,23 +34,23 @@ function photograph(image, angle = 0, eraseCode = false, shadow = false) {
 
 for (const angle of [0, 5, 90, 180, 270]) test(`new receipt frame is detected from a ${angle}° photograph`, () => {
   const raster = photograph(receipt(7), angle);
-  const result = detectReceipt(raster, 72, 100);
+  const result = detectLargeReceipt(raster);
   assert.equal(result.status, 'found', result.message);
   assert.equal(result.number?.value, 7, result.number?.message);
-  assert.equal(readReceiptNumber(raster, result.points, 72, 100).value, 7);
+  assert.equal(readLargeReceiptNumber(raster, result.points).value, 7);
   const [tl, tr, , bl] = result.points;
   assert.ok((tr.x - tl.x) * (bl.y - tl.y) - (tr.y - tl.y) * (bl.x - tl.x) > 0);
 });
 
 test('the frame and number survive a dark wooden background and shadowed paper', () => {
-  const result = detectReceipt(photograph(receipt(4), 5, false, true), 72, 100);
+  const result = detectLargeReceipt(photograph(receipt(4), 5, false, true));
   assert.equal(result.status, 'found', result.message);
   assert.equal(result.number?.value, 4);
 });
 
 test('without a readable strip, an orientation ambiguity is left for manual placement', () => {
   const raster = photograph(receipt(12), 0, true);
-  const result = detectReceipt(raster, 72, 100);
+  const result = detectLargeReceipt(raster);
   assert.equal(result.status, 'ambiguous', result.message);
   assert.equal(result.points, null);
 });
@@ -68,4 +63,15 @@ test('the new receipt has four separate outward L marks and a 16-cell number str
   assert.ok(dot(x + width + arm - 2, y) && dot(x + width, y - arm + 2));
   assert.ok(dot(codeX + codeCell / 2 | 0, codeY + 9));
   assert.ok(dot(codeX + 15 * codeCell + 4, codeY + 9));
+});
+
+test('numbered receipts keep native Epson text alongside the larger marks', () => {
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, setTransform() {}, getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }) }) }) };
+  try {
+    const thermalText = [{ place: 'after', text: 'MUUSIA' }];
+    const result = renderReceipt([], 72, 100, { number: 2, count: 12 }, thermalText);
+    assert.deepEqual(result.thermalText, thermalText);
+    assert.equal(result.height, renderAnimationReceipt([], 72, 100, 2, 12).height);
+  } finally { globalThis.document = previous; }
 });

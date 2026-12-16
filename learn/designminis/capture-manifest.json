@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "appVersion": "2.134",
+  "date": "2026-10-20",
+  "baseCommit": "d8f17394cb6d69f5efa3b71d21bb40481d0921ca",
+  "scope": "Actual local built-in Muusia app: four SVG downloads, four unretouched Focus captures, four full G-code downloads and real PNG picker/Save intake. Route optimization off, preserve direction on, illustrative A Servo 330×240 mm, no hardware run.",
+  "sourceRecapture": "2026-11-07, Muusia 2.164 local browser: loaded patches/custom-motif.muusia.json, selected its output, exported SVG with route optimization off, and compared the complete 111993-character SVG with assets/custom-motif.svg; byte-identical. Historical captures and their appVersion remain unchanged.\n2026-11-12, Muusia 2.176 local browser: loaded the unchanged fluid-strokes variation, selected SDF Contours, exported SVG with route optimization off. Complete SVG matches the current evaluator/exporter byte for byte (5490 characters; SHA-256 259ca780e4087224a5bdca6189436befe7cdcc2a3fdb412ed2bde6b756c980f7). Historical captures and appVersion remain unchanged.\n2026-11-12, Muusia 2.177 actual local browser: loaded fluid-strokes, SDF Contours output, complete SVG exactly matches current evaluator/exporter; all four historical complete SVG/G-code fixtures also verified. Route optimization off. No new PNG or historical G-code captures claimed; no hardware.\n2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).\n2026-12-01, Muusia 2.216 actual browser UI Copy recapture: 18 static SVGs, 0 animation SVG batches (0 frames), 0 per-pen Stack ZIP and 4 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base 859dd325b43b96b4b4aec24357ab81136f7b6344; working tree recorded by SHA-256. Proof capture-results-verified.json (e57f68c788a2aa8f3c80b9cb5a42cae3e75278360eae82f2e3efc6b74365f9a9).",
+  "engineSha256": "f5ef8c1342a1dc186dee7e5a5a237b242e6288ecdcfc272e88fa8faf736960ca",
+  "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
+  "gcodeSha256": "1803243f9ef8cc1c36cc80fea6475d2c2fbc789b7cbd4d542c5aaf9d468b5b51",
+  "sources": {
+    "src/defs/nodes/sdfcontours.js": "2ab3dbd04191347afa5209083a70ad3f4fa690e1abac0671b4a3fff21f0ece81",
+    "src/defs/nodes/image.js": "87a1531f16ce4a6d0802bf70fb40d5223fafb5c47db7e2d474ea774e32ca8270",
+    "src/defs/nodes/glyphtone.js": "deff38bb4bf29912136625b05753e1f145eeaa5ee4546d2823c713dc019dcaf9",
+    "src/defs/nodes/weave_draft.js": "f9cb6ac7893e7e376012ec7be49ab78edebe67262b1abe3fd02fc1874c1c881e",
+    "src/defs/nodes/lettering.js": "f39c1aeea1085bfa86176a3c2c289cf1221452e282747c141dcf07f7c571925b",
+    "src/defs/nodes/hersheytext.js": "0123eac198ac8ac6ab9a7f86b87787b933eed27632a7fdbbfc1e781b609d1fb7",
+    "src/defs/nodes/svgimport.js": "cf9b3c4432815753e8fc9ad51f87d9bfd5f1be6fe40ef3d6f4c133c77ac26758",
+    "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
+    "src/defs/parameter-visibility.js": "709535e8d7c9222516483aade52f6e3c176481bae9255ab6ff2999298f2f9684",
+    "src/machine.js": "78f56d867b0cdd17b74d5d53d758c9c572af704bf594e6e228ddd13877da4ce2",
+    "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1"
+  },
+  "files": [
+    {
+      "file": "assets/custom-motif-focus.png",
+      "sha256": "6aea22423a07f2aad6c771c0d340392cf2d8303e5ee07510fb98817cb3b30520"
+    },
+    {
+      "file": "assets/custom-motif.svg",
+      "sha256": "025463dec9c36f21996714cdb681b300aac71793b2d58676eea47016318fca8d"
+    },
+    {
+      "file": "assets/fluid-union-focus.png",
+      "sha256": "a4db84d1686bddae6e9bbe53aa12c9037e89069ddea3d7cba6a03825927d078a"
+    },
+    {
+      "file": "assets/fluid-union.svg",
+      "sha256": "6f913fa18e683cda107c177e1935853ace9cff3d54f8965726fc9b7cb9530dce"
+    },
+    {
+      "file": "assets/tone-study.png",
+      "sha256": "8ecfaf82c6be9495fdbf1fced974b05f10dd9f65cd21b41a880691a8694cb399"
+    },
+    {
+      "file": "assets/triangle-motif.svg",
+      "sha256": "ae3c989ef64684e83295d12a8a57c7d2eda0b6da5ce93251575c1ce51ccf6efe"
+    },
+    {
+      "file": "assets/vector-dither-focus.png",
+      "sha256": "5ff571083388945a7b77667cac1356227664b0376967dbd02aac37a5ced9bd1e"
+    },
+    {
+      "file": "assets/vector-dither.svg",
+      "sha256": "6f174f53a822d7dd18df7cea22eacc47793980ee3f3f872daa88ee9e1dbf1740"
+    },
+    {
+      "file": "assets/weave-draft-focus.png",
+      "sha256": "61ce80595421201e11b332069c6947ece8452b40363ee8d859caefb8af396284"
+    },
+    {
+      "file": "assets/weave-draft.svg",
+      "sha256": "07b8a85cf743455728beecf4e577c6b109332a3cd298d17f9d9562c9a4f59c01"
+    },
+    {
+      "file": "patches/custom-motif.muusia.json",
+      "sha256": "203eeb119b7d3aa21baa21c8ad1213945ba516639b059345773917cc5d638300"
+    },
+    {
+      "file": "patches/dither-drawing.muusia.json",
+      "sha256": "ff75cd978a8b560c49475a79df1b83499bb39beae04e0ee10175d4975b423906"
+    },
+    {
+      "file": "patches/fluid-strokes.muusia.json",
+      "sha256": "6956b53cf24009b0686970e8533a266750db7080653fc74600825798e2d4c134"
+    },
+    {
+      "file": "patches/fluid-union.muusia.json",
+      "sha256": "9423c1831082ab950c699aff425ba060d3b87a60edc233bec63592c132310418"
+    },
+    {
+      "file": "patches/motif-occupancy.muusia.json",
+      "sha256": "ff554b9c2a7518ca39a586ce5e372ecd5b939cd935a5e02cf526807b15832141"
+    },
+    {
+      "file": "patches/vector-dither.muusia.json",
+      "sha256": "397fa01e7a8e8cae61d3d52b8ac452d36c18c3fa2663601d399f7e34f62c2bfb"
+    },
+    {
+      "file": "patches/weave-draft.muusia.json",
+      "sha256": "96aec891ccabe1ba945a874a595648241d9617f659a0abbd7c94e5f0a0a50ca8"
+    },
+    {
+      "file": "patches/weave-two-pen.muusia.json",
+      "sha256": "15e5fa90ff19a7efdaffc09330c66ed81c5bd58fd2137689d3b58418dfdfe758"
+    },
+    {
+      "file": "verification/custom-motif-focus.jpg",
+      "sha256": "ea9e2d835c830f967b98d390625a6e9dbe1db727b899564ba900acedf8825ba5"
+    },
+    {
+      "file": "verification/custom-motif.gcode",
+      "sha256": "9e47cc9f0ff170dba3cb1be578f8d7896e47a6ed92d83781535a6a6887a998e5"
+    },
+    {
+      "file": "verification/fluid-union-focus.jpg",
+      "sha256": "278ddedf23d8a540531bfa7991efc23c68b94e0772bb315f2438c96c993f44af"
+    },
+    {
+      "file": "verification/fluid-union.gcode",
+      "sha256": "3dd6ede610c7f0c729216a21fbbe2f41a36ef3d274b3fc3a5d7e76b7a92c734c"
+    },
+    {
+      "file": "verification/image-intake.muusia.json",
+      "sha256": "e97944efb7ee7256d8813774d6ee1412c7cbcb3c7be875b9ce208f560a63e03b"
+    },
+    {
+      "file": "verification/vector-dither-focus.jpg",
+      "sha256": "c4b90d7199463e039cf7fb0b3d0d60766d9d312d563662d25aecdda9a7474cfc"
+    },
+    {
+      "file": "verification/vector-dither.gcode",
+      "sha256": "90f08baf2bd79163e577cb20edf631b40a23941bb085f1ddc8aeb5c2b61c3be5"
+    },
+    {
+      "file": "verification/weave-draft-focus.jpg",
+      "sha256": "94ac41a87d71d6214ff732bb53471857a353e9134b7e5a39a9da6ec70ec244b2"
+    },
+    {
+      "file": "verification/weave-draft.gcode",
+      "sha256": "68ee5015938ff382d5d2404227af5d998e4ba73b042055e7b498f424951023cb"
+    }
+  ],
+  "sourceRecaptures": [
+    {
+      "appVersion": "2.215",
+      "date": "2026-11-30",
+      "baseCommit": "c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "f2e69a85e6a1fc7efa1dccd8c1a369c3961e29a8689159f0427a18c367ae2e4a",
+      "sourceSnapshot": {
+        "src/App.jsx": "a713a0af3541e35d2daeaabb049b9d061bd7adaab8e9752dc5559a6e868efa49",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 89,
+      "animationFrames": 518,
+      "gcodeExports": 7,
+      "method": "Actual browser downloads supplied by integration owner; complete files/members compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        61,
+        62,
+        63,
+        64
+      ]
+    },
+    {
+      "appVersion": "2.216",
+      "date": "2026-12-01",
+      "baseCommit": "859dd325b43b96b4b4aec24357ab81136f7b6344",
+      "sourceWorkingTree": "dirty",
+      "proofSha256": "e57f68c788a2aa8f3c80b9cb5a42cae3e75278360eae82f2e3efc6b74365f9a9",
+      "proofFile": "capture-results-verified.json",
+      "planSha256": "2db2ac11bcfd484aeffae6853ca8ae4a81affbe9c1474df8c8ed8300b3281007",
+      "sourceSnapshot": {
+        "src/App.jsx": "65b52badc834b819f8272e69df8178725ee7f1e6572787b14c995ab631a16325",
+        "src/machine.js": "55fac96077bc760da3a26441930274619e0139a065e4f1af1c5790a2e25a98d6",
+        "src/stack-view.jsx": "19689255ed951e0cce73f329082c17039f75a600252ab500df96c46fa7ad6ece"
+      },
+      "actualCaptures": 18,
+      "animationFrames": 0,
+      "gcodeExports": 4,
+      "method": "Actual Muusia UI Copy export to browser clipboard, saved in full through a local capture form; complete files compared before source metadata refresh. No hardware execution.",
+      "caseIds": [
+        61,
+        62,
+        63,
+        64
+      ]
+    },
+    {
+      "appVersion": "2.219",
+      "date": "2026-12-16",
+      "baseCommit": "bfa58225b18aef06de7988b7028e7bcbf9978bab",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p1-merge-checks.json",
+      "proofSha256": "8c18435ade2d3faf27f34fb1ed9dabe8c8d26ff202054c8c501bf7f83c34d628",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    }
+  ]
+}
