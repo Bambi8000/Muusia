@@ -1,3 +1,4 @@
+import { readRhythm, rhythmAt } from "../deformation.js";
 import { Pin, EMPTY, mulberry32 } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Flash Distort",
   cat: "mod",
   group: "deform",
-  desc: "The lightning-bolt poster cut: slices everything into parallel strips and slides each strip along its own direction, so stripes and shapes break into jagged flashes. Angle rotates the whole cut (0 = vertical strips shifted up/down, 90 = horizontal strips shifted sideways); Segments sets the strip count across the sheet and Width variation makes them unequal thicknesses (Uniform / Random / Ramp / Wave). Shift is the travel in mm and Shift pattern picks how strips move: Alternate (the classic zigzag), Ramp (staircase), Wave, Random, or Walk (drifting random walk); Jitter adds seeded randomness on top of any pattern. Cuts are exact. Close cut faces clips closed shapes into per-strip closed polygons (new edges along the cuts) - feed those into Hatch Fill for the filled flash-stripe poster look; off, outlines just break at the cuts. Output clamped to the sheet; dashed guides show the cuts and the + shift direction.",
+  desc: "The lightning-bolt poster cut: slices everything into parallel strips and slides each strip along its own direction, so stripes and shapes break into jagged flashes. Angle rotates the whole cut (0 = vertical strips shifted up/down, 90 = horizontal strips shifted sideways); Segments sets the strip count across the sheet and Width variation makes them unequal thicknesses (Uniform / Random / Ramp / Wave). Shift is the travel in mm and Shift pattern picks how strips move: Alternate (the classic zigzag), Ramp (staircase), Wave, Random, or Walk (drifting random walk); Jitter adds seeded randomness on top of any pattern. Cuts are exact. Close cut faces clips closed shapes into per-strip closed polygons (new edges along the cuts) - feed those into Hatch Fill for the filled flash-stripe poster look; off, outlines just break at the cuts. Output clamped to the sheet; dashed guides show the cuts and the + shift direction. Rhythm repeats signed strip shifts. Animate Rhythm phase to slide the pattern. Show closures marks new edges along cut boundaries.",
   ins: [Pin("paths", "Source")],
   outs: [Pin("paths")],
   params: [
@@ -14,10 +15,13 @@ export default {
     { key: "widthMode", label: "Widths", type: "select", options: ["Uniform", "Random", "Ramp", "Wave"], def: "Random" },
     { key: "widthAmt", label: "Width variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
     { key: "shift", label: "Shift mm", type: "slider", min: 0, max: 80, step: 0.5, def: 14 },
-    { key: "shiftMode", label: "Shift pattern", type: "select", options: ["Alternate", "Ramp", "Wave", "Random", "Walk"], def: "Alternate" },
+    { key: "shiftMode", label: "Shift pattern", type: "select", options: ["Alternate", "Ramp", "Wave", "Random", "Walk", "Rhythm"], def: "Alternate" },
     { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
     { key: "closeCuts", label: "Close cut faces", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "rhythm", label: "Rhythm −1 … 1", type: "text", def: "1 0 -0.5 0 1 -1", showIf: p => p.shiftMode === "Rhythm" },
+    { key: "phase", label: "Rhythm phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.shiftMode === "Rhythm" },
+    { key: "closures", label: "Show closures", type: "check", def: false, showIf: p => p.closeCuts },
   ],
   overlay(p, ctx) {
     /* cut lines + shift direction; MUST mirror the strip math in compute */
@@ -94,10 +98,12 @@ export default {
       for (let i = 0; i < n; i++) { acc += rng() * 2 - 1; walk.push(acc); mx = Math.max(mx, Math.abs(acc)); }
       for (let i = 0; i < n; i++) walk[i] /= mx;
     }
+    const beat = p.shiftMode === "Rhythm" && readRhythm(p.rhythm);
     const shifts = [];
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
-      const pat = p.shiftMode === "Alternate" ? (i % 2 ? -1 : 1)
+      const pat = beat ? rhythmAt(beat,i,p.phase)
+        : p.shiftMode === "Alternate" ? (i % 2 ? -1 : 1)
         : p.shiftMode === "Ramp" ? -1 + 2 * t
         : p.shiftMode === "Wave" ? Math.sin(t * Math.PI * 2)
         : p.shiftMode === "Random" ? rng() * 2 - 1
@@ -150,7 +156,7 @@ export default {
       for (const r of runs) {
         if (r.pts.length >= 2) {
           const mid = r.pts[Math.floor(r.pts.length / 2)];
-          r.s = stripOf(U(mid) === U(r.pts[0]) && r.pts.length === 2
+          r.s = stripOf((beat || U(mid) === U(r.pts[0])) && r.pts.length === 2
             ? (U(r.pts[0]) + U(r.pts[1])) / 2 : U(mid));
         }
       }
@@ -180,11 +186,20 @@ export default {
         let mn = 1e18, mx = -1e18;
         for (const q of path.pts) { const u = U(q); if (u < mn) mn = u; if (u > mx) mx = u; }
         const k0 = stripOf(mn), k1 = stripOf(mx);
+        const originals = p.closures ? new Set(path.pts) : null;
         for (let k = k0; k <= k1; k++) {
-          let poly = path.pts.map((q) => q.slice());
-          poly = clipHalf(poly, B[k], 1);
+          let poly = clipHalf(path.pts, B[k], 1);
           if (poly.length >= 3) poly = clipHalf(poly, B[k + 1], -1);
-          if (poly.length >= 3) emit(shifted(poly, k), true, path.layer);
+          if (poly.length >= 3) {
+            const moved=shifted(poly,k);
+            if (originals) for (let i=0;i<poly.length;i++) {
+              const j=(i+1)%poly.length;
+              if (originals.has(poly[i]) && originals.has(poly[j])) continue;
+              if ([B[k],B[k+1]].some(u=>Math.abs(U(poly[i])-u)<1e-7 && Math.abs(U(poly[j])-u)<1e-7))
+                ctx.guide?.([clampP(moved[i]),clampP(moved[j])]);
+            }
+            emit(moved,true,path.layer);
+          }
         }
         return;
       }
