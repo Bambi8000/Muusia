@@ -5,7 +5,7 @@ export default {
   name: "Op Tunnel",
   cat: "gen",
   group: "geometric",
-  desc: "Op-art perspective tunnel: an (optionally irregular) polygon is split into wedge sectors from a vanishing point, and each sector is striped parallel to its outer edge with geometrically shrinking spacing - the stripes rush toward the center. Edge gap sets the stripe period at the rim in mm, Depth % the size of the center hole, VP X/Y % place the vanishing point (off-center = asymmetric pull). Fill step > 0 hatches every second band solid for the full painted op-art look (0 = boundary lines only). Glitches punch rectangular patches where the stripes shift half a period inward, flipping the apparent color - count and size are seeded. Irregular jitters the polygon vertices. Tip: pen 1 (blue) on cream paper nails the classic look; wire Rotate to the frame clock for a spinning tunnel.",
+  desc: "Op-art perspective tunnel: an (optionally irregular) polygon is split into wedge sectors from a vanishing point, and each sector is striped parallel to its outer edge with geometrically shrinking spacing - the stripes rush toward the center. Edge gap sets the stripe period at the rim in mm, Depth % the size of the center hole, VP X/Y % place the vanishing point (off-center = asymmetric pull). Fill step > 0 hatches every second band solid for the full painted op-art look (0 = boundary lines only). Glitches punch rectangular patches where the stripes shift half a period inward, flipping the apparent color - count and size are seeded. Irregular jitters the polygon vertices. Tip: pen 1 (blue) on cream paper nails the classic look; wire Rotate to the frame clock for a spinning tunnel. Layer limit reveals the tunnel from its outer rim. Zero draws the full depth. Pen clearance limits extra hatch strokes by the projected band width.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -22,6 +22,8 @@ export default {
     { key: "glitches", label: "Glitches", type: "slider", min: 0, max: 40, step: 1, def: 14 },
     { key: "glitchSize", label: "Glitch size %", type: "slider", min: 2, max: 25, step: 1, def: 8 },
     { key: "layer", label: "Pen", type: "pen", def: 1 },
+    { key: "layers", label: "Layer limit (0 = all)", type: "slider", def: 0, min: 0, max: 150, step: 1 },
+    { key: "clearance", label: "Pen clearance mm", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.fillStep>0 },
   ],
   overlay(p, ctx) {
     /* same vertex/vp math as compute, inlined (this-binding pitfall, v2.51) */
@@ -130,11 +132,12 @@ export default {
       if (1 - s > 1e-4) paths.push({ pts: [pt(sec, t, s), pt(sec, t, 1)], closed: false, layer });
     };
 
+    let skipped=0;
     for (const sec of sect) {
       const ts = [];
       let t = 1;
       let guard = 0;
-      while (t >= tmin && guard++ < 600) { ts.push(t); t *= sec.q; }
+      while (t >= tmin && guard++ < (p.layers>0 ? Math.min(600,Math.round(p.layers)) : 600)) { ts.push(t); t *= sec.q; }
       for (const tk of ts) stripe(sec, tk);
       if (fillStep > 0) {
         // hatch every second band with evenly spaced sub-stripes
@@ -142,11 +145,14 @@ export default {
         const h = Math.abs((C[0] - sec.A[0]) * ((sec.B[1] - sec.A[1]) / AB) - (C[1] - sec.A[1]) * ((sec.B[0] - sec.A[0]) / AB));
         for (let k = 0; k + 1 < ts.length; k += 2) {
           const gapMM = h * (ts[k] - ts[k + 1]);
-          const m = Math.min(60, Math.floor(gapMM / fillStep));
+          const target=Math.min(60,Math.floor(gapMM/fillStep));
+          const m=p.clearance>0 ? Math.max(0,Math.min(target,Math.floor(gapMM/p.clearance)-1)) : target;
+          skipped+=target-m;
           for (let u = 1; u <= m; u++) stripe(sec, ts[k] - (ts[k] - ts[k + 1]) * (u / (m + 1)));
         }
       }
     }
+    if(p.clearance>0 && fillStep>0) ctx.report?.(skipped+" fill stripes omitted for clearance");
     // budget guard: thin out fills if a pathological combo explodes (deterministic)
     let total = 0;
     for (const q of paths) total += q.pts.length;
