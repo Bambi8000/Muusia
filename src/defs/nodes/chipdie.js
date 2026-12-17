@@ -1,3 +1,5 @@
+import { marker } from "../science.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +7,7 @@ export default {
   name: "Chip Die",
   cat: "gen",
   group: "structural",
-  desc: "A microchip die shot drawn the way a die is built. The outer edge carries a seal ring and a ring of bond pads; inside, the core area is split hierarchically into blocks with routing channels left between them, and every channel carries a bus of parallel traces whose width shrinks with the depth of the split. Each block gets a texture from its type: SRAM as sub-arrays of dense word lines broken by bit-line groups with a decoder strip between them, standard-cell logic as power-rail rows filled with cell ticks and short metal stubs, analog as interdigitated transistor fingers and a rectangular spiral inductor, capacitor arrays as a lattice of squares, IO as nested frames, and empty silicon as sparse dummy fill. Routed blocks are the tangle of a 1970s die: thick Manhattan traces walked on a grid so they never cross, a via square at every end, drawn as centre lines or as outlined rods at Trace width. Style picks the floorplan: Processor repeats identical cores mirrored like a real multicore with L2 arrays above and an IO strip below, Memory is banks of arrays with decoder logic, FPGA a uniform grid of tiles with channels on every row and column, Analog a few large mixed-signal blocks, Vintage one routed die with a wide power ring and a handful of big pads, Random a seeded floorplan of everything. Colour by type puts every class on its own pen counted up from Pen (seal and pads, SRAM +1, logic +2, analog +3, IO +4, buses +5, routing +6) so a multi-pen plot reads like a false-colour die shot; Bond wires arc from every pad out past the die edge. Density sets the feature pitch; Blocks output carries the closed block outlines for fill nodes.",
+  desc: "A microchip die shot drawn the way a die is built. The outer edge carries a seal ring and a ring of bond pads; inside, the core area is split hierarchically into blocks with routing channels left between them, and every channel carries a bus of parallel traces whose width shrinks with the depth of the split. Each block gets a texture from its type: SRAM as sub-arrays of dense word lines broken by bit-line groups with a decoder strip between them, standard-cell logic as power-rail rows filled with cell ticks and short metal stubs, analog as interdigitated transistor fingers and a rectangular spiral inductor, capacitor arrays as a lattice of squares, IO as nested frames, and empty silicon as sparse dummy fill. Routed blocks are the tangle of a 1970s die: thick Manhattan traces walked on a grid so they never cross, a via square at every end, drawn as centre lines or as outlined rods at Trace width. Style picks the floorplan: Processor repeats identical cores mirrored like a real multicore with L2 arrays above and an IO strip below, Memory is banks of arrays with decoder logic, FPGA a uniform grid of tiles with channels on every row and column, Analog a few large mixed-signal blocks, Vintage one routed die with a wide power ring and a handful of big pads, Random a seeded floorplan of everything. Colour by type puts every class on its own pen counted up from Pen (seal and pads, SRAM +1, logic +2, analog +3, IO +4, buses +5, routing +6) so a multi-pen plot reads like a false-colour die shot; Bond wires arc from every pad out past the die edge. Density sets the feature pitch; Blocks output carries the closed block outlines for fill nodes. Zoom into a numbered block on both outputs. Cycle pad pairs in drawing order. Inspect buses flags parallel bus tracks below the specified centre spacing in the magnified drawing.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Lines"), Pin("paths", "Blocks")],
   params: [
@@ -26,6 +28,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 21 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "zoom", label: "Block zoom", type: "slider", def: 1, min: 1, max: 16, step: 0.1 },
+    { key: "block", label: "Block number", type: "slider", def: 1, min: 1, max: 256, step: 1, showIf: p => p.zoom>1 },
+    { key: "cycle", label: "Cycle pad pens", type: "check", def: false, showIf: p => p.pads },
+    { key: "clearance", label: "Inspect buses mm", type: "slider", def: 0, min: 0, max: 2, step: 0.05, showIf: p => p.buses },
   ],
 
   compute(ins, p, ctx, node) {
@@ -103,6 +109,7 @@ export default {
         for (let i = 0; i < n; i++) {
           const cx = x0 + dxp * i, cy = y0 + dyp * i;
           const r = { x: cx - padS / 2, y: cy - padS / 2, w: padS, h: padS };
+          if (p.cycle) curPen=(pen+padPos.length)%12;
           L(rect(r), true);
           L(rect(inset(r, padS * 0.22)), true);
           padPos.push([cx, cy]);
@@ -114,6 +121,7 @@ export default {
       along(ring.x + padS / 2, ring.y + ring.h - padS / 2, sx, 0, nx);
       along(ring.x + padS / 2, ring.y + padS / 2 + sy, 0, sy, ny - 1);
       along(ring.x + ring.w - padS / 2, ring.y + padS / 2 + sy, 0, sy, ny - 1);
+      curPen=penFor("frame");
       inner = inset(inner, padS * 1.9);
     }
     inner = inset(inner, gut * 0.5);
@@ -414,6 +422,17 @@ export default {
       const fn = FILL[lf.type] || dummy;
       fn(inset(lf.r, ds * 0.6), lf.k);
     }
+    const factor=p.zoom||1;
+    const index=Math.max(0,Math.min(blocks.length-1,Math.round(p.block||1)-1));
+    const box=blocks[index]?.pts;
+    const transform=([x,y])=>[W/2+(x-(box[0][0]+box[2][0])/2)*factor,H/2+(y-(box[0][1]+box[2][1])/2)*factor];
+    const render=paths=>{
+      if (!box || factor<=1) return paths;
+      return paths.flatMap(q=>clipPolylineToRect(q.pts.map(transform),q.closed,margin,margin,W-margin,H-margin)
+        .map(run=>({...run,layer:q.layer})));
+    };
+    if (factor>1 && box) ctx.report?.("Block "+(index+1)+" of "+blocks.length);
+    const busStart=lines.length;
     curPen = penFor("bus");
     if (p.buses) {
       for (const g of gutters) {
@@ -428,7 +447,22 @@ export default {
         }
       }
     }
-    return [applyStyle({ paths: lines }, ins[0]), { paths: blocks }];
+    const output=render(lines);
+    if (p.clearance>0 && p.buses) {
+      // Only consecutive parallel strokes with a shared span form a bus pair.
+      let count=0, min=Infinity, previous;
+      for (const {pts:[a,b]} of render(lines.slice(busStart))) {
+        const axis=a[0]===b[0]?0:1, u=1-axis;
+        if (previous && previous.axis===axis && previous.a[u]===a[u] && previous.b[u]===b[u]) {
+          const gap=Math.abs(previous.a[axis]-a[axis]);
+          min=Math.min(min,gap);
+          if (gap<p.clearance && ++count<=150) marker(ctx,[(a[0]+b[0])/2,(a[1]+b[1])/2]);
+        }
+        previous={a,b,axis};
+      }
+      ctx.report?.(Number.isFinite(min) ? "Min bus pitch "+min.toFixed(2)+" mm · "+count+" close pairs" : "No visible bus pairs");
+    }
+    return [applyStyle({paths:output},ins[0]), {paths:render(blocks)}];
   },
 
   overlay(p, ctx, ins) {

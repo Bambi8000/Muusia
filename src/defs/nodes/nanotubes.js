@@ -1,3 +1,4 @@
+import { closestPair, marker } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Nanotubes",
   cat: "gen",
   group: "scientific",
-  desc: "3D carbon structures as wireframe bond networks: Fullerene C60 (exact truncated-icosahedron coordinates - 60 atoms, 90 bonds, 12 pentagons among the hexagons), Nanotube armchair (n,n) and zigzag (n,0) built by rolling a real honeycomb lattice into a cylinder (n sets the diameter, Tube length the rows), Graphene sheet, Nanotorus (the lattice closed in both directions) and Onion (nested C60 shells). Yaw and Pitch rotate the model - wire Frame into Yaw for a spinning molecule - and Perspective runs from isometric to wide-angle. Render Front half culls bonds facing away by surface normal for a solid look; Atom dots marks the carbons (front side only in Front half).",
+  desc: "3D carbon structures as wireframe bond networks: Fullerene C60 (exact truncated-icosahedron coordinates - 60 atoms, 90 bonds, 12 pentagons among the hexagons), Nanotube armchair (n,n) and zigzag (n,0) built by rolling a real honeycomb lattice into a cylinder (n sets the diameter, Tube length the rows), Graphene sheet, Nanotorus (the lattice closed in both directions) and Onion (nested C60 shells). Yaw and Pitch rotate the model - wire Frame into Yaw for a spinning molecule - and Perspective runs from isometric to wide-angle. Render Front half culls bonds facing away by surface normal for a solid look; Atom dots marks the carbons (front side only in Front half). Trace lattice bonds across the roll seam. Separate concentric shells by pen and rotate each by an extra angle. Inspect atoms measures the closest projected pair.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -22,6 +23,11 @@ export default {
     { key: "atomR", label: "Dot radius mm", type: "slider", min: 0.2, max: 2.5, step: 0.05, def: 0.7 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "seam", label: "Mark seam", type: "check", def: false, showIf: p => /^Nanot/.test(p.type) },
+    { key: "seamPen", label: "Seam pen", type: "pen", def: 7, showIf: p => p.seam && /^Nanot/.test(p.type) },
+    { key: "separate", label: "Pen per shell", type: "check", def: false, showIf: p => p.type==="Onion C60" },
+    { key: "twist", label: "Shell twist (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.type==="Onion C60" },
+    { key: "check", label: "Inspect atoms", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -111,6 +117,7 @@ export default {
       wrapU ? ((q[0] % wrapU) + wrapU) % wrapU : q[0],
       wrapV ? ((q[1] % wrapV) + wrapV) % wrapV : q[1],
     ];
+    const seam=new Set(), shell=[];
     const buildTube = (armchair, torus, atoms, normals) => {
       const circ = armchair ? 3 * nIdx : S3 * nIdx;
       const R = circ / (2 * Math.PI);
@@ -120,6 +127,9 @@ export default {
       const flat = dedupe(raw, (q) => q[0] >= -1e-4 && q[0] < circ - 1e-4 &&
         (torus ? q[1] >= -1e-4 && q[1] < per - 1e-4 : q[1] >= -1e-4 && q[1] <= rows * 1.5 + 1e-4));
       const g = latticeGraph(flat, circ, per);
+      if (p.seam) for (const [i,j] of g.edges) {
+        if (Math.abs(g.pts[i][0]-g.pts[j][0])>circ/2 || (torus && Math.abs(g.pts[i][1]-g.pts[j][1])>per/2)) seam.add(i+","+j);
+      }
       if (torus) {
         const R0 = per / (2 * Math.PI) + R * 1.2;
         for (const [u, v] of g.pts) {
@@ -177,6 +187,14 @@ export default {
         const off = atoms.length;
         buildC60(1 + s * 0.62, atoms, normals);
         edges = edges.concat(fullerEdges(atoms, off));
+        const angle=s*((p.twist||0)%360)*Math.PI/180;
+        for (let i=off;i<atoms.length;i++) {
+          shell[i]=s;
+          if (angle) for (const set of [atoms,normals]) {
+            const [x,y,z]=set[i];
+            set[i]=[x*Math.cos(angle)-z*Math.sin(angle),y,x*Math.sin(angle)+z*Math.cos(angle)];
+          }
+        }
       }
     } else if (p.type === "Nanotube armchair") edges = buildTube(true, false, atoms, normals);
     else if (p.type === "Nanotube zigzag") edges = buildTube(false, false, atoms, normals);
@@ -217,10 +235,13 @@ export default {
       return (rnorm[i][2] + rnorm[j][2]) / 2 > -0.05;
     };
     const L = Math.round(p.layer);
+    const pen=i=>(L+(p.separate ? shell[i]||0 : 0))%12;
+    const shown=new Set();
     const paths = [];
     for (const [i, j] of edges) {
       if (!visible(i, j)) continue;
-      paths.push({ pts: [P2(i), P2(j)], closed: false, layer: L });
+      if (p.check) { shown.add(i); shown.add(j); }
+      paths.push({ pts: [P2(i), P2(j)], closed: false, layer: seam.has(i+","+j)?Math.round(p.seamPen):pen(i) });
     }
     if (p.atoms) {
       const r = Math.max(0.15, p.atomR);
@@ -232,8 +253,14 @@ export default {
           const a = (k / 8) * Math.PI * 2;
           cpts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
         }
-        paths.push({ pts: cpts, closed: true, layer: L });
+        if (p.check) shown.add(i);
+        paths.push({ pts: cpts, closed: true, layer: pen(i) });
       }
+    }
+    if (p.check && shown.size>1) {
+      const {distance,pair}=closestPair([...shown].map(P2));
+      pair.forEach(pt=>marker(ctx,pt,2));
+      ctx.report?.("Closest projected atoms "+distance.toFixed(3)+" mm");
     }
     return applyStyle({ paths }, ins[0]);
   },
