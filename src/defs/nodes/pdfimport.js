@@ -25,7 +25,23 @@ export default {
   },
   compute(ins, p, ctx, node) {
     const pdf = node?.data?.svg;
-    const page = pdf?.pages?.[Math.max(0, Math.min(pdf.pages.length - 1, Math.round(Number(p.page) || 1) - 1))];
-    return page ? placeImportedPaths(page, p, ctx, ins[0]) : EMPTY;
+    if (!pdf?.pages?.length) {
+      ctx.report?.("Choose a PDF with drawn paths. Images and text are skipped.");
+      return EMPTY;
+    }
+    const requested = Math.round(Number(p.page) || 1);
+    const number = Math.max(1, Math.min(pdf.pages.length,requested));
+    const page = pdf.pages[number-1];
+    const size = [page.width,page.height].every(Number.isFinite)
+      ? " · "+page.width.toFixed(1)+" × "+page.height.toFixed(1)+" mm" : "";
+    ctx.report?.("Page "+number+"/"+pdf.pages.length+size+
+      (requested!==number ? " · requested "+requested+" outside document" : ""));
+    if (!page.paths?.length) {
+      ctx.report?.("No vector paths on this page. Images and text are skipped.");
+      return EMPTY;
+    }
+    const drawing = placeImportedPaths(page, p, ctx, ins[0]);
+    if (!drawing.paths.length) ctx.report?.("No paths after placement. Check the margin and style.");
+    return drawing;
   },
 };

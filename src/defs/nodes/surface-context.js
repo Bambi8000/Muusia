@@ -7,6 +7,8 @@ export default {
   params: [],
   compute(ins, p, ctx) {
     const s = ctx.surface;
+    ctx.report?.(s ? "Independent content · paper "+s.number+" · print rank "+s.printRank+"/"+s.count
+      : "Canvas fallback · paper 1 of 1. Open Surface Composer for independent paper values.");
     if (!s) return [1, 1, 1, ctx.W / 2, ctx.H / 2, 0, ctx.W, ctx.H, 0, 1, 0];
     return [s.number, s.printRank, s.count, s.centerXmm, s.centerYmm, s.rotationDeg, s.widthMm, s.lengthMm, s.distanceMm, s.seed, s.t];
   }
