@@ -1,3 +1,5 @@
+import { ParameterSources } from "./parameter-sources.jsx";
+import { parameterSource } from "./parameter-source.js";
 import { checkedOutput } from "./export-check.js";
 import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
@@ -337,7 +339,7 @@ function evaluateAt(root, stack, ctx, targets, indexes = new WeakMap()) {
   return evalLevel(level, ctx, bound, targets, indexes);
 }
 function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
-  const issues = {}, errors = {}, ghosts = {}, work = {};
+  const issues = {}, errors = {}, ghosts = {}, work = {}, origins = {};
   const { incoming, bindings, byId } = indexLevel(level, indexes);
   const cache = {}, visiting = new Set(), pvals = {};
   function outsOf(id) {
@@ -374,12 +376,13 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       return result[edge.fromPort || 0];
     };
     visiting.add(id);
+    const origin = (key,source) => ((origins[id] ??= {})[key] = {source});
     const merged = Object.fromEntries((def?.params || []).map(pd=>[pd.key,pd.def]));
     Object.assign(merged, node.params);
     if (node.motion && def) {
       const v=motionValue(def,node.motion,ctx);
       if (v==null) report("Missing keyframe control. Select an animated parameter.");
-      else merged[node.motion.key]=v;
+      else { merged[node.motion.key]=v; origin(node.motion.key,"Keyframe"); }
     }
     for (const np of numericParams(node)) {
       const key = id + "|p:" + np.key;
@@ -394,6 +397,9 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       if (typeof v === "number" && !Number.isFinite(v)) fail(np.label + " received a non-finite value");
       if (v?.boundError) errors[id] ??= v.boundError;
       if (typeof v === "number" && isFinite(v)) {
+        const sourceName = e ? "Wire #"+e.from+" · port "+((e.fromPort ?? 0)+1) : "Group input "+(bound+1);
+        origin(np.multiKey || np.key,sourceName+(np.multiKey ? " · "+np.multiOption : "")+
+          (origins[id]?.[np.key]?.source==="Keyframe" ? " · overrides keyframe" : ""));
         if (np.multiKey) {
           const selected = Array.isArray(merged[np.multiKey]) ? merged[np.multiKey] : np.multiDefault || [];
           merged[np.multiKey] = v >= 0.5 ? selected.includes(np.multiOption) ? [...selected] : [...selected, np.multiOption] : selected.filter((option) => option !== np.multiOption);
@@ -421,6 +427,9 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       const max = !portCount && Number.isFinite(limit) ? Math.max(pd.max ?? limit, limit) : pd.max;
       const next = Math.min(max ?? Infinity, Math.max(pd.min ?? -Infinity, portCount ? Math.round(value) : value));
       if (next !== value) {
+        const entry = origins[id]?.[pd.key] || origin(pd.key,"Manual");
+        entry.corrected = true;
+        entry.requested = value;
         merged[pd.key] = next;
         report(pd.label + " · " + value + " → " + next);
       }
@@ -585,7 +594,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
   const out = {};
   if (targetId != null) for (const id of Array.isArray(targetId) ? targetId : [targetId]) out[id] = outsOf(id);
   else for (const n of level.nodes) out[n.id] = outsOf(n.id);
-  return { out:Array.isArray(targetId)?{...cache,...out}:out, pvals, errors, issues, ghosts, work };
+  return { out:Array.isArray(targetId)?{...cache,...out}:out, pvals, errors, issues, ghosts, work, origins };
 }
 
 /* ============================================================
@@ -1018,7 +1027,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.229"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.230"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -1829,7 +1838,7 @@ function NumBox({ value, onChange, width = 52, disabled, min, max }) {
   );
 }
 
-function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, portProps, optionInputs, onFileText, fileMode, fileLabel, fileAccept, onPromote }) {
+function ParamRow({ def, sourceInfo, value, onChange, wired, inactive, liveVal, portRef, portProps, optionInputs, onFileText, fileMode, fileLabel, fileAccept, onPromote }) {
   if (value === undefined) value = def.def;
   const lbl = { fontSize: 10, color: T.dim, letterSpacing: "0.02em" };
   const dot = portRef ? (
@@ -1840,10 +1849,10 @@ function ParamRow({ def, value, onChange, wired, inactive, liveVal, portRef, por
       }} />
   ) : null;
   if (inactive && wired && def.type !== "multi") return (
-    <div data-inactive-parameter={def.key} title="This input is not used by the current mode. Drag its port to disconnect it."
+    <div data-inactive-parameter={def.key} title={sourceInfo?.text || "Drag the port to disconnect."}
       style={{ marginBottom: 7, position: "relative", display: "flex", gap: 6, alignItems: "center", minHeight: 18 }}>
       {dot}<span style={{ ...lbl, flex: 1 }}>{def.label} ◈</span>
-      <span style={{ ...lbl, fontSize: 9 }}>Not used in this mode</span>
+      <span style={{ ...lbl, fontSize: 9 }}>{sourceInfo?.text || "Not used in this mode"}</span>
     </div>
   );
   if (def.type === "slider" || def.type === "number") {
@@ -4165,6 +4174,8 @@ export default function App({ previewWorker } = {}) {
                           <OutPreview out={outArr} W={megaW} H={megaH} width={NODE_W - 16} />
                         </div>
                         <div style={{ padding: "4px 12px 10px" }}>
+                          {!isGroup && setupFor !== node.id && <ParameterSources key={node.id} node={node} def={def}
+                            values={pvals[node.id]} origins={evalResult.origins?.[node.id]} ctx={ctx} T={T}/>}
                           {isGroup ? (
                             <div>
                               <div style={{ fontSize: 9, color: T.dim, lineHeight: 1.5, marginBottom: (node.promoted || []).length ? 8 : 0 }}>
@@ -4246,8 +4257,13 @@ export default function App({ previewWorker } = {}) {
                                   paperW: canvasW, paperH: canvasH, margin: (pvals[node.id] || node.params).margin }
                                 : locked ? { ...pd, label:pd.label+" · disconnect to edit" } :
                                 (!hardLimit && node.pmax && node.pmax[pd.key] != null) ? { ...pd, max: node.pmax[pd.key] } : pd;
+                              const origins = evalResult.origins?.[node.id];
+                              const info = pvals[node.id] && parameterSource(node,pd,pvals[node.id],origins,ctx);
                               return (
-                                <ParamRow key={pd.key} def={pdE} value={node.params[pd.key] ?? pd.def}
+                                <React.Fragment key={pd.key}>
+                                {info?.active && origins?.[pd.key] &&
+                                  <div style={{fontSize:10,color:T.value,overflowWrap:"anywhere"}}>{info.text}</div>}
+                                <ParamRow sourceInfo={info} def={pdE} value={node.params[pd.key] ?? pd.def}
                                   wired={!!locked || wiredParams.has(pd.key)}
                                   inactive={!isParameterActive(pd, pvals[node.id] || node.params)}
                                   liveVal={pvals[node.id] ? pvals[node.id][pd.key] : undefined}
@@ -4347,6 +4363,7 @@ export default function App({ previewWorker } = {}) {
                                     });
                                   } : null}
                                   onChange={(v) => setParam(node.id, pd.key, v)} />
+                                </React.Fragment>
                               );
                             })
                           )}
@@ -5144,7 +5161,7 @@ export default function App({ previewWorker } = {}) {
       </div>
 
       {/* ---------- Help & Examples ---------- */}
-      {guideOpen && <MuusiaGuide level={lvl} node={primaryNode} defs={{ ...DEFS }} catalog={CATALOG} results={results} pvals={pvals}
+      {guideOpen && <MuusiaGuide level={lvl} node={primaryNode} defs={{ ...DEFS }} catalog={CATALOG} results={results} pvals={pvals} origins={evalResult.origins}
         canvas={{ W: megaW, H: megaH }} ps={primaryPS} samplePS={testSourcePS}
         sampleNode={lvl.nodes.find(n => n.id === (focusOn && focusWatch != null ? focusWatch : primary))}
         crop={{ ...testRect, active: testCrop.active }} profile={prof} directionNode={directionNode} directionOutputs={directionOutputs}

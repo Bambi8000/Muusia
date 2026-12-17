@@ -47,7 +47,7 @@ export default {
   params:[
     {key:'preset',label:'Body preset',type:'select',options:['Male','Female'],def:'Male'},
     {key:'area',label:'Body area',type:'select',options:AREAS,def:'Body'},
-    ...AVATAR_CONTROLS.filter(c=>c.key!=='seed').map(c=>({key:c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:c.def,showIf:p=>p.area===c.group})),
+    ...AVATAR_CONTROLS.filter(c=>c.key!=='seed').map(c=>({key:c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:c.def,panel:{key:"area",value:c.group},showIf:p=>p.area===c.group})),
     {key:'seed',label:'Anatomy seed',type:'seed',def:17},
     {key:'quality',label:'Mesh quality',type:'select',options:['Draft','Review'],def:'Draft'},
     {key:'poseMode',label:'Posing',type:'select',options:['Pose transition','Walk cycle','Stand / walk / run'],def:'Pose transition'},

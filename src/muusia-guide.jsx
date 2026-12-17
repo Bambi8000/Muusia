@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useState } from "react";
 import { GUIDE_TOPICS, describeNode, inspectPatch, preparePlot, searchGuide } from "./muusia-guide.js";
 
 const fmt = value => typeof value === "number" ? String(Math.round(value * 100) / 100) : Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? value ? "On" : "Off" : String(value ?? "—");
-export default function MuusiaGuide({ level, node, defs, catalog, results, pvals, canvas, ps, sampleNode, samplePS, crop, profile, directionNode, directionOutputs, routeOpt, preserveDir, cropControls, passControls, toolbarRef, onClose, onSelect, onAdd, onSample, onMachine, onHelp, T, mono, disp }) {
+export default function MuusiaGuide({ level, node, defs, catalog, results, pvals, origins, canvas, ps, sampleNode, samplePS, crop, profile, directionNode, directionOutputs, routeOpt, preserveDir, cropControls, passControls, toolbarRef, onClose, onSelect, onAdd, onSample, onMachine, onHelp, T, mono, disp }) {
   const [tab, setTab] = useState("node"), [query, setQuery] = useState(""), [topicId, setTopicId] = useState(null);
   const [top, setTop] = useState(92);
   useLayoutEffect(() => {
@@ -13,7 +13,7 @@ export default function MuusiaGuide({ level, node, defs, catalog, results, pvals
     window.addEventListener("resize", update);
     return () => { observer.disconnect(); window.removeEventListener("resize", update); };
   }, [toolbarRef]);
-  const description = useMemo(() => describeNode(node, level, defs, catalog, results, pvals), [node, level, defs, catalog, results, pvals]);
+  const description = useMemo(() => describeNode(node, level, defs, catalog, results, pvals, {origins,canvas}), [node, level, defs, catalog, results, pvals, origins, canvas]);
   const issues = useMemo(() => inspectPatch(level, defs, results, node?.id), [level, defs, results, node?.id]);
   const plot = useMemo(() => preparePlot({ ps, samplePS, canvas, crop, profile, directionOutputs }), [ps, samplePS, canvas, crop, profile, directionOutputs]);
   const matches = useMemo(() => searchGuide(query, defs, catalog), [query, defs, catalog]);
@@ -58,12 +58,13 @@ export default function MuusiaGuide({ level, node, defs, catalog, results, pvals
             <h3 style={{ ...heading, marginTop: 12 }}>Outputs</h3>{description.outputs.map((output, i) => <div key={i} style={{ ...small, marginBottom: 7 }}><strong style={{ color: T.text }}>{output.label}</strong> · {output.type}{output.count != null ? ` · ${output.count} paths` : output.value != null ? ` · ${fmt(output.value)}` : ""}
               {output.connections.map((c, j) => <div key={j}>{peerButton(c.peerId, c.name)} → {c.target}</div>)}</div>)}
           </div>
-          {!!description.parameters.length && <details style={card}><summary style={{ ...heading, cursor: "pointer" }}>Current settings · {description.parameters.filter(p => p.active || p.wired).length}</summary>
-            {description.parameters.filter(p => p.active || p.wired).map(p => <div key={p.key} style={{ ...small, padding: "6px 0", borderBottom: `1px solid ${T.line}` }}><strong style={{ color: T.text }}>{p.label}</strong>: {fmt(p.value)}
-              {p.wired && <div>Controlled by {peerButton(p.peerId, p.source)}{!p.validWire && <span style={{ color: T.terra }}> · no finite number; stored value is used</span>}</div>}
-              {!p.active && <div>Setting for another mode</div>}
+          {!!description.parameters.length && <details style={card}><summary style={{ ...heading, cursor: "pointer" }}>Current settings · {description.parameters.filter(p => p.active || p.wired || p.info?.automatic || p.info?.section).length}</summary>
+            {description.parameters.filter(p => p.active || p.wired || p.info?.automatic || p.info?.section).map(p => <div key={p.key} style={{ ...small, padding: "6px 0", borderBottom: `1px solid ${T.line}` }}><strong style={{ color: T.text }}>{p.label}</strong> · {p.info?.text || fmt(p.value)}
+              {p.wired && <div>Input from {peerButton(p.peerId, p.source)}{!p.validWire && <span style={{ color: T.terra }}> · no finite number on this wire</span>}</div>}
+              {!p.active && !p.info && <div>Setting for another mode</div>}
               {p.boolean && <div>Below 0.5: Off · 0.5 or above: On{p.wired ? " · edit the source node" : " · edit on the node card"}</div>}
-              {p.numeric && <div>Range {fmt(p.min)}…{fmt(p.max)}{p.wired ? " · edit the source node" : " · edit on the node card"}</div>}
+              {p.info?.automatic && <div>Turn Fit canvas off to set this coordinate.</div>}
+              {p.numeric && !p.info?.automatic && <div>Range {fmt(p.min)}…{fmt(p.max)}{p.wired ? " · edit the source node" : " · edit on the node card"}</div>}
             </div>)}
           </details>}
           <div style={small}>Descriptions come from Muusia's node reference. Settings and connections follow the live patch.</div>

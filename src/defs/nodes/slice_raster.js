@@ -31,15 +31,16 @@ export default {
     { key: "advanced", label: "Advanced slice settings", type: "check", def: false },
     ...Array.from({ length: 8 }, (_, i) => {
       const k = i + 1, visible = p => Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) >= k;
+      const panel = {key:"advanced",value:true};
       const advanced = p => visible(p) && !!p.advanced;
       const ink = p => advanced(p) && p["raster"+k] !== "Off";
       return [
         { key: "raster"+k, label: "Slice "+k+" raster", type: "select", options: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Off"], def: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Lines", "Dots"][i], showIf: visible },
-        { key: "share"+k, label: "Slice "+k+" size share", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, showIf: advanced },
-        { key: "angle"+k, label: "Slice "+k+" raster angle °", type: "slider", min: 0, max: 180, step: 1, def: [0,15,45,0,0,0,90,45][i], showIf: ink },
-        { key: "pitch"+k, label: "Slice "+k+" raster pitch mm", type: "slider", min: 0.6, max: 8, step: 0.1, def: [1.5,3.2,1.8,2,3.8,2.8,1.5,3][i], showIf: ink },
-        { key: "strength"+k, label: "Slice "+k+" ink strength", type: "slider", min: 0, max: 2, step: 0.05, def: 1, showIf: ink },
-        { key: "pen"+k, label: "Slice "+k+" pen", type: "pen", def: 0, showIf: ink },
+        { key: "share"+k, label: "Slice "+k+" size share", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, panel, showIf: advanced },
+        { key: "angle"+k, label: "Slice "+k+" raster angle °", type: "slider", min: 0, max: 180, step: 1, def: [0,15,45,0,0,0,90,45][i], panel, showIf: ink },
+        { key: "pitch"+k, label: "Slice "+k+" raster pitch mm", type: "slider", min: 0.6, max: 8, step: 0.1, def: [1.5,3.2,1.8,2,3.8,2.8,1.5,3][i], panel, showIf: ink },
+        { key: "strength"+k, label: "Slice "+k+" ink strength", type: "slider", min: 0, max: 2, step: 0.05, def: 1, panel, showIf: ink },
+        { key: "pen"+k, label: "Slice "+k+" pen", type: "pen", def: 0, panel, showIf: ink },
       ];
     }).flat(),
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },

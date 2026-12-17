@@ -1,3 +1,4 @@
+import { parameterSource } from "./parameter-source.js";
 import { isParameterActive } from "./defs/parameter-visibility.js";
 // Local guide: inspect existing app data; never evaluate nodes or change a patch.
 import { nodeGuides } from "../learn/content.mjs";
@@ -53,7 +54,7 @@ function pins(def, key, node) {
 }
 const nameOf = (node, defs) => node ? `${defs[node.type]?.name || node.type} #${node.id}` : "Missing node";
 
-export function describeNode(node, level, defs, catalog, results = {}, pvals = {}) {
+export function describeNode(node, level, defs, catalog, results = {}, pvals = {}, live) {
   if (!node) return null;
   const def = defs[node.type];
   if (!def) return { name: nameOf(node, defs), description: "This definition is not loaded. Import the custom node definition before editing it.", inputs: [], outputs: [], parameters: [] };
@@ -78,7 +79,9 @@ export function describeNode(node, level, defs, catalog, results = {}, pvals = {
       const evaluated = p.multiKey ? pvals[node.id]?.[p.multiKey]?.includes(p.multiOption) : pvals[node.id]?.[p.key];
       const sourceValue = edge ? results[edge.from]?.[edge.fromPort || 0] : null;
       const bound = !edge && level.bindings?.some(b => b.nodeId === node.id && b.port === `p:${p.key}`);
-      return { key: p.key, label: p.label || p.key, type: p.type, value: evaluated ?? (p.multiKey && node.params?.[p.multiKey] === undefined ? p.def : stored), wired: !!edge || !!bound,
+      const info = live && pvals[node.id] && !p.multiKey && !["file","drawpath","patterngrid"].includes(p.type)
+        ? parameterSource(node,p,pvals[node.id],live.origins?.[node.id],live.canvas) : null;
+      return { info, key: p.key, label: p.label || p.key, type: p.type, value: info?.value ?? evaluated ?? (p.multiKey && node.params?.[p.multiKey] === undefined ? p.def : stored), wired: !!edge || !!bound,
         peerId: edge?.from, source: edge ? nameOf(peer(edge.from), defs) : bound ? "Parent group input" : null,
         validWire: !edge || (typeof sourceValue === "number" && Number.isFinite(sourceValue)), options: p.options,
         min: p.min, max: node.pmax?.[p.key] ?? p.max, numeric: NUMERIC.has(p.type), boolean: p.type === "check", active: isParameterActive(p, { ...node.params, ...pvals[node.id] }) };
