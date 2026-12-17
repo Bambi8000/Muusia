@@ -1,3 +1,4 @@
+import { checkSource, incomplete, workStatus } from "../work-limits.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
@@ -28,9 +29,13 @@ export default {
     const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&isFinite(W)&&isFinite(H)))return EMPTY;
     const num=(k,d,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+p[k])?+p[k]:d));
     const m=num("margin",12,0,Math.min(W,H)/2),fw=W-2*m,fh=H-2*m;if(fw<1||fh<1)return EMPTY;
-    const paths=ins?.[0]?.paths||[];if(paths.length>30000||paths.reduce((n,q)=>n+(q.pts?.length||0),0)>120000)return EMPTY;
+    const paths=ins?.[0]?.paths||[];
+    const error = checkSource(ctx,paths,30000);
+    if (error) return error;
+    if (!paths.length) ctx?.report?.("No source paths · drawing the unmodified field.");
     // Uniformly bounded raster; every source component contributes to the mask.
     const cell=Math.max(num("cell",.8,.4,3),Math.sqrt(fw*fh/100000));
+    if (cell > num("cell",.8,.4,3)) workStatus(ctx,"reduced","grid cell (mm)",p.cell,"100000 target cells",cell.toFixed(3));
     const nx=Math.max(2,Math.ceil(fw/cell)),ny=Math.max(2,Math.ceil(fh/cell)),sx=fw/nx,sy=fh/ny,stride=nx+1;
     let mask=new Float64Array(stride*(ny+1));
     const stroke=num("stroke",6,.5,30)/2,segments=[],polys=new Map();
@@ -71,6 +76,7 @@ export default {
     for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){const X=m+x*sx-W/2,Y=m+y*sy-H/2,u=X*ca+Y*sa,v=-X*sa+Y*ca,w=mask[y*stride+x]*strength;field[y*stride+x]=v+w*(v*cb-u*sb+shift-v);}
     const basePen=Math.round(num("layer",0,0,11)),pens=Math.round(num("pens",1,1,6));
     // March all intersecting levels in each cell, not the whole page per level.
+    let excess;
     for(let attempt=0;attempt<10;attempt++){
       const pitch=num("pitch",1.8,.5,12)*Math.pow(1.6,attempt),phase=((num("phase",0,-1e6,1e6)%pitch)+pitch)%pitch,levels=new Map();let count=0,over=false;
       scan:for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -84,7 +90,7 @@ export default {
           if(!levels.has(k))levels.set(k,[]);for(const [i,j] of pairs){const A=edge(i),B=edge(j);if(Math.hypot(A[0]-B[0],A[1]-B[1])<1e-9)continue;levels.get(k).push([A,B]);if(++count>85000){over=true;break scan;}}
         }
       }
-      if(over)continue;
+      if(over){excess=["contour segments","at least "+count,85000];continue;}
       const result=[];
       for(const [k,segs] of [...levels].sort((a,b)=>a[0]-b[0])){
         const key=q=>q.map(v=>Math.round(v*1e6)).join(','),adj=new Map(),used=new Uint8Array(segs.length),layer=(basePen+((k%pens)+pens)%pens)%12;
@@ -93,8 +99,14 @@ export default {
           const compact=[];for(const q of pts){while(compact.length>=2){const a=compact[compact.length-2],b=compact[compact.length-1],dx=q[0]-a[0],dy=q[1]-a[1];if(Math.abs((b[0]-a[0])*dy-(b[1]-a[1])*dx)>1e-9*Math.max(1,Math.hypot(dx,dy))||(b[0]-a[0])*(q[0]-b[0])+(b[1]-a[1])*(q[1]-b[1])<0)break;compact.pop();}compact.push(q);}result.push({pts:compact,closed,layer});}};
         for(const [id,ids] of adj)if(ids.length!==2)for(const i of ids)if(!used[i])walk(i,segs[i].find(q=>key(q)===id));for(let i=0;i<segs.length;i++)if(!used[i])walk(i,segs[i][0]);
       }
-      const styled=applyStyle({paths:result},ins?.[1]);if(styled.paths.reduce((n,q)=>n+q.pts.length,0)<=118000)return styled;
+      const styled=applyStyle({paths:result},ins?.[1]);
+      const points=styled.paths.reduce((n,q)=>n+q.pts.length,0);
+      if(points<=118000){
+        if(attempt) workStatus(ctx,"reduced","line pitch (mm)",p.pitch,excess[2]+" "+excess[0],pitch.toFixed(3));
+        return styled;
+      }
+      excess=["styled points",points,118000];
     }
-    return EMPTY;
+    return incomplete(ctx,...excess,"Increase pitch or simplify the style.");
   }
 };

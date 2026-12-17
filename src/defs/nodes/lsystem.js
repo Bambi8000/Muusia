@@ -1,3 +1,4 @@
+import { workStatus, incomplete } from "../work-limits.js";
 import { Pin, EMPTY, mulberry32, applyStyle, pathLength } from "../helpers.js";
 
 // Original paths remain byte-for-byte identical while new controls are neutral.
@@ -83,7 +84,10 @@ function legacy(ins, p, ctx) {
           next += ruleMap[ch] !== undefined ? ruleMap[ch] : ch;
           if (next.length > 200000) break;
         }
-        if (next.length > 200000) break;
+        if (next.length > 200000) {
+          ctx.onLimit(i,200000);
+          break;
+        }
         s = next;
       }
       const rad0 = (cfg.angle * Math.PI) / 180;
@@ -156,7 +160,7 @@ const PRESETS={
  Bush:{axiom:'X',rules:'X=F[+X][-X][++X][--X];F=FF',fork:'F[+X][-X][++X][--X]'},
  Fern:{axiom:'X',rules:'X=F[+X]F[-X]+X;F=FF',fork:'F[+X]F[-X]+X'}
 };
-function generate(p,rng,limit) {
+function generate(p,rng,limit,onLimit) {
   const cfg=p.preset==='Custom'?{axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000),angle:num(p,'angle',60,1,120)}:(PRESETS[p.preset]||PRESETS.Plant);
   const stochastic=!!p.stochastic&&advanced(p),map={};
   for(const rule of cfg.rules.split(';')){const i=rule.indexOf('='),key=rule.slice(0,i).trim(),value=rule.slice(i+1).trim();if(i<0||key.length!==1)continue;
@@ -176,7 +180,7 @@ function generate(p,rng,limit) {
       if(choices){let selected=choices[0];if(stochastic&&choices.length>1){const total=choices.reduce((n,q)=>n+q.weight,0);if(total<=0)selected={text:'F'};else{let t=rng()*total;for(const q of choices){if(t<q.weight){selected=q;break;}t-=q.weight;}}}part=selected.text;}
       if(next.length+part.length>limit){overflow=true;break;}next+=part;
     }
-    if(overflow)break;text=next;
+    if(overflow){onLimit(it,limit);break;}text=next;
   }
   const angle=(organic(p)?num(p,'branchAngle',25,1,120):cfg.angle)*Math.PI/180,scale=advanced(p)?num(p,'branchScale',100,20,100)/100:1;
   const av=advanced(p)?num(p,'angleVariation',0,0,100)/100:0,lv=advanced(p)?num(p,'lengthVariation',0,0,90)/100:0,jitter=num(p,'jitter',0,0,1);
@@ -222,11 +226,19 @@ export default {
  ],
  overlay(p,ctx){if(!(ctx?.W>0&&ctx?.H>0))return [];const f=layout(p,ctx);if(f.w<=0||f.h<=0)return [];const guides=[{kind:'rect',x:f.m,y:f.m,w:ctx.W-2*f.m,h:ctx.H-2*f.m}];if(f.forest)for(let i=0;i<f.count;i++)guides.push({kind:'rect',x:f.m+i%f.cols*(f.w+f.gap),y:f.m+Math.floor(i/f.cols)*(f.h+f.gap),w:f.w,h:f.h});return guides;},
  compute(ins,p,ctx){
-  if (p.browse) {
-    const limit=Math.round(num(p,'iter',4,1,8));
-    p={...p,iter:(ctx.frameIdx||0)%(limit+1)};
-    ctx.report?.('Generation '+p.iter+'/'+limit);
-  }
+  const last=Math.round(num(p,'iter',4,1,8));
+  if (p.browse) p={...p,iter:(ctx.frameIdx||0)%(last+1)};
+  let completed=p.iter, charLimit, stopped=0;
+  const onLimit=(generation,limit)=>{
+    completed=Math.min(completed,generation);
+    charLimit=limit;
+    stopped++;
+  };
+  const reportGeneration=()=>{
+    if (stopped) workStatus(ctx,"reduced","Generation "+completed+"/"+last,p.iter,
+      charLimit+" characters",completed,stopped+" expansion(s) stopped at a complete generation.");
+    else if (p.browse) ctx.report?.("Generation "+p.iter+"/"+last);
+  };
   const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&Number.isFinite(W)&&Number.isFinite(H)))return EMPTY;
   const growth=num(p,'growth',100,0,100),f=layout(p,ctx);if(f.w<=0||f.h<=0)return EMPTY;
   const plain=Object.hasOwn(PRESETS,p.preset)&&!['Sparse tree','Bush','Fern'].includes(p.preset)||p.preset==='Custom'||p.preset==='Lightning';
@@ -237,21 +249,27 @@ export default {
       jitter:num(p,'jitter',0,0,1),branches:Math.round(num(p,'branches',6,0,15)),
       margin:f.m,seed:Math.round(num(p,'seed',37,-2147483648,2147483647)),layer:Math.round(num(p,'layer',3,0,11)),
       axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000)};
-    return reveal(legacy(ins,safe,{W,H}),growth);
+    const result=reveal(legacy(ins,safe,{W,H,onLimit}),growth);
+    reportGeneration();
+    return result;
   }
   const all=[],layer=Math.round(num(p,'layer',3,0,11)),seed=Math.round(num(p,'seed',37,-2147483648,2147483647)),limit=Math.max(512,Math.floor(50000/f.count));
   for(let i=0;i<f.count;i++){
-    const raw=generate(p,mulberry32(seed*1889+7+i*104729),limit);if(!raw.length)continue;
+    const raw=generate(p,mulberry32(seed*1889+7+i*104729),limit,onLimit);if(!raw.length)continue;
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const path of raw)for(const [x,y] of path){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
     const scale=Math.min(f.w/Math.max(.01,x1-x0),f.h/Math.max(.01,y1-y0))*(f.forest?1-num(p,'heightVariation',35,0,80)/100*mulberry32(seed*529+41+i*313)():1);
     const ox=f.m+i%f.cols*(f.w+f.gap)+f.w/2-(x0+x1)/2*scale;
     const oy=f.forest?f.m+Math.floor(i/f.cols)*(f.h+f.gap)+f.h-y1*scale:H/2-(y0+y1)/2*scale;
     const placed={paths:raw.map(pts=>({pts:pts.map(([x,y])=>[ox+x*scale,oy+y*scale]),closed:false,layer}))};all.push(...reveal(placed,growth).paths);
   }
+  reportGeneration();
   const ps={paths:all};let style=ins?.[0],result=applyStyle(ps,style);
   for(let n=0;n<12&&result.paths.reduce((n,p)=>n+p.pts.length,0)>118000;n++){
     style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};result=applyStyle(ps,style);
   }
-  return result.paths.reduce((n,p)=>n+p.pts.length,0)<=118000?result:EMPTY;
+  const points=result.paths.reduce((n,p)=>n+p.pts.length,0);
+  if(points>118000)return incomplete(ctx,"styled points",points,118000,"Simplify the style.");
+  if(style!==ins?.[0])workStatus(ctx,"reduced","style pitch",null,118000,points+" points");
+  return result;
  }
 };

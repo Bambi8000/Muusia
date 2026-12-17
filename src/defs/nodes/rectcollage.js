@@ -1,3 +1,4 @@
+import { incomplete } from "../work-limits.js";
 import { sideRuns } from "../deformation.js";
 import { noise2, Pin, EMPTY, mulberry32, resample } from "../helpers.js";
 
@@ -114,9 +115,11 @@ export default {
     }
     const out = [];
     const BUDGET = 120000;
-    let total = 0;
+    let total = 0, skipped = 0, requested = 0;
     const emit = (pts, closed, layer) => {
-      if (pts.length < 2 || total + pts.length > BUDGET) return;
+      if (pts.length < 2) return;
+      requested += pts.length;
+      if (total + pts.length > BUDGET) { skipped++; return; }
       total += pts.length;
       out.push({
         pts: pts.map(([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))]),
@@ -186,6 +189,8 @@ export default {
         else if (run.length > 1) emit(run, false, pa.layer);
       }
     }
+    if (skipped) return incomplete(ctx,"collage points",requested,BUDGET,
+      skipped+" of "+(out.length+skipped)+" paths would be missing. Increase Cut step or reduce Pieces.",total);
     return { paths: out };
   }
   

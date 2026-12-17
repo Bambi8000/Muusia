@@ -1,3 +1,4 @@
+import { workStatus } from "../work-limits.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 export default {
@@ -24,7 +25,7 @@ export default {
     return paths.filter(q => q?.closed && Array.isArray(q.pts) && q.pts.length >= 3).slice(0, 12)
       .map(q => ({ kind: "poly", pts: q.pts }));
   },
-  compute(ins, p) {
+  compute(ins, p, ctx) {
     const src = ins?.[0]?.paths;
     if (!Array.isArray(src) || src.length === 0) return [EMPTY, EMPTY];
     const finite = v => Number.isFinite(+v);
@@ -41,7 +42,13 @@ export default {
       const q = src[i], pts = q?.pts;
       if (!q?.closed || !Array.isArray(pts) || pts.length < 3 || !pts.every(v => Array.isArray(v) && finite(v[0]) && finite(v[1]))) continue;
       vertices += pts.length;
-      if (regions.length >= 2200 || vertices > 50000) return [{ paths: src }, EMPTY];
+      if (regions.length >= 2200 || vertices > 50000) {
+        const byCount = regions.length >= 2200;
+        workStatus(ctx,"skipped",byCount ? "region analysis" : "vertex analysis",
+          "at least "+(byCount ? regions.length+1 : vertices),byCount ? 2200 : 50000,
+          "original pens","Conflicts unknown. Split or simplify the regions.");
+        return [{ paths: src }, EMPTY];
+      }
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const v of pts) { x0 = Math.min(x0, +v[0]); x1 = Math.max(x1, +v[0]); y0 = Math.min(y0, +v[1]); y1 = Math.max(y1, +v[1]); }
       regions.push({ index: i, pts, box: [x0, y0, x1, y1], cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });

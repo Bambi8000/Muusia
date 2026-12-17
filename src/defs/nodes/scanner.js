@@ -1,3 +1,4 @@
+import { checkSource, incomplete, workStatus } from "../work-limits.js";
 import { Pin, mulberry32 } from "../helpers.js";
 
 export default {
@@ -23,7 +24,12 @@ export default {
   },
   compute(ins, p, ctx) {
     const empty = { paths: [] }, source = ins[0]?.paths;
-    if (!Array.isArray(source) || !source.length || source.length > 12000) return empty;
+    if (!Array.isArray(source) || !source.length) {
+      workStatus(ctx,"empty","no source paths",0,null,0);
+      return empty;
+    }
+    const error = checkSource(ctx,source,12000);
+    if (error) return error;
     const num = (x, d, a, b) => Math.max(a, Math.min(b, Number.isFinite(+x) ? +x : d));
     const { W, H } = ctx;
     if (![W, H].every(v => Number.isFinite(v) && v > 0 && v <= 1e6)) return empty;
@@ -34,18 +40,17 @@ export default {
     const shake = num(p.shake, 2, 0, 15), zoom = num(p.zoom, 0, -50, 50) / 100;
     const speed = num(p.speed, 1.5, .1, 6), phase = num(p.phase, 0, 0, 100) / 100;
     const band = num(p.band, 5, .5, 30), bands = p.mode === "Bands";
-    let count = 0;
     for (const path of source) {
       if (!Array.isArray(path?.pts) || path.pts.length < (path.closed ? 3 : 2)) return empty;
-      count += path.pts.length;
-      if (count > 120000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || q.length > 3 || q.some(v => !Number.isFinite(v)) || Math.abs(q[0]) > 1e6 || Math.abs(q[1]) > 1e6)) return empty;
+      if (path.pts.some(q => !Array.isArray(q) || q.length < 2 || q.length > 3 || q.some(v => !Number.isFinite(v)) || Math.abs(q[0]) > 1e6 || Math.abs(q[1]) > 1e6)) return empty;
     }
     if (!mx && !my && !shake && !zoom) return { paths: source.map(path => ({ ...path, pts: path.pts.map(q => q.slice()) })) };
     const rawMotion = ins[1]?.paths;
     let gesture = null, distances = [], total = 0;
     if (Array.isArray(rawMotion) && rawMotion.length) {
       const path = rawMotion[0];
-      if (!Array.isArray(path?.pts) || path.pts.length > 12000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || !q.slice(0, 2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6))) return empty;
+      if (path?.pts?.length > 12000) return incomplete(ctx,"gesture points",path.pts.length,12000,"Simplify the motion path.");
+      if (!Array.isArray(path?.pts) || path.pts.some(q => !Array.isArray(q) || q.length < 2 || !q.slice(0, 2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6))) return empty;
       gesture = path.pts.map(q => q.slice(0, 2));
       if (path.closed && gesture.length) gesture.push(gesture[0]);
       if (gesture.length < 2) return empty;
@@ -85,7 +90,7 @@ export default {
       for (let i=0; i<path.pts.length-(path.closed?0:1); i++) {
         const a=path.pts[i], b=path.pts[(i+1)%path.pts.length];
         planned += bands ? 2+2*Math.ceil(Math.abs(coordinate(b)-coordinate(a))/band) : Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));
-        if (planned>120000) return empty;
+        if (planned>120000) return incomplete(ctx,"planned samples","at least "+planned,120000,"Reduce speed or increase band width.");
       }
     }
     const paths=[];
