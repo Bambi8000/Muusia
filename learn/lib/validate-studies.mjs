@@ -21,8 +21,12 @@ export function validateStudies(site,slug,examples,count,captures,patch=studyPat
       if (n.motion) assert.ok(d.params.some(q=>q.key===n.motion.key && q.type==="slider"));
     }
     for (const e of p.root.edges) {
-      const def = id=>defs[p.root.nodes.find(n=>n.id===id).type];
-      assert.equal(def(e.from).outs[e.fromPort].type,def(e.to).ins[e.toPort].type);
+      const pins = (id,side)=>{
+        const node=p.root.nodes.find(n=>n.id===id);
+        const spec=defs[node.type][side];
+        return typeof spec==="function" ? spec(node) : spec;
+      };
+      assert.equal(pins(e.from,"outs")[e.fromPort].type,pins(e.to,"ins")[e.toPort].type);
     }
     const hash = createHash("sha256"), unique = new Set();
     assert.equal(p.animation.frames,expected.frames);

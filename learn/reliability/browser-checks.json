@@ -1,0 +1,41 @@
+{
+  "version": "2.228",
+  "method": "Local Chrome, route optimization off. Compared every ordered SVG in the downloaded frame ZIP to the graph output. No hardware connected.",
+  "studies": {
+    "wind": {
+      "patch": "b4b4897d0ce46347db8d6302555aafd4ab2d238f41f213e16d2a772b5617d1e0",
+      "frames": 24,
+      "svgSha256": "b2f7e5b515e67429f307eb6db523804450d34f775a198a0163e8fd7db3f70ca9"
+    },
+    "echo": {
+      "patch": "3ad20d924055e56e4b9023a49671cf13836755222c694fb1e6b3b36f83247095",
+      "frames": 24,
+      "svgSha256": "9b9d0074d3a4a5cbd306338430012fdddf4c3e94ab2e72a863ef2e26f60177f3"
+    },
+    "scanner": {
+      "patch": "5b6ccaa7de4e98413b7213a1e7da0e5b0dff2bb092d0ef5ddbbd3f216629b2db",
+      "frames": 24,
+      "svgSha256": "1cc2b0e5beb8d8a49673ef9fc563bb6fe0af6b6cb9551c67a395f46641cdf768"
+    },
+    "rectcollage": {
+      "patch": "15ecbfdd51ce70c356fa27f74aee8a7cdfb008a418b4073ada01d0ffa17bc558",
+      "frames": 24,
+      "svgSha256": "da6e58ca8fee4ef7bb769e820a1b01c9fc1ff86c1597fae3fb411ec1f128ec19"
+    },
+    "ripple_chain": {
+      "patch": "0d7406f5bdf9c27dc8fd8004d6cf1fd02e41dbfda678014b8c41053763145ad6",
+      "frames": 24,
+      "svgSha256": "d1ccaf7e9efb2f4390766e91ed1ab1e6255e3216f591ca43199bbc945c896e75"
+    },
+    "lsystem": {
+      "patch": "6b5dbfe81838a906762691e2463087cec21e7e760033a06523ddf0e80c4c2786",
+      "frames": 24,
+      "svgSha256": "97ce2c69ab2e0ab40c0a06f061a37b7dd00f9f73c7beacebd1a7e6569709a7fc"
+    },
+    "colour_neighbours": {
+      "patch": "d18ebc68cd47eb5a6afbf34041836477a20ba0b59c18d16b75dcbcf175f1e065",
+      "frames": 24,
+      "svgSha256": "7d7677ddba7152ea16af4e1a975846b6f627191c9a7946330fdc84bb251d5272"
+    }
+  }
+}
