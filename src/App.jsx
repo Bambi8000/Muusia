@@ -436,6 +436,16 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       return undefined;
     });
     visiting.delete(id);
+    // Only the preview worker supplies a cross-request cache. Always resolve
+    // input ports and upstream errors before consulting it.
+    const reuse = !errors[id] && indexes.lookup?.(level,node,ctx,merged,ins,[issues[id],work[id]]);
+    if (reuse?.result) {
+      const hit = reuse.result;
+      if (hit.issues) issues[id] = hit.issues;
+      if (hit.ghosts) ghosts[id] = hit.ghosts;
+      if (hit.work) work[id] = hit.work;
+      return cache[id] = hit.outs;
+    }
     const stampSources = [...ins];
     let outs;
     try {
@@ -567,6 +577,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
     }
     // Generators bound their own work. Combining existing path sets must retain
     // every input: a prefix point cap here erased later pens and Merge branches.
+    if (!errors[id]) reuse?.save?.({ outs, issues:issues[id], ghosts:ghosts[id], work:work[id] });
     cache[id] = outs;
     return outs;
   }
@@ -2007,7 +2018,7 @@ function updateAt(level, stack, fn) {
   return { ...level, nodes: level.nodes.map((n) => (n.id === gid ? { ...n, data: updateAt(n.data, rest, fn) } : n)) };
 }
 
-export { evaluateAt };
+export { evaluateAt, toSVG, routeOptimize };
 export default function App({ previewWorker } = {}) {
   const [canvasW, setCanvasW] = useState(300);
   const [canvasH, setCanvasH] = useState(200);

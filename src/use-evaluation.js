@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 
 const expensive = new Set([
+  "mosaic", "fingerprint", "growth", "text_roll", "river", "gif_gcode", "gif_receipt",
   "type_studio",
   "avatar3d",
   "portrait",
@@ -18,7 +19,7 @@ const expensive = new Set([
   "polystudio",
 ]);
 const pending = { out: {}, pvals: {}, ghosts: {}, errors: {}, issues: {}, pending: true };
-function background(level) {
+export function background(level) {
   return level.nodes.some((n) => expensive.has(n.type) || (n.type === "group" && n.data && background(n.data)));
 }
 
@@ -42,25 +43,42 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
     () => (asyncPreview ? null : evaluateAt(request.root, request.stack, request.ctx, request.targets)),
     [asyncPreview, evaluateAt, request],
   );
+  // Keep an idle worker warm. An interrupted computation must be terminated
+  // immediately, since a synchronous node cannot receive a cancel message.
+  const idle = useRef(null);
+  useEffect(() => () => {
+    idle.current?.terminate();
+    idle.current = null;
+  }, [asyncPreview, previewWorker]);
   useEffect(() => {
     if (!asyncPreview) return;
-    let active = true,
-      worker;
+    let active = true, worker;
     const stop = () => {
       active = false;
       clearTimeout(timer);
       worker?.terminate();
     };
-    const complete = (result) => {
+    const fail = failure => {
       if (!active) return;
       stop();
-      finish({ request, result });
+      finish({ request, result:{ ...pending, pending:false, failure } });
     };
-    const fail = (failure) => complete({ ...pending, pending: false, failure });
     const timer = setTimeout(() => {
       try {
-        worker = new previewWorker();
-        worker.onmessage = ({ data }) => (data.error ? fail(data.error) : complete(data.result));
+        worker = idle.current || new previewWorker();
+        idle.current = null;
+        const sent = performance.timeOrigin + performance.now();
+        worker.onmessage = ({ data }) => {
+          if (!active) return;
+          if (data.error) return fail(data.error);
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+          idle.current = worker;
+          worker = null;
+          stop();
+          const timing = { ...data.stats, compute:data.end-data.start,
+            transfer:performance.timeOrigin+performance.now()-sent-(data.end-data.start) };
+          finish({ request, result:{ ...data.result, timing } });
+        };
         worker.onerror = (e) => fail(e.message || "Preview worker failed");
         worker.onmessageerror = () => fail("Cannot decode preview");
         worker.postMessage(request);

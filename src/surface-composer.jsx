@@ -8,7 +8,6 @@ import { evaluatePaperContent } from "./surface-content.js";
 import { stripTransform, stripCorners, surfaceSummary, paperBezelMatrix } from "./surface-composer.js";
 import { createContentPlacement, contentTransform, placePathsOnSurface } from "./surface-render.js";
 import { addSurfaceStrip, updateSurfaceStrip, updateSurfaceLayout, removeSurfaceStrip, regenerateSurface, MAX_SOURCE_PIXELS, MAX_SOURCE_URL_LENGTH } from "./surface-session.js";
-import "./surface-composer.css";
 import { arrangeSurface, defaultArrangement, updateArrangement } from "./surface-arrangements.js";
 import { generateComposition, updateComposition, compositionPieces } from "./surface-layouts.js";
 import { surfaceVectorFiles } from "./surface-vector-export.js";
