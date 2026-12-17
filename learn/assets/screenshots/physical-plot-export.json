@@ -88,7 +88,7 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "1439ae1441c5a410ca4d561e5ef159697afc42c89fb301343af1a99d87b27c2b"
+      "sha256": "614fcb922698f7483d5b85edbbada9f87b6f028e4045c465aa61b7ca4ffe73e6"
     },
     {
       "path": "src/App.jsx",
@@ -235,6 +235,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/performance/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.230",
+      "date": "2026-12-17",
+      "baseCommit": "827140602b97a387c32f819a866c5ef22f9f23a1",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.3-checks.json",
+      "proofSha256": "7ec0a26f032806ae97347444df8bdcfa7f94130438bdc7df474079c5fedb3a95",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
     }
   ]
 }

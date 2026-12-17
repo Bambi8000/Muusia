@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engineScopeSha256": "83ec5244af014c1b75e5441c2ceb98cf94b072699fd8c536d494ea1dc707e4c7",
+  "engineScopeSha256": "f9a380c7fd1d0bdab9bbd8dc6e2b5ba42edaba6ea25e7313710e1420d9b96ab3",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "patchSha256": "6a159d16dc9e838709db292278b205c25fc2e3f4842c33646bed1210645b6364",
   "sourceHashes": {
@@ -11,7 +11,7 @@
     "src/defs/nodes/array.js": "e409c2c2c56f191e1c953e0d32eba851df4be985a89dafa9e6cbc3e167bcada4",
     "src/defs/nodes/move_scale.js": "e2a4e0ff166d646d99a792e99cb53436dcf443c271454f6cd861c9fb8ddd72d2",
     "src/defs/nodes/container.js": "931a889fe5cba30e024216ee590a775e4b8bcc550741954d56749ec4e033b509",
-    "src/defs/nodes/solids.js": "4fa661f37785bd2ea6de9a45795f4fec3361ad0d104d2567228a97c34085a507",
+    "src/defs/nodes/solids.js": "82172ac24d9535fdd917a02a8ee0919523b1d2b8e5896b23e916a22ffaf33aef",
     "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/canvas-fit.js": "de2af6f95db84e5be088dbb607939faf89804b5c0bccc3dc08f7b76c93ebc1f1",
@@ -184,6 +184,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/performance/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.230",
+      "date": "2026-12-17",
+      "baseCommit": "827140602b97a387c32f819a866c5ef22f9f23a1",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.3-checks.json",
+      "proofSha256": "7ec0a26f032806ae97347444df8bdcfa7f94130438bdc7df474079c5fedb3a95",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
     }
   ],
   "organicRecapture": {

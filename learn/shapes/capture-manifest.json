@@ -4,7 +4,7 @@
   "capturedAt": "2026-10-19",
   "sourceCommit": "e3d4e7dfd20b09076adde7c98610495271bcff52",
   "scope": "Actual local development build with eight extended nodes and Cell Strands / Block Field. Ten actual SVG downloads, twenty unretouched UI screenshots and eight actual 12-frame SVG ZIP downloads. Optimize route off. No physical machine run or publication.",
-  "engineScopeSha256": "83ec5244af014c1b75e5441c2ceb98cf94b072699fd8c536d494ea1dc707e4c7",
+  "engineScopeSha256": "f9a380c7fd1d0bdab9bbd8dc6e2b5ba42edaba6ea25e7313710e1420d9b96ab3",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sourceHashes": {
     "src/defs/nodes/flow.js": "9188ae1d69911cb9cbb57be8531cdf79054e4cb2501a2a182d0c679352919dda",
@@ -512,6 +512,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/performance/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.230",
+      "date": "2026-12-17",
+      "baseCommit": "827140602b97a387c32f819a866c5ef22f9f23a1",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.3-checks.json",
+      "proofSha256": "7ec0a26f032806ae97347444df8bdcfa7f94130438bdc7df474079c5fedb3a95",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
     }
   ],
   "geometryRecapture": {
