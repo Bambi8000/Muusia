@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Muusia preview benchmark</title>
+<pre>Running preview benchmark…</pre>
+<script type="module">
+import { benchmark } from "./benchmark-p42.js";
+window.results = benchmark();
+window.results.then(data => document.querySelector("pre").textContent=JSON.stringify(data,null,2))
+  .catch(error => document.querySelector("pre").textContent=String(error));
+</script>
