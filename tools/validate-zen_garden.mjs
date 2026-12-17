@@ -43,7 +43,7 @@ const stones2 = { paths: [circle(70, 100, 15), circle(150, 190, 22)] };
 
 const defaults = () => { const p = {}; for (const pr of def.params) p[pr.key] = pr.def; return p; };
 const CTX = { W: 210, H: 297 };
-const run = (p, stones, ctx) => def.compute([stones === undefined ? stones1 : stones, undefined], p, ctx || CTX);
+const run = (p, stones, ctx) => def.compute([stones === undefined ? stones1 : stones, undefined], p, ctx || CTX)[0];
 const npts = (r) => r.paths.reduce((a, q) => a + q.pts.length, 0);
 const finiteAll = (r) => r.paths.every((q) => q.pts.every((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1])));
 

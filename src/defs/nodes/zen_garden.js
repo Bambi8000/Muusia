@@ -1,4 +1,5 @@
-import { Pin, noise2, applyStyle } from "../helpers.js";
+import { section } from "../study-geometry.js";
+import { pathLength, Pin, noise2, applyStyle } from "../helpers.js";
 
 export default {
   /* Zen Garden — karesansui raked gravel. An exact euclidean distance field
@@ -14,9 +15,9 @@ export default {
   key: "zen_garden",
   name: "Zen Garden",
   cat: "duo",
-  desc: "Karesansui raked gravel around the closed shapes wired into Stones (one Photo Trace outline, several via Merge, or any closed shapes). Each stone sits in a pool of offset rings (Rings sets how many, starting at Clearance), and the background rake grooves end cleanly where they meet the outermost ring - the classic raked-gravel look. Rake: Straight (Direction), Waves (sine meander, Wave amp/len), Circular (rings from the canvas centre), Rings only (nothing but rings, expanding until they fill the sheet). Spacing is the groove pitch; Tines splits every groove into a comb of parallel lines with Tine gap between them, like the teeth of a real rake. Wobble adds seeded hand-raked imperfection. Detail is the field grid cell in mm - lower is crisper and slower. Keep stones passes the stone outlines through on Stone pen. Lines never enter a stone. Tip: Photo Trace stones with As photographed keep true position, so the raked field is plotted around the real objects.",
+  desc: "Karesansui raked gravel around the closed shapes wired into Stones (one Photo Trace outline, several via Merge, or any closed shapes). Each stone sits in a pool of offset rings (Rings sets how many, starting at Clearance), and the background rake grooves end cleanly where they meet the outermost ring - the classic raked-gravel look. Rake: Straight (Direction), Waves (sine meander, Wave amp/len), Circular (rings from the canvas centre), Rings only (nothing but rings, expanding until they fill the sheet). Spacing is the groove pitch; Tines splits every groove into a comb of parallel lines with Tine gap between them, like the teeth of a real rake. Wobble adds seeded hand-raked imperfection. Detail is the field grid cell in mm - lower is crisper and slower. Keep stones passes the stone outlines through on Stone pen. Lines never enter a stone. Tip: Photo Trace stones with As photographed keep true position, so the raked field is plotted around the real objects. Arc draws a fraction of each ring by length. Phase slides the opening along closed rings or across the available length of open ones. The Rings output isolates these contours. Inspect comb reports the effective tine width after spacing limits.",
   ins: [Pin("paths", "Stones"), Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Garden"), Pin("paths","Rings")],
   params: [
     { key: "rake", label: "Rake", type: "select", options: ["Straight", "Waves", "Circular", "Rings only"], def: "Straight" },
     { key: "dir", label: "Direction \u00b0", type: "slider", min: 0, max: 180, step: 1, def: 0, showIf: (p) => p.rake === "Straight" || p.rake === "Waves" },
@@ -34,6 +35,9 @@ export default {
     { key: "keep", label: "Keep stones", type: "check", def: true },
     { key: "stonepen", label: "Stone pen", type: "pen", def: 1 },
     { key: "layer", label: "Rake pen", type: "pen", def: 0 },
+    { key: "arc", label: "Arc (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "phase", label: "Arc phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.arc<100 },
+    { key: "check", label: "Inspect comb", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -44,7 +48,7 @@ export default {
     const m = Math.max(0, p.margin);
     const W = ctx.W, Hh = ctx.H;
     const bw = W - 2 * m, bh = Hh - 2 * m;
-    if (bw < 4 || bh < 4) return applyStyle({ paths: [] }, st);
+    if (bw < 4 || bh < 4) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const stones = (stonesIn && stonesIn.paths ? stonesIn.paths : []).filter(
       (q) => q.closed && q.pts.length >= 3);
     const out = [];
@@ -164,7 +168,9 @@ export default {
     const tines = Math.max(1, Math.round(p.tines));
     const tg = Math.min(p.tinegap, tines > 1 ? (s * 0.8) / (tines - 1) : p.tinegap);
     const tineW = (tines - 1) * tg;
-    if (!hasStones && ringsOnly) return applyStyle({ paths: [] }, st);
+    if (p.check) ctx.report?.("Comb width "+tineW.toFixed(2)+" mm · "+tines+" tines"+
+      (tines>1 ? " · gap "+tg.toFixed(2)+" mm"+(tg<p.tinegap?" (limited)":"") : ""));
+    if (!hasStones && ringsOnly) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const ringsN = !hasStones ? 0 : ringsOnly ? Math.max(1, Math.ceil((dMax - cl) / s) + 1) : Math.max(1, Math.round(p.rings));
     const rOuter = cl + (ringsN - 1) * s + tineW + s * 0.5;
     const ringLevels = [];
@@ -265,16 +271,34 @@ export default {
         DS[idx + nx] * (1 - fu) * fv + DS[idx + nx + 1] * fu * fv;
     };
 
+    const arc=(p.arc??100)/100;
+    const phase=(p.phase||0)/360;
+    function ringSection(q) {
+      if (arc>=1) return q;
+      if (arc<=0) return null;
+      const len=pathLength(q.pts,q.closed);
+      const start=len*(q.closed ? phase%1 : (1-Math.cos(phase*2*Math.PI))*0.5*(1-arc));
+      const end=start+arc*len;
+      const [part]=section(q,start,Math.min(end,len));
+      if (part && q.closed && end>len) {
+        const [tail]=section(q,0,end-len);
+        if (tail) part.pts.push(...tail.pts.slice(1));
+      }
+      return part;
+    }
     /* rings */
     for (const lv of ringLevels) {
       if (budget <= 0) break;
-      for (const q of march(DS, lv)) {
+      for (const ring of march(DS, lv)) {
+        const q=ringSection(ring);
+        if (!q) continue;
         if (budget <= 0) break;
         budget -= q.pts.length;
         if (budget < 0) break;
         out.push({ pts: q.pts, closed: q.closed, layer: L });
       }
     }
+    const rings=out.slice();
     /* rake, clipped to end at the ring pool boundary */
     for (const lv of rakeLevels) {
       if (budget <= 0) break;
@@ -324,6 +348,6 @@ export default {
     if (p.keep) {
       for (const s2 of stones) out.push({ pts: s2.pts.map((q) => [q[0], q[1]]), closed: true, layer: Math.round(p.stonepen) });
     }
-    return applyStyle({ paths: out }, st);
+    return [applyStyle({ paths: out }, st),applyStyle({paths:rings},st)];
   },
 };
