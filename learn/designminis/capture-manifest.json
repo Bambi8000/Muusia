@@ -7,7 +7,7 @@
   "sourceRecapture": "2026-11-07, Muusia 2.164 local browser: loaded patches/custom-motif.muusia.json, selected its output, exported SVG with route optimization off, and compared the complete 111993-character SVG with assets/custom-motif.svg; byte-identical. Historical captures and their appVersion remain unchanged.\n2026-11-12, Muusia 2.176 local browser: loaded the unchanged fluid-strokes variation, selected SDF Contours, exported SVG with route optimization off. Complete SVG matches the current evaluator/exporter byte for byte (5490 characters; SHA-256 259ca780e4087224a5bdca6189436befe7cdcc2a3fdb412ed2bde6b756c980f7). Historical captures and appVersion remain unchanged.\n2026-11-12, Muusia 2.177 actual local browser: loaded fluid-strokes, SDF Contours output, complete SVG exactly matches current evaluator/exporter; all four historical complete SVG/G-code fixtures also verified. Route optimization off. No new PNG or historical G-code captures claimed; no hardware.\n2026-11-16, Muusia 2.196 actual local UI: recaptured all 58 static SVG exports, all 30 animation batches (518 frames), and the per-pen Stack ZIP with Red hidden. Complete legacy results preserved, including historical browser rounding for four Region outputs. The optional path strokeWidth affects new String art only. Historical PNG/G-code captures remain unchanged. Full evidence: docs/portrait-string-art-quality-checks.json.\n2026-11-30, Muusia 2.215 actual browser recapture: 58 static SVGs, 30 animation SVG batches (518 frames), 1 per-pen Stack ZIP and 7 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base c7b9cdc79dfe5aa0dd60ae4e98002d7142772b8e; working tree recorded by SHA-256. Proof capture-results-verified.json (5be9052aac22efcf07f758e8d5802d41c398fd6335400a76f0ff27f20f6fc858).\n2026-12-01, Muusia 2.216 actual browser UI Copy recapture: 18 static SVGs, 0 animation SVG batches (0 frames), 0 per-pen Stack ZIP and 4 current software-only G-code exports verified. Historical PNGs and historical G-code files/dates remain unchanged. Base 859dd325b43b96b4b4aec24357ab81136f7b6344; working tree recorded by SHA-256. Proof capture-results-verified.json (e57f68c788a2aa8f3c80b9cb5a42cae3e75278360eae82f2e3efc6b74365f9a9).",
   "engineSha256": "f9a380c7fd1d0bdab9bbd8dc6e2b5ba42edaba6ea25e7313710e1420d9b96ab3",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
-  "gcodeSha256": "f88b14a88012de39199361b051c66058892ff38a07f9c7a7aa686e99355925d8",
+  "gcodeSha256": "07cc4ced4deb48007ee41bf50ec3f1898b23e9bdaa754559752e891959ddb84d",
   "sources": {
     "src/defs/nodes/sdfcontours.js": "2ab3dbd04191347afa5209083a70ad3f4fa690e1abac0671b4a3fff21f0ece81",
     "src/defs/nodes/image.js": "563afc786057b4e0013508583b8d0e8969b0380bffab9051e1f7b65861cda102",
@@ -239,6 +239,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.232",
+      "date": "2026-12-17",
+      "baseCommit": "e7d169a575018983bec2ed87a25fee430fed1625",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.5-checks.json",
+      "proofSha256": "b6bc70c2039a6d98c539a2e32964412cd074bc715289a229fb9e5909d863c4c1",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/paper/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }
