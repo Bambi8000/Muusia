@@ -1,3 +1,4 @@
+import { checkedOutput } from "./export-check.js";
 import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
 import { AuditControls } from "./audit-controls.jsx";
@@ -335,7 +336,7 @@ function evaluateAt(root, stack, ctx, targets, indexes = new WeakMap()) {
   return evalLevel(level, ctx, bound, targets, indexes);
 }
 function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
-  const issues = {}, errors = {}, ghosts = {};
+  const issues = {}, errors = {}, ghosts = {}, work = {};
   const { incoming, bindings, byId } = indexLevel(level, indexes);
   const cache = {}, visiting = new Set(), pvals = {};
   function outsOf(id) {
@@ -351,13 +352,22 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       const messages = issues[id] ??= [];
       if (messages.length < 24 && !messages.includes(message)) messages.push(message);
     };
-    const local = { ...ctx, report, guide: pts => { if ((ghosts[id]?.length || 0) < 500) (ghosts[id] ??= []).push({ pts }); } };
+    const workStatus = entry => {
+      const list = work[id] ??= [];
+      if (list.length < 24 && !list.some(v=>v.message===entry.message)) list.push(entry);
+      report(entry.message);
+    };
+    const inherit = entries => {
+      for (const entry of entries || []) if (entry.state!=="empty") workStatus(entry);
+    };
+    const local = { ...ctx, report, workStatus, guide: pts => { if ((ghosts[id]?.length || 0) < 500) (ghosts[id] ??= []).push({ pts }); } };
     if (visiting.has(id)) {
       fail("Cycle in graph");
       return outSpec.map(o => defaultFor(o.type));
     }
     const source = edge => {
       const result = outsOf(edge.from);
+      inherit(work[edge.from]);
       if (errors[edge.from]) { errors[id] ??= errors[edge.from]; return undefined; }
       if (!byId[edge.from] || !Number.isInteger(edge.fromPort ?? 0) || edge.fromPort < 0 || (edge.fromPort || 0) >= result.length) fail("Missing source port");
       return result[edge.fromPort || 0];
@@ -433,6 +443,8 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       if (!def) throw new Error("Missing node definition");
       if (node.type !== "group" && node.type !== "merge" && ins.some(v => v?.receiptText))
         throw new Error("Native receipt text cannot be used as paths. Select vector output first.");
+      if (!["group","merge","thermal_text"].includes(node.type) && ins.some(v => v?.thermalText?.length))
+        throw new Error("Place Thermal Text after the geometry edits.");
       if (node.type !== "group" && ins.some(v => v?.needleJob))
         throw new Error("Needle operations must be last. Edit the source paths instead.");
       if (ctx._ff && def?.frameFan && (def.frameFan === true || def.frameFan(node, merged)))
@@ -442,6 +454,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
         const inner = evalLevel(node.data, ctx, ins, ports.map(p => p.id), indexes);
         outs = ports.map(({id: sourceId, port}) => {
           if (inner.errors[sourceId]) throw new Error(inner.errors[sourceId]);
+          inherit(inner.work[sourceId]);
           const values = inner.out[sourceId];
           if (!Number.isInteger(port) || !values || port < 0 || port >= values.length) throw new Error("Missing group output");
           if (inner.ghosts[sourceId]) ghosts[id] = inner.ghosts[sourceId];
@@ -477,11 +490,12 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
             if (!eF) { frames[f] = ins[0] || EMPTY; continue; }
             const sub = evalLevel(level, { ...ctx, frameIdx: f, frameCount: nF, _ff: true }, boundIns, eF.from, indexes);
             if (sub.errors[eF.from]) throw new Error(sub.errors[eF.from]);
+            inherit(sub.work[eF.from]?.map(entry=>({...entry,message:"Frame "+(f+1)+" · "+entry.message})));
             for (const list of Object.values(sub.issues)) for (const message of list)
               if (/limit|budget|exceed|fit ·|→/.test(message) && (issues[id]?.length || 0)<12) report("Frame "+(f+1)+" · "+message);
             const v = sub.out[eF.from]?.[eF.fromPort || 0];
             stampSources.push(v);
-            if (v?.needleJob || v?.receiptText || v?.brushInk || v?.brushInkInvalid)
+            if (v?.needleJob || v?.receiptText || v?.thermalText?.length || v?.brushInk || v?.brushInkInvalid)
               throw new Error("Collect paths before converting to tool operations.");
             frames[f] = v?.paths ? v : EMPTY;
           }
@@ -496,7 +510,8 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
         const r = node.study?.enabled ? runStudy(def,ins,merged,local,node) : def.compute(ins, merged, local, node);
         outs = outSpec.length > 1 ? (Array.isArray(r) ? r : [r]) : [r];
       }
-      if (node.registration && ["needlepunch","needletest","brushink","inkdecay"].includes(node.type)) throw Error("Register artwork before creating tool operations.");
+      if (node.registration && (["needlepunch","needletest","brushink","inkdecay"].includes(node.type) ||
+          outs.some(v=>v?.needleJob || v?.inkDecay || v?.brushInk || v?.receiptText || v?.thermalText?.length))) throw Error("Register artwork before creating tool operations.");
       if (node.registration) outs=outs.map(v=>registerPaths(v,node.registration,PENS.length));
       if (outs.length !== outSpec.length) throw new Error("Output count does not match ports.");
       for (let i = 0; i < outs.length; i++) {
@@ -524,13 +539,24 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
       // The brush guard already marks edited physical plans invalid. Preserve
       // that marker through downstream nodes so every export route refuses it.
       if (geometry.length && !geometry.every(v => v.brushInkInvalid) && carriesDepth && (!geometry.some(hasDepth) ||
-          (allDepth && geometry.some(v=>v.paths.some(pa=>pa.pts.some(pt=>pt[2]==null))))))
+          geometry.some(v=>v.paths.some(pa=>
+            (allDepth || pa.pts.some(pt=>pt[2]!=null)) && pa.pts.some(pt=>pt[2]==null)))))
         throw new Error("Depth lost. Move this operation before Brush Z.");
-      if (geometry.length && carriesService && !geometry.some(v=>v.paths.some(pa=>pa.__service)))
+      // Independent Merge branches can deliberately have different schedules.
+      // A fully scheduled input must never silently become partly scheduled.
+      if (geometry.length && carriesService && (!geometry.some(v=>v.paths.some(pa=>pa.__service)) ||
+          (sourcePaths.every(v=>v.paths.every(pa=>pa.__service)) &&
+           geometry.some(v=>v.paths.some(pa=>!pa.__service)))))
         throw new Error("Service schedule lost. Place Travel Stop after this operation.");
     } catch (err) {
       fail(err.message || String(err));
       outs = outSpec.map((o) => defaultFor(o.type));
+    }
+    // A failed frame must stay failed even if a study replaced its empty output.
+    const incomplete = work[id]?.find(v=>v.state==="incomplete");
+    if (incomplete && !errors[id]) {
+      fail(incomplete.message);
+      outs = outSpec.map(o=>defaultFor(o.type));
     }
     // A physical sequence cannot survive arbitrary geometry edits or merging.
     const stampInputs = stampSources.filter(v => v?.inkDecay || v?.inkDecayInvalid);
@@ -547,7 +573,7 @@ function evalLevel(level, ctx, boundIns, targetId, indexes = new WeakMap()) {
   const out = {};
   if (targetId != null) for (const id of Array.isArray(targetId) ? targetId : [targetId]) out[id] = outsOf(id);
   else for (const n of level.nodes) out[n.id] = outsOf(n.id);
-  return { out:Array.isArray(targetId)?{...cache,...out}:out, pvals, errors, issues, ghosts };
+  return { out:Array.isArray(targetId)?{...cache,...out}:out, pvals, errors, issues, ghosts, work };
 }
 
 /* ============================================================
@@ -980,7 +1006,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.227"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.228"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -2155,6 +2181,7 @@ export default function App({ previewWorker } = {}) {
   const [frameCount, setFrameCount] = useState(12);
   const [animBusy, setAnimBusy] = useState(0);
   const [frameExportOrder, setFrameExportOrder] = useState("frames");
+  const [frameNotice,setFrameNotice] = useState("");
   const [animExportError, setAnimExportError] = useState("");
   const [frameIdx, setFrameIdx] = useState(0);
   const [animPlay, setAnimPlay] = useState(false);
@@ -2866,8 +2893,7 @@ export default function App({ previewWorker } = {}) {
     const n = surfaceGraphLevel(root, graphPath)?.nodes.find(n=>n.id===nodeId);
     if (!n) throw Error("The selected source no longer exists.");
     const result = evaluateAt(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, nodeId);
-    if (result.errors[nodeId]) throw Error(result.errors[nodeId]);
-    const output = result.out[nodeId]?.[n.exportPort ?? 0];
+    const output = checkedOutput(result,nodeId,n.exportPort ?? 0,"tile");
     if (!output?.paths) throw new Error("Choose an output that contains drawing paths.");
     if (hasBrushPlan(output)) throw new Error("Brush jobs require their original operation plan. Place geometry before Brush / Ink Decay and export that node directly.");
     if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
@@ -2925,6 +2951,7 @@ export default function App({ previewWorker } = {}) {
       setTestCropError("Stamp jobs require their complete operation plan. Set the artwork canvas size before generating stamp points."); return;
     }
     try {
+      checkedOutput(evalResult,testOut === primaryOut ? primary : focusWatch,testPort,"crop");
       const cropped = cropTestPiece(testSourcePS, testRect);
       if (!cropped.paths.length) { setTestCropError("No lines in this crop. Move the frame."); return; }
       const ordered = routeOpt ? routeOptimize(cropped, preserveDir) : cropped;
@@ -2952,6 +2979,7 @@ export default function App({ previewWorker } = {}) {
       setDirectionPassError("Stamp jobs require the original Stamp / Ink Decay sequence. Direction passes cannot preserve ink order."); return;
     }
     try {
+      directionOutputs.forEach((_,i)=>checkedOutput(evalResult,directionNodeId,i,"passes"));
       const passCtx = sample ? { ...ctx, W: testRect.w, H: testRect.h } : ctx;
       const files = directionPassFiles(directionOutputs, passCtx,
         (ps, c) => toGcode(ps, c, { ...prof, rotOn: false }),
@@ -3020,13 +3048,27 @@ export default function App({ previewWorker } = {}) {
       ? toSVG(t0, sheetCtx).replace("?>\n", `?>\n<!-- ${note} -->\n`)
       : `; ${note}\n` + toGcodeGated(t0, sheetCtx);
   };
-  const doExport = () => { setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
-  const doExportSVG = () => { setGcode(primaryPS.brushInk && !megaOn ? brushInkSVG(primaryPS, ctx) : megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
-  const doExportDXF = () => { setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
+  const [exportProblem,setExportProblem] = useState("");
+  useEffect(()=>setExportProblem(""),[evalResult,primary,port,megaOn]);
+  const allowExport = () => {
+    try {
+      checkedOutput(evalResult,primary,port,megaOn ? "tile" : "single");
+      setExportProblem("");
+      return true;
+    } catch (error) {
+      setExportProblem(error.message);
+      setGcode(null);
+      return false;
+    }
+  };
+  const doExport = () => { if (!allowExport()) return; setGcode(megaOn && primaryPS.inkDecay ? "; MUUSIA: Stamp G-code export blocked.\n; Turn off Mega Canvas; stamp sequences require a single physical sheet.\n" : megaOn ? megaPreview("gcode") : toGcodeGated(exportPS(), ctx)); setExportKind("gcode"); setCopied(false); };
+  const doExportSVG = () => { if (!allowExport()) return; setGcode(primaryPS.brushInk && !megaOn ? brushInkSVG(primaryPS, ctx) : megaOn ? megaPreview("svg") : toSVG(exportPS(), ctx)); setExportKind("svg"); setCopied(false); };
+  const doExportDXF = () => { if (!allowExport()) return; setGcode(megaOn ? megaPreview("dxf") : toDXF(exportPS(), ctx)); setExportKind("dxf"); setCopied(false); };
   const doReceiptPrint = async () => {
     setPrintBusy(true);
     setPrintStatus(nativeReceipt ? "Preparing ASCII receipt…" : "Preparing 512-dot receipt…");
     try {
+      checkedOutput(evalResult,primary,port,"receipt");
       if (nativeReceipt && (primaryPS.paths.length || primaryPS.thermalText?.length)) throw new Error("Print ASCII layers separately from vector artwork or Thermal Text.");
       const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH, null, primaryPS.thermalText);
       setPrintStatus(nativeReceipt ? `Sending ${asciiLayers(receipt).length} ASCII layer(s)…` : receipt.thermalText?.length
@@ -3125,6 +3167,7 @@ export default function App({ previewWorker } = {}) {
   };
   const downloadReceiptFile = () => {
     try {
+      checkedOutput(evalResult,primary,port,"receipt");
       if (nativeReceipt && (primaryPS.paths.length || primaryPS.thermalText?.length)) throw new Error("Print ASCII layers separately from vector artwork or Thermal Text.");
       const receipt = nativeReceipt ? asciiReceipt(nativeReceipt) : renderReceipt(primaryPS.paths, canvasW, canvasH, null, primaryPS.thermalText);
       const data = nativeReceipt ? encodeAsciiReceipt(receipt, printCut) : JSON.stringify({ format: "muusia-receipt", version: 1, ...receipt, cut: printCut });
@@ -3164,6 +3207,7 @@ export default function App({ previewWorker } = {}) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const downloadMegaFull = () => {
+    if (!allowExport()) return;
     const svg = toSVG(exportPS(), { W: megaW, H: megaH, frameIdx, frameCount })
       .replace("?>\n", "?>\n<!-- MEGA CANVAS - composed full work " + Math.round(megaW) + "x" + Math.round(megaH) + " mm. Proofing reference; the numbered tiles are the plottable output. -->\n");
     const blob = new Blob([svg], { type: "image/svg+xml" });
@@ -3288,12 +3332,12 @@ export default function App({ previewWorker } = {}) {
       try {
       const ctxF = { W: megaW, H: megaH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
       const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
-      if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
-      const out = res.out[primaryNode.id];
-      if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
-      const ps = out[port];
-      if (ps.receiptText) throw new Error("Use vector receipt output for frame exports.");
-      if (byPen && (ps.brushInk || ps.brushInkInvalid || ps.inkDecay || ps.needleJob || ps.inkDecayInvalid)) throw new Error("Tool plans cannot be split by pen.");
+      const ps = checkedOutput(res,primaryNode.id,port,byPen ? "pens" : kind==="receipt" ? "raster" : "frame");
+      const notice = res.work?.[primaryNode.id]?.find(s=>s.state!=="empty");
+      if (notice) {
+        const message = "Frame "+(f+1)+" · "+notice.message;
+        setFrameNotice(previous=>previous || message);
+      }
       const serialize = output => {
         if (kind === "receipt") return JSON.stringify({ format: "muusia-receipt", version: 1, ...renderAnimationReceipt(output.paths, canvasW, canvasH, f + 1, n), cut: true });
         const ordered = routeOpt ? routeOptimize(output, preserveDir) : output;
@@ -3331,6 +3375,7 @@ export default function App({ previewWorker } = {}) {
     };
     setAnimPlay(false);
     setAnimExportError("");
+    setFrameNotice("");
     setAnimBusy(0.001);
     doOne();
   };
@@ -3345,10 +3390,12 @@ export default function App({ previewWorker } = {}) {
       try {
         const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
         const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
-        if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
-        const out = res.out[primaryNode.id];
-        if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
-        const ps = out[port];
+        const ps = checkedOutput(res,primaryNode.id,port,"receipt-frame");
+        const notice = res.work?.[primaryNode.id]?.find(s=>s.state!=="empty");
+        if (notice) {
+          const message = "Frame "+(f+1)+" · "+notice.message;
+          setFrameNotice(previous=>previous || message);
+        }
         const receipt = renderReceipt(ps.paths, canvasW, canvasH, { number: f + 1, count: n }, ps.thermalText);
         if (continuous) {
           if (receipt.thermalText?.length) throw new Error("Continuous strips do not support Thermal Text. Disconnect it or use separate receipt frames.");
@@ -3379,10 +3426,12 @@ export default function App({ previewWorker } = {}) {
     };
     setAnimPlay(false);
     setAnimExportError("");
+    setFrameNotice("");
     setAnimBusy(0.001);
     doOne();
   };
   const download = () => {
+    if (!allowExport()) return;
     if (megaOn) { downloadMega(exportKind); return; }
     try {
       const blob = new Blob([gcode], { type: exportKind === "svg" ? "image/svg+xml" : "text/plain" });
@@ -4451,6 +4500,7 @@ export default function App({ previewWorker } = {}) {
             {measureOn && measurePts.length > 0 && primaryNode?.type === "move_scale" &&
               <button onClick={()=>setParamsMulti(primary,{origin:"Custom point",ox:measurePts[0][0],oy:measurePts[0][1]})}>Use first measured point as origin</button>}
             {primaryNode?.type === "mask" && <button onClick={() => setNodesL(ns => ns.map(n => n.id === primary ? { ...n, type:"container", params:{ ...defaults("container"), rule:"Even-odd", keep:n.params.keep } } : n))}>Convert to Container · dashed preview (first 500)</button>}
+            {exportProblem && <div role="alert" style={{color:T.accent}}>{exportProblem}</div>}
             {primaryError && <div role="alert" style={{color:T.accent}}>{primaryError}</div>}
             {prof.zMode==="servo" && !primaryPS.needleJob && primaryPS.paths.some(pa=>pa.pts.some(q=>q[2]!=null && q[2]!==0)) &&
               <div role="alert" style={{color:T.accent}}>Servo mode ignores brush pressure. Select Bed Z to reproduce point depths.</div>}
@@ -4503,6 +4553,7 @@ export default function App({ previewWorker } = {}) {
               {frameExportOrder === "pens" && <div style={{ fontSize: 10, color: T.dim, lineHeight: 1.5, marginTop: 5 }}>
                 ZIP: all sheets for one pen, then the next. Reuse the same numbered sheets with a fixed paper stop. Keep markers on the base pen. No fitting or centering between passes. Empty passes are listed and skipped.
               </div>}
+              {frameNotice && <div role="status">{frameNotice}</div>}
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
               <div hidden={customSurfaceOutput || !!nativeReceipt}>
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
@@ -5167,19 +5218,18 @@ export default function App({ previewWorker } = {}) {
       {stackOpen && (
         <StackView PENS={PENS} T={T} mono={mono} disp={disp} W={canvasW} H={canvasH}
           key={primary} frameCount={frameCount} primaryPS={primaryPS}
-          exportText={(kind, ps, ctxE) => kind === "svg" ? toSVG(ps, ctxE) : kind === "dxf" ? toDXF(ps, ctxE) : toGcodeGated(ps, ctxE)} gcodeEnabled={gcodeProf && !primaryPS.needleJob && !primaryPS.inkDecay && !primaryPS.inkDecayInvalid}
+          exportText={(kind, ps, ctxE) => {
+            // Stack's Pens mode splits primaryPS directly, bypassing evalFrame.
+            checkedOutput(evalResult,primary,port,"stack");
+            return kind === "svg" ? toSVG(ps, ctxE) : kind === "dxf" ? toDXF(ps, ctxE) : toGcodeGated(ps, ctxE);
+          }} gcodeEnabled={gcodeProf && !primaryPS.needleJob && !primaryPS.inkDecay && !primaryPS.inkDecayInvalid}
           buildZip={buildZip} projName={projName} fontStrokes={fontStrokes}
           sheetsCount={(() => { let m = 0; const walk = (g) => { for (const nd of g.nodes) { if (nd.type === "sheets") { const c = new Set(g.edges.filter((ed) => ed.to === nd.id && typeof ed.toPort === "number").map((ed) => ed.toPort)).size; if (c > m) m = c; } if (nd.type === "morphlayers" && nd.params && nd.params.output === "Sheets") { const c2 = Math.round(nd.params.layers) || 0; if (c2 > m) m = c2; } if (nd.type === "group" && nd.data) walk(nd.data); } }; walk(root); return m; })()}
           evalFrame={(f, n) => {
             if (!primaryNode) return EMPTY;
             const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
             const res = evaluateAt(root, stack, ctxF, primaryNode.id);
-            if (res.errors[primaryNode.id]) throw new Error(res.errors[primaryNode.id]);
-            const out = res.out[primaryNode.id];
-            if (!out?.[port]?.paths) throw new Error("Selected output is unavailable.");
-            if (out[port].needleJob || out[port].inkDecay || out[port].inkDecayInvalid || out[port].receiptText || out[port].brushInk || out[port].brushInkInvalid)
-              throw new Error("Use the original tool plan. Stack cannot preserve this operation sequence.");
-            return out[port];
+            return checkedOutput(res,primaryNode.id,port,"stack");
           }}
           onClose={() => setStackOpen(false)} />
       )}
