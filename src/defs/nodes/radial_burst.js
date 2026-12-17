@@ -1,3 +1,5 @@
+import { rhythmAt } from "../deformation.js";
+import { series, closestPair, marker } from "../science.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +7,7 @@ export default {
   name: "Radial Burst",
   cat: "gen",
   group: "organic",
-  desc: "Lines fleeing a center point: squiggly hairs radiate outward, and new hairs are born mid-flight wherever the gap between neighbours grows too wide, so the coat stays evenly dense from core to rim (ray count doubles every time the radius does). Hair spacing sets that density; Waveform picks the squiggle - Zigzag, Sine, Square, Saw, Seismic (quiet stretches broken by bursts) or Straight bare rays - shaped by Wave length / Wave amp, and Wobble lets each hair drift off its ray; Inner radius opens a hole at the core, Edge variation makes the silhouette an irregular blob and the tips end at slightly ragged lengths. Each hair is ONE continuous stroke drawn from the inside out - the pen travel direction radiates like the drawing does. Center is draggable via Center X/Y. Wire Frame into Seed for a shimmering animation.",
+  desc: "Lines fleeing a center point: squiggly hairs radiate outward, and new hairs are born mid-flight wherever the gap between neighbours grows too wide, so the coat stays evenly dense from core to rim (ray count doubles every time the radius does). Hair spacing sets that density; Waveform picks the squiggle - Zigzag, Sine, Square, Saw, Seismic (quiet stretches broken by bursts) or Straight bare rays - shaped by Wave length / Wave amp, and Wobble lets each hair drift off its ray; Inner radius opens a hole at the core, Edge variation makes the silhouette an irregular blob and the tips end at slightly ragged lengths. Each hair is ONE continuous stroke drawn from the inside out - the pen travel direction radiates like the drawing does. Center is draggable via Center X/Y. Wire Frame into Seed for a shimmering animation. Sectors sets a repeating length profile in percent from the inner rim, starting at the right and moving clockwise. Phase turns the profile while ray seeds stay fixed. Inspect rim measures the closest pair of visible root starts.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -21,7 +23,10 @@ export default {
     { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 9 },
-    { key: "layer", label: "Pen", type: "pen", def: 0 }
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "sectors", label: "Sectors (%)", type: "text", def: "100" },
+    { key: "phase", label: "Profile phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => String(p.sectors).trim()!=="100" },
+    { key: "check", label: "Inspect rim", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const { W, H } = ctx;
@@ -42,6 +47,8 @@ export default {
     const CX = p.useCenter ? W / 2 : p.cx;
     const CY = p.useCenter ? H / 2 : p.cy;
     const baseR = Math.max(10, Math.min(W - 2 * m, H - 2 * m) / 2);
+    const sectors=series(p.sectors??"100","Sectors",0,100,64);
+    const roots=[];
     const sp = Math.max(0.5, p.spacing);
     const inner = Math.max(0, Math.min(p.innerR, baseR * 0.8));
     const rng = mulberry32(p.seed * 3319 + 41);
@@ -90,10 +97,14 @@ export default {
     const tri = (x) => { const t = x / TAU - Math.floor(x / TAU); return 4 * Math.abs(t - 0.5) - 1; };
     rays.forEach((ray, ri) => {
       /* silhouette radius from the ray's base angle: shared low-freq noise = coherent blob */
-      const Redge = silhouette(ray.ang) * (0.97 + rng() * 0.06);
+      let Redge = silhouette(ray.ang) * (0.97 + rng() * 0.06);
       if (Redge - ray.birth < minHair) return; /* too short to bother */
       const ph = rng() * TAU;
       const oW = rng() * 70 + 9;
+      // Sample phase and wobble first so clipping never reseeds the next ray.
+      const gain=rhythmAt(sectors,ray.ang/TAU*sectors.length,-((p.phase||0)%360))/100;
+      if (gain!==1) Redge=inner+(Redge-inner)*gain;
+      if (Redge-ray.birth<minHair) return;
       const pts = [];
       for (let r = ray.birth; r <= Redge; r += STEP) {
         /* the hair drifts off its ray a little, then squiggles across it */
@@ -120,7 +131,13 @@ export default {
       if (pts.length < 2 || total + pts.length > BUDGET) return;
       total += pts.length;
       paths.push({ pts: pts.map(clampP), closed: false, layer: L });
+      if (p.check && ray.birth===inner) roots.push(paths.at(-1).pts[0]);
     });
+    if (p.check) {
+      const {distance,pair}=closestPair(roots);
+      if (pair) for (const pt of pair) marker(ctx,pt);
+      ctx.report?.(pair ? "Closest rim starts "+distance.toFixed(2)+" mm" : "Fewer than two rim starts");
+    }
     return applyStyle({ paths }, ins[0]);
   }
 };
