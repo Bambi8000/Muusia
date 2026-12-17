@@ -19,6 +19,7 @@ export default {
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, px: ctx.W / 2, py: ctx.H / 2 };
       const L = Math.round(p.layer);
       const paths = [];
       /* pyorahdysprofiili r(t), t = 0 ylhaalla .. 1 alhaalla */

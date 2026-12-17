@@ -22,7 +22,8 @@ const reference =
   "gravity_cascade": "b69d45f57bb206249b0ea964b70ffdc620de6093338fc82b69defcecdf3263c0",
   "nanotubes": "fbfd44b3974a585ad8eec2b8dc2b1fe9d0c0de435d1b48627da0f65d1af69c08",
   "randlines": "9740ac416067e117e0d61a61c3064f27cec23817ebcb8d3cb255d23a997a9942",
-  "scan": "ec8e3638d447fce8817e0d43ffc9c5db9cb8e2442f9476821a314a8f8e3260a9",
+  // P4.3 Fit canvas matches the original algorithm with cx=148.5, cy=105.
+  "scan": "c3e4e1925c0d7a6307e8e277fba2a073b1167b3ddf0d639458511b0ce8830519",
   "starchart": "435c0f594190cb6a1cdbf5ad63ac7d662fe09a84677393f493ce7d63c58acda0",
   "tvnoise": "0bed9a420c2b1cdfa21ebe236d29c16d07e114914752c86a19fe001663269bf6",
   "asteroids": "c4e0e7e6171c5ecddc97d66c68df0cc42dd7c94b7c769b912b03352dfd2ca4ee",

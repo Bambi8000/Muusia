@@ -2538,7 +2538,7 @@ export const EXAMPLES = [
     name: "7 · Nature", desc: "Wood rings + spore print; Negative Space fills the background with Caustics.",
     make: (defaults) => ({
       nodes: [
-        { id: 9001, type: "wood", x: 30, y: 20, params: { ...defaults("wood"), rings: 24, cx: 82, cy: 72 } },
+        { id: 9001, type: "wood", x: 30, y: 20, params: { ...defaults("wood"), rings: 24, fitCanvas: false, cx: 82, cy: 72 } },
         { id: 9002, type: "spore_print", x: 304, y: 110, params: { ...defaults("spore_print"), cx: 69 } },
         { id: 9003, type: "merge", x: 610, y: 182, params: defaults("merge") },
         { id: 9004, type: "caustics", x: 596, y: 529, params: defaults("caustics") },
@@ -2581,7 +2581,7 @@ export const EXAMPLES = [
     make: (defaults) => ({
       nodes: [
         { id: 9001, type: "retromesh", x: 41, y: 20, params: { ...defaults("retromesh"), mode: "Laser floor", size: 188, spokes: 12, throat: 0.68, persp: 0.54, terrain: 0.54, horizon: false, rx: -24, ry: 2 } },
-        { id: 9002, type: "solids", x: 694, y: 51, params: { ...defaults("solids"), size: 43, rx: -48, ry: -3, rz: -31, persp: 0.1, lat: 14, px: 142, py: 101, layer: 2 } },
+        { id: 9002, type: "solids", x: 694, y: 51, params: { ...defaults("solids"), size: 43, rx: -48, ry: -3, rz: -31, persp: 0.1, lat: 14, fitCanvas: false, px: 142, py: 101, layer: 2 } },
         { id: 9003, type: "merge", x: 1291, y: 22, params: { ...defaults("merge"), count: 3 } },
         { id: 9004, type: "retromesh", x: 30, y: 833, params: { ...defaults("retromesh"), mode: "Laser floor", size: 188, spokes: 12, throat: 0.68, persp: 0.54, terrain: 0.54, horizon: false, rx: -24, ry: 2, seed: 572 } },
         { id: 9005, type: "kierto", x: 346, y: 831, params: { ...defaults("kierto"), deg: -180 } },

@@ -30,6 +30,7 @@ export default {
       { key: "check", label: "Show narrow year", type: "check", def: false, showIf: p => p.mode === "Rings (cross-cut)" },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       const { W, H } = ctx;
       const L = Math.round(p.layer);
       const rng = mulberry32(p.seed * 4271 + 83);

@@ -25,6 +25,7 @@ export default {
       { key: "check", showIf: p => p.source!=="Synthetic", label: "Inspect clipping", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       const L = Math.round(p.layer);
       const AP = Math.round(p.annPen);
       const S = p.size;

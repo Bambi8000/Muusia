@@ -34,6 +34,7 @@ export default {
         : [{ kind: "rect", x: p.margin, y: p.margin, w: ctx.W - 2 * p.margin, h: ctx.H - 2 * p.margin }];
     },
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       /* differential growth: silmukka kasvaa — naapurivetovoima pitaa kasassa,
          lahitorjunta tyontaa erilleen, pitkat sarmat halkeavat -> poimuttuva kayra */
       const { W, H } = ctx;

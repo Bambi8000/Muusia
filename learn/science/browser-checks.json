@@ -40,7 +40,9 @@
     "scan": {
       "patch": "b45bb0bb95a6faca0cdb591fc4d3998868d065994c3efcb1f29240fd519a9f48",
       "frames": 24,
-      "svgSha256": "a9e4354486f9b2d6608518e49ed4df357e025ededc263c2da7d7653e42b35e74"
+      "svgSha256": "b7abbaadcdf25122f6025bfa465a755143d2e53622bb4d0562fe99343bbd97c9",
+      "version": "2.230",
+      "reason": "Fit canvas uses the current sheet centre. All 24 SVG frames recaptured in Chrome."
     },
     "tvnoise": {
       "patch": "72f9f51291785c0697c05090d2c267d8bc2d29b1218857f57ae1a8e3d9941dc1",

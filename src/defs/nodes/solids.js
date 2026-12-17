@@ -20,6 +20,7 @@ export default {
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, px: ctx.W / 2, py: ctx.H / 2 };
       const r = p.size / 2;
       const cx = p.px, cy = p.py;
       /* rotaatio ZYX */
