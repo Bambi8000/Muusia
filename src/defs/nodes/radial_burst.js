@@ -1,3 +1,4 @@
+import { drawingBudget, incomplete } from "../work-limits.js";
 import { rhythmAt } from "../deformation.js";
 import { series, closestPair, marker } from "../science.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
@@ -90,9 +91,9 @@ export default {
     }
 
     /* ---- one continuous squiggle per ray, inside out ---- */
-    const paths = [];
-    const BUDGET = 118000;
-    let total = 0;
+    if (rSweep < maxR) return incomplete(ctx,"radial sweep",rays.length,5000,"Increase ray spacing.");
+    const drawing = drawingBudget(ctx,118000);
+    const paths = drawing.paths;
     const STEP = 0.45;
     const tri = (x) => { const t = x / TAU - Math.floor(x / TAU); return 4 * Math.abs(t - 0.5) - 1; };
     rays.forEach((ray, ri) => {
@@ -128,9 +129,8 @@ export default {
           CY + Math.sin(th) * r + Math.cos(th) * o
         ]);
       }
-      if (pts.length < 2 || total + pts.length > BUDGET) return;
-      total += pts.length;
-      paths.push({ pts: pts.map(clampP), closed: false, layer: L });
+      if (pts.length < 2) return;
+      drawing.add({ pts: pts.map(clampP), closed: false, layer: L });
       if (p.check && ray.birth===inner) roots.push(paths.at(-1).pts[0]);
     });
     if (p.check) {
@@ -138,6 +138,6 @@ export default {
       if (pair) for (const pt of pair) marker(ctx,pt);
       ctx.report?.(pair ? "Closest rim starts "+distance.toFixed(2)+" mm" : "Fewer than two rim starts");
     }
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({ paths:drawing.finish() }, ins[0]);
   }
 };

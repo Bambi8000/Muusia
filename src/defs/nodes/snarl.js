@@ -1,3 +1,4 @@
+import { drawingBudget, incomplete } from "../work-limits.js";
 import { heatMap } from "../composition.js";
 import { Pin, mulberry32, resample, applyStyle } from "../helpers.js";
 
@@ -96,10 +97,9 @@ export default {
     const tight = Math.max(0, Math.min(1, Number(p.tighten) || 0));
     const lv = Math.max(0, Math.min(1, Number(p.loopvary) == null ? 0.5 : Number(p.loopvary)));
     const ds = 0.9;
-    const BUDGET = 110000;
-    let total = 0;
-    const paths = [];
+    const drawing = drawingBudget(ctx,110000);
     const finish=()=>{
+      const paths=drawing.finish();
       if (p.check) {
         const map=heatMap();
         for (const {pts} of paths) for (let i=1;i<pts.length;i++) {
@@ -127,6 +127,7 @@ export default {
     const nS = Math.max(1, Math.min(40, Math.round(Number(p.strands) || 10)));
     const steps = Math.round(Math.max(100, Number(p.length) || 900) / ds);
 
+    if (steps*nS>500000) return incomplete(ctx,"walk steps",steps*nS,500000,"Shorten the strands.");
     for (let s = 0; s < nS; s++) {
       /* start pose */
       let px, py, th;
@@ -164,11 +165,8 @@ export default {
       let segIn = null;
       const flushSeg = () => {
         if (seg.length > 1) {
-          if (total + seg.length > BUDGET) return false;
-          total += seg.length;
-          paths.push({ pts: seg, closed: false, layer: twoPen && segIn ? cpen : pen });
+          drawing.add({ pts: seg, closed: false, layer: twoPen && segIn ? cpen : pen });
         }
-        return true;
       };
 
       for (let i = 0; i < steps; i++) {
@@ -239,14 +237,14 @@ export default {
         if (twoPen) {
           if (segIn === null) segIn = inClump;
           if (inClump !== segIn) {
-            if (!flushSeg()) return finish();
+            flushSeg();
             seg = [seg.length ? seg[seg.length - 1] : [px, py]];
             segIn = inClump;
           }
         }
         seg.push(cinch(px,py,(i+1)/steps));
       }
-      if (!flushSeg()) return finish();
+      flushSeg();
     }
     return finish();
   },

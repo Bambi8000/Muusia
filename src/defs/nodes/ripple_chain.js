@@ -1,3 +1,4 @@
+import { workStatus, incomplete } from "../work-limits.js";
 import { ringClearance } from "../composition.js";
 import { Pin, EMPTY, mulberry32, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
@@ -7,7 +8,7 @@ export default {
   cat: "dec",
   ins: [Pin("paths", "Path"), Pin("paths", "Amplitude"), Pin("style", "Style")],
   outs: [Pin("paths")],
-  desc: "Chains of concentric ring clusters strung along the input path like beads - the ripple-field look of overlapping circle stamps. The node walks each path by arc length and stamps a cluster every 2 x radius x Spacing (1 = neighbors touch, below 1 they overlap). Cluster size breathes three ways: a slow seeded Wave along the path (big pools alternating with chains of small rings), a long-tail per-cluster Variation, and - if anything is wired into Amplitude - an envelope sampled from that curve's deviation, so Sound Line's waveform (or any curve) drives the ring sizes along the path. Ring gap sets the spacing between concentric rings, Hollow core leaves the middle empty, Drift shifts each ring's center a touch for the hand-stamped feel, Scatter throws clusters off the path and Satellites sprinkles small companion rings beside the chain. Envelope floor keeps quiet passages visible. The point budget is shared between input paths by arc length, and a path that would overrun its share thins its chain evenly along the whole length - large radii never leave loops or tails blank. Tip: wire Sound Line (Envelope mode) into Amplitude and a Spiral or Wave into Path - the music literally beads onto the line. Birth grows staggered clusters along each path. Source delay spreads their starting times in input order. All paths finish at 100%. Check gap marks nearly tangent rings before styling, including nested rings.",
+  desc: "Chains of concentric ring clusters strung along the input path like beads - the ripple-field look of overlapping circle stamps. The node walks each path by arc length and stamps a cluster every 2 x radius x Spacing (1 = neighbors touch, below 1 they overlap). Cluster size breathes three ways: a slow seeded Wave along the path (big pools alternating with chains of small rings), a long-tail per-cluster Variation, and - if anything is wired into Amplitude - an envelope sampled from that curve's deviation, so Sound Line's waveform (or any curve) drives the ring sizes along the path. Ring gap sets the spacing between concentric rings, Hollow core leaves the middle empty, Drift shifts each ring's center a touch for the hand-stamped feel, Scatter throws clusters off the path and Satellites sprinkles small companion rings beside the chain. Envelope floor keeps quiet passages visible. Dense chains keep every cluster outline and thin complete inner rings across the drawing. Increase Spacing if the outlines alone exceed the budget. Tip: wire Sound Line (Envelope mode) into Amplitude and a Spiral or Wave into Path - the music literally beads onto the line. Birth grows staggered clusters along each path. Source delay spreads their starting times in input order. All paths finish at 100%. Check gap marks nearly tangent rings before styling, including nested rings.",
   params: [
     { key: "size", label: "Max radius mm", type: "slider", min: 1, max: 30, step: 0.1, def: 6 },
     { key: "minsize", label: "Min size", type: "slider", min: 0, max: 1, step: 0.01, def: 0.15 },
@@ -90,41 +91,32 @@ export default {
 
     const out = [];
     const BUDGET = 115000;
-    let total = 0;
-    let EMIT = true, demand = 0;
     const circles=[];
     const birth=(p.birth??100)/100;
-    const ring = (cx, cy, r, growth) => {
-      // Dry run always reserves the finished chain so frame changes cannot move clusters.
-      if (EMIT && birth<1) r*=growth;
-      if (r < 0.3) return;
-      /* arc step grows with radius: big rings plot identically but cost far less */
-      const ds = Math.min(1.3, Math.max(0.7, r / 14));
-      const n = Math.max(8, Math.ceil((Math.PI * 2 * r) / ds));
-      if (!EMIT) { demand += n; return; }
-      if (total > BUDGET) return;
-      if (p.check>0) circles.push({x:cx,y:cy,r});
-      const pts = [];
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2;
-        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
-      }
-      total += n;
-      out.push({ pts, closed: true, layer: L });
-    };
+    // Plan complete circles before generating points. Reserve the full-grown
+    // radius so the same rings survive in every frame, even during a delay.
+    const samples = r => Math.max(8,Math.ceil(2*Math.PI*r/Math.min(1.3,Math.max(0.7,r/14))));
+    const rings=[];
+    let demand=0, outer=0;
     /* one cluster: concentric rings outer->inner, each with its own tiny drift */
     const cluster = (cx, cy, r, rng, age) => {
       const rIn = Math.max(r * fill, 0.32);
+      let first=true;
       for (let rr = r; rr >= rIn; rr -= gap) {
         const dx = (rng() - 0.5) * 2 * drift;
         const dy = (rng() - 0.5) * 2 * drift;
         const growth=Math.min(1,Math.max(0,(age-0.4*(1-rr/r))/0.6));
-        ring(cx + dx, cy + dy, rr,growth);
+        if (rr<0.3) continue;
+        if (rings.length>=250000) throw Error(workStatus(ctx,"incomplete","ring planning","over 250000",250000,0,"Increase Ring gap."));
+        const n=samples(rr);
+        demand+=n;
+        if (first) outer+=n;
+        rings.push({x:cx+dx,y:cy+dy,r:rr,growth,first,n});
+        first=false;
       }
     };
 
-    /* pre-measure every path so the point budget is shared by arc length -
-       long inputs degrade to sparser chains instead of leaving later paths blank */
+    // Keep source order for staggered births.
     const prepped = [];
     let lenAll = 0;
     for (let pi = 0; pi < src.paths.length; pi++) {
@@ -145,7 +137,6 @@ export default {
     for (const [index,{ pi, pts, cum, totalLen }] of prepped.entries()) {
       const start=delay*index/Math.max(1,prepped.length-1);
       const time=(birth-start)/(1-delay);
-      const myBudget = Math.max(600, Math.floor((BUDGET * totalLen) / lenAll));
       const at = (s) => {
         let lo = 0, hi = cum.length - 1;
         while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid + 1; else hi = mid; }
@@ -159,37 +150,54 @@ export default {
         return [x, y, tx, ty];
       };
 
-      /* the walk, shared by the dry run and the emit pass; stretch widens the
-         step so a path whose demand exceeds its budget share thins out EVENLY
-         along its whole length instead of going blank at the tail */
-      const walk = (stretch) => {
-        let s = 0, ci = 0;
-        while (s <= totalLen && total <= BUDGET && ci < 4000) {
-          const rng = mulberry32(seed * 7919 + pi * 613 + ci * 31 + 11);
-          const t = s / totalLen;
-          const nm = (1 - wave) + wave * Math.pow(noise2(s * 0.02, pi * 3.7, seed + 5), 1.6);
-          const baseR = size * (minsize + (1 - minsize) * envAt(t) * nm);
-          const r = Math.max(0.4, baseR * (1 - vary * 0.85 * Math.pow(rng(), 1.5)));
-          const [x, y, tx, ty] = at(Math.min(s, totalLen));
-          const off = (rng() - 0.5) * 2 * scatter;
-          const cx = x - ty * off, cy = y + tx * off;
-          const age=(time-0.65*t)/0.35;
-          cluster(cx, cy, r, rng,age);
-          if (rng() < sat * 0.4) {
-            const sr = Math.max(0.35, r * (0.18 + rng() * 0.25));
-            const side = rng() < 0.5 ? 1 : -1;
-            const d = r + sr + 0.4 + rng() * 1.5;
-            cluster(cx - ty * d * side, cy + tx * d * side, sr, rng,age);
-          }
-          s += Math.max(0.8, 2 * r * spacing * stretch);
-          ci++;
+      let s = 0, ci = 0;
+      while (s <= totalLen && ci < 4000) {
+        const rng = mulberry32(seed * 7919 + pi * 613 + ci * 31 + 11);
+        const t = s / totalLen;
+        const nm = (1 - wave) + wave * Math.pow(noise2(s * 0.02, pi * 3.7, seed + 5), 1.6);
+        const baseR = size * (minsize + (1 - minsize) * envAt(t) * nm);
+        const r = Math.max(0.4, baseR * (1 - vary * 0.85 * Math.pow(rng(), 1.5)));
+        const [x, y, tx, ty] = at(Math.min(s, totalLen));
+        const off = (rng() - 0.5) * 2 * scatter;
+        const cx = x - ty * off, cy = y + tx * off;
+        const age=(time-0.65*t)/0.35;
+        cluster(cx, cy, r, rng,age);
+        if (rng() < sat * 0.4) {
+          const sr = Math.max(0.35, r * (0.18 + rng() * 0.25));
+          const side = rng() < 0.5 ? 1 : -1;
+          const d = r + sr + 0.4 + rng() * 1.5;
+          cluster(cx - ty * d * side, cy + tx * d * side, sr, rng,age);
         }
-      };
-      EMIT = false; demand = 0;
-      walk(1);
-      EMIT = true;
-      walk(Math.max(1, demand / myBudget));
+        s += Math.max(0.8, 2 * r * spacing);
+        ci++;
+      }
+      if (s<=totalLen) return incomplete(ctx,"clusters per path","over 4000",4000,"Increase Spacing.");
     }
+    if (outer>BUDGET) return incomplete(ctx,"outer ring points",outer,BUDGET,"Increase Spacing or reduce sources.");
+    // Reserve every cluster's outline, then distribute the remaining points
+    // across the inner rings without ever emitting a partial circle.
+    const ratio = demand>BUDGET ? (BUDGET-outer)/(demand-outer) : 1;
+    let credit=0, planned=0, kept=0;
+    for (const q of rings) {
+      if (!q.first) {
+        credit+=ratio*q.n;
+        if (credit<q.n) continue;
+        credit-=q.n;
+      }
+      planned+=q.n;
+      kept++;
+      const r=birth<1 ? q.r*q.growth : q.r;
+      if (r<0.3) continue;
+      if (p.check>0) circles.push({x:q.x,y:q.y,r});
+      const n=samples(r),pts=[];
+      for (let k=0;k<n;k++) {
+        const a=(k/n)*Math.PI*2;
+        pts.push([q.x+Math.cos(a)*r,q.y+Math.sin(a)*r]);
+      }
+      out.push({pts,closed:true,layer:L});
+    }
+    if (ratio<1) workStatus(ctx,"reduced","full chain points",demand,BUDGET,planned,
+      kept+"/"+rings.length+" rings · all cluster outlines kept");
     if (p.check>0) ringClearance(ctx,circles,p.check);
     return applyStyle({ paths: out }, ins[2]);
   },

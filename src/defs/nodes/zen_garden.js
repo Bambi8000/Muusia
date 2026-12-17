@@ -1,3 +1,4 @@
+import { drawingBudget, incomplete } from "../work-limits.js";
 import { section } from "../study-geometry.js";
 import { pathLength, Pin, noise2, applyStyle } from "../helpers.js";
 
@@ -51,15 +52,17 @@ export default {
     if (bw < 4 || bh < 4) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const stones = (stonesIn && stonesIn.paths ? stonesIn.paths : []).filter(
       (q) => q.closed && q.pts.length >= 3);
-    const out = [];
+    const drawing = drawingBudget(ctx,110000);
     const L = Math.round(p.layer);
-    const BUDGET = 110000;
-    let budget = BUDGET;
 
     /* ---- grid ---- */
     const cell = Math.max(0.6, p.detail);
     const nx = Math.max(4, Math.floor(bw / cell) + 2);
     const ny = Math.max(4, Math.floor(bh / cell) + 2);
+    if (nx*ny > 2000000) {
+      const error=incomplete(ctx,"field cells",nx*ny,2000000,"Increase Detail mm.");
+      return [error,error];
+    }
     const gx = (i) => m + (i * bw) / (nx - 1);
     const gy = (j) => m + (j * bh) / (ny - 1);
     const sxm = bw / (nx - 1), sym = bh / (ny - 1);
@@ -173,8 +176,14 @@ export default {
     if (!hasStones && ringsOnly) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const ringsN = !hasStones ? 0 : ringsOnly ? Math.max(1, Math.ceil((dMax - cl) / s) + 1) : Math.max(1, Math.round(p.rings));
     const rOuter = cl + (ringsN - 1) * s + tineW + s * 0.5;
+    const levels = Math.max(0,Math.floor((bgHi+tineW)/s)-Math.floor(bgLo/s)+1);
+    const work = (Math.min(ringsN,Math.max(0,Math.floor((dMax-cl)/s)+1))+(ringsOnly?0:levels))*tines;
+    if (work>4000 || work*nx*ny>300000000) {
+      const error=incomplete(ctx,"contour levels",work,Math.min(4000,Math.floor(300000000/(nx*ny))),"Increase spacing or reduce tines.");
+      return [error,error];
+    }
     const ringLevels = [];
-    for (let k2 = 0; k2 < ringsN && ringLevels.length < 4000; k2++) for (let t2 = 0; t2 < tines; t2++) {
+    for (let k2 = 0; k2 < ringsN && cl+k2*s<=dMax; k2++) for (let t2 = 0; t2 < tines; t2++) {
       const lv = cl + k2 * s + t2 * tg;
       if (lv <= dMax) ringLevels.push(lv);
     }
@@ -288,35 +297,26 @@ export default {
     }
     /* rings */
     for (const lv of ringLevels) {
-      if (budget <= 0) break;
       for (const ring of march(DS, lv)) {
         const q=ringSection(ring);
         if (!q) continue;
-        if (budget <= 0) break;
-        budget -= q.pts.length;
-        if (budget < 0) break;
-        out.push({ pts: q.pts, closed: q.closed, layer: L });
+        drawing.add({ pts: q.pts, closed: q.closed, layer: L });
       }
     }
-    const rings=out.slice();
+    const ringCount=drawing.paths.length;
     /* rake, clipped to end at the ring pool boundary */
     for (const lv of rakeLevels) {
-      if (budget <= 0) break;
       for (const q of march(BG, lv)) {
-        if (budget <= 0) break;
         const pts = q.closed ? [...q.pts, q.pts[0]] : q.pts;
         const vals = hasStones ? pts.map((pt) => dsAt(pt[0], pt[1]) - rOuter) : null;
         if (!hasStones) {
-          budget -= q.pts.length;
-          if (budget < 0) break;
-          out.push({ pts: q.pts, closed: q.closed, layer: L });
+          drawing.add({ pts: q.pts, closed: q.closed, layer: L });
           continue;
         }
         let run = [];
         const flush = () => {
           if (run.length >= 2) {
-            budget -= run.length;
-            if (budget >= 0) out.push({ pts: run, closed: false, layer: L });
+            drawing.add({ pts: run, closed: false, layer: L });
           }
           run = [];
         };
@@ -333,21 +333,19 @@ export default {
             }
           }
           if (keepPt) run.push(pts[i]);
-          if (budget < 0) break;
         }
         if (run.length >= 2 && q.closed && vals[0] >= 0 && vals.every((v2) => v2 >= 0)) {
           run.pop();
-          budget -= run.length;
-          if (budget >= 0) out.push({ pts: run, closed: true, layer: L });
+          drawing.add({ pts: run, closed: true, layer: L });
         } else flush();
-        if (budget < 0) break;
       }
     }
 
     /* ---- keep stones ---- */
     if (p.keep) {
-      for (const s2 of stones) out.push({ pts: s2.pts.map((q) => [q[0], q[1]]), closed: true, layer: Math.round(p.stonepen) });
+      for (const s2 of stones) drawing.add({ pts: s2.pts.map((q) => [q[0], q[1]]), closed: true, layer: Math.round(p.stonepen) });
     }
-    return [applyStyle({ paths: out }, st),applyStyle({paths:rings},st)];
+    const paths=drawing.finish();
+    return [applyStyle({paths},st),applyStyle({paths:paths.slice(0,ringCount)},st)];
   },
 };
