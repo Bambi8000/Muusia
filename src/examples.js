@@ -908,6 +908,7 @@ const MULTICOLOUR_GRID_EXAMPLES = [
   }
 ];
 
+import { limitsExamples } from "./limits-examples.js";
 import { creativeExamples } from "./creative-examples.js";
 import { paperExamples } from "./paper-examples.js";
 import { timelineExamples } from "./timeline-examples.js";
@@ -924,6 +925,7 @@ import { organicExamples } from "./organic-examples.js";
 
 export const EXAMPLES = [
   ...compositionExamples,
+  ...limitsExamples,
   ...creativeExamples,
   ...paperExamples,
   ...timelineExamples,

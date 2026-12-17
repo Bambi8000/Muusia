@@ -1,0 +1,30 @@
+{
+  "studies": {
+    "explosion": {
+      "patch": "e867f547ab9afaede70493bae29c978d3e9377adda6761d69b4cbcebca297feb",
+      "frames": 24,
+      "svgSha256": "bfb64cfe0252e22b8f8f6ccb71643ddd7217b465af466e0c61624594381dc012"
+    },
+    "blobrings": {
+      "patch": "4d74b5ecb1bbede9654d70f9e9491e51c0a7aa7e4d76f09e09bf8a96482886c4",
+      "frames": 24,
+      "svgSha256": "ed58e2a8d0d944a8d8c871e36b72b48c2f1c9d0a12727fe1eba3bbd8f00ee455"
+    },
+    "shape_packing": {
+      "patch": "af4c7d0e0f3d4b4840858811df186d71c4844b5424bd92a4902ef86874c48e8f",
+      "frames": 24,
+      "svgSha256": "f1f66f1e48dbc42186b486c90193bf83a5cca0354637b62c91cb7f916661df81"
+    },
+    "seamless_tile": {
+      "patch": "1e0cf550cc58c3c4e7ed0b03deeb597d47df151024abf2b61c897d8e46e3a12c",
+      "frames": 24,
+      "svgSha256": "47a065643d769f92f4d425c022df64c5deb3770495b067c33a348f312af1f5fa"
+    },
+    "svg_batch": {
+      "patch": "680e34ac90db6d880fae3c965a54e0ec8b51300572ce95fc6b91ceb906b8cfd9",
+      "frames": 24,
+      "svgSha256": "af9551b4b443a9346c38b46f8f2ee8b103876aff32544bc31fb20e8209089fda"
+    }
+  },
+  "recovered": "c6f708f33a9c6e5a7a5fb0bdd9945eae7dffe0c8e5524881afd8d1deedaabbcc"
+}
