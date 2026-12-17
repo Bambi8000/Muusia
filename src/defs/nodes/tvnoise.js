@@ -194,7 +194,7 @@ export default {
   key: "tvnoise",
   name: "Noise",
   cat: "gen", group: "scientific",
-  desc: "Animated analog-TV snow. Patent TV draws an antenna-free CRT illustration. Wire paths to Program to place a drawing on its rounded screen; Screen signal can show the program, snow or both. Invert reverses black and white inside the screen, including black frames. Timeline follows ANIMATE; Manual selects a frame; Still holds the seed.",
+  desc: "Animated analog-TV snow. Patent TV draws an antenna-free CRT illustration. Wire paths to Program to place a drawing on its rounded screen; Screen signal can show the program, snow or both. Invert reverses black and white inside the screen, including black frames. Timeline follows ANIMATE; Manual selects a frame; Still holds the seed. Persistence slows cell refresh with staggered updates. Stuck cells keep fixed positions on a separate pen in the snow layer. Inspect changes compares snow occupancy with the previous frame.",
   ins: [Pin("style", "Style"), Pin("paths", "Program")],
   outs: [Pin("paths")],
   params: [
@@ -213,6 +213,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 107 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "hold", label: "Persistence (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.motion!=="Still" },
+    { key: "fault", label: "Stuck cells (%)", type: "slider", def: 0, min: 0, max: 20, step: 0.1 },
+    { key: "faultPen", label: "Stuck pen", type: "pen", def: 7, showIf: p => p.fault>0 && !(p.mode==="Patent TV" && p.invert) },
+    { key: "check", label: "Inspect changes", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const W = num(ctx?.W, 0, 0, 10000), H = num(ctx?.H, 0, 0, 10000);
@@ -233,7 +237,6 @@ export default {
       ? Math.round(num(p.manualFrame, 0, 0, 999))
       : Math.floor(num(ctx?.frameIdx, 0, 0, frames - 1));
     const baseSeed = Math.round(num(p.seed, 107, -1e9, 1e9));
-    const seed = baseSeed + frame * 104729;
     const blackoutChance = num(p.blackoutChance, 18, 0, 100) / 100;
     const blackout = tv && (blackoutChance >= 1 || (frame > 0 && blackoutChance > 0
       && mulberry32((baseSeed ^ Math.imul(frame, 0x9e3779b9) ^ 0x5f3759df) | 0)() < blackoutChance));
@@ -257,14 +260,33 @@ export default {
     const bands = num(p.bands, 0.3, 0, 1);
     const sizeVar = num(p.sizeVar, 0.5, 0, 1);
     const posJit = num(p.posJit, 0.4, 0, 1);
+    // Each cell has an independent refresh clock, so random-access frames
+    // and backwards scrubbing give the same result as forward playback.
+    const clock=(c,r,f)=>!p.hold ? f : Math.floor(f*(1-p.hold/100)+hash2(c,r,baseSeed+901));
+    const bandsByRow=new Map();
+    const active=(c,r,f)=>{
+      const s=baseSeed+f*104729;
+      const key=f*rows+r;
+      let band=bandsByRow.get(key);
+      if (band===undefined) {
+        band=bands>0 ? 1-bands*(.5+.5*Math.sin((r+f*1.7)*.7+noise2(.3,r*.13,s+7)*6)) : 1;
+        bandsByRow.set(key,band);
+      }
+      return hash2(c,r,s)<=density*band;
+    };
+    let changed=0, samples=0;
     let budget = 9000;
     for (let r = 0; r < rows && budget > 0; r++) {
-      const band = bands > 0
-        ? 1 - bands * (0.5 + 0.5 * Math.sin((r + frame * 1.7) * 0.7 + noise2(0.3, r * 0.13, seed + 7) * 6))
-        : 1;
       for (let c = 0; c < cols && budget > 0; c++) {
-        if (hash2(c, r, seed) > density * band) continue;
-        const rng = mulberry32((r * 7919 + c) * 31 + seed);
+        const stuck=p.fault>0 && hash2(c,r,baseSeed+31415)<p.fault/100;
+        const f=stuck?0:clock(c,r,frame);
+        const on=stuck || active(c,r,f);
+        if (p.check) {
+          samples++;
+          if (!stuck && frame && on!==active(c,r,clock(c,r,frame-1))) changed++;
+        }
+        if (!on) continue;
+        const rng = mulberry32((r * 7919 + c) * 31 + baseSeed+f*104729);
         const sz = cell * 0.425 * (1 - sizeVar * rng());
         const x = b.x + (c + 0.5) * cell + (rng() - 0.5) * cell * posJit;
         const y = b.y + (r + 0.5) * cell + (rng() - 0.5) * cell * posJit;
@@ -286,10 +308,11 @@ export default {
           closed = true;
         }
         if (tv && !pts.every(([px, py]) => insideRounded(px, py, screen))) continue;
-        paths.push(path(pts, layer, closed));
+        paths.push(path(pts, stuck && !(tv && p.invert) ? Math.round(p.faultPen) : layer, closed));
         budget--;
       }
     }
+    if (p.check) ctx.report?.((100*changed/Math.max(1,samples)).toFixed(1)+"% snow cells changed before clipping");
     return finish();
   },
 };
