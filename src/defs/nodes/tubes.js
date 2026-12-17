@@ -1,3 +1,4 @@
+import { radians } from "../science.js";
 import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,9 +6,9 @@ export default {
     name: "Tubes",
     cat: "gen",
     group: "structural",
-    desc: "Tubes wandering and crossing in 3D, projected with perspective and drawn with real hidden lines: tubes break cleanly where they pass behind each other, and their own back side is hidden. Surface is one continuous spiral per tube (single pen-down) or a ring+line wireframe mesh. Radius is noise-modulated; wire Drift to make the tubes move over an animation.",
+    desc: "Tubes wandering and crossing in 3D, projected with perspective and drawn with real hidden lines: tubes break cleanly where they pass behind each other, and their own back side is hidden. Surface is one continuous spiral per tube (single pen-down) or a ring+line wireframe mesh. Radius is noise-modulated; wire Drift to make the tubes move over an animation. Fork a thinner tube from each centreline. Rotate the departure direction around its local tangent. Pen per tube reveals which surface hides the other. Centres isolates the projected spines.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Centres")],
     params: [
       { key: "tubes", label: "Tubes", type: "slider", min: 1, max: 6, step: 1, def: 3 },
       { key: "radius", label: "Radius mm", type: "slider", min: 2, max: 20, step: 0.5, def: 8 },
@@ -22,13 +23,17 @@ export default {
       { key: "yaw", label: "View yaw deg", type: "slider", min: 0, max: 360, step: 1, def: 25 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 9 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "branch", label: "Fork tubes", type: "check", def: false },
+      { key: "fork", label: "Fork at (%)", type: "slider", def: 40, min: 10, max: 75, step: 1, showIf: p => p.branch },
+      { key: "phase", label: "Branch angle (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.branch },
+      { key: "colour", label: "Pen per tube", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const bw = W - 2 * m, bh = H - 2 * m;
-      if (bw < 20 || bh < 20) return applyStyle({ paths: [] }, ins[0]);
+      if (bw < 20 || bh < 20) return [{paths:[]},{paths:[]}];
       const NT = Math.max(1, Math.min(8, Math.round(p.tubes)));
       const R0 = Math.max(1, p.radius);
       const DEPTH = Math.min(bw, bh) * 1.2;
@@ -61,11 +66,29 @@ export default {
         }
         tubesC.push(pts);
       }
+      if (p.branch) {
+        for (let i=0;i<NT;i++) {
+          const parent=tubesC[i], at=Math.round((parent.length-1)*p.fork/100);
+          const origin=parent[at];
+          const tangent=origin.map((v,k)=>v-parent[at-1][k]);
+          const unit=v=>{ const len=Math.hypot(...v)||1; return v.map(t=>t/len); };
+          const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+          const t=unit(tangent), a=unit(cross(t,Math.abs(t[2])<.9?[0,0,1]:[0,1,0])), b=cross(t,a);
+          const angle=radians(p.phase)+i*2.4;
+          const normal=a.map((v,k)=>v*Math.cos(angle)+b[k]*Math.sin(angle));
+          const branch=[origin];
+          for (let j=1;j<parent.length-at;j++) {
+            const bend=.8+.24*Math.sin(j*.08+i);
+            branch.push(branch[j-1].map((v,k)=>v+STEP*(Math.cos(bend)*t[k]+Math.sin(bend)*normal[k])));
+          }
+          tubesC.push(branch);
+        }
+      }
       /* radius along each tube: noise-modulated */
       const rAt = (tI, i, n) => {
         const u = (i / n) * 6;
         const taper = Math.min(1, Math.min(i, n - i) / (n * 0.12));
-        return R0 * (1 + (noise2(u + tI * 3.1, p.drift + 29.5, p.seed + 7 + tI) - 0.5) * 2 * p.rmod * 0.6) * (0.35 + 0.65 * taper);
+        return (tI>=NT ? .55 : 1)*R0 * (1 + (noise2(u + tI * 3.1, p.drift + 29.5, p.seed + 7 + tI) - 0.5) * 2 * p.rmod * 0.6) * (0.35 + 0.65 * taper);
       };
       /* --- 2) rotation-minimizing frames --- */
       const frames = tubesC.map((pts) => {
@@ -119,7 +142,7 @@ export default {
       /* --- 4) surface geometry (projected, with depth + occlusion info) --- */
       const rawPaths = []; /* { pts: [[X,Y,Z,tI]], layer } split later */
       const TWO = Math.PI * 2;
-      for (let tI = 0; tI < NT; tI++) {
+      for (let tI = 0; tI < tubesC.length; tI++) {
         const C = tubesC[tI], Fp = frames[tI];
         const n = C.length - 1;
         const surfPt = (i, ang) => {
@@ -208,9 +231,10 @@ export default {
       const centerZ = (tI, i) => centers[tI][Math.min(centers[tI].length - 1, i)].Z;
       const paths = [];
       const L = Math.round(p.layer);
+      const pen=i=>p.colour?(L+i)%12:L;
       for (const rp of rawPaths) {
         let run = [];
-        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: L }); run = []; };
+        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: pen(rp.tI) }); run = []; };
         for (const q of rp.pts) {
           const x = q[0] * sc + ox, y = q[1] * sc + oy, z = q[2];
           const tI = q[3], ci = q[4];
@@ -224,7 +248,10 @@ export default {
         }
         flush();
       }
-      return applyStyle({ paths }, ins[0]);
+      const spines=centers.map((cs,i)=>({
+        pts:cs.map(c=>[c.X*sc+ox,c.Y*sc+oy]),closed:false,layer:pen(i)
+      }));
+      return [applyStyle({paths},ins[0]),applyStyle({paths:spines},ins[0])];
     }
   
 };

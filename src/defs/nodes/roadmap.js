@@ -1,3 +1,4 @@
+import { segmentIndex, marker } from "../science.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Road Map",
   cat: "gen",
   group: "structural",
-  desc: "Procedural city map. The canvas splits into seeded districts, each drawn in its own street pattern \u2014 rotated grids, organic lanes, ring-and-spoke radials, sparse industrial blocks — built by recursive block subdivision, so streets meet in T-junctions, kink at discrete points and trail off into dead ends (Irregularity drives split jitter, bends and stubs) \u2014 mixed by the four weight sliders, while Empty space leaves whole districts blank for negative space. Roads come in three weights: single-stroke streets (Raggedness breaks them into the worn dashed look), double-stroke arterials linking district centers, and triple-stroke motorways that cross the whole sheet in long straights with wide rounded bends (Motorway bend sets how much they deviate from dead straight); Ramps adds slip-road arcs where motorways meet arterials. River and lakes carve water with shorelines \u2014 streets and arterials keep off the banks, motorways bridge straight over. Fields hatches farm patches into empty districts and Landmarks stamps filled squares at junctions. Three pens: roads, water, fields. Tip: raise Empty space and Fields for a countryside sheet, or zero them for dense downtown.",
+  desc: "Procedural city map. The canvas splits into seeded districts, each drawn in its own street pattern \u2014 rotated grids, organic lanes, ring-and-spoke radials, sparse industrial blocks — built by recursive block subdivision, so streets meet in T-junctions, kink at discrete points and trail off into dead ends (Irregularity drives split jitter, bends and stubs) \u2014 mixed by the four weight sliders, while Empty space leaves whole districts blank for negative space. Roads come in three weights: single-stroke streets (Raggedness breaks them into the worn dashed look), double-stroke arterials linking district centers, and triple-stroke motorways that cross the whole sheet in long straights with wide rounded bends (Motorway bend sets how much they deviate from dead straight); Ramps adds slip-road arcs where motorways meet arterials. River and lakes carve water with shorelines \u2014 streets and arterials keep off the banks, motorways bridge straight over. Fields hatches farm patches into empty districts and Landmarks stamps filled squares at junctions. Three pens: roads, water, fields. Tip: raise Empty space and Fields for a countryside sheet, or zero them for dense downtown. Grow local streets from a selected block while waterways and arterial roads stay in place. Inspect connections marks local runs with neither endpoint near another road.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -33,6 +34,10 @@ export default {
     { key: "roadPen", label: "Road pen", type: "pen", def: 0 },
     { key: "waterPen", label: "Water pen", type: "pen", def: 1 },
     { key: "fieldPen", label: "Field pen", type: "pen", def: 3 },
+    { key: "grow", label: "Grow from block", type: "check", def: false },
+    { key: "block", label: "Block number", type: "slider", def: 1, min: 1, max: 1000, step: 1, showIf: p => p.grow },
+    { key: "reach", label: "Growth (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1, showIf: p => p.grow },
+    { key: "tolerance", label: "Inspect connections mm", type: "slider", def: 0, min: 0, max: 4, step: 0.1 },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -270,6 +275,7 @@ export default {
       return pts;
     };
 
+    const localStart=paths.length,blocks=[];
     for (let i = 0; i < nD && budget > 0; i++) {
       const s = sites[i];
       if (s.type === "empty" || bb[i][0] === Infinity) continue;
@@ -277,6 +283,7 @@ export default {
       const cxd = (bb[i][0] + bb[i][2]) / 2, cyd = (bb[i][1] + bb[i][3]) / 2;
       const ext = Math.hypot(bb[i][2] - bb[i][0], bb[i][3] - bb[i][1]) / 2 + s.sp;
       if (s.type === "radial") {
+        if (p.grow) blocks.push([s.x,s.y]);
         for (let r = s.sp; r <= ext; r += s.sp) {
           const pts = [];
           const nn = Math.max(24, Math.ceil((2 * Math.PI * r) / 1.2));
@@ -322,6 +329,10 @@ export default {
         emitStreet(kinkedStreet(cut[2][0], cut[2][1], irr, rngD), keep);
         stack.push(cut[0], cut[1]);
       }
+      if (p.grow) for (const blk of final) {
+        const centre=blk.reduce(([x,y],[a,b])=>[x+a/blk.length,y+b/blk.length],[0,0]);
+        if (keep(centre)) blocks.push(centre);
+      }
       // dead-end stubs into some final blocks
       for (const blk of final) {
         if (rngD() > irr * 0.45) continue;
@@ -338,6 +349,7 @@ export default {
       }
     }
 
+    const localEnd=paths.length;
     /* ================= ARTERIALS ================= */
     const rngA = mulberry32(seed * 7919 + 401);
     const arterialRuns = [];
@@ -492,6 +504,7 @@ export default {
       }
     }
 
+    const roadsEnd=paths.length;
     /* ================= FIELDS ================= */
     const rngF = mulberry32(seed * 7919 + 503);
     const ruralIdx = sites.map((s, i) => [s, i])
@@ -546,6 +559,31 @@ export default {
         push([[x - f, y - f], [x + f, y - f], [x + f, y + f], [x - f, y + f]], true, roadPen);
     }
 
-    return applyStyle({ paths }, ins[0]);
+    if (!p.grow && !p.tolerance) return applyStyle({paths},ins[0]);
+    const local=paths.slice(localStart,localEnd), main=paths.slice(localEnd,roadsEnd);
+    let shown=local;
+    if (p.grow && blocks.length) {
+      const index=Math.min(blocks.length,Math.round(p.block))-1;
+      const [x,y]=blocks[index];
+      marker(ctx,[x,y],2);
+      const offsets=local.map(q=>q.pts.reduce((d,[a,b])=>Math.min(d,Math.hypot(a-x,b-y)),Infinity));
+      const radius=offsets.reduce((a,b)=>Math.max(a,b),0)*p.reach/100;
+      shown=local.filter((_,i)=>p.reach>=100 || offsets[i]<=radius);
+      ctx.report?.("Block "+(index+1)+"/"+blocks.length+" · "+shown.length+" local runs");
+    } else if (p.grow) ctx.report?.("No occupied block for growth");
+    if (p.tolerance>0) {
+      const roads=segmentIndex();
+      for (const q of [...shown,...main]) for (let i=1;i<q.pts.length;i++)
+        roads.add(q.pts[i-1],q.pts[i],0,q);
+      let isolated=0;
+      for (const q of shown) {
+        const a=q.pts[0], b=q.pts.at(-1);
+        if (!roads.touches(a,p.tolerance,q) && !roads.touches(b,p.tolerance,q)) {
+          if (++isolated<=200) ctx.guide?.(q.pts);
+        }
+      }
+      ctx.report?.(isolated+" local runs without nearby end connections");
+    }
+    return applyStyle({paths:paths.slice(0,localStart).concat(shown,paths.slice(localEnd))},ins[0]);
   },
 };

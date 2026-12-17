@@ -1,3 +1,4 @@
+import { marker, radians } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
     name: "Power Pole",
     cat: "gen",
     group: "structural",
-    desc: "Wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). The Wires toggle hangs catenary cables from the insulators. Rotate with Yaw and Pitch - wire Frame into Yaw to orbit.",
+    desc: "Wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). The Wires toggle hangs catenary cables from the insulators. Rotate with Yaw and Pitch - wire Frame into Yaw to orbit. Draw a row of poles on one rolling height profile. Adjacent spans share attachment points. Mark lows shows each projected wire low point.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -18,7 +19,11 @@ export default {
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 4 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "count", label: "Poles", type: "slider", def: 1, min: 1, max: 12, step: 1 },
+      { key: "hill", label: "Height wave (%)", type: "slider", def: 20, min: 0, max: 60, step: 1, showIf: p => p.count>1 },
+      { key: "phase", label: "Terrain phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.count>1 },
+      { key: "check", label: "Mark lows", type: "check", def: false, showIf: p => p.wires },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -107,7 +112,25 @@ export default {
 
       /* wires: catenary along +-Z from each attach point */
       const wires3 = [];
-      if (p.wires) {
+      const count=Math.max(1,Math.round(p.count||1));
+      if (count>1) {
+        const posts=segs.splice(0), fittings=rings.splice(0);
+        const span=HT*.85;
+        const height=i=>HT*p.hill/100*Math.sin(radians(p.phase)+i*2*Math.PI/count);
+        for (let i=0;i<count;i++) {
+          const y=height(i), z=(i-(count-1)/2)*span;
+          for (const [x0,y0,z0,x1,y1,z1] of posts) segs.push([x0,y0+y,z0+z,x1,y1+y,z1+z]);
+          for (const r of fittings) rings.push({...r,y:r.y+y,z:r.z+z});
+          if (!p.wires || i+1===count) continue;
+          for (const [ax,ay,az] of attach) {
+            const sag=span*p.sag*(.8+.4*rng());
+            wires3.push(Array.from({length:25},(_,j)=>{
+              const t=j/24;
+              return [ax,ay+y+(height(i+1)-y)*t-4*sag*t*(1-t),az+z+span*t];
+            }));
+          }
+        }
+      } else if (p.wires) {
         const span = HT * 0.95;
         for (const a of attach) {
           for (const dir of [-1, 1]) {
@@ -127,7 +150,7 @@ export default {
       const ya = (p.yaw * Math.PI) / 180, pa2 = (p.pitch * Math.PI) / 180;
       const cy2 = Math.cos(ya), sy2 = Math.sin(ya);
       const cp2 = Math.cos(pa2), sp2 = Math.sin(pa2);
-      const FOC = HT * 2 * (0.8 + 6 * (1 - p.persp));
+      const FOC = HT * Math.max(2,count) * (0.8 + 6 * (1 - p.persp));
       const proj = (x, y, z) => {
         const X = x * cy2 + z * sy2;
         let Z = -x * sy2 + z * cy2;
@@ -163,6 +186,9 @@ export default {
         ]),
         closed: pl.closed, layer: L
       }));
+      if (p.check && p.wires) for (const wire of paths.slice(paths.length-wires3.length)) {
+        marker(ctx,wire.pts.reduce((a,b)=>a[1]>b[1]?a:b));
+      }
       return applyStyle({ paths }, ins[0]);
     }
   
