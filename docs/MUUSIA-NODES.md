@@ -4025,7 +4025,7 @@ frame; use Triangle for seamless loops.
 release as fractions of the loop. Starts and ends at zero, ideal for animations
 that appear, hold, and fade.
 
-**Portrait** (gen / textimg) draws a photo the way a portraitist works.
+**Portrait** (gen / textimg) draws a photo the way a portraitist works. Fine thread saves complete 128-line blocks in preview memory. Raise Thread lines or resume after cancelling. A different image or fitting setup starts a fresh route.
 In String art, **Thread fitting** offers Fine thread and Classic. Classic
 uses Pen width and a maximum of 6000 chords. Fine thread uses Thread width
 and the higher line limit described below.

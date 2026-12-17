@@ -1196,9 +1196,9 @@ export const NODE_RECENCY = {
     "sha256": "dc1088ee019f09097b0c0ec21c6a9770263bdcc1d95692058d4c09ede4c1f73c"
   },
   "portrait": {
-    "date": "2026-12-16",
-    "order": 90,
-    "sha256": "86100bef90a4063c4cf78035620584b3998c7dd3848027c570c0b46f0bb199e2"
+    "date": "2026-12-17",
+    "order": 256,
+    "sha256": "5dae412b76f45e938d2e5a0dcd717f1f3613d5e74fb20b28f12e4271f2e5a6d9"
   },
   "potato": {
     "date": "2026-12-16",

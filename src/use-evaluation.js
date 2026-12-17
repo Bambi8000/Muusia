@@ -29,6 +29,10 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
   const [attempt, retry] = useState(0);
   const [done, finish] = useState(null);
   const running = useRef(null);
+  // Keep one bounded checkpoint outside the disposable worker. Source images
+  // are immutable editor assets. Replacing an image invalidates the checkpoint.
+  const checkpoint = useRef(null);
+  const [progress,setProgress] = useState(null);
   const request = useMemo(() => {
     let level = root;
     for (const id of stack) level = level.nodes.find((n) => n.id === id)?.data || level;
@@ -36,7 +40,10 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
       .filter((n) => !n.collapsed || n.id === primary || n.id === focusWatch)
       .map((n) => n.id);
     // Keep diagnostics for collapsed nodes in the dependency closure.
-    return { root, stack, ctx, targets, pens: pens.map((p) => ({ ...p })), pensVer, attempt };
+    const visible = level.nodes.filter(n=>n.type==="portrait" && n.params?.mode==="String art" &&
+      n.params.stringFit!=="Classic" && n.data?.img);
+    const threadNode = visible.find(n=>n.id===primary) || visible[0];
+    return { root, stack, ctx, targets, threadNode, pens: pens.map((p) => ({ ...p })), pensVer, attempt };
   }, [root, stack, ctx, primary, focusWatch, pens, pensVer, attempt]);
   const asyncPreview = previewWorker && background(root) && typeof Worker !== "undefined";
   const immediate = useMemo(
@@ -51,6 +58,9 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
     idle.current = null;
   }, [asyncPreview, previewWorker]);
   useEffect(() => {
+    const image = request.threadNode?.data.img;
+    if (!image || checkpoint.current?.image !== image) checkpoint.current=null;
+    if (!image) setProgress(null);
     if (!asyncPreview) return;
     let active = true, worker;
     const stop = () => {
@@ -70,6 +80,11 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
         const sent = performance.timeOrigin + performance.now();
         worker.onmessage = ({ data }) => {
           if (!active) return;
+          if ("threadFit" in data) {
+            checkpoint.current = data.threadFit ? {image,fit:data.threadFit} : null;
+            setProgress({request,lines:data.threadFit ? data.threadFit.route.length-1 : 0});
+            return;
+          }
           if (data.error) return fail(data.error);
           worker.onmessage = worker.onerror = worker.onmessageerror = null;
           idle.current = worker;
@@ -81,7 +96,7 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
         };
         worker.onerror = (e) => fail(e.message || "Preview worker failed");
         worker.onmessageerror = () => fail("Cannot decode preview");
-        worker.postMessage(request);
+        worker.postMessage({...request, threadFit:checkpoint.current?.fit});
       } catch (e) {
         fail(e.message);
       }
@@ -93,6 +108,6 @@ export function useEvaluation({ root, stack, ctx, pensVer, primary, focusWatch, 
     };
   }, [request, asyncPreview, previewWorker]);
   if (immediate) return immediate;
-  if (done?.request !== request) return { ...pending, cancel: () => running.current?.() };
-  return done.result.failure ? { ...done.result, retry: () => retry((i) => i + 1) } : done.result;
+  if (done?.request !== request) return { ...pending, threadLines:progress?.request===request ? progress.lines : 0, cancel: () => running.current?.() };
+  return done.result.failure ? { ...done.result, canResume:!!request.threadNode && !!checkpoint.current, retry: () => retry((i) => i + 1) } : done.result;
 }

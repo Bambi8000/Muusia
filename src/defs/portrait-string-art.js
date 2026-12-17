@@ -1,9 +1,13 @@
 import { mulberry32 } from './helpers.js';
 
+// Preview-only hook. A symbol keeps this callback out of JSON cache keys,
+// project files and export jobs. Only complete refinement blocks may resume.
+export const threadSession = Symbol("threadSession");
+
 // An optical-density field lets many thin, opaque threads build grey tones.
 // Fractional pixel coverage is integrated along each chord, without snapping
 // the entire thread into one opaque raster cell. All geometry stays on nails.
-export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail, quality, limit, seed, focus }) {
+export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail, quality, limit, seed, focus, session, report }) {
   const count = nails.length, size = 192 + Math.round(Math.max(0, Math.min(1, detail)) * 128);
   const cell = 2 * radius / size, left = W / 2 - radius, top = H / 2 - radius;
   const n = size * size, target = new Float32Array(n), residual = new Float32Array(n);
@@ -20,13 +24,24 @@ export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail
     importance[i] = (1 + 1.2 * (1 - d)) * (1 + focus.boost * Math.max(0, 1 - q));
     mass += d;
   }
-  if (mass < .01) return [];
+  if (mass < .01) {
+    session?.save(null);
+    return [];
+  }
   // Protect small features as well as the large dark masses. The finite
   // difference is local, so increasing Thread lines never changes the target.
   for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) {
     const i = y * size + x;
     importance[i] *= 1 + 3 * Math.hypot(tone[i + 1] - tone[i - 1], tone[i + size] - tone[i - size]);
   }
+  // The host also checks the immutable source image. Compare the actual
+  // sampled input and weights so a changed crop or tone never reuses a fit.
+  const key = JSON.stringify([W,H,radius,nails,width,ink,detail,quality,seed,focus,session?.source]);
+  const lastFit = session?.saved;
+  const previous = lastFit?.key === key && lastFit.target.length === n &&
+    target.every((t,i)=>t===lastFit.target[i] && importance[i]===lastFit.importance[i]) ? lastFit : null;
+  if (lastFit && !previous) session.save(null);
+  if (previous) residual.set(previous.residual);
   const keyOf = (a, b) => Math.min(a, b) * count + Math.max(a, b);
   const uses = new Uint8Array(count * count);
   const cache = new Array(count * count), queued = new Uint32Array(count * count), CACHE_BYTES = 64 * 1024 * 1024;
@@ -84,8 +99,13 @@ export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail
     const gap = Math.abs(a - b);
     return Math.min(gap, count - gap) >= skip && !uses[keyOf(a, b)];
   };
-  const rng = mulberry32((seed | 0) * 7919 + 933);
-  const route = [Math.floor(rng() * count)];
+  const random = mulberry32((seed | 0) * 7919 + 933);
+  let draws = 0;
+  const rng = () => { draws++; return random(); };
+  while (draws < (previous?.draws || 0)) rng();
+  const route = previous ? previous.route.slice() : [Math.floor(rng() * count)];
+  if (previous) uses.set(previous.uses);
+  const reused = route.length - 1;
   const add = next => {
     const current = route[route.length - 1], line = chord(current, next);
     apply(line, -1); uses[line.key]++; route.push(next);
@@ -102,8 +122,9 @@ export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail
   // Refine only completed, fixed-size blocks. A shorter line cap therefore
   // remains the exact prefix of a longer drawing, even with route refinement.
   const BLOCK = 128, planned = Math.ceil(limit / BLOCK) * BLOCK;
-  let finished = false, bridges = 0;
-  for (let begin = 0; begin < planned && !finished; begin += BLOCK) {
+  let finished = previous?.finished || false, bridges = previous?.bridges || 0;
+  let blocks = 0;
+  for (let begin = previous?.planned || 0; begin < planned && !finished; begin += BLOCK) {
     const first = route.length - 1, end = Math.min(planned, begin + BLOCK);
     while (route.length - 1 < end) {
       const current = route[route.length - 1], choice = nextFrom(current);
@@ -126,7 +147,7 @@ export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail
       add(bridge);
     }
     const last = route.length - 1;
-    if (last === first) break;
+    if (last === first) finished = true;
     const attempts = (last - first) * Math.max(0, Math.round(quality));
     for (let attempt = 0; attempt < attempts && last - first > 1; attempt++) {
       const index = first + 1 + Math.floor(rng() * (last - first - 1));
@@ -156,6 +177,22 @@ export function fitStringArt({ nails, radius, W, H, darkness, width, ink, detail
     // Refinement may free useful directions. Try again after a short block;
     // never stop merely because one greedy endpoint ran out of positive moves.
     if (last < end && nextFrom(route[last]).best < 0) finished = true;
+    blocks++;
+    // postMessage copies these arrays synchronously. Do not retain the chord
+    // raster cache or expose an unfinished path to drawing/export consumers.
+    session?.save({key, target, importance, residual, route, uses, draws, bridges, planned:end, finished});
+  }
+  if (report) {
+    const visible = Math.min(route.length-1,limit);
+    const touched = new Uint8Array(n);
+    for(let i=1;i<=visible;i++) {
+      const line = chord(route[i-1],route[i]);
+      for(const index of line.ids) touched[index]=1;
+    }
+    let covered = 0;
+    for(let i=0;i<n;i++) if(touched[i]) covered+=tone[i];
+    report("Fine thread · "+visible+" lines · "+Math.min(reused,visible)+" reused · "+blocks+
+      " new blocks · "+(100*covered/mass).toFixed(1)+"% of target tone touched");
   }
   return route.slice(0, limit + 1).map(i => nails[i].slice());
 }

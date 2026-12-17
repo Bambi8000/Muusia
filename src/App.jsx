@@ -4570,12 +4570,12 @@ export default function App({ previewWorker } = {}) {
                 <button aria-label="Dismiss project hint" style={{float:"right"}} onClick={()=>setLessonHint(null)}>×</button>
                 <strong>Start here</strong> · {lessonHint.text}
               </aside>}
-            {evalResult.pending && <div role="status">Calculating preview… <button onClick={evalResult.cancel}>Cancel</button></div>}
+            {evalResult.pending && <div role="status">Calculating preview… {evalResult.threadLines>0 && <span>{evalResult.threadLines} thread lines saved · </span>}<button onClick={evalResult.cancel}>Cancel</button></div>}
             {evalResult.timing && <div role="status" style={{fontSize:10,color:T.dim}}>
               Preview · {Math.round(evalResult.timing.compute)} ms compute · {Math.round(evalResult.timing.transfer)} ms startup + transfer
               <div>Reused {evalResult.timing.hits} · recalculated {evalResult.timing.misses} cacheable nodes</div>
             </div>}
-            {evalResult.retry && <button onClick={evalResult.retry}>Recalculate</button>}
+            {evalResult.retry && <button onClick={evalResult.retry}>{evalResult.canResume?"Resume thread":"Recalculate"}</button>}
             {primaryNode && (defOuts(primaryNode).length > 1 || port>0) && <label className="node-port">Preview &amp; export
               <select aria-label="Preview and export port" value={port} onChange={e => {
                 const exportPort = Number(e.target.value);
