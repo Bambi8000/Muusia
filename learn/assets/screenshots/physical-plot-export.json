@@ -73,7 +73,12 @@
     {
       "path": "src/export-check.js",
       "selector": "file",
-      "sha256": "d2c23751ff99794d3e02fd70cc7af92eae0a3a3fd5089b5a6f0ae6e23c099fa7"
+      "sha256": "99a118825d4dc95439dfd459bd3f301d1c411d5a5f745f58e818359451aca3e3"
+    },
+    {
+      "path": "src/preview-crop.js",
+      "selector": "file",
+      "sha256": "756291135c311381d1701c9c2924f760a030c545b3c2201ee0ed69b7710d504e"
     },
     {
       "path": "src/use-evaluation.js",
@@ -98,7 +103,7 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "832325799cc65001943ced48a677ac073237b65ae9f65aa613e0ea4b00fefcdf"
+      "sha256": "5c618398b90ee7e8d910934972e0da3df6b64ebd9933d7741561b82e0cc55c6b"
     },
     {
       "path": "src/defs/helpers.js",

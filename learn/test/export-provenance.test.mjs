@@ -77,6 +77,8 @@ test('machine, serializers, route selection, workflow gate and download wiring c
     ['src/preview-cache.js', 'old?.key === key', 'true'],
     ['src/use-evaluation.js', 'done?.request !== request', 'false'],
     ['src/export-check.js', 'if (problem) throw Error(problem);', 'if (false) throw Error(problem);'],
+    ['src/preview-crop.js', 'const sheet = { x: 0, y: 0, w: W, h: H }', 'const sheet = { x: 0, y: 0, w: W, h: H / 2 }'],
+    ['src/App.jsx', 'const sourcePS = primaryOut?.[port]?.paths ? primaryOut[port] : EMPTY;', 'const sourcePS = EMPTY;'],
     ['src/machine.js', 'workW: 330', 'workW: 331'],
     ['src/series-manifest.js', 'canonical(expected)!==canonical(manifest)', 'false'],
     ['src/frame-export.js', 'a.pen - b.pen || a.frame - b.frame', 'a.frame - b.frame || a.pen - b.pen'],

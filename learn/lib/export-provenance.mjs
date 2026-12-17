@@ -82,6 +82,8 @@ function selectedSource(source, file, selector) {
   } else if (selector === 'app-export-data-and-actions') {
     for (const name of ['readReplay','replaySettings','sealBatch']) importBinding(name, './series-manifest.js');
     importBinding('checkedOutput', './export-check.js');
+    importBinding('clipToCanvas', './preview-crop.js');
+    bindings(app(), ['sourcePS']);
     bindings(app(), [...appDataNames, ...appActionNames]);
     for (const name of ['splitFramePens', 'penFrameName', 'finishPenPasses']) importBinding(name, './frame-export.js');
     for (const name of ['DEFAULT_MACHINE', 'DEFAULT_MACHINE_B', 'DEFAULT_MACHINE_C', 'assignIds', 'isGcodeWorkflow', 'gcodeRefusal', 'machineCtx']) importBinding(name, './machine.js');
@@ -135,6 +137,7 @@ function requiredSources(kind) {
     { path: 'src/frame-export.js', selector: 'file' },
     { path: 'src/series-manifest.js', selector: 'file' },
     { path: 'src/export-check.js', selector: 'file' },
+    { path: 'src/preview-crop.js', selector: 'file' },
     { path: 'src/use-evaluation.js', selector: 'file' },
     { path: 'src/evaluation.worker.js', selector: 'file' },
     { path: 'src/preview-cache.js', selector: 'file' },
