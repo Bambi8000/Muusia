@@ -78,7 +78,7 @@ export default {
       const {layout,frames}=node.take;
       if (layout!==p.layout+":"+n || !Array.isArray(frames) || !frames.length)
         throw Error("Recorded channel layout differs. Turn Replay off or restore the original layout.");
-      const values=frames[(ctx?.frameIdx || 0)%frames.length];
+      const values=frames[((ctx?.cycleOffset || 0)+(ctx?.frameIdx || 0))%frames.length];
       if (!Array.isArray(values) || values.length!==n || !values.every(Number.isFinite))
         throw Error("Invalid recorded Controller frame.");
       return n===1 ? values[0] : [...values];

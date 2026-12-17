@@ -4630,6 +4630,8 @@ export default function App({ previewWorker } = {}) {
               {primaryOut?.[port]?.paths && !primaryError && !nativeReceipt && !customSurfaceOutput &&
                 <SeriesCheck request={seriesRequest} WorkerClass={customNodes.length ? null : previewWorker}
                   evaluate={evaluateAt} route={routeOptimize} stopPlaying={()=>setAnimPlay(false)}
+                  onLock={primaryNode.type==="fit_canvas" ? fit=>setNodesL(ns=>ns.map(n=>n.id===primary ?
+                    {...n,params:{...n.params,mode:"Series lock"},seriesFit:fit}:n)) : null}
                   outputs={primaryNode.type==="collect_frames" ? primaryOut : null} disabled={animBusy>0}/>}
               {animBusy > 0 && <button onClick={cancelFrames}>Cancel export</button>}
               {frameNotice && <div role="status">{frameNotice}</div>}

@@ -1,5 +1,5 @@
 import "./worker-dev.js";
-import { scanFrame, seriesLoad } from "./series-load.js";
+import { seriesScan } from "./series-analysis.js";
 import { evaluateAt, routeOptimize } from "./App.jsx";
 import { PENS } from "./defs/helpers.js";
 import { previewCache } from "./preview-cache.js";
@@ -13,13 +13,13 @@ self.onmessage = ({ data }) => {
   try {
     PENS.splice(0, PENS.length, ...pens);
     if (data.scan) {
-      const rows = [], indexes = new WeakMap();
+      const scan = seriesScan(data,evaluateAt,routeOptimize);
       for (let i=0; i<ctx.frameCount; i++) {
-        try { rows.push(scanFrame(data,i,indexes,evaluateAt,routeOptimize)); }
+        try { scan.step(); }
         catch (error) { throw Error("Frame "+(i+1)+" · "+error.message); }
         self.postMessage({ progress:i+1 });
       }
-      self.postMessage({ summary:seriesLoad(rows) });
+      self.postMessage(scan.finish());
       return;
     }
     const { indexes, stats } = begin(pens,ctx.frameIdx);

@@ -21,7 +21,10 @@ export default {
     const tl = c ? (i/n*clamp(c.cycles,1,32)+clamp(c.phase,0,359)/360)%1 : i/n;
     const wave = 0.5 - 0.5 * Math.cos(tl * Math.PI * 2);
     const pp = tl < 0.5 ? tl * 2 : 2 - tl * 2;
-    const frame = Math.max(0,Math.floor(i) + 1-clamp(c?.pulse,0,n-1));
+    // Series diagnostics advance pulse history through the boundary while
+    // timeline phase restarts. Ordinary playback and exports use no offset.
+    const offset=ctx.cycleOffset===n ? n : 0;
+    const frame = Math.max(0,offset+Math.floor(i) + 1-clamp(c?.pulse,0,n-1));
     let bang, hits;
     if (p.bangRate === "Random") {
       const chance = Number.isFinite(+p.bangChance) ? Math.max(0, Math.min(100, +p.bangChance)) / 100 : .25;
