@@ -22,7 +22,7 @@
     "src/defs/nodes/view3d.js": "756c385135ded1359a15b4ec4fb1a0c68d236a97d4afc852dc06cd315d04ef5b",
     "src/defs/nodes/drape.js": "a9c7c773e5d1a240e5c2152241aac5c6284708dcfbd083e031c80e6fd9f5d907",
     "src/defs/nodes/gravity.js": "d2e9d881f3873bd7b6c3aed1303383ffeca961731f193a21e3a62f9cb6c546ff",
-    "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
+    "src/defs/nodes/frame.js": "d5ab8f103e91f03539ebe89c4a20fbfc186cc942904a8f3d746bb1bba4c7ff82",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/helpers.js": "3bf80231a81df10de9c41313fc019f6a7b8d4f077de7154f25263d2fea81b42b",
     "src/defs/flying-cloth.js": "fab9591915a72219c349c4affeb1874c0c9ec2befd35fafd83b3736b1c3a0938"
@@ -591,6 +591,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.231",
+      "date": "2026-12-17",
+      "baseCommit": "b098957f9dab962d4bf98f48d0696594bdf808d7",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.4-checks.json",
+      "proofSha256": "75d31d0ec5b49a1260b96132ea62ab3039b269c9806295828b40e72ec193ba4f",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/timeline/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }

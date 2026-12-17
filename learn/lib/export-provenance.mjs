@@ -12,7 +12,7 @@ const appPath = 'src/App.jsx';
 const stackPath = 'src/stack-view.jsx';
 const helperPath = 'src/defs/helpers.js';
 const coreNames = ['routeOptimize', 'bindingType', 'groupPorts', 'groupPins', 'indexLevel', 'evaluateAt', 'defIns', 'defOuts', 'numericParams', 'defaultFor', 'evalLevel', 'levelOf', 'CRC_TABLE', 'crc32', 'buildZip', 'sliceMega', 'sliceRoll', 'magnetPlacement', 'jigGcode', 'toGcode', 'toSVG', 'toDXF'];
-const appDataNames = ['canvasW', 'canvasH', 'megaOn', 'megaC', 'megaR', 'megaSeam', 'megaLabels', 'megaMode', 'megaMarks', 'megaMarkPen', 'megaKind', 'rollW', 'rollLen', 'rollStrips', 'rollSeg', 'megaRoll', 'rollPieces', 'megaCols', 'megaRows', 'megaW', 'megaH', 'machines', 'machineIdx', 'prof', 'gcodeProf', 'toGcodeGated', 'jigGcodeGated', 'ctx', 'evalResult', 'results', 'lvl', 'primary', 'primaryNode', 'primaryOut', 'primaryPS', 'routeOpt', 'preserveDir', 'frameExportOrder', 'seriesRequest', 'frameJob'];
+const appDataNames = ['canvasW', 'canvasH', 'megaOn', 'megaC', 'megaR', 'megaSeam', 'megaLabels', 'megaMode', 'megaMarks', 'megaMarkPen', 'megaKind', 'rollW', 'rollLen', 'rollStrips', 'rollSeg', 'megaRoll', 'rollPieces', 'megaCols', 'megaRows', 'megaW', 'megaH', 'machines', 'machineIdx', 'prof', 'gcodeProf', 'toGcodeGated', 'jigGcodeGated', 'ctx', 'evalResult', 'results', 'lvl', 'primary', 'primaryNode', 'primaryOut', 'primaryPS', 'routeOpt', 'preserveDir', 'frameExportOrder', 'includeReplay', 'seriesRequest', 'frameJob'];
 const appActionNames = ['allowExport', 'exportPS', 'megaTiles', 'tileTag', 'megaPreview', 'doExport', 'doExportSVG', 'doExportDXF', 'downloadMega', 'downloadMegaFull', 'downloadJig', 'exportAllFrames', 'cancelFrames', 'download'];
 const stackGlobals = ['MAX_SHEETS', 'DRILL_DIA', 'splitByPens', 'mirrorX', 'translatePS', 'drillMarks'];
 const stackData = ['mode', 'frameSheets', 'margin', 'mirror', 'drill', 'inset', 'numbers', 'markPen', 'fromSheetsNode', 'nFrames', 'unit', 'penSheets', 'sheets', 'loading', 'sheetW', 'sheetH', 'decorate', 'exportZip'];
@@ -80,6 +80,7 @@ function selectedSource(source, file, selector) {
     bindings(ast.body, coreNames);
     for (const name of ['PENS', 'pathLength', 'fontStrokes']) importBinding(name, './defs/helpers.js');
   } else if (selector === 'app-export-data-and-actions') {
+    for (const name of ['readReplay','replaySettings','sealBatch']) importBinding(name, './series-manifest.js');
     importBinding('checkedOutput', './export-check.js');
     bindings(app(), [...appDataNames, ...appActionNames]);
     for (const name of ['splitFramePens', 'penFrameName', 'finishPenPasses']) importBinding(name, './frame-export.js');
@@ -132,6 +133,7 @@ function requiredSources(kind) {
     { path: 'src/pen-measurements.js', selector:'file' },
     { path: 'src/travel-plan.js', selector: 'file' },
     { path: 'src/frame-export.js', selector: 'file' },
+    { path: 'src/series-manifest.js', selector: 'file' },
     { path: 'src/export-check.js', selector: 'file' },
     { path: 'src/use-evaluation.js', selector: 'file' },
     { path: 'src/evaluation.worker.js', selector: 'file' },

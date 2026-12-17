@@ -4,7 +4,7 @@
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "patchSha256": "6a159d16dc9e838709db292278b205c25fc2e3f4842c33646bed1210645b6364",
   "sourceHashes": {
-    "src/defs/nodes/frame.js": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a",
+    "src/defs/nodes/frame.js": "d5ab8f103e91f03539ebe89c4a20fbfc186cc942904a8f3d746bb1bba4c7ff82",
     "src/defs/nodes/matem.js": "d1372e5ebf7a7a20c47b98948272d6b31f92e11e25adf1c002cf93ba2b5b0968",
     "src/defs/nodes/grid_hairs.js": "1aff9cc5fe6302f5b743c1cb8b7150e443c1c5c080a6e60abd94926412f70f45",
     "src/defs/nodes/crop.js": "54a83ac44349f29b64a745764bacf265bfd8d63ee2347dfcaa2e7770ec64400e",
@@ -196,6 +196,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.231",
+      "date": "2026-12-17",
+      "baseCommit": "b098957f9dab962d4bf98f48d0696594bdf808d7",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.4-checks.json",
+      "proofSha256": "75d31d0ec5b49a1260b96132ea62ab3039b269c9806295828b40e72ec193ba4f",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/timeline/browser-checks.json for seven new projects. No hardware connected."
     }
   ],
   "organicRecapture": {

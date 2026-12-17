@@ -78,6 +78,7 @@ test('machine, serializers, route selection, workflow gate and download wiring c
     ['src/use-evaluation.js', 'done?.request !== request', 'false'],
     ['src/export-check.js', 'if (problem) throw Error(problem);', 'if (false) throw Error(problem);'],
     ['src/machine.js', 'workW: 330', 'workW: 331'],
+    ['src/series-manifest.js', 'canonical(expected)!==canonical(manifest)', 'false'],
     ['src/frame-export.js', 'a.pen - b.pen || a.frame - b.frame', 'a.frame - b.frame || a.pen - b.pen'],
     ['src/App.jsx', 'useState("frames")', 'useState("pens")'],
     ['src/App.jsx', 'stroke-width="0.3"', 'stroke-width="0.4"'],

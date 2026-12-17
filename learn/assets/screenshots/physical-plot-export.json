@@ -66,6 +66,11 @@
       "sha256": "4a347edfcec1c85a9b4b1eec0996faf48c3c9e046bf7f97514365e6d56506fa5"
     },
     {
+      "path": "src/series-manifest.js",
+      "selector": "file",
+      "sha256": "0d3b6a3d7ed1350aed0fe3d51fe111abfe03197adfd25574cb621285825e4c11"
+    },
+    {
       "path": "src/export-check.js",
       "selector": "file",
       "sha256": "d2c23751ff99794d3e02fd70cc7af92eae0a3a3fd5089b5a6f0ae6e23c099fa7"
@@ -78,7 +83,7 @@
     {
       "path": "src/evaluation.worker.js",
       "selector": "file",
-      "sha256": "d97276bd6710cd9f2ac38909c49fa8a744860e9aecbf90eeb75d0575ac72d647"
+      "sha256": "447ab0d02897449f196f6c8eec623e2f3c6a4b00274d432cca235c3a014101b2"
     },
     {
       "path": "src/preview-cache.js",
@@ -93,7 +98,7 @@
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "5306abe077069808f255b334a16ac5dbe39389ab8061ff3471bac04e331ceea6"
+      "sha256": "832325799cc65001943ced48a677ac073237b65ae9f65aa613e0ea4b00fefcdf"
     },
     {
       "path": "src/defs/helpers.js",
@@ -247,6 +252,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.231",
+      "date": "2026-12-17",
+      "baseCommit": "b098957f9dab962d4bf98f48d0696594bdf808d7",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.4-checks.json",
+      "proofSha256": "75d31d0ec5b49a1260b96132ea62ab3039b269c9806295828b40e72ec193ba4f",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/timeline/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }

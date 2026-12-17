@@ -1,0 +1,600 @@
+{
+  "date": "2026-12-17",
+  "parents": [
+    "b098957f9dab962d4bf98f48d0696594bdf808d7"
+  ],
+  "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/timeline/browser-checks.json for seven new projects. No hardware connected.",
+  "downloads": {
+    "physical-plot.svg": {
+      "patch": "learn/examples/tutorial-physical-plot.muusia.json",
+      "patchSha256": "d406843636e3662ef992df0712f886c4e92ee40f782a26cf9af2b1f998812a0b",
+      "downloadSha256": "66c32f681b229a1132bbef1ecf8b414b8c87db8c6004d33996ee374ac904d15f",
+      "verified": "byte-identical SVG"
+    },
+    "svg-workflow.zip": {
+      "patch": "learn/examples/tutorial-svg-workflow.muusia.json",
+      "patchSha256": "08aa9271955ff7d28d634fa246053ec0b9c20555ba489e3a35efe9610c48a700",
+      "downloadSha256": "f0ce3fe36c406929766f68e644cdf3c4866602be463e5276172b001a500eca42",
+      "sheets": 2,
+      "verified": "identical ordered ZIP members"
+    },
+    "letter-shift.zip": {
+      "patch": "docs/animation-examples/patches/letter-shift.muusia.json",
+      "patchSha256": "a8cdef4658764a134b82cbbda2631ef98261df3c47e5c12c25dd18b05340a56e",
+      "downloadSha256": "e6864961db3924348e02e92da3cf71ccbfd15ed1541ce3068c3c5123c7fe01c2",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "living-volume.zip": {
+      "patch": "docs/animation-examples/patches/living-volume.muusia.json",
+      "patchSha256": "21bceff2777c62ec229b6c11c79ef6666cfbbfba032e3f3db2bdae8080be240a",
+      "downloadSha256": "03afe60743175bbb83cd3afb8f5dc033b77de838be773afea5c82e69549a9f63",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "reassembly.zip": {
+      "patch": "docs/animation-examples/patches/reassembly.muusia.json",
+      "patchSha256": "d648724a89a4b1bc88ccff97d014bb1bf401f6326f5d72a7d211e0a69af34917",
+      "downloadSha256": "fda2e9182478cfc8cdbef4e995268a36e833d394d910cc2a607e6cb82e89d198",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "sliding-moire.zip": {
+      "patch": "docs/animation-examples/patches/sliding-moire.muusia.json",
+      "patchSha256": "7032d09e1b1bca9beea3176bc58325a81d725a7d31c58a5e5ec3323426f76a16",
+      "downloadSha256": "1bd413b07fbd82f45b99edb6ac5df71815638607b4a9a91c46e5f676fc689d71",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "travelling-pinch.zip": {
+      "patch": "docs/animation-examples/patches/travelling-pinch.muusia.json",
+      "patchSha256": "64565b36e4a9faab678dc6c0ae60cc0d729c7cf70ff1f9a1d87eba9b58b0cc85",
+      "downloadSha256": "d5c2c47848aec1fc30dcc881f2acc2ed46bed0de67bda1c43d4153302c4d1004",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "travelling-wave.zip": {
+      "patch": "docs/animation-examples/patches/travelling-wave.muusia.json",
+      "patchSha256": "692b73eb4ef0a54e52ce41c1842134673aa6fb19b4e2b1ed7f92c14a16be5b0b",
+      "downloadSha256": "74d8d08f1d07972988cb5edd6fdc7a3f7c27a6603b30e8a2d953eef4e83a8f82",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "grid-hairs-solids.zip": {
+      "patch": "docs/animation-composite/grid-hairs-solids.muusia.json",
+      "patchSha256": "084a5ca4d17f9747e93668ad21725d462683b5bdb60afcec20b88d6a0ee6fd39",
+      "downloadSha256": "549bdeab869a15c9087c1a6c6a1796c10f7257a64fc0ed3d767088426009937a",
+      "frames": 36,
+      "checked": 36,
+      "verified": "identical ordered SVG frames to Chrome 2.230 downloads"
+    },
+    "craft_3d-view.svg": {
+      "patch": "learn/craft/patches/3d-view.muusia.json",
+      "patchSha256": "d87d86e7880375aad88e91f3889e91bbf37230a82f923b781edd8bc7fd2c3eab",
+      "downloadSha256": "24418be9f478454168ecc4de9c149ea02a69a4e9f49dc67c182eec80b18827b4",
+      "verified": "byte-identical SVG"
+    },
+    "craft_array.svg": {
+      "patch": "learn/craft/patches/array.muusia.json",
+      "patchSha256": "3e516da0c8108319482d5834a94b721a6d3ed6e4b69c64a17c98dedbd4a3d065",
+      "downloadSha256": "2b4040fba0f34a0ddd7cff6f099b0c7c94d846aad0b0b7a76ea742765bcd122a",
+      "verified": "byte-identical SVG"
+    },
+    "craft_crystal-growth.svg": {
+      "patch": "learn/craft/patches/crystal-growth.muusia.json",
+      "patchSha256": "f63102a68fbe147ff1e4d6c43d4bd832b4e5aecba03a5ade0e728c074718a46b",
+      "downloadSha256": "79bafe7c53f9f19bf0a5be2cd6e8fd539c58697455879a5c16fd0c9c57fcb72d",
+      "verified": "byte-identical SVG"
+    },
+    "craft_drape.svg": {
+      "patch": "learn/craft/patches/drape.muusia.json",
+      "patchSha256": "8a56a6c35a2bbf2aec2dae7ecb1dde77323ce0311bfb7f9231502c2ccebbe4d8",
+      "downloadSha256": "c6c2a28161174ff3d27ccf0cc0d5a2d2a93f3bc8e3b1e655ed6971d00d6f41ea",
+      "verified": "byte-identical SVG"
+    },
+    "craft_gravity.svg": {
+      "patch": "learn/craft/patches/gravity.muusia.json",
+      "patchSha256": "fe529ef5d7779d1e353c99aeb21c6c76fb897937c00b56e3fa88ba853ba7c254",
+      "downloadSha256": "591c7afd8e16cbaf04b5c296585e2c9f64007c4f108db93bfc8966d3a2ff5aa7",
+      "verified": "byte-identical SVG"
+    },
+    "craft_lens.svg": {
+      "patch": "learn/craft/patches/lens.muusia.json",
+      "patchSha256": "d84a4f062e40df9a5c0799766f4f66f334c177ebdbc5d6d380c7aba1e9bddac4",
+      "downloadSha256": "31b6885b3406bfad54d425c11a52867659551f706c250a0c597bab46684675c6",
+      "verified": "byte-identical SVG"
+    },
+    "craft_marbling.svg": {
+      "patch": "learn/craft/patches/marbling.muusia.json",
+      "patchSha256": "94ae57428aa9eb627d98669a03a6f490b4e507255a9cde6286942546f2c4d760",
+      "downloadSha256": "0f55c0d80fad6f54b2b50757304170859f6b4e0d92c1e5ed60cc1cf93159ba53",
+      "verified": "byte-identical SVG"
+    },
+    "craft_mesh-render.svg": {
+      "patch": "learn/craft/patches/mesh-render.muusia.json",
+      "patchSha256": "489d39da37a16ac70a661183b5ddd4731a886c4fa6bcdae4a7c921908a973774",
+      "downloadSha256": "18b69c04c89f5eed8a5809ffbb1e455cb3e93cf9b3c78c47a4323f93445b0aac",
+      "verified": "byte-identical SVG"
+    },
+    "craft_path-bend.svg": {
+      "patch": "learn/craft/patches/path-bend.muusia.json",
+      "patchSha256": "710943c22b7386c5c2166641415e7aa93543e450f5fa8ac99967a1e8b6387c49",
+      "downloadSha256": "0811d0af1d4483751b6f2f062e2070e2a3e81a37297d4381fd81705b7bae4ebc",
+      "verified": "byte-identical SVG"
+    },
+    "craft_reaction-patterns.svg": {
+      "patch": "learn/craft/patches/reaction-patterns.muusia.json",
+      "patchSha256": "8a1fed09f4d983c0d42381a5f98aef5c59fbaf18f00dfe819029d7c0ac12eb02",
+      "downloadSha256": "669a98655af6ca8bb68045c8019de9e23ab12ff593e4ca965f5f2bfa8eed218e",
+      "verified": "byte-identical SVG"
+    },
+    "craft_seamless-tile.svg": {
+      "patch": "learn/craft/patches/seamless-tile.muusia.json",
+      "patchSha256": "022c5e3e2070032ca10eff6bd11b159fb07e2f58d0557f710f11b91e46ba64e9",
+      "downloadSha256": "712c6d7ae081063e0efdfa366ba67c372cacabbb767fb29b3ceb89db0bcd1087",
+      "verified": "byte-identical SVG"
+    },
+    "craft_shape-packing.svg": {
+      "patch": "learn/craft/patches/shape-packing.muusia.json",
+      "patchSha256": "1b04622b1d44c60be03663f071c478cdf99fa929e966e22c85d8c36f12c97ad5",
+      "downloadSha256": "6d32925f2f4e2a97cfff859f724c749feccc1d6e0e59c4d942db36e190b43100",
+      "verified": "byte-identical SVG"
+    },
+    "designminis_custom-motif.svg": {
+      "patch": "learn/designminis/patches/custom-motif.muusia.json",
+      "patchSha256": "203eeb119b7d3aa21baa21c8ad1213945ba516639b059345773917cc5d638300",
+      "downloadSha256": "025463dec9c36f21996714cdb681b300aac71793b2d58676eea47016318fca8d",
+      "verified": "byte-identical SVG"
+    },
+    "designminis_fluid-strokes.svg": {
+      "patch": "learn/designminis/patches/fluid-strokes.muusia.json",
+      "patchSha256": "6956b53cf24009b0686970e8533a266750db7080653fc74600825798e2d4c134",
+      "downloadSha256": "259ca780e4087224a5bdca6189436befe7cdcc2a3fdb412ed2bde6b756c980f7",
+      "verified": "byte-identical SVG"
+    },
+    "designminis_fluid-union.svg": {
+      "patch": "learn/designminis/patches/fluid-union.muusia.json",
+      "patchSha256": "9423c1831082ab950c699aff425ba060d3b87a60edc233bec63592c132310418",
+      "downloadSha256": "6f913fa18e683cda107c177e1935853ace9cff3d54f8965726fc9b7cb9530dce",
+      "verified": "byte-identical SVG"
+    },
+    "designminis_vector-dither.svg": {
+      "patch": "learn/designminis/patches/vector-dither.muusia.json",
+      "patchSha256": "397fa01e7a8e8cae61d3d52b8ac452d36c18c3fa2663601d399f7e34f62c2bfb",
+      "downloadSha256": "6f174f53a822d7dd18df7cea22eacc47793980ee3f3f872daa88ee9e1dbf1740",
+      "verified": "byte-identical SVG"
+    },
+    "designminis_weave-draft.svg": {
+      "patch": "learn/designminis/patches/weave-draft.muusia.json",
+      "patchSha256": "96aec891ccabe1ba945a874a595648241d9617f659a0abbd7c94e5f0a0a50ca8",
+      "downloadSha256": "07b8a85cf743455728beecf4e577c6b109332a3cd298d17f9d9562c9a4f59c01",
+      "verified": "byte-identical SVG"
+    },
+    "multicolour-grid_folded-grid-3-pen-a3.svg": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-3-pen-a3.muusia.json",
+      "patchSha256": "2d9947b74718acac8bedc1be4fcb46dd440a7071541230a1a8711ee5d4fd39b0",
+      "downloadSha256": "982a83c9689ed5328987b7fbff69034cd539fe84b6910488a30012e829cf7285",
+      "verified": "byte-identical SVG"
+    },
+    "multicolour-grid_folded-grid-4-pen-a3.svg": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-4-pen-a3.muusia.json",
+      "patchSha256": "a8a07fb0404a89ee69a061a6cce2987fba6df23993e7e0b3026cc672b5c57e38",
+      "downloadSha256": "70ba45f534dba1b4df624314fb886d8e5d842718750eaba0ce7f052410a9febb",
+      "verified": "byte-identical SVG"
+    },
+    "multicolour-grid_folded-grid-colour-drift-a3.svg": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-colour-drift-a3.muusia.json",
+      "patchSha256": "bab0a6e70349b9de82eb8b30149ee9583635b71b7de2075fdda6e1e9ad844fe2",
+      "downloadSha256": "b49c340ae0a719a382c7996848298c345ac60ccdc85f27ff1524e19ac1a295d2",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_custom-tile.svg": {
+      "patch": "learn/plotterfiles/patches/custom-tile.muusia.json",
+      "patchSha256": "0e422d8d444362d5745b0439c7a670d953b8f63fe3b315508fa3cd5020e361a9",
+      "downloadSha256": "68f4cfd53ce263491a9accef94a134cc93f966e824d07402aa6e4ad573567caa",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_floret.svg": {
+      "patch": "learn/plotterfiles/patches/floret.muusia.json",
+      "patchSha256": "67dcd27f1d9e8f062ede6576230d55f8eab56134e7f6f9341903bac7ca208461",
+      "downloadSha256": "b3b861838e10f668a7c0c0a881856e7a2c0d78a5787c1cd5c0a4170f7c588e61",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_hitomezashi.svg": {
+      "patch": "learn/plotterfiles/patches/hitomezashi.muusia.json",
+      "patchSha256": "8ccd9171e8a11aa5f5ca663d4a1680952f957d2b68048a81924d65090d3bccaa",
+      "downloadSha256": "9ceddaa1f14c0fa814fba9802a740c3c3790f88751fa2b493885231a1e10771c",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_spiral-packing.svg": {
+      "patch": "learn/plotterfiles/patches/spiral-packing.muusia.json",
+      "patchSha256": "826fa8aae3065a62887737993596387a39a2ac89d4f3d5f1a932e9ec7df85a62",
+      "downloadSha256": "da8fdc6a385c355c6eb5fca9c79ba4c4893149b730e15fd90d84d4da4e0aa3bc",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_tessellation.svg": {
+      "patch": "learn/plotterfiles/patches/tessellation.muusia.json",
+      "patchSha256": "663e575662affaffe6b13087c165bb0762ab33aa41e81712e75f4326bea89523",
+      "downloadSha256": "67b6939a059f9947959b990db214dd576cfbf316cf220c17558115193dc1f797",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles_venation.svg": {
+      "patch": "learn/plotterfiles/patches/venation.muusia.json",
+      "patchSha256": "d26b279b689440136981c8c22c0fddd3a4730950c2279e569e540e87aa70998d",
+      "downloadSha256": "97005cc782bc91174eb851df6159c2dcf5613abe43280deec73d242331d07899",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_automata-3d.svg": {
+      "patch": "learn/plotterfiles-more/patches/automata-3d.muusia.json",
+      "patchSha256": "e811107cc7e5ab3df4bf5b1c70c6c3efff124b2c5807183166592565181f4d9d",
+      "downloadSha256": "6722d98ff8a7b624712df74cd1fffc2c9a9f90bc2f233608993c32b93bcfe6e4",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_continuous-fill.svg": {
+      "patch": "learn/plotterfiles-more/patches/continuous-fill.muusia.json",
+      "patchSha256": "13538d7cf82091e112c34480a97e47141981b7f4e8e15843753b164dbfe7e8c0",
+      "downloadSha256": "73ab4884d241da514cbbad94cb100b0196110a3b0f7d4250c60d6069dd009ec9",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_curve-interference.svg": {
+      "patch": "learn/plotterfiles-more/patches/curve-interference.muusia.json",
+      "patchSha256": "6f3d4b489970ff443bb5c90621fd95dfc62f15e4c201dfdff5f05bd9fce6812d",
+      "downloadSha256": "48d267ad9493d545c4c38f0373a78832a13eeae409c7c3c5e90f1ae0ea313ce2",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_disarray-field.svg": {
+      "patch": "learn/plotterfiles-more/patches/disarray-field.muusia.json",
+      "patchSha256": "a33d504be2fc650c8de920ea12c2827c1d028bd26b8391e089929db790cbe377",
+      "downloadSha256": "dbea3336d783caa3c2f4b3f761badeed98d7fc2ef9da9d6d2f4c9d7723e0c71c",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_fragment-layout.svg": {
+      "patch": "learn/plotterfiles-more/patches/fragment-layout.muusia.json",
+      "patchSha256": "186423b0df0fa58ad4b899ac2f93b7c7a7b510b53942540df5730623cd289442",
+      "downloadSha256": "50100702d2eb107919fbef729c985b77db7a87642590c7ff5245eac82505e862",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_hex-weave.svg": {
+      "patch": "learn/plotterfiles-more/patches/hex-weave.muusia.json",
+      "patchSha256": "2cbe62e98622cd4923b45940e531e910a9db1b216338504769ebf836c847409e",
+      "downloadSha256": "fa2a75daeb7681dfdcbb0b4d9f490795ac4687e1f29aece4ea1856a556b3d3d8",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_maurer-rose.svg": {
+      "patch": "learn/plotterfiles-more/patches/maurer-rose.muusia.json",
+      "patchSha256": "74c241aa6d2e8007e8c2d330d8c503271bdfcf69534f15a54da0dc8b6758ee46",
+      "downloadSha256": "c1677b40e048413969f51451521d6814e2317b1cc791ab551ba3784d160b0eaf",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_one-line-grid.svg": {
+      "patch": "learn/plotterfiles-more/patches/one-line-grid.muusia.json",
+      "patchSha256": "cded1e1492a2d4e9ed5c97e6363daaa305bdbc6405353fe3a6a7117af2353d15",
+      "downloadSha256": "7721259863c7f5cb7795bfca2aa85631c16fef77addf4137e3594aec34bb5012",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_pattern-mask.svg": {
+      "patch": "learn/plotterfiles-more/patches/pattern-mask.muusia.json",
+      "patchSha256": "b18d566b145e7ad51398a6af3bfef50a885f656dc2001059c0fc5eef5ea2d11d",
+      "downloadSha256": "1d79ce050757f71ab1b679c2714948679dbb0c242d1f60b90a3c7792b0446d1d",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_pattern-silhouette.svg": {
+      "patch": "learn/plotterfiles-more/patches/pattern-silhouette.muusia.json",
+      "patchSha256": "93720fe764ab8ee719a207d4bdc1ee60315c2f941a29c77fe18037ac532e7c8b",
+      "downloadSha256": "97dc3d8c8f5911c1e4fad697c9254343d92a6b42f88635ff5ebc21c7088d370d",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_plot-preparation.svg": {
+      "patch": "learn/plotterfiles-more/patches/plot-preparation.muusia.json",
+      "patchSha256": "e0a811c9cb5dd3305d8ef6b7cec65167a57e1c9e5b4acb8e06df80ce9a676de3",
+      "downloadSha256": "f745bde24ae08f1d4121345c8e2ff469ba09d4fee96f1236b2f4e4edea1495c0",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_recursive-structure.svg": {
+      "patch": "learn/plotterfiles-more/patches/recursive-structure.muusia.json",
+      "patchSha256": "30f99abc55d7920dd575fb101ab0ab005c1feaaab0b5c7d9c41574e8fd720865",
+      "downloadSha256": "5567cd9e0a5ea547df416f21cd06e9ab698dfced46341041da760d340d2d33c1",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_svg-batch.svg": {
+      "patch": "learn/plotterfiles-more/patches/svg-batch.muusia.json",
+      "patchSha256": "363124fdf46b42901a5caff703b403faefad860ce371769e65f48eef2f54afcc",
+      "downloadSha256": "5a06249222ac77830cb36306ee68065b68bd9cdbb3c22e665ef19db019deafe7",
+      "verified": "byte-identical SVG"
+    },
+    "plotterfiles-more_tonal-turing.svg": {
+      "patch": "learn/plotterfiles-more/patches/tonal-turing.muusia.json",
+      "patchSha256": "27385b360862c2791fe7133dace2a73c2c73d5a912da160367f0e87f399cc8c9",
+      "downloadSha256": "e68e3298027449b8445f1f70fdcfe1303269514ea31b6580a9d28b8d7271abad",
+      "verified": "byte-identical SVG"
+    },
+    "regions_four-pen-regions.svg": {
+      "patch": "learn/regions/patches/four-pen-regions.muusia.json",
+      "patchSha256": "424ca76c91e89e1a4eaaf906e5d9979fdf0573780876b42ce3e3c44c987ef3db",
+      "downloadSha256": "74bd3a15680ad7286376f59c8e8650f25d915cce62f49b52ff552e609dbd9df7",
+      "verified": "byte-identical SVG"
+    },
+    "regions_tonal-regions.svg": {
+      "patch": "learn/regions/patches/tonal-regions.muusia.json",
+      "patchSha256": "669747954d6c1f85db85731e0e907fe45f972aeaff8461b4427123a56b6e310c",
+      "downloadSha256": "da44d978f48bf9265a14830eea49b38a5b5463ad67d3e604fbaeb430e936a3fa",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_block-field.svg": {
+      "patch": "learn/shapes/patches/block-field.muusia.json",
+      "patchSha256": "11adab8caed549761bb157c157304530b7c5cc150d3ea257b3d6b3a7f9d81443",
+      "downloadSha256": "d8d1be7661a96ec24a265c07f0ed9ba7657399c03e33abfcb6bb6054b7baca67",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_cell-strands.svg": {
+      "patch": "learn/shapes/patches/cell-strands.muusia.json",
+      "patchSha256": "b8aafdcd140f45051151815bab59d3d9c7db8230c4e49cf22de5fc42510af651",
+      "downloadSha256": "4aeec0fd85968459024d183d9acf3dfd78df84c8964b463bd70611b2de7d4747",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_cell-warp.svg": {
+      "patch": "learn/shapes/patches/cell-warp.muusia.json",
+      "patchSha256": "5b57462aa966960b4b8541609bdad61301b8e2488275f2fff6044fb518eb3820",
+      "downloadSha256": "9aaa0b357f38bda7d46ffbac1cf1555239496e4f5c81a8af9a71f55533e6a148",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_flow-poles.svg": {
+      "patch": "learn/shapes/patches/flow-poles.muusia.json",
+      "patchSha256": "0aef8d06180c4cca36ae1bcb7991e9898875b1bfe863a34d24186538266c89a2",
+      "downloadSha256": "cc853fffaf23cb8cd2af67ba559de6e236af08dcbe39809a304e0555ed502f1c",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_network-drift.svg": {
+      "patch": "learn/shapes/patches/network-drift.muusia.json",
+      "patchSha256": "3d8a83087bedc39e50735d63985a6a86d7ec9df1c8924002f1619b0d2ac2aa17",
+      "downloadSha256": "50f58142310bd2c0836453b54070f0a4594531849c27e32ee66816d30defea3b",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_packed-rectangles.svg": {
+      "patch": "learn/shapes/patches/packed-rectangles.muusia.json",
+      "patchSha256": "27b4d87400ac94c2eb0ef74539fbd32774810c9028fb6923c39c1b7901264aa4",
+      "downloadSha256": "508edb2a8da3d2e92650b324255a4027cc0a8d31c26fa79a21782af18e3e4a9c",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_spiral-morph.svg": {
+      "patch": "learn/shapes/patches/spiral-morph.muusia.json",
+      "patchSha256": "581fecfb610d988300c828ca4798db7d7f446c8981553a615b41196323c01f51",
+      "downloadSha256": "20b89dbbfa9b14b13a2f97630630ff7412043a41bfb8bee2b0fde434e0c2f3eb",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_tiles-field.svg": {
+      "patch": "learn/shapes/patches/tiles-field.muusia.json",
+      "patchSha256": "9c12162cff01f199bc1140d28eb1408ddd5bf672b25ef8c8e95c12271e4bcfe1",
+      "downloadSha256": "893c8fc3141a900835309d205eab7a2ba2a80f240b3d9ebfa037e73153c25b21",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_truchet-bands.svg": {
+      "patch": "learn/shapes/patches/truchet-bands.muusia.json",
+      "patchSha256": "d87bca47fc0f5f3af4fbd9a0fcec7cbc71ba630b15401fd60b1ca5d2b17875b7",
+      "downloadSha256": "5202e4ea673cf3ff9870a4d5ced84d86b245db9a59bc90f42327c2c883b45de1",
+      "verified": "byte-identical SVG"
+    },
+    "shapes_wave-interference.svg": {
+      "patch": "learn/shapes/patches/wave-interference.muusia.json",
+      "patchSha256": "0da4861a45ff47100ef821a8bab6c3252fe901de2275da4f661515a0978279a5",
+      "downloadSha256": "c7f62c94f118b33210eb80868a7a3f4018d80da4d2c834a16576868de9e4247a",
+      "verified": "byte-identical SVG"
+    },
+    "regions_tonal-regions.gcode": {
+      "patch": "learn/regions/patches/tonal-regions.muusia.json",
+      "patchSha256": "669747954d6c1f85db85731e0e907fe45f972aeaff8461b4427123a56b6e310c",
+      "downloadSha256": "a095fb91614b883bd42cff51d871d4a627d73c8d349a028fff5b266a92b1563a",
+      "verified": "identical ordered XY moves",
+      "moves": 1775
+    },
+    "regions_four-pen-regions.gcode": {
+      "patch": "learn/regions/patches/four-pen-regions.muusia.json",
+      "patchSha256": "424ca76c91e89e1a4eaaf906e5d9979fdf0573780876b42ce3e3c44c987ef3db",
+      "downloadSha256": "457f4445371e7b53a09c7de0f75afcc2d83811eb8ad3f7b61a9ce2ea774ec981",
+      "verified": "identical ordered XY moves",
+      "moves": 42124
+    },
+    "designminis_custom-motif.gcode": {
+      "patch": "learn/designminis/patches/custom-motif.muusia.json",
+      "patchSha256": "203eeb119b7d3aa21baa21c8ad1213945ba516639b059345773917cc5d638300",
+      "downloadSha256": "cec53e51093e84b8d550b496083ccfd06d84deef301d088d96c7b9b8048fea0d",
+      "verified": "identical ordered XY moves",
+      "moves": 7930
+    },
+    "designminis_vector-dither.gcode": {
+      "patch": "learn/designminis/patches/vector-dither.muusia.json",
+      "patchSha256": "397fa01e7a8e8cae61d3d52b8ac452d36c18c3fa2663601d399f7e34f62c2bfb",
+      "downloadSha256": "44012f82c300a8508053f231d43107958d62e5c95cc0ca555d53278dc4b71014",
+      "verified": "identical ordered XY moves",
+      "moves": 33515
+    },
+    "designminis_fluid-union.gcode": {
+      "patch": "learn/designminis/patches/fluid-union.muusia.json",
+      "patchSha256": "9423c1831082ab950c699aff425ba060d3b87a60edc233bec63592c132310418",
+      "downloadSha256": "dcd89742fe3db4cbc2c2180ca306b8863ff8ab204fb7fd780d56dcc8ea376bf6",
+      "verified": "identical ordered XY moves",
+      "moves": 2258
+    },
+    "designminis_weave-draft.gcode": {
+      "patch": "learn/designminis/patches/weave-draft.muusia.json",
+      "patchSha256": "96aec891ccabe1ba945a874a595648241d9617f659a0abbd7c94e5f0a0a50ca8",
+      "downloadSha256": "241befdc6159e7c3c0ba99274b582a3e88bf150c589370c493c60e32dd50e314",
+      "verified": "identical ordered XY moves",
+      "moves": 9697
+    },
+    "shapes_network-drift.gcode": {
+      "patch": "learn/shapes/patches/network-drift.muusia.json",
+      "patchSha256": "3d8a83087bedc39e50735d63985a6a86d7ec9df1c8924002f1619b0d2ac2aa17",
+      "downloadSha256": "86dcda0953d30ff9e19e431681ca6a365caace890e5f6e52e6e0f5e26201f9da",
+      "verified": "identical ordered XY moves",
+      "moves": 1074
+    },
+    "shapes_spiral-morph.gcode": {
+      "patch": "learn/shapes/patches/spiral-morph.muusia.json",
+      "patchSha256": "581fecfb610d988300c828ca4798db7d7f446c8981553a615b41196323c01f51",
+      "downloadSha256": "670d49db6c1e3e873acb9cf1257ce8371b8109dcabf79536ae79cdf42fcf6281",
+      "verified": "identical ordered XY moves",
+      "moves": 6691
+    },
+    "shapes_flow-poles.gcode": {
+      "patch": "learn/shapes/patches/flow-poles.muusia.json",
+      "patchSha256": "0aef8d06180c4cca36ae1bcb7991e9898875b1bfe863a34d24186538266c89a2",
+      "downloadSha256": "d473ccc1d990827fd26943e8d331845f39081258a96f0443e511d235ab6a9a88",
+      "verified": "identical ordered XY moves",
+      "moves": 8923
+    },
+    "shapes_block-field.gcode": {
+      "patch": "learn/shapes/patches/block-field.muusia.json",
+      "patchSha256": "11adab8caed549761bb157c157304530b7c5cc150d3ea257b3d6b3a7f9d81443",
+      "downloadSha256": "7ac547f12bcc08a900ce9676ebb1aeb35189b41a53bec5c85349abe8dc05084f",
+      "verified": "identical ordered XY moves",
+      "moves": 23853
+    },
+    "shapes_tiles-field.gcode": {
+      "patch": "learn/shapes/patches/tiles-field.muusia.json",
+      "patchSha256": "9c12162cff01f199bc1140d28eb1408ddd5bf672b25ef8c8e95c12271e4bcfe1",
+      "downloadSha256": "3bfe2ff5649f4783a23a1e4d128da6bf36dfae1ac096e0f341268b2a76f81b57",
+      "verified": "identical ordered XY moves",
+      "moves": 7605
+    },
+    "shapes_truchet-bands.gcode": {
+      "patch": "learn/shapes/patches/truchet-bands.muusia.json",
+      "patchSha256": "d87bca47fc0f5f3af4fbd9a0fcec7cbc71ba630b15401fd60b1ca5d2b17875b7",
+      "downloadSha256": "f9d7f8d08f36f0996680bb3d3600b1870a890f06a712d2b9e90b76e44756491a",
+      "verified": "identical ordered XY moves",
+      "moves": 17761
+    },
+    "shapes_wave-interference.gcode": {
+      "patch": "learn/shapes/patches/wave-interference.muusia.json",
+      "patchSha256": "0da4861a45ff47100ef821a8bab6c3252fe901de2275da4f661515a0978279a5",
+      "downloadSha256": "0cc136ee44e80ca09f253ed6840d36066485c2189264754f3454af28f30b2a55",
+      "verified": "identical ordered XY moves",
+      "moves": 8001
+    },
+    "shapes_cell-warp.gcode": {
+      "patch": "learn/shapes/patches/cell-warp.muusia.json",
+      "patchSha256": "5b57462aa966960b4b8541609bdad61301b8e2488275f2fff6044fb518eb3820",
+      "downloadSha256": "5266f45464c5338eb3e68089f8c2be094ab0c82779d5abfda8e539c381b09cc5",
+      "verified": "identical ordered XY moves",
+      "moves": 9231
+    },
+    "shapes_cell-strands.gcode": {
+      "patch": "learn/shapes/patches/cell-strands.muusia.json",
+      "patchSha256": "b8aafdcd140f45051151815bab59d3d9c7db8230c4e49cf22de5fc42510af651",
+      "downloadSha256": "fafa72ebc88c2a486e5e642b3bee8c6eebca0ac660b335b67a4744ae7f2ff197",
+      "verified": "identical ordered XY moves",
+      "moves": 10315
+    },
+    "shapes_packed-rectangles.gcode": {
+      "patch": "learn/shapes/patches/packed-rectangles.muusia.json",
+      "patchSha256": "27b4d87400ac94c2eb0ef74539fbd32774810c9028fb6923c39c1b7901264aa4",
+      "downloadSha256": "b50cb1885c8d98bb797315e512a1b4b609db7ddf5a17b90d258830bd51de5e56",
+      "verified": "identical ordered XY moves",
+      "moves": 4390
+    },
+    "plotterfiles-more_automata-3d.gcode": {
+      "patch": "learn/plotterfiles-more/patches/automata-3d.muusia.json",
+      "patchSha256": "e811107cc7e5ab3df4bf5b1c70c6c3efff124b2c5807183166592565181f4d9d",
+      "downloadSha256": "4d6f73251633a8557c05805fb3eecd51828a09e6445b885f1ce3d098a2451e70",
+      "verified": "identical ordered XY moves",
+      "moves": 6153
+    },
+    "plotterfiles-more_plot-preparation.gcode": {
+      "patch": "learn/plotterfiles-more/patches/plot-preparation.muusia.json",
+      "patchSha256": "e0a811c9cb5dd3305d8ef6b7cec65167a57e1c9e5b4acb8e06df80ce9a676de3",
+      "downloadSha256": "5ba96ef23e177cdf6a96ee0476afbca73efc58ea94647aa3d62d21e3dd98cad4",
+      "verified": "identical ordered XY moves",
+      "moves": 49
+    },
+    "plotterfiles-more_fragment-layout.gcode": {
+      "patch": "learn/plotterfiles-more/patches/fragment-layout.muusia.json",
+      "patchSha256": "186423b0df0fa58ad4b899ac2f93b7c7a7b510b53942540df5730623cd289442",
+      "downloadSha256": "b05aa89ea4f5d1f8e2b946e47a19ff62343d1324e56aa704173e89fd1edf0380",
+      "verified": "identical ordered XY moves",
+      "moves": 49
+    },
+    "plotterfiles-more_svg-batch.gcode": {
+      "patch": "learn/plotterfiles-more/patches/svg-batch.muusia.json",
+      "patchSha256": "363124fdf46b42901a5caff703b403faefad860ce371769e65f48eef2f54afcc",
+      "downloadSha256": "f8050f960551cf940a0cae0613499833d97bd0be0c62fa34e02264877ad98065",
+      "verified": "identical ordered XY moves",
+      "moves": 322
+    },
+    "plotterfiles-more_continuous-fill.gcode": {
+      "patch": "learn/plotterfiles-more/patches/continuous-fill.muusia.json",
+      "patchSha256": "13538d7cf82091e112c34480a97e47141981b7f4e8e15843753b164dbfe7e8c0",
+      "downloadSha256": "d0fb3428fbee91e318039e49e999c0d7ea1b050cfa7cd3a78089b9b290d65a9b",
+      "verified": "identical ordered XY moves",
+      "moves": 5686
+    },
+    "plotterfiles-more_recursive-structure.gcode": {
+      "patch": "learn/plotterfiles-more/patches/recursive-structure.muusia.json",
+      "patchSha256": "30f99abc55d7920dd575fb101ab0ab005c1feaaab0b5c7d9c41574e8fd720865",
+      "downloadSha256": "15661e8f87bb0083f29ae0587a6e5ec2451e0d7138224178efbd5e3e590e170d",
+      "verified": "identical ordered XY moves",
+      "moves": 7700
+    },
+    "multicolour-grid_folded-grid-colour-drift-a3.gcode": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-colour-drift-a3.muusia.json",
+      "patchSha256": "bab0a6e70349b9de82eb8b30149ee9583635b71b7de2075fdda6e1e9ad844fe2",
+      "downloadSha256": "7689209bdf6b6dad19e5a28b274b3e4a56641e73eb677baa431513e4a6aa9537",
+      "verified": "identical ordered XY moves",
+      "moves": 6001
+    },
+    "multicolour-grid_folded-grid-4-pen-a3.gcode": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-4-pen-a3.muusia.json",
+      "patchSha256": "a8a07fb0404a89ee69a061a6cce2987fba6df23993e7e0b3026cc672b5c57e38",
+      "downloadSha256": "564d894157d0cdfc881ef3c08aab6a381fb9c1a2b0cab0a062a1dcf59721f1b5",
+      "verified": "identical ordered XY moves",
+      "moves": 4101
+    },
+    "multicolour-grid_folded-grid-3-pen-a3.gcode": {
+      "patch": "learn/multicolour-grid/patches/folded-grid-3-pen-a3.muusia.json",
+      "patchSha256": "2d9947b74718acac8bedc1be4fcb46dd440a7071541230a1a8711ee5d4fd39b0",
+      "downloadSha256": "4bd0cc22fc49d2cf102198320377362ad0f47bbf54a80d06863de7e85fad9765",
+      "verified": "identical ordered XY moves",
+      "moves": 3076
+    },
+    "plotterfiles_hitomezashi.gcode": {
+      "patch": "learn/plotterfiles/patches/hitomezashi.muusia.json",
+      "patchSha256": "8ccd9171e8a11aa5f5ca663d4a1680952f957d2b68048a81924d65090d3bccaa",
+      "downloadSha256": "9982833199d267f3d5217e4b328664bf418660ba9cb764234cd651c79f1bc70a",
+      "verified": "identical ordered XY moves",
+      "moves": 6603
+    },
+    "plotterfiles_custom-tile.gcode": {
+      "patch": "learn/plotterfiles/patches/custom-tile.muusia.json",
+      "patchSha256": "0e422d8d444362d5745b0439c7a670d953b8f63fe3b315508fa3cd5020e361a9",
+      "downloadSha256": "6e55439df268fc0075bf4de665331b68cf2f6f1b5a91c583a0fb57eb7eaaa01d",
+      "verified": "identical ordered XY moves",
+      "moves": 25257
+    },
+    "plotterfiles_spiral-packing.gcode": {
+      "patch": "learn/plotterfiles/patches/spiral-packing.muusia.json",
+      "patchSha256": "826fa8aae3065a62887737993596387a39a2ac89d4f3d5f1a932e9ec7df85a62",
+      "downloadSha256": "d25b273ed05a1af7f0d14089783edc213c17d7c9ffeefa09df4469fa562a4ee4",
+      "verified": "identical ordered XY moves",
+      "moves": 34321
+    },
+    "plotterfiles_tessellation.gcode": {
+      "patch": "learn/plotterfiles/patches/tessellation.muusia.json",
+      "patchSha256": "663e575662affaffe6b13087c165bb0762ab33aa41e81712e75f4326bea89523",
+      "downloadSha256": "3f136043f75b958320a583c0a3bcb9593ddc000469e4b91f3eedac6f22bef532",
+      "verified": "identical ordered XY moves",
+      "moves": 2836
+    },
+    "plotterfiles_venation.gcode": {
+      "patch": "learn/plotterfiles/patches/venation.muusia.json",
+      "patchSha256": "d26b279b689440136981c8c22c0fddd3a4730950c2279e569e540e87aa70998d",
+      "downloadSha256": "c226152906c70398ae5bf1e8627d9b7a90f5344113b1c48e1ac3fcd34f0a20ed",
+      "verified": "identical ordered XY moves",
+      "moves": 1035
+    }
+  }
+}
