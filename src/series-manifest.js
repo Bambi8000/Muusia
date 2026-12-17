@@ -32,11 +32,14 @@ export async function replaySettings(request,kind,appVersion,profile,project,exp
     }
   }
   await collect(root,[]);
+  // Test observations have no effect on motion or output bytes.
+  const operatingProfile={...profile};
+  delete operatingProfile.plotChecks;
   const settings={version:1,appVersion,kind,byPen,optimize,preserve,project,
     stack,outputNode:id,outputPort:port,canvasMm:{W:ctx.W,H:ctx.H},
     sourceFrameIndices:Array.from({length:ctx.frameCount},(_,i)=>i),
     seeds,takes,pens:pens.map(({name,c},slot)=>({slot,name,colour:c})),
-    machineSha256:await digest(canonical(kind==="gcode"?profile:ctx.machine)),
+    machineSha256:await digest(canonical(kind==="gcode"?operatingProfile:ctx.machine)),
     graphSha256:await digest(canonical(root))};
   if(expected) {
     const saved=readReplay(expected);
