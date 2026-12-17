@@ -908,6 +908,7 @@ const MULTICOLOUR_GRID_EXAMPLES = [
   }
 ];
 
+import { reliabilityExamples } from "./reliability-examples.js";
 import { compositionExamples } from "./composition-examples.js";
 import { scienceExamples } from "./science-examples.js";
 import { letterformsExamples } from "./letterforms-examples.js";
@@ -918,6 +919,7 @@ import { organicExamples } from "./organic-examples.js";
 
 export const EXAMPLES = [
   ...compositionExamples,
+  ...reliabilityExamples,
   ...scienceExamples,
   ...letterformsExamples,
   ...natureExamples,
