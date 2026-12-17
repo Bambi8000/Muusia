@@ -4,7 +4,8 @@ import { motionValue } from "./defs/motion.js";
 import { AuditControls } from "./audit-controls.jsx";
 import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
-import { planStops, orderPaths } from "./travel-plan.js";
+import { SeriesCheck } from "./series-check.jsx";
+import { planStops, orderPaths, routeNotice } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import { useEvaluation } from "./use-evaluation.js";
 import TileEditor from "./tile-editor.jsx";
@@ -1017,7 +1018,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.228"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.229"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -2937,6 +2938,20 @@ export default function App({ previewWorker } = {}) {
   const [routeOpt, setRouteOpt] = useState(true);
   const [preserveDir, setPreserveDir] = useState(true);
   useEffect(() => { setGcode(null); }, [primaryPS, prof, routeOpt, preserveDir]);
+  const seriesRequest = useMemo(() => ({
+    root, stack, ctx, id:primary, port, optimize:routeOpt, preserve:preserveDir,
+    pens:PENS.map(p=>({...p})), byPen:frameExportOrder==="pens"
+  }),[root,stack,ctx,primary,port,routeOpt,preserveDir,pensVer,frameExportOrder]);
+  const frameJob = useRef(null);
+  function cancelFrames() {
+    frameJob.current = null;
+    setAnimBusy(0);
+    setFrameNotice("Export cancelled. No file created.");
+  }
+  React.useLayoutEffect(() => {
+    if (frameJob.current) cancelFrames();
+  },[seriesRequest,printCut,projName]);
+  useEffect(() => () => { frameJob.current = null; },[]);
   const changeTestCrop = patch => {
     setTestCropError("");
     setDirectionPassError("");
@@ -3332,14 +3347,16 @@ export default function App({ previewWorker } = {}) {
   };
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
   const exportAllFrames = (kind) => {
-    if (!primaryNode || animBusy || (kind === "gcode" && !gcodeProf) || (kind === "receipt" && megaOn)) return;
+    if (!primaryNode || evalResult.pending || primaryError || animBusy || (kind === "gcode" && !gcodeProf) || (kind === "receipt" && megaOn)) return;
     const byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob && !primaryPS.brushInk;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
     let files = [];
     const indexes = new WeakMap();
+    const token = frameJob.current = {};
     const doOne = () => {
+      if (token !== frameJob.current) return;
       try {
       const ctxF = { W: megaW, H: megaH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
       const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
@@ -3372,6 +3389,7 @@ export default function App({ previewWorker } = {}) {
         const blob = single
           ? new Blob([files[0].text], { type: kind === "svg" ? "image/svg+xml" : kind === "receipt" ? "application/json" : "text/plain" })
           : new Blob([buildZip(files)], { type: "application/zip" });
+        frameJob.current = null;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = single ? files[0].name : `${projName || "patch"}-${byPen ? "pen-passes" : "frames"}-${kind}.zip`;
@@ -3380,6 +3398,7 @@ export default function App({ previewWorker } = {}) {
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       } catch (err) {
+        frameJob.current = null;
         setAnimBusy(0);
         setAnimExportError(`Export failed: ${err.message || err}`);
       }
@@ -3391,13 +3410,15 @@ export default function App({ previewWorker } = {}) {
     doOne();
   };
   const exportReceiptFrames = (continuous = false) => {
-    if (!primaryNode || animBusy || megaOn) return;
+    if (!primaryNode || evalResult.pending || primaryError || animBusy || megaOn) return;
     const n = Math.max(1, frameCount);
     let f = 0;
     const files = [];
     const receipts = [];
     const indexes = new WeakMap();
+    const token = frameJob.current = {};
     const doOne = () => {
+      if (token !== frameJob.current) return;
       try {
         const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
         const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
@@ -3423,6 +3444,7 @@ export default function App({ previewWorker } = {}) {
         const blob = single
           ? new Blob([files[0].text], { type: "application/json" })
           : new Blob([buildZip(files)], { type: "application/zip" });
+        frameJob.current = null;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = single ? files[0].name : `${projName || "patch"}-frames-receipt.zip`;
@@ -3431,6 +3453,7 @@ export default function App({ previewWorker } = {}) {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       } catch (err) {
+        frameJob.current = null;
         setAnimBusy(0);
         setAnimExportError(`Receipt export failed: ${err.message || err}`);
       }
@@ -4482,6 +4505,10 @@ export default function App({ previewWorker } = {}) {
               </div>
             </div>
             {evalResult.pending && <div role="status">Calculating preview… <button onClick={evalResult.cancel}>Cancel</button></div>}
+            {evalResult.timing && <div role="status" style={{fontSize:10,color:T.dim}}>
+              Preview · {Math.round(evalResult.timing.compute)} ms compute · {Math.round(evalResult.timing.transfer)} ms startup + transfer
+              <div>Reused {evalResult.timing.hits} · recalculated {evalResult.timing.misses} cacheable nodes</div>
+            </div>}
             {evalResult.retry && <button onClick={evalResult.retry}>Recalculate</button>}
             {primaryNode && (defOuts(primaryNode).length > 1 || port>0) && <label className="node-port">Preview &amp; export
               <select aria-label="Preview and export port" value={port} onChange={e => {
@@ -4517,6 +4544,7 @@ export default function App({ previewWorker } = {}) {
               <div role="alert" style={{color:T.accent}}>Servo mode ignores brush pressure. Select Bed Z to reproduce point depths.</div>}
             {needleProblem && <div role="alert" style={{color:T.accent}}>{needleProblem}</div>}
             {outsidePaper && <div style={{color:T.accent}}>Drawing extends beyond the paper. Check placement or crop.</div>}
+            {routeOpt && !primaryPS.routed && <div>{routeNotice(primaryPS)}</div>}
             {routeOpt && primaryPS.routed && <div>Already routed. Export keeps this order.</div>}
 
             {testCropControls}
@@ -4564,6 +4592,11 @@ export default function App({ previewWorker } = {}) {
               {frameExportOrder === "pens" && <div style={{ fontSize: 10, color: T.dim, lineHeight: 1.5, marginTop: 5 }}>
                 ZIP: all sheets for one pen, then the next. Reuse the same numbered sheets with a fixed paper stop. Keep markers on the base pen. No fitting or centering between passes. Empty passes are listed and skipped.
               </div>}
+              {primaryOut?.[port]?.paths && !primaryError && !nativeReceipt && !customSurfaceOutput &&
+                <SeriesCheck request={seriesRequest} WorkerClass={customNodes.length ? null : previewWorker}
+                  evaluate={evaluateAt} route={routeOptimize} stopPlaying={()=>setAnimPlay(false)}
+                  outputs={primaryNode.type==="collect_frames" ? primaryOut : null} disabled={animBusy>0}/>}
+              {animBusy > 0 && <button onClick={cancelFrames}>Cancel export</button>}
               {frameNotice && <div role="status">{frameNotice}</div>}
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
               <div hidden={customSurfaceOutput || !!nativeReceipt}>
