@@ -85,23 +85,28 @@ function PenTests({ params, patch, measurements, save }) {
     </details>
   );
 }
-function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }) {
+function Metrics({ ps, sourcePS, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }) {
   const [show, set] = useState(false);
   const stats = useMemo(() => {
     if (!show) return null;
     try {
       const job = routeOpt ? order(ps, preserve) : ps;
       const pens=PENS.map((p,i)=>({...p,measurement:measurements[i]}));
-      const report=inspectPaper(ps,ctx,prof,pens,node.bleedMm);
+      // Corrections are wired to the original node. Measure travel on the actual export.
+      const report=inspectPaper(sourcePS,ctx,prof,pens,node.bleedMm);
+      if (ps !== sourcePS) {
+        const {work,steps,slots,overdraw,truncated}=inspectPaper(ps,ctx,prof,pens,node.bleedMm);
+        Object.assign(report,{work,steps,slots,overdraw,truncated});
+      }
       return {
         report,rows:printMetrics(job,prof,pens),
-        code:machineCode && !["stamp","brush"].includes(prof.toolMode) && !ps.thermalText?.length &&
+        code:machineCode && ps.paths.length && !["stamp","brush"].includes(prof.toolMode) && !ps.thermalText?.length &&
           !ps.paths.some(p=>p.__brushInk || p.__stamp) && report.steps<=250000 ? machineCode(job,ctx,prof) : null,
       };
     } catch (e) {
       return { error: e.message };
     }
-  }, [ps, prof, measurements, show, routeOpt, preserve, order,ctx,machineCode,node.bleedMm]);
+  }, [ps, sourcePS, prof, measurements, show, routeOpt, preserve, order,ctx,machineCode,node.bleedMm]);
   const registered = !!node.registration;
   const slots = [...new Set(ps.paths.map((q) => q.layer % PENS.length))];
   const known = Object.fromEntries(slots.filter((i) => measurements[i]).map((i) => [i, measurements[i]]));
@@ -114,7 +119,7 @@ function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patc
       {stats?.error && <span role="alert">{stats.error}</span>}
       {stats?.rows && (
         <div style={box}>
-          <PaperCheck report={stats.report} needle={ps.needleJob} {...{node,patch,onCorrect}}/>
+          <PaperCheck report={stats.report} clipped={ps !== sourcePS} needle={ps.needleJob} {...{node,patch,onCorrect}}/>
           {stats.rows.map((r) => {
             const idx = r.layer % PENS.length,
               m = known[idx];
@@ -291,7 +296,7 @@ function Clock({ def, ctx, params, node, patch }) {
     </div>
   );
 }
-export function AuditControls({ node, params, def, output, ps, ctx, prof, patch, routeOpt, preserve, order, setProf, machineCode, onCorrect }) {
+export function AuditControls({ node, params, def, output, ps, sourcePS=ps, ctx, prof, patch, routeOpt, preserve, order, setProf, machineCode, onCorrect }) {
   const [measurements, save] = useState(readMeasurements);
   const img = node.data?.img;
   return (
@@ -311,8 +316,8 @@ export function AuditControls({ node, params, def, output, ps, ctx, prof, patch,
       {["testcard", "cmyk_registration"].includes(node.type) && params.mode !== "Thermal receipt" && (
         <PenTests key={params.layer} {...{ params, patch, measurements, save }} />
       )}
-      {!!ps.paths.length && !ps.brushInk && !ps.brushInkInvalid && !ps.inkDecay && !ps.inkDecayInvalid && !ps.receiptText && (
-        <Metrics {...{ ps, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }} />
+      {!!sourcePS.paths.length && !ps.brushInk && !ps.brushInkInvalid && !ps.inkDecay && !ps.inkDecayInvalid && !ps.receiptText && (
+        <Metrics {...{ ps, sourcePS, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }} />
       )}
     </div>
   );

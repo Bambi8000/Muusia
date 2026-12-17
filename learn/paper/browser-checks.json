@@ -1,8 +1,8 @@
 {
   "bleed": {
     "patch": "bd9e5c23bfb6df4c8cd6b9f449d8efe063e59bbdc8e3aa89ac4161907738d52f",
-    "paper": "Sheet · 76 points outside · right 2 mm\nInk footprint · 83 points outside · right 2.15 mm\nMachine XY · inside\nAllowed bleed mm\nKeep the original output and add a connected node for this frame’s bounds.\nAdd Move / Scale · -2.15, 0 mm\nAdd Crop · allow for pen width\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
-    "seconds": 102.861
+    "paper": "Before clipping · Sheet · 76 points outside · right 2 mm\nBefore clipping · Ink footprint · 83 points outside · right 2.15 mm\nAfter clipping · Machine XY · inside\nAllowed bleed mm\nKeep the original output and add a connected node for this frame’s bounds.\nAdd Move / Scale · -2.15, 0 mm\nAdd Crop · allow for pen width\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 95.132
   },
   "width": {
     "patch": "33796de52f5dcb9aa73b6e23e667ff3d93123052881eacb348a57ea26175c9fe",

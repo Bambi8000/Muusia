@@ -8,12 +8,12 @@ const fmt=v=>+v.toFixed(3);
 const field={width:"100%",boxSizing:"border-box",minWidth:0};
 const edgeText=b=>b?.count ? b.count+" points outside · "+["left","top","right","bottom"].filter(k=>b[k]>1e-8)
   .map(k=>k+" "+fmt(b[k])+" mm").join(", ") : "inside";
-export function PaperCheck({report:r,node,patch,onCorrect,needle}) {
+export function PaperCheck({report:r,node,patch,onCorrect,needle,clipped}) {
   const allowance=node.bleedMm || 0;
   return <div style={box} data-paper-check="">
-    <strong>Sheet · {edgeText(r.paper)}</strong>
-    {r.ink && <div>Ink footprint · {edgeText(r.ink)}</div>}
-    <div role={r.work?.count?"alert":undefined}>Machine XY · {r.work?edgeText(r.work):"external or unknown"}</div>
+    <strong>{clipped && "Before clipping · "}Sheet · {edgeText(r.paper)}</strong>
+    {r.ink && <div>{clipped && "Before clipping · "}Ink footprint · {edgeText(r.ink)}</div>}
+    <div role={r.work?.count?"alert":undefined}>{clipped && "After clipping · "}Machine XY · {r.work?edgeText(r.work):"external or unknown"}</div>
     {!needle && <label>Allowed bleed mm <input type="number" min="0" max="100" step="0.1" style={{width:70}}
       value={allowance} onChange={e=>patch({bleedMm:Math.max(0,Math.min(100,+e.target.value))})}/></label>}
     {allowance>0 && <div>{r.allowed?"Within":"Beyond"} allowed bleed. Machine limits stay fixed.</div>}

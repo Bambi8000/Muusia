@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { seriesScan } from "./series-analysis.js";
 import { frameLoad, seriesLoad } from "./series-load.js";
+import { clipToCanvas } from "./preview-crop.js";
 
 function Summary({ label, summary }) {
   const { count, peak, total } = summary;
@@ -25,7 +26,7 @@ function Analysis({ data, onLock, pens, disabled }) {
     {restart && <><div>First → next start · {delta(restart)}</div>
       <div>Last → next start · {delta(step)}</div></>}
     {data.warning && <strong role="alert">{data.warning}</strong>}
-    <div>{outside.length ? "Outside sheet · frames "+outside.join(", ") : "Within sheet · XY centre lines"}</div>
+    <div>{outside.length ? "Outside sheet · frames "+outside.join(", ")+" · clipped for export" : "Within sheet · XY centre lines"}</div>
     <details><summary>Pen order and lifts</summary>
       {detail("First",first)}{wrap && detail("Last",last)}{next && detail("Next start",next)}
       <div>Timeline restarts at frame 1. Next start continues recorded takes and Frame pulse history.</div>
@@ -87,9 +88,9 @@ export function SeriesCheck({ request, onLock, WorkerClass, evaluate, route, out
   }
   const {collected,problem} = React.useMemo(() => {
     if (!outputs) return {};
-    try { return {collected:seriesLoad(outputs.map(frameLoad))}; }
+    try { return {collected:seriesLoad(outputs.map((ps,i)=>frameLoad(clipToCanvas(ps,request.ctx),i)))}; }
     catch (e) { return {problem:e.message}; }
-  },[outputs]);
+  },[outputs,request.ctx]);
   return <div style={{fontSize:11,lineHeight:1.55,margin:"8px 0",overflowWrap:"anywhere"}}>
     {collected && <><Summary label="Outputs" summary={collected}/>
       <div>Collect Frames pins. Timeline export repeats the selected port.</div></>}

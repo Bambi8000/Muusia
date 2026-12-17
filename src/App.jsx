@@ -42,7 +42,7 @@ import SurfaceComposer from "./surface-composer.jsx";
 import { generateComposition } from "./surface-layouts.js";
 import { createSurfaceSession, readSurfaceSession, readSurfaceLayouts, surfaceGraphLevel } from "./surface-session.js";
 import { splitFramePens, penFrameName, finishPenPasses } from "./frame-export.js";
-import { cropTestPiece, testCropRect, DEFAULT_TEST_MARGIN } from "./preview-crop.js";
+import { clipToCanvas, cropTestPiece, testCropRect, DEFAULT_TEST_MARGIN } from "./preview-crop.js";
 import PreviewCropControls from "./preview-crop-controls.jsx";
 import { directionPassFiles } from "./direction-pass-export.js";
 import DirectionPassControls from "./direction-pass-controls.jsx";
@@ -1792,7 +1792,8 @@ function PathsSVG({ ps, W, H, width, height, arrows = false, pad = 4, guides = n
 
 function OutPreview({ out, W, H, width, arrows }) {
   const v = out ? out[0] : undefined;
-  if (v && v.paths) return <PathsSVG ps={v} W={W} H={H} width={width} height={width * (H / W)} arrows={arrows} />;
+  const drawing = useMemo(() => v?.paths ? clipToCanvas(v, { W, H }) : null, [v, W, H]);
+  if (drawing) return <PathsSVG ps={drawing} W={W} H={H} width={width} height={width * (H / W)} arrows={arrows} />;
   if (isStyle(v)) {
     const sample = { paths: [{ pts: Array.from({ length: 80 }, (_, i) => [4 + (i / 79) * 92, 12 + Math.sin(i / 8) * 6]), closed: false, layer: 0 }] };
     const styled = applyStyle(sample, v);
@@ -2774,7 +2775,8 @@ export default function App({ previewWorker } = {}) {
   const primaryNode = lvl.nodes.find((n) => n.id === primary);
   const primaryOut = primary != null ? results[primary] : null;
   const port = primaryNode?.exportPort ?? 0;
-  const primaryPS = primaryOut?.[port]?.paths ? primaryOut[port] : EMPTY;
+  const sourcePS = primaryOut?.[port]?.paths ? primaryOut[port] : EMPTY;
+  const primaryPS = useMemo(() => clipToCanvas(sourcePS, ctx), [sourcePS, ctx]);
   const stampExportWasActive = useRef(false);
   useEffect(() => {
     const active = !!(primaryPS.inkDecay || primaryPS.inkDecayInvalid || primaryPS.brushInk || primaryPS.brushInkInvalid);
@@ -2783,10 +2785,10 @@ export default function App({ previewWorker } = {}) {
   }, [primaryPS, prof]);
   const nativeReceipt = primaryPS.receiptText;
   const hasReceiptContent = !!nativeReceipt || primaryPS.paths.length > 0 || (Array.isArray(primaryPS.thermalText) && primaryPS.thermalText.length > 0);
-  const importEdit = primaryNode && (primaryNode.type === "svgimport" || primaryNode.type === "pdfimport") && primaryPS.paths.length
+  const importEdit = primaryNode && (primaryNode.type === "svgimport" || primaryNode.type === "pdfimport") && sourcePS.paths.length
     && !testCrop.active && !measureOn && !jigPlace ? (() => {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const path of primaryPS.paths) for (const [x, y] of path.pts) {
+      for (const path of sourcePS.paths) for (const [x, y] of path.pts) {
         minX = Math.min(minX, x); minY = Math.min(minY, y);
         maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
       }
@@ -2852,9 +2854,7 @@ export default function App({ previewWorker } = {}) {
     (primaryOut && !(port in primaryOut) ? "Selected output no longer exists. Choose another port." : null);
   const needleProblem = primaryPS.needleJob && prof.toolMode !== "needle"
     ? "Select the Needle Z profile before G-code export."
-    : needleExportError(primaryPS, prof);
-  const outsidePaper = primaryPS.paths.some(pa => pa.pts.some(([x,y]) =>
-    x < -1e-8 || x > megaW + 1e-8 || y < -1e-8 || y > megaH + 1e-8));
+    : needleExportError(sourcePS, prof);
   const primaryIsGroup = primaryNode && primaryNode.type === "group";
   const primaryInputs = useMemo(() => primaryNode ? defIns(primaryNode).map((_,port) => {
     const edge = lvl.edges.find(e => e.to === primary && e.toPort === port);
@@ -2937,7 +2937,7 @@ export default function App({ previewWorker } = {}) {
     const n = surfaceGraphLevel(root, graphPath)?.nodes.find(n=>n.id===nodeId);
     if (!n) throw Error("The selected source no longer exists.");
     const result = evaluateAt(root, graphPath, { W, H, frameIdx, frameCount, machine: machineCtx(prof), ...(surface ? { surface } : {}) }, nodeId);
-    const output = checkedOutput(result,nodeId,n.exportPort ?? 0,"tile");
+    const output = checkedOutput(result,nodeId,n.exportPort ?? 0,"tile",{W,H});
     if (!output?.paths) throw new Error("Choose an output that contains drawing paths.");
     if (hasBrushPlan(output)) throw new Error("Brush jobs require their original operation plan. Place geometry before Brush / Ink Decay and export that node directly.");
     if (output.inkDecay || output.inkDecayInvalid || output.paths.some(path => path.__stamp))
@@ -3001,7 +3001,9 @@ export default function App({ previewWorker } = {}) {
   };
   const testOut = focusOn && focusWatch != null && lvl.nodes.some(n => n.id === focusWatch) ? results[focusWatch] : primaryOut;
   const testPort = testOut === primaryOut ? port : lvl.nodes.find(n=>n.id===focusWatch)?.exportPort ?? 0;
-  const testSourcePS = testOut?.[testPort]?.paths ? testOut[testPort] : EMPTY;
+  const watchPS = testOut?.[testPort]?.paths ? testOut[testPort] : EMPTY;
+  const testSourcePS = useMemo(() => watchPS === sourcePS ? primaryPS : clipToCanvas(watchPS, ctx),
+    [watchPS, sourcePS, primaryPS, ctx]);
   const downloadTestCrop = kind => {
     if (!testRect.fits || !testSourcePS.paths.length || (kind === "gcode" && !gcodeProf)) return;
     if (kind === "gcode" && hasBrushPlan(testSourcePS)) { setTestCropError("Brush jobs require the complete physical plan; cropping would change ink and drying order."); return; }
@@ -3029,7 +3031,8 @@ export default function App({ previewWorker } = {}) {
     hasPaths={testSourcePS.paths.length > 0} gcodeEnabled={gcodeProf} error={testCropError} T={T} mono={mono} />;
   const directionNodeId = focusOn && focusWatch != null && lvl.nodes.some(n => n.id === focusWatch) ? focusWatch : primary;
   const directionNode = lvl.nodes.find(n => n.id === directionNodeId);
-  const directionOutputs = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
+  const rawPasses = directionNode?.type === "direction_passes" ? results[directionNodeId] : null;
+  const directionOutputs = useMemo(() => rawPasses?.map(ps => clipToCanvas(ps, ctx)), [rawPasses, ctx]);
   const downloadDirectionPasses = (pass, sample) => {
     if (!directionOutputs || !gcodeProf || (sample && !testRect.fits)) return;
     if (prof.toolMode === "brush" || directionOutputs.some(hasBrushPlan)) { setDirectionPassError("Brush jobs require their original physical sequence; direction passes cannot preserve it."); return; }
@@ -3403,7 +3406,7 @@ export default function App({ previewWorker } = {}) {
       }
       const ctxF = { W: megaW, H: megaH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
       const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
-      const ps = checkedOutput(res,primaryNode.id,port,byPen ? "pens" : kind==="receipt" ? "raster" : "frame");
+      const ps = checkedOutput(res,primaryNode.id,port,byPen ? "pens" : kind==="receipt" ? "raster" : "frame",ctxF);
       const notice = res.work?.[primaryNode.id]?.find(s=>s.state!=="empty");
       if (notice) {
         const message = "Frame "+(f+1)+" · "+notice.message;
@@ -3472,7 +3475,7 @@ export default function App({ previewWorker } = {}) {
       try {
         const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
         const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
-        const ps = checkedOutput(res,primaryNode.id,port,"receipt-frame");
+        const ps = checkedOutput(res,primaryNode.id,port,"receipt-frame",ctxF);
         const notice = res.work?.[primaryNode.id]?.find(s=>s.state!=="empty");
         if (notice) {
           const message = "Frame "+(f+1)+" · "+notice.message;
@@ -4459,8 +4462,7 @@ export default function App({ previewWorker } = {}) {
           const locked = focusWatch != null;
           const wNode = lvl.nodes.find((n) => n.id === watchId);
           const wOut = watchId != null ? results[watchId] : null;
-          const wPort = wNode?.exportPort ?? 0;
-          const wPS = wOut?.[wPort]?.paths ? wOut[wPort] : EMPTY;
+          const wPS = testSourcePS;
           const wStats = totalStats(wPS);
           const nameOf = (n) => n ? (n.type === "group" ? "Group " + n.id : (DEFS[n.type] ? DEFS[n.type].name : n.type)) : "\u2014";
           const guides = focusGuides && watchId === primary ? primaryGuides : null;
@@ -4597,7 +4599,7 @@ export default function App({ previewWorker } = {}) {
             </label>)}
             {primaryNode && DEFS[primaryNode.type] && <AuditControls key={"controls-"+primary} node={primaryNode} params={pvals[primary]||primaryNode.params}
               setProf={setProf} machineCode={gcodeProf ? toGcode : null} onCorrect={addPaperCorrection}
-              def={DEFS[primaryNode.type]} output={primaryOut} ps={primaryPS} ctx={ctx} prof={prof} routeOpt={routeOpt} preserve={preserveDir} order={routeOptimize}
+              def={DEFS[primaryNode.type]} output={primaryOut} ps={primaryPS} sourcePS={sourcePS} ctx={ctx} prof={prof} routeOpt={routeOpt} preserve={preserveDir} order={routeOptimize}
               patch={changes=>setNodesL(ns=>ns.map(n=>n.id===primary?{...n,...changes}:n))}/>}
             {primaryNode && !evalResult.pending && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
               def={DEFS[primaryNode.type]} inputs={primaryInputs} ctx={ctx} prof={prof} setProf={setProf} Preview={PathsSVG}/>}
@@ -4610,7 +4612,10 @@ export default function App({ previewWorker } = {}) {
             {prof.zMode==="servo" && !primaryPS.needleJob && primaryPS.paths.some(pa=>pa.pts.some(q=>q[2]!=null && q[2]!==0)) &&
               <div role="alert" style={{color:T.accent}}>Servo mode ignores brush pressure. Select Bed Z to reproduce point depths.</div>}
             {needleProblem && <div role="alert" style={{color:T.accent}}>{needleProblem}</div>}
-            {outsidePaper && <div style={{color:T.accent}}>Drawing extends beyond the paper. Check placement or crop.</div>}
+            {primaryPS !== sourcePS && <div role="status" style={{color:T.accent}}>
+              {primaryPS.paths.length ? "Clipped to canvas for preview and export. Connected nodes still receive the full drawing."
+                : "No marks inside the canvas. Move the drawing or use Fit to Canvas."}
+            </div>}
             {routeOpt && !primaryPS.routed && <div>{routeNotice(primaryPS)}</div>}
             {routeOpt && primaryPS.routed && <div>Already routed. Export keeps this order.</div>}
 
@@ -5357,7 +5362,7 @@ export default function App({ previewWorker } = {}) {
             if (!primaryNode) return EMPTY;
             const ctxF = { W: canvasW, H: canvasH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
             const res = evaluateAt(root, stack, ctxF, primaryNode.id);
-            return checkedOutput(res,primaryNode.id,port,"stack");
+            return checkedOutput(res,primaryNode.id,port,"stack",ctxF);
           }}
           onClose={() => setStackOpen(false)} />
       )}

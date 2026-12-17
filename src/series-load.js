@@ -27,7 +27,7 @@ export function seriesLoad(rows) {
 export function scanFrame(request, index, indexes, evaluate, route, observe) {
   const { root, stack, ctx, id, port, optimize, preserve } = request;
   const result = evaluate(root, stack, {...ctx,frameIdx:index}, id, indexes);
-  const output = checkedOutput(result,id,port,"frame");
+  const output = checkedOutput(result,id,port,"frame",ctx);
   observe?.(output,result);
   // Sorting only changes the count if a service rule can split a path.
   const measure = drawing => frameLoad(optimize && drawing.paths.some(p=>p.__service)

@@ -62,21 +62,22 @@ export function seriesScan(request,evaluate,route) {
   };
   function sample(index,next=false) {
     const context=next ? {...ctx,cycleOffset:ctx.frameCount} : {...ctx,measureFit};
-    let drawing;
+    let drawing, clipped;
     const row=scanFrame({...request,ctx:context},index,indexes,evaluate,route,(output,result)=>{
       drawing=output;
+      clipped=output!==result.out[id][request.port];
       if(!first) for(const node of level.nodes) {
         const key=node.motion?.key;
         if(key && result.origins?.[node.id]?.[key]?.source==="Keyframe") curves.add(node.motion.curve);
       }
     });
-    return snapshot(drawing.paths,row,pens);
+    return {...snapshot(drawing.paths,row,pens),clipped};
   }
   function step() {
     const index=rows.length;
     const current=sample(index);
     const {box}=current.info;
-    if(box && (box.left< -1e-7 || box.top< -1e-7 || box.right>ctx.W+1e-7 || box.bottom>ctx.H+1e-7))
+    if(current.clipped || (box && (box.left< -1e-7 || box.top< -1e-7 || box.right>ctx.W+1e-7 || box.bottom>ctx.H+1e-7)))
       outside.push(index+1);
     if(previous) {
       const d=compareDrawings(previous,current);

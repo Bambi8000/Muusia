@@ -1,4 +1,4 @@
-// Preview-only sampling: clip the evaluated drawing, never resize its canvas.
+// Clip evaluated artwork, never resize its canvas or edit the graph inputs.
 export const DEFAULT_TEST_MARGIN = 10;
 export const TEST_PAPERS = [
   { id: "a4-portrait", label: "A4 portrait", w: 210, h: 297 },
@@ -39,6 +39,36 @@ export function cropTestPiece(ps, rect) {
   if (!Number.isFinite(margin) || margin < 0 || 2 * margin >= Math.min(rect.w, rect.h)) throw new Error("Invalid test margin");
   const ink = { x: rect.x + margin, y: rect.y + margin, w: rect.w - 2 * margin, h: rect.h - 2 * margin };
   return clipPaths(ps, ink, false, rect);
+}
+
+// Apply only at the preview/export boundary, before routing and service stops.
+// Keep untouched paths by reference, including dots and their pen metadata.
+export function clipToCanvas(ps, { W, H }) {
+  if (!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) return ps;
+  // Scheduled tool plans have their own footprint checks and must stay intact.
+  if (ps.inkDecay || ps.inkDecayInvalid || ps.brushInk || ps.brushInkInvalid) return ps;
+  const sheet = { x: 0, y: 0, w: W, h: H };
+  let paths;
+  for (let i = 0; i < ps.paths.length; i++) {
+    const path = ps.paths[i];
+    if (path.__stamp || path.__brushInk) return ps;
+    if (path.pts.every(q => inside(q, sheet))) {
+      paths?.push(path);
+      continue;
+    }
+    // Never hide malformed geometry from the export checks.
+    if (path.pts.some(([x,y,z]) => !Number.isFinite(x) || !Number.isFinite(y) ||
+        (z != null && !Number.isFinite(z)))) return ps;
+    paths ??= ps.paths.slice(0, i);
+    if (ps.needleJob) {
+      // Discard whole off-sheet punches. Never turn a move into a punch.
+      const [x,y] = path.pts[0];
+      if (path.pts.some(q => q[0] !== x || q[1] !== y)) return ps;
+      continue;
+    }
+    for (const fragment of clipPaths({ paths: [path] }, sheet).paths) paths.push(fragment);
+  }
+  return paths ? { ...ps, paths } : ps;
 }
 
 export function clipPaths(ps, ink, outside = false, offset = { x: 0, y: 0 }) {
