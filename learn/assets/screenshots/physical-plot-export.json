@@ -78,12 +78,12 @@
     {
       "path": "src/use-evaluation.js",
       "selector": "file",
-      "sha256": "2ce8d7173c1ed0910a0976a6be70d3a10e49dc83e46095c56e3db020704f8b9d"
+      "sha256": "b9f2e8e209103748ea691f0e16ba04732a2d93ef8cbb81b3485b9ac6f83832c4"
     },
     {
       "path": "src/evaluation.worker.js",
       "selector": "file",
-      "sha256": "447ab0d02897449f196f6c8eec623e2f3c6a4b00274d432cca235c3a014101b2"
+      "sha256": "b83af375e06f88b4594cc3537012ccdcbac0886d5ba7a92434cfd6edae1087c9"
     },
     {
       "path": "src/preview-cache.js",
@@ -276,6 +276,16 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/paper/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.233",
+      "date": "2026-12-17",
+      "baseCommit": "ac1b61382ac430656f7c798a4fa6fe426119ddb7",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.6-checks.json",
+      "proofSha256": "0e38646eb4952576739dc85f89f8c9278cd8df56a6dc9871e7854a543d668b12",
+      "actualCaptures": 2,
+      "method": "Local Chrome, network requests blocked, Optimize route off. Both fresh downloads match their tracked reference files byte for byte. No hardware connected."
     }
   ]
 }

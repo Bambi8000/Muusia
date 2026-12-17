@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-17",
+  "parents": [
+    "ac1b61382ac430656f7c798a4fa6fe426119ddb7"
+  ],
+  "method": "Local Chrome, network requests blocked, Optimize route off. Both fresh downloads match their tracked reference files byte for byte. No hardware connected.",
+  "downloads": {
+    "physical-plot.svg": {
+      "patch": "learn/examples/tutorial-physical-plot.muusia.json",
+      "patchSha256": "d406843636e3662ef992df0712f886c4e92ee40f782a26cf9af2b1f998812a0b",
+      "downloadSha256": "66c32f681b229a1132bbef1ecf8b414b8c87db8c6004d33996ee374ac904d15f",
+      "verified": "byte-identical to learn/examples/physical-plot.svg"
+    },
+    "svg-workflow.zip": {
+      "patch": "learn/examples/tutorial-svg-workflow.muusia.json",
+      "patchSha256": "08aa9271955ff7d28d634fa246053ec0b9c20555ba489e3a35efe9610c48a700",
+      "downloadSha256": "f0ce3fe36c406929766f68e644cdf3c4866602be463e5276172b001a500eca42",
+      "verified": "byte-identical to learn/examples/svg-workflow-per-pen.zip"
+    }
+  }
+}
