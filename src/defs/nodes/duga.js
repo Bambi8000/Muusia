@@ -1,3 +1,4 @@
+import { projectedRuns } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -12,7 +13,7 @@ export default {
   name: "Duga Array",
   cat: "gen",
   group: "structural",
-  desc: "The Chernobyl-2 over-the-horizon radar receiver (Duga-1 - the 'Russian Woodpecker', often miscalled Duga-3) as a rotatable 3-D wireframe: a low-band curtain about 150 m tall and 500 m long and a high-band curtain about 90 m by 250 m beside it, each a row of free-standing square lattice masts carrying horizontal trusses, wire-cage dipoles hung in every bay at Dipole pitch on stand-off pipes in front of the masts, ladder-line Feed lines running up each bay, and a wire reflector Screen behind. Sections picks Both, Low band or High band; Tower detail trades lattice bracing for speed; Stagger offsets alternate dipole levels by half a bay. View = Front elevation is the orthographic 2-D drawing; Camera uses Yaw / Pitch / Perspective / Eye height (wire Frame into Yaw to orbit). Everything fits inside Margin. Pens: masts and trusses, Dipoles (with feed lines), Screen (with the ground line).",
+  desc: "The Chernobyl-2 over-the-horizon radar receiver (Duga-1 - the 'Russian Woodpecker', often miscalled Duga-3) as a rotatable 3-D wireframe: a low-band curtain about 150 m tall and 500 m long and a high-band curtain about 90 m by 250 m beside it, each a row of free-standing square lattice masts carrying horizontal trusses, wire-cage dipoles hung in every bay at Dipole pitch on stand-off pipes in front of the masts, ladder-line Feed lines running up each bay, and a wire reflector Screen behind. Sections picks Both, Low band or High band; Tower detail trades lattice bracing for speed; Stagger offsets alternate dipole levels by half a bay. View = Front elevation is the orthographic 2-D drawing; Camera uses Yaw / Pitch / Perspective / Eye height (wire Frame into Yaw to orbit). Everything fits inside Margin. Pens: masts and trusses, Dipoles (with feed lines), Screen (with the ground line). Isolate one structural plane without changing the camera. Spread moves the front and back planes apart in model space. Remove repeats skips matching two-point lines on the same pen.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -44,6 +45,10 @@ export default {
     { key: "pen", label: "Mast pen", type: "pen", def: 0 },
     { key: "penDip", label: "Dipole pen", type: "pen", def: 0 },
     { key: "penScreen", label: "Screen pen", type: "pen", def: 9 },
+    { key: "plane", label: "Show", type: "select", def: "All", options: ["All", "Supports", "Dipoles", "Feeds", "Screen"] },
+    { key: "spread", label: "Spread m", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "clean", label: "Remove repeats", type: "check", def: false },
+    { key: "check", label: "Inspect repeats", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -80,12 +85,14 @@ export default {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
     const view = (x, y, z) => { const wx = x - xMid, vz = z - eye; const vx = wx * cy - y * sy, vy = wx * sy + y * cy; return [vx, vy * cp - vz * sp, vz * cp + vy * sp]; };
 
+    let plane="Supports";
     const raw = [];
     let budget = 115000;
     const add = (wpts, closed, layer) => {
       if (budget <= 0 || wpts.length < 2) return;
       budget -= wpts.length;
-      raw.push({ v: wpts.map((q) => view(q[0], q[1], q[2])), closed, layer });
+      const shift=({Supports:0,Dipoles:-1,Feeds:-.5,Screen:1})[plane]*(p.spread||0);
+      raw.push({ plane,v:wpts.map(q=>view(q[0],q[1]+shift,q[2])),closed,layer });
     };
 
     /* --- masts: square lattice, legs + horizontal rings + X bracing on front/back faces --- */
@@ -136,10 +143,12 @@ export default {
     for (const s of secs) {
       const xs = []; for (let i = 0; i < s.n; i++) xs.push(s.x0 + i * bay);
       const levels = []; for (let z = pitchZ * 0.9; z <= s.h - R - 1; z += pitchZ) levels.push(z);
+      plane="Supports";
       /* top truss and level trusses between masts (mast plane y = 0) */
       add([[xs[0], 0, s.h], [xs[xs.length - 1], 0, s.h]], false, pen);
       for (const z of levels) add([[xs[0], 0, z], [xs[xs.length - 1], 0, z]], false, pen);
       for (const x of xs) mast(x, s.h);
+      plane="Dipoles";
       /* dipoles, one per bay per level, optionally staggered by half a bay on alternate levels */
       let flip = false;
       for (let li = 0; li < levels.length; li++) {
@@ -151,6 +160,7 @@ export default {
           cage(xc, -off, z, flip); flip = !flip;
         }
       }
+      plane="Feeds";
       /* ladder-line feeds: two parallel wires up the bay centre with a rung at every dipole level */
       if (p.feeds && levels.length) {
         const zTop = s.h, lw = Math.max(0.3, R * 0.25), yf = -off * 0.55;
@@ -161,6 +171,7 @@ export default {
           for (const z of levels) add([[xc - lw, yf, z], [xc + lw, yf, z]], false, penD);
         }
       }
+      plane="Screen";
       /* reflector screen behind the masts */
       if (p.screen !== "None") {
         const sg = cl(p.screenGap, 0.5, 100), ys = tw / 2 + 1.5;
@@ -170,6 +181,7 @@ export default {
         if (p.screen === "Mesh") for (let z = sg * 3; z < s.h; z += sg * 3) add([[xa, ys, z], [xb, ys, z]], false, penS);
       }
     }
+    plane="Supports";
     if (p.ground) {
       const ext = bay * 0.6;
       add([[-ext, 0, 0], [xEnd + ext, 0, 0]], false, penS);
@@ -186,7 +198,7 @@ export default {
     const boxW = Math.max(1, W - 2 * m), boxH = Math.max(1, H - 2 * m);
     const k = Math.min(boxW / Math.max(1e-6, x1 - x0), boxH / Math.max(1e-6, y1 - y0));
     const cx = (x0 + x1) / 2, cyy = (y0 + y1) / 2;
-    const paths = proj.map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
-    return applyStyle({ paths }, ins[0]);
+    const paths = proj.filter((_,i)=>!p.plane || p.plane==="All" || raw[i].plane===p.plane).map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
+    return applyStyle({paths:projectedRuns(paths,ctx,{show:p.check,remove:p.clean})},ins[0]);
   },
 };

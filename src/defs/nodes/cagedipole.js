@@ -1,3 +1,4 @@
+import { radians, projectedRuns } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -12,7 +13,7 @@ export default {
   name: "Cage Dipoles",
   cat: "gen",
   group: "structural",
-  desc: "The broadband wire-cage dipoles of the UTR-2 radio telescope at Kharkiv (the same fat-dipole family the Duga over-the-horizon radar used): two cage arms on a common boom, each a cylinder of longitudinal Wires closed by a cone to the feed Gap and a cone to the boom end, Hoops at the cylinder ends and along it, optional diagonal Stays. Per row puts dipoles end to end on one boom, Rows lines up several booms at Row gap, Poles carries the booms on posts of Pole height with a short cross-arm, Ground draws the horizon under the field. Diameter and Cylinder shape the cage. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit; everything is fitted inside Margin. Poles and ground draw on the Pole pen.",
+  desc: "The broadband wire-cage dipoles of the UTR-2 radio telescope at Kharkiv (the same fat-dipole family the Duga over-the-horizon radar used): two cage arms on a common boom, each a cylinder of longitudinal Wires closed by a cone to the feed Gap and a cone to the boom end, Hoops at the cylinder ends and along it, optional diagonal Stays. Per row puts dipoles end to end on one boom, Rows lines up several booms at Row gap, Poles carries the booms on posts of Pole height with a short cross-arm, Ground draws the horizon under the field. Diameter and Cylinder shape the cage. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit; everything is fitted inside Margin. Poles and ground draw on the Pole pen. Turn each successive row by an extra angle, including its poles. Check projection highlights matching segments at the selected resolution.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -35,6 +36,8 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
     { key: "penPole", label: "Pole pen", type: "pen", def: 8 },
+    { key: "stepAngle", label: "Turn per row (°)", type: "slider", def: 0, min: -90, max: 90, step: 1, showIf: p => p.rows>1 },
+    { key: "tolerance", label: "Check projection mm", type: "slider", def: 0, min: 0, max: 1, step: 0.05 },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -65,11 +68,16 @@ export default {
     const view = (x, y, z) => { const vx = x * cy - y * sy, vy = x * sy + y * cy, vz = z - eye; return [vx, vy * cp - vz * sp, vz * cp + vy * sp]; };
 
     /* --- world geometry: collect view-space polylines, project + fit at the end --- */
+    let rowTurn=0, rowY=0;
     const raw = [];
     let budget = 115000;
     const add = (wpts, closed, layer) => {
       if (budget <= 0 || wpts.length < 2) return;
       budget -= wpts.length;
+      if (rowTurn) {
+        const c=Math.cos(rowTurn),s=Math.sin(rowTurn);
+        wpts=wpts.map(([x,y,z])=>[x*c-(y-rowY)*s,rowY+x*s+(y-rowY)*c,z]);
+      }
       raw.push({ v: wpts.map((q) => view(q[0], q[1], q[2])), closed, layer });
     };
     const arm = (x0, y, sgn, flip) => {
@@ -104,6 +112,8 @@ export default {
     const yOf = (r) => (r - (rows - 1) / 2) * rowGap;
     for (let r = 0; r < rows; r++) {
       const y = yOf(r);
+      rowY=y;
+      rowTurn=radians(p.stepAngle)*r;
       /* boom: one line for the whole row plus a short overhang */
       add([[-halfX - 0.06, y, 0], [halfX + 0.06, y, 0]], false, pen);
       for (let d = 0; d < per; d++) {
@@ -120,6 +130,7 @@ export default {
         }
       }
     }
+    rowTurn=0;
     if (polesOn && p.ground) {
       const y0 = yOf(0) - rowGap * 0.5, y1 = yOf(rows - 1) + rowGap * 0.5;
       const ext = 0.4;
@@ -141,6 +152,7 @@ export default {
     const k = Math.min(boxW / Math.max(1e-6, x1 - x0), boxH / Math.max(1e-6, y1 - y0));
     const cx = (x0 + x1) / 2, cyy = (y0 + y1) / 2;
     const paths = proj.map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
+    if (p.tolerance>0) projectedRuns(paths,ctx,{show:true,tolerance:p.tolerance});
     return applyStyle({ paths }, ins[0]);
   },
 };

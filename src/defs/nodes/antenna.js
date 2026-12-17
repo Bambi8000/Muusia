@@ -1,3 +1,4 @@
+import { radians, marker } from "../science.js";
 import { Pin, mulberry32, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -38,7 +39,7 @@ export default {
   name: "TV Antennas",
   cat: "gen",
   group: "structural",
-  desc: "The analog-era rooftop antenna forest planted along a wired Roofline path (baseline when unwired). Masts carry 1..Heads stacked heads and every head rolls its own type, size, boom tilt and element foreshortening, so no two antennas are copies; Vary spreads mast heights 0.5x-2.2x. Types: Yagi, Log-periodic, VHF/UHF combo, mesh Panel with X-brace, radial FM star, satellite Dish - and Mixed turns a share of sites into parapet-level dish clusters under towering masts. Braces lean diagonal struts or tie guy wires, Cables hangs catenaries between mast tops, Cartoon's Wonk bows booms and caps tips with dots. Oversized masts retry shorter before skipping, keeping edges clean.",
+  desc: "The analog-era rooftop antenna forest planted along a wired Roofline path (baseline when unwired). Masts carry 1..Heads stacked heads and every head rolls its own type, size, boom tilt and element foreshortening, so no two antennas are copies; Vary spreads mast heights 0.5x-2.2x. Types: Yagi, Log-periodic, VHF/UHF combo, mesh Panel with X-brace, radial FM star, satellite Dish - and Mixed turns a share of sites into parapet-level dish clusters under towering masts. Braces lean diagonal struts or tie guy wires, Cables hangs catenaries between mast tops, Cartoon's Wonk bows booms and caps tips with dots. Oversized masts retry shorter before skipping, keeping edges clean. Wind rocks every mast about its own roof anchor. Inspect fit marks smaller masts and rejected sites.",
   ins: [Pin("paths", "Roofline"), Pin("style", "Style")],
   outs: [Pin("paths")],
 
@@ -61,6 +62,9 @@ export default {
     { key: "baseY", label: "Base Y % (unwired)", type: "slider", min: 10, max: 95, step: 1, def: 70 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "wind", label: "Wind amplitude (°)", type: "slider", def: 0, min: 0, max: 30, step: 1 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.wind>0 },
+    { key: "check", label: "Inspect fit", type: "check", def: false },
   ],
 
   compute(ins, p, ctx) {
@@ -72,6 +76,8 @@ export default {
     const w = cartoon ? Math.max(0, Math.min(1, Number(p.wonk) || 0)) : 0;
     const v = Math.max(0, Math.min(1, Number(p.vary) == null ? 0.7 : Number(p.vary)));
     const HEADPOOL = ["Yagi", "Log-periodic", "VHF/UHF combo", "Panel", "FM star"];
+    const gust=radians(p.wind)*Math.sin(radians(p.phase));
+    let reduced=0,rejected=0;
     const globalAim = rng() < 0.5 ? -1 : 1;
 
     const src = ins[0];
@@ -111,12 +117,13 @@ export default {
         }
 
         /* build at shrinking scales until the ink fits the canvas */
+        let fitted=false;
         for (const sc of [1, 0.72, 0.5]) {
           const sr = mulberry32(siteSeed);
           const buf = [];
           const seg = (pts, closed) => buf.push({ pts, closed: !!closed });
 
-          const lean = (p.tilt * Math.PI) / 180 +
+          const lean = gust + (p.tilt * Math.PI) / 180 +
             (cartoon ? (sr() - 0.5) * 2 * 0.26 * w : (sr() - 0.5) * 0.07 * v);
           const cl = Math.cos(lean), sl = Math.sin(lean);
           const Ux = ux * cl - uy * sl, Uy = ux * sl + uy * cl;
@@ -259,6 +266,8 @@ export default {
 
           const world = buf.map((q) => ({ pts: q.pts.map(([lx, ly]) => P(lx, ly)), closed: q.closed }));
           if (world.every((q) => inCanvas(q.pts))) {
+            fitted=true;
+            if (p.check && sc<1) { reduced++; marker(ctx,rpts[si],1.5); }
             let ok2 = true;
             for (const q of world) if (!emit(q.pts, q.closed)) { ok2 = false; break; }
             if (ok2) { tops.push(P(0, mastH)); anchors.push([rpts[si][0], rpts[si][1]]); }
@@ -266,6 +275,7 @@ export default {
             break;
           }
         }
+        if (p.check && !fitted) { rejected++; marker(ctx,rpts[si],3); }
       }
 
       /* cables: catenaries between neighbouring mast tops, some drop to roof */
@@ -291,6 +301,7 @@ export default {
         }
       }
     }
+    if (p.check) ctx.report?.(reduced+" reduced · "+rejected+" omitted");
     return applyStyle({ paths }, ins[1]);
   },
 
