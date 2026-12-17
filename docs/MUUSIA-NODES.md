@@ -583,6 +583,7 @@ cells (256 per axis); dense output reduces hairs or curve samples uniformly to
 stay under 110,000 base points before Style. Help includes A3 **Crosshatch**,
 **Tufts**, **Scatter** and six-ink **Flow** examples. The existing free-placed
 Hairs node is unchanged.
+Seeded scatter moves and rotates whole paths. Pull draws each path towards the nearest Centre, negative values repel it. Wire up to 64 paths as centres (one vertex mean per path) or use X and Y. Radius and Falloff shape the field. Swirl turns the displacement around the centre. Inspect shows movement vectors.
 
 **Colour Scribble** — overlapping bundles of coloured pen strokes, with four
 compositions: **Knot** gathers a compact tangle, **Burst** sends curved marks
@@ -605,6 +606,7 @@ The margin rectangle and centre are non-exporting preview guides. Help has
 Use a fine pen for clear intersections; increasing density also increases plot
 time. G-code groups the selected pen indices for changes; SVG keeps separate
 pen groups. No image or face analysis is involved.
+Gesture order cycles palette slots separately for arcs, hatching and zigzags. Enter whole slot numbers starting at 1. Loose threads follow their bundle. Turn rotates each gesture around its fixed root. Inspect pairs maps crossings between different pens before styling.
 
 **Arc Mounds** — a field of soft overlapping bodies, drawn entirely with curved
 pen strokes. *Form* selects the original **Soft bodies** (ellipsoids) or
@@ -1354,6 +1356,7 @@ shows the circles), *Clump size* sets the dense zone, *Tighten* shrinks loops
 inside it and *Clump pen* splits in-zone segments onto their own pen — the
 dense-core-in-a-halo look. Strands start from the Edges, the Clumps or
 Random; soft walls keep the tangle on the sheet.
+Cinch pulls each strand towards nearby clumps from the selected end. The opposite end stays anchored. Inspect buildup marks dense 5 mm squares before styling.
 
 **Galaxy** — a spiral galaxy as a rotatable 3D point cloud, deterministic from
 Seed. *Stars* sets the dot count, *Arms* and *Twist* wind logarithmic spiral
@@ -1844,6 +1847,7 @@ feed a Ribbon or Tracks ring to get curved measuring tape.
 
 **Cables** — tangled wires: inertia-driven noise walks with soft edge steering.
 *Edges* layout (cables enter and leave) or *Pile*; optional pen per cable.
+Draw free coils or pair ports on opposite edges. Paired edges keeps both ends fixed while Phase moves the waves. Choose parallel, reversed or shuffled partners and advance the destination by Shift slots. Inspect maps crossings between cables before styling.
 
 **Lathe** — revolved profile rendered as stacked ellipses ("Rings"), a mirrored
 silhouette ("Profile"), or both. Shed shapes: *Skirt* (the ceramic high-voltage
@@ -2398,6 +2402,7 @@ outward and new hairs are born mid-flight wherever the neighbour gap exceeds
 the LOCAL blob edge at any *Edge variation*. Waveform: Zigzag, Sine, Square,
 Saw, Seismic (quiet stretches broken by bursts) or Straight; *Inner radius*
 opens a hole; the pivot is movable. Each hair is one stroke drawn inside out.
+Sectors sets a repeating length profile in percent from the inner rim, starting at the right and moving clockwise. Phase turns the profile while ray seeds stay fixed. Inspect rim measures the closest pair of visible root starts.
 
 **Fingerprint** — fingerprint ridges: evenly spaced rings grow from seeded
 centers and MERGE where systems meet — contours of a soft-min distance field,
@@ -3711,6 +3716,7 @@ sketch. Unlike Jitter (raw point noise), the wobble follows the stroke itself.
 and rearranges the pieces at random positions, optionally rotated in 90-degree
 steps. Unlike Tile Shuffle's regular grid, pieces vary in size and land
 anywhere; Keep rest passes the uncut remainder through underneath.
+Bias sizes towards small or large pieces. Align packs them against shared row and column edges, shrinking uniformly to fit. Paper roughens the cut and Pinking makes regular teeth. Depth controls both. Inspect shows unused area inside the margin using the union of placed rectangular footprints, including uninked pieces.
 
 **3D Glitch** — throws the drawing into 3D space and corrupts it: the sheet
 undulates with noise relief, tilts with yaw and pitch under perspective, then
@@ -3729,6 +3735,7 @@ along the path. Ring gap, Hollow core, per-ring Drift, Scatter off the path and
 Satellite companion rings shape the look. The point budget is shared between
 input paths by arc length and an oversubscribed path thins evenly along its
 whole length — large radii never leave loops or tails blank.
+Birth grows staggered clusters along each path. Source delay spreads their starting times in input order. All paths finish at 100%. Check gap marks nearly tangent rings before styling, including nested rings.
 
 ## Combiners (24)
 
@@ -3803,6 +3810,7 @@ lines with *Tine gap* between them, like the teeth of a real rake. *Wobble*
 adds seeded hand-raked imperfection, *Detail* is the field grid cell in mm.
 Lines never enter a stone or its clearance. *Keep stones* passes the
 outlines through on Stone pen.
+Arc draws a fraction of each ring by length. Phase slides the opening along closed rings or across the available length of open ones. The Rings output isolates these contours. Inspect comb reports the effective tine width after spacing limits.
 
 **Mask** *(deprecated — hidden from the palette since 2.40; old patches keep
 working)* — clips paths by closed mask shapes (keep inside/outside). Use
