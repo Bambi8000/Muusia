@@ -1176,9 +1176,9 @@ export const NODE_RECENCY = {
     "sha256": "ff2c4e95d3d204eed8e53a6c45d3b1295dcdd2d5169873121eea27fd21da4455"
   },
   "plot_prepare": {
-    "date": "2026-10-20",
-    "order": 93,
-    "sha256": "b9f65d0b4f691a9a3fbb0f3f24f9d60fedd93abc9456cebf70aee7040294f42e"
+    "date": "2026-12-17",
+    "order": 250,
+    "sha256": "4acfc8d606681c6f2d7defe000bbd620c2ace44092cc777c159eed131e037d32"
   },
   "pointcloud": {
     "date": "2026-12-16",

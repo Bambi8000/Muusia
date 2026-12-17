@@ -64,10 +64,30 @@ export function travelDistance(paths) {
   return sum;
 }
 
+export const ROUTE_LIMIT = 3000;
+
+// Export optimizes whole pens unless the drawing already defines the order.
+export function routeNotice(ps) {
+  if (ps.routed || ps.needleJob || ps.brushInk || ps.inkDecay) return "";
+  const counts = new Map();
+  for (const pa of ps.paths) {
+    if (pa.__locked || pa.__stop) return "Order locked · export keeps the order within each pen.";
+    if (pa.pts.length < 2) counts.clear();
+    else {
+      const n = (counts.get(pa.layer) || 0) + 1;
+      counts.set(pa.layer,n);
+      if (n > ROUTE_LIMIT) return "Sort skipped above "+ROUTE_LIMIT+" paths per block. Large blocks keep their order.";
+    }
+  }
+  return "";
+}
+
 // G-code changes pens in ascending layer order. Sort a copy, never the graph.
 // When grouping is disabled Travel Sort deliberately works across pens.
 export function orderPaths(paths, p, ctx) {
   const locked = paths.some(pa=>pa.__locked || pa.__stop || pa.pts.length < 2);
+  if (p.lock || paths.some(pa=>pa.__locked || pa.__stop))
+    ctx?.report?.("Order locked · no sorting across stops or locked paths. Export groups by pen.");
   const source = p.bypen && !p.lock && !locked ? paths.slice().sort((a,b)=>a.layer-b.layer) : paths;
   const groups = [];
   let byLayer = new Map();
@@ -96,9 +116,8 @@ export function orderPaths(paths, p, ctx) {
       end: pa.pts[pa.pts.length - 1],
       used: false
     }));
-    const HARD = 3000; /* O(n^2) guard: beyond this, pass through unsorted */
-    if (items.length > HARD) {
-      ctx?.report?.(items.length + " paths exceed 3000 per block. Order retained.");
+    if (items.length > ROUTE_LIMIT) {
+      ctx?.report?.("Sort skipped · " + items.length + " paths exceed "+ROUTE_LIMIT+" per block. Order retained.");
       for (const it of items) out.push(it.pa);
       cur = out.at(-1).closed ? out.at(-1).pts[0] : out.at(-1).pts.at(-1);
       continue;

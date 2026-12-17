@@ -2,7 +2,8 @@ import _sort from './travelsort.js';
 import _join from './joinends.js';
 import _simplify from './simplify.js';
 import _cull from './cull.js';
-import { Pin, EMPTY, hash2, pathLength } from "../helpers.js";
+import { Pin } from "../helpers.js";
+import { travelDistance } from "../../travel-plan.js";
 
 export default {
  key:'plot_prepare',name:'Plot Prepare',cat:'mod',group:'penout',
@@ -17,5 +18,48 @@ export default {
  {key:'rotate',label:'Rotate closed starts',type:'check',def:false,showIf:p=>p.sort&&!p.preserve}
  ],
 
- compute(ins,p,c){const paths=ins[0]?.paths||[],travel=ps=>{let d=0,a=[0,0];for(const q of ps){if(!q.pts?.length)continue;d+=Math.hypot(q.pts[0][0]-a[0],q.pts[0][1]-a[1]);a=q.closed?q.pts[0]:q.pts.at(-1);}return d;};const buckets=new Map();paths.forEach((q,i)=>{if(!q.pts?.length)return;const group=q.group===undefined?'ungrouped':typeof q.group+':'+String(q.group),k=q.layer+'|'+group;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(q);});let prepared=[];for(const group of buckets.values()){let out={paths:group};if(p.short>0)out=_cull.compute([out],{mode:'Shorter than',len:Math.max(0,Math.min(10,+p.short)),invert:false});if(p.tol>0)out={paths:out.paths.map(q=>q.closed?q:_simplify.compute([{paths:[q]}],{tol:Math.max(0,Math.min(1,+p.tol))}).paths[0])};if(!p.preserve&&p.join>0&&out.paths.length<=600)out=_join.compute([out],{gap:Math.max(0,Math.min(5,+p.join)),arc:0,angTol:180,samePen:true});const metadata=group[0].group;out.paths=out.paths.map(q=>metadata===undefined?q:{...q,group:metadata});if(p.sort&&p.scope==='Within explicit group')out=_sort.compute([out],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true});prepared.push(...out.paths);}if(p.sort&&p.scope!=='Within explicit group')prepared=_sort.compute([{paths:prepared}],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true}).paths;return [{paths:prepared},Math.max(0,paths.length-1),Math.max(0,prepared.length-1),travel(paths)-travel(prepared)];}
+ compute(ins, p, ctx) {
+   const paths = ins[0]?.paths || [];
+   const locked = paths.some(q => q.__locked || q.__stop);
+   const report = message => ctx?.report?.(message);
+   const sort = p.sort && !locked;
+   const join = !p.preserve && p.join > 0 && !locked;
+   if (locked) report("Order locked · keeping pen order within each layer. Joining and sorting disabled.");
+   // A global bucket map would move paths across locked boundaries.
+   const buckets = new Map();
+   paths.forEach((q,i) => {
+     if (!q.pts?.length) return;
+     const key = locked ? i : q.layer + "|" + typeof q.group + ":" + String(q.group);
+     if (!buckets.has(key)) buckets.set(key,[]);
+     buckets.get(key).push(q);
+   });
+   const route = drawing => _sort.compute([drawing], {
+     reverse:!p.preserve, rotate:!p.preserve && p.rotate, bypen:true
+   }, ctx);
+   let prepared = [];
+   for (const group of buckets.values()) {
+     let out = {paths:group};
+     if (p.short > 0) out = _cull.compute([out],{
+       mode:"Shorter than",len:Math.min(10,p.short),invert:false
+     });
+     if (p.tol > 0) out = {paths:out.paths.map(q=>q.closed ? q :
+       {...q,pts:_simplify.compute([{paths:[q]}],{tol:Math.min(1,p.tol)}).paths[0].pts})};
+     if (join && out.paths.length > 600)
+       report("Join skipped · "+out.paths.length+" paths exceed 600 in a pen group.");
+     else if (join && out.paths.some(q=>q.__service))
+       report("Join skipped · keep Travel Stop after joins.");
+     else if (join) out = _join.compute([out],{
+       gap:Math.min(5,p.join),arc:0,angTol:180,samePen:true
+     });
+     const metadata = group[0].group;
+     if (metadata !== undefined) out.paths = out.paths.map(q=>({...q,group:metadata}));
+     if (sort && p.scope === "Within explicit group") out = route(out);
+     for (const path of out.paths) prepared.push(path);
+   }
+   if (sort && p.scope !== "Within explicit group") prepared = route({paths:prepared}).paths;
+   const before = travelDistance(paths), after = travelDistance(prepared);
+   report("Pen-up in pen order · "+before.toFixed(1)+" → "+after.toFixed(1)+" mm");
+   return [{paths:prepared, routed:!!(sort || locked)}, Math.max(0,paths.length-1),
+     Math.max(0,prepared.length-1), before-after];
+ }
 };
