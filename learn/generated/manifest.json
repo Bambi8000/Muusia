@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "2.230",
-  "sourceCommit": "827140602b97a387c32f819a866c5ef22f9f23a1",
+  "version": "2.231",
+  "sourceCommit": "b098957f9dab962d4bf98f48d0696594bdf808d7",
   "canvas": {
     "W": 297,
     "H": 210
@@ -118,7 +118,7 @@
       },
       {
         "path": "src/defs/nodes/frame.js",
-        "sha256": "7911ff141809615591a94b64c70657b6b9db9ea1527f43486ea3dfbb62f4939a"
+        "sha256": "d5ab8f103e91f03539ebe89c4a20fbfc186cc942904a8f3d746bb1bba4c7ff82"
       },
       {
         "path": "src/defs/nodes/image.js",

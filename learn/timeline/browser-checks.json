@@ -1,0 +1,38 @@
+{
+  "loop": {
+    "patch": "472dd06905373b8b091039ed9a42025239e6b9a5657f8978984a27bb9c186c87",
+    "frames": 12,
+    "svgSha256": "dd53bd709b70bf7c1faf05fbedb3a91d9d8c910a9407e45875cd567ffe1753c1"
+  },
+  "hold": {
+    "patch": "fdd8247ad2a3cf8bda6fb142981ad342948040b3faa70050733e5495c20cdf37",
+    "frames": 12,
+    "svgSha256": "d36adb471c5415f48f51083fe1eae2143b20b1d8698f2dd45656031c88fe27bc"
+  },
+  "end": {
+    "patch": "274312de39f796a41bce09fb075c95dbb56eab766030840d1ab03951a17faee1",
+    "frames": 12,
+    "svgSha256": "5c1436d32bdfc8294d11c9594045f63fcf343ac683f6c054c063a85aac7600f7"
+  },
+  "lock": {
+    "patch": "53787b55861d4f7a79ccf04399c51598cd466371459ce34ebc1a7c9d5836363a",
+    "frames": 12,
+    "svgSha256": "fd541bb0f358331135f8dbb3c946bafacd25719f8b4311b8df67057236ca28b7"
+  },
+  "take": {
+    "patch": "10b80b5511bcef26eaf849a35fc20d2a0deea80067141bc91627300b159e37dd",
+    "frames": 12,
+    "svgSha256": "86426d3765be461a73d4accc4fb85a7b41914cb13ce24a616a8edd2443fd03d5"
+  },
+  "toggle": {
+    "patch": "86f89844fecfee94c6dfa2be5cda17b9a44deb9fe73bbd508745555b64c06bf3",
+    "frames": 12,
+    "svgSha256": "931f3ab40d34b8c0ceec16c36b06dcfb67d74523a1a990c70aa4337eaba7d679"
+  },
+  "replay": {
+    "patch": "0aab0bfaca7d9a4047ed93c21ec5f2b580f17547b1475cdcf9ae32a637bce1e2",
+    "frames": 12,
+    "svgSha256": "417b3d185659d993920aaa89242c003b4d1a4f9577cacca1cf142d491f37c9db",
+    "twoPassZipSha256": "f22dd9a7dd39a311d28428cf1cccd3c0ee864f62cac5b22521fe0b4b35fa3aaa"
+  }
+}
