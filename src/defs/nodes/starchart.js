@@ -1,3 +1,4 @@
+import { segmentIndex } from "../science.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle, fontStrokes } from "../helpers.js";
 
 export default {
@@ -9,7 +10,7 @@ export default {
   name: "Star Chart",
   cat: "gen",
   group: "scientific",
-  desc: "A coordinate chart drowning in observations. System Polar draws concentric ring bundles (every ring is 1..Band close-set lines with seeded spacing jitter), radial spokes, rim ticks and degree labels around the outer edge, with a clean center Hole for a title; Cartesian rules a banded graph grid with axis numbers instead. Wear breaks the graticule lines into worn seeded fragments and Wobble gives them a drafting hand. Hits scatters up to thousands of dots over the chart through a density field: Patchiness clumps them into drifts and voids, Falloff pulls them outward (+) or toward the center (-), and every dot is a tiny filled polygon between Dot min and Dot max (small ones common, big ones rare). Grid pen and Hit pen split the two layers for a two-colour plot. All placement is seeded and deterministic.",
+  desc: "A coordinate chart drowning in observations. System Polar draws concentric ring bundles (every ring is 1..Band close-set lines with seeded spacing jitter), radial spokes, rim ticks and degree labels around the outer edge, with a clean center Hole for a title; Cartesian rules a banded graph grid with axis numbers instead. Wear breaks the graticule lines into worn seeded fragments and Wobble gives them a drafting hand. Hits scatters up to thousands of dots over the chart through a density field: Patchiness clumps them into drifts and voids, Falloff pulls them outward (+) or toward the center (-), and every dot is a tiny filled polygon between Dot min and Dot max (small ones common, big ones rare). Grid pen and Hit pen split the two layers for a two-colour plot. All placement is seeded and deterministic. Accumulate observations on a stationary grid. Grid hits measures which observation discs touch the surviving grid lines, excluding labels.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -31,6 +32,8 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "gpen", label: "Grid pen", type: "pen", def: 0 },
     { key: "hpen", label: "Hit pen", type: "pen", def: 0 },
+    { key: "exposure", label: "Observations (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Grid hits", type: "check", def: false },
   ],
 
   overlay(p, ctx, ins, node) {
@@ -78,7 +81,13 @@ export default {
 
     /* draw a parametric graticule line f(t) -> [x,y], t in 0..1, with
        wobble and seeded wear gaps */
-    const worn = (f, lenMm, wid, layer, closed) => {
+    const grid=p.check ? segmentIndex() : null;
+    let observed=0,hits=0;
+    const stroke=(pts,layer)=>{
+      if (grid) for (let i=1;i<pts.length;i++) grid.add(pts[i-1],pts[i]);
+      push(pts,false,layer);
+    };
+    const worn = (f, lenMm, wid, layer) => {
       const n = Math.max(6, Math.ceil(lenMm / 2.2));
       let seg = [];
       let gapUntil = -1;
@@ -91,11 +100,11 @@ export default {
           const q = f(t);
           const wq = wob > 0.01 ? (noise2(t * 9 + wid * 0.7, wid * 1.9, kSeed + 7) - 0.5) * 2 * wob * 0.5 : 0;
           seg.push([q[0] + wq * q[2], q[1] + wq * q[3]]);
-        } else if (seg.length > 1) { push(seg.splice(0), false, layer); }
+        } else if (seg.length > 1) { stroke(seg.splice(0),layer); }
         else seg.length = 0;
         if (used > BUDGET) break;
       }
-      if (seg.length > 1) push(seg, false, closed && seg.length > n * 0.98 ? layer : layer);
+      if (seg.length > 1) stroke(seg,layer);
     };
 
     const nRings = Math.max(2, Math.round(p.rings));
@@ -117,6 +126,8 @@ export default {
     const dot = (x, y) => {
       const t = rng();
       const r = p.dotmin + Math.max(0, p.dotmax - p.dotmin) * t * t;
+      observed++;
+      if (grid?.touches([x,y],r)) hits++;
       const nseg = r > 0.7 ? 7 : 5;
       const pts = [];
       const a0 = rng() * TAU;
@@ -165,7 +176,7 @@ export default {
         }
       }
       /* hits in the annulus */
-      const nH = Math.max(0, Math.round(p.hits));
+      const nH = Math.max(0, Math.round(p.hits*(p.exposure??100)/100));
       for (let i = 0; i < nH; i++) {
         const rr = Math.sqrt(rng());
         const r = Math.sqrt(holeR * holeR + rr * rr * (R * R - holeR * holeR));
@@ -206,7 +217,7 @@ export default {
         wid++;
         if (p.labels && i > 0) text(String(i * 10), x0 + (i / cols) * (x1 - x0), y1 + 4, 2.2, 0, gpen);
       }
-      const nH = Math.max(0, Math.round(p.hits));
+      const nH = Math.max(0, Math.round(p.hits*(p.exposure??100)/100));
       for (let i = 0; i < nH; i++) {
         const x = x0 + rng() * (x1 - x0), y = y0 + rng() * (y1 - y0);
         const rr = Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) / (Math.hypot(x1 - x0, y1 - y0) / 2);
@@ -217,6 +228,7 @@ export default {
         if (used > BUDGET) break;
       }
     }
+    if (p.check) ctx.report?.(hits+"/"+observed+" observations on grid · "+(100*hits/Math.max(1,observed)).toFixed(1)+"%");
     return applyStyle({ paths }, ins[0]);
   },
 };

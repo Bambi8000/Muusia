@@ -1,3 +1,4 @@
+import { series, marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Gravity Cascade",
   cat: "gen",
   group: "scientific",
-  desc: "Particles launched into a field of gravity wells trace decaying orbits. Wells layout places the attractors (Triangle is the classic three; Line, Ring, Center + ring and Random use the Wells count). Launch picks the start: Ring around the center, Top rain falling from the upper edge, or Spiral with staggered radii. Paths end at the sheet edge.",
+  desc: "Particles launched into a field of gravity wells trace decaying orbits. Wells layout places the attractors (Triangle is the classic three; Line, Ring, Center + ring and Random use the Wells count). Launch picks the start: Ring around the center, Top rain falling from the upper edge, or Spiral with staggered radii. Paths end at the sheet edge. Multiply the pull of each well in layout order. Negative values repel. Escape pen colours tracks that leave the margin. Inspect wells marks the centres and exit points.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -18,7 +19,14 @@ export default {
     { key: "pull", label: "Gravity Strength", type: "slider", min: 0.1, max: 3.0, step: 0.1, def: 1.2 },
     { key: "damping", label: "Friction Decay", type: "slider", min: 0.0, max: 0.02, step: 0.001, def: 0.003 },
     { key: "margin", label: "Margin (mm)", type: "slider", min: 0, max: 60, step: 1, def: 8 },
-    { key: "layer", label: "Pen Index", type: "pen", def: 0 }
+    { key: "layer", label: "Pen Index", type: "pen", def: 0 },
+    { key: "custom", label: "Weight wells", type: "check", def: false },
+    { key: "strengths", label: "Well multipliers", type: "text", def: "1 2 0.5", showIf: p => p.custom },
+    { key: "focus", label: "Focus well", type: "slider", def: 1, min: 1, max: 6, step: 1, showIf: p => p.custom },
+    { key: "gain", label: "Focus gain", type: "slider", def: 1, min: -10, max: 20, step: 0.1, showIf: p => p.custom },
+    { key: "split", label: "Separate escapes", type: "check", def: false },
+    { key: "escape", label: "Escape pen", type: "pen", def: 7, showIf: p => p.split },
+    { key: "check", label: "Inspect wells", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -66,6 +74,12 @@ export default {
       ];
     }
 
+    const weights=p.custom ? series(p.strengths,"Well multipliers",-100,100) : [1];
+    const focus=Math.min(centers.length,Math.round(p.focus||1))-1;
+    if (p.custom && p.focus>centers.length) ctx.report?.("Focus limited to well "+centers.length);
+    const strengths=centers.map((_,i)=>weights[i%weights.length]*(p.custom && i===focus ? p.gain : 1));
+    if (p.check) centers.forEach((q,i)=>marker(ctx,q,i===focus && p.custom?3:1.5));
+    let escaped=0;
     const orbitCount = Math.round(p.orbits);
     const maxSteps = Math.round(p.steps);
     const dt = 0.4;
@@ -102,6 +116,7 @@ export default {
       }
 
       const pts = [[px, py]];
+      let exits=false;
       let lastX = px, lastY = py;
       for (let s = 0; s < maxSteps; s++) {
         let ax = 0, ay = 0;
@@ -110,7 +125,7 @@ export default {
           const dy = centers[c][1] - py;
           const distSq = dx * dx + dy * dy + 15.0;
           const dist = Math.sqrt(distSq);
-          const force = p.pull / distSq;
+          const force = p.pull * strengths[c] / distSq;
           ax += (dx / dist) * force;
           ay += (dy / dist) * force;
         }
@@ -118,7 +133,12 @@ export default {
         vx *= (1.0 - p.damping); vy *= (1.0 - p.damping);
         px += vx * dt; py += vy * dt;
         /* end the path AT the sheet: out-of-canvas points must not be emitted */
-        if (!inside(px, py)) break;
+        if (!inside(px, py)) {
+          exits=true;
+          escaped++;
+          if (p.check) marker(ctx,[px,py]);
+          break;
+        }
         /* decimation: tight orbits crawl; only emit once the pen has moved */
         if (Math.hypot(px - lastX, py - lastY) >= 0.35) {
           pts.push([px, py]);
@@ -127,8 +147,9 @@ export default {
           if (totalPts >= BUDGET) break;
         }
       }
-      if (pts.length > 2) paths.push({ pts, closed: false, layer: L });
+      if (pts.length > 2) paths.push({ pts, closed: false, layer: exits && p.split ? Math.round(p.escape) : L });
     }
+    if (p.check) ctx.report?.(escaped+" paths left the margin · "+centers.length+" wells");
     return applyStyle({ paths }, ins[0]);
   }
 };
