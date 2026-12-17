@@ -2,6 +2,8 @@ import { studies } from "./defs/node-studies.js";
 import { MotionControls, StudyControls } from "./motion-controls.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PENS } from "./defs/helpers.js";
+import { PaperCheck, Timing } from "./plot-check.jsx";
+import { inspectPaper } from "./plot-inspection.js";
 import { printMetrics } from "./travel-plan.js";
 import { fields, validMeasurement, readMeasurements, writeMeasurements } from "./pen-measurements.js";
 
@@ -59,8 +61,13 @@ function PenTests({ params, patch, measurements, save }) {
             />
           </label>
         ))}
+        <label style={row}>Measured line width · mm
+          <input style={{width:75}} type="number" step=".01" min=".01" max="20"
+            value={values.width ?? ""} placeholder="Optional"
+            onChange={e=>set({...values,width:e.target.value===""?undefined:Number(e.target.value)})}/>
+        </label>
         <button
-          disabled={!validMeasurement(values)}
+          disabled={!validMeasurement(values) || (values.width!=null && !(values.width>=.01 && values.width<=20))}
           onClick={() => {
             const next = measurements.slice();
             next[idx] = values;
@@ -78,23 +85,23 @@ function PenTests({ params, patch, measurements, save }) {
     </details>
   );
 }
-function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patch, def }) {
+function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }) {
   const [show, set] = useState(false);
   const stats = useMemo(() => {
     if (!show) return null;
     try {
       const job = routeOpt ? order(ps, preserve) : ps;
+      const pens=PENS.map((p,i)=>({...p,measurement:measurements[i]}));
+      const report=inspectPaper(ps,ctx,prof,pens,node.bleedMm);
       return {
-        rows: printMetrics(
-          job,
-          prof,
-          PENS.map((p, i) => ({ ...p, measurement: measurements[i] })),
-        ),
+        report,rows:printMetrics(job,prof,pens),
+        code:machineCode && !["stamp","brush"].includes(prof.toolMode) && !ps.thermalText?.length &&
+          !ps.paths.some(p=>p.__brushInk || p.__stamp) && report.steps<=250000 ? machineCode(job,ctx,prof) : null,
       };
     } catch (e) {
       return { error: e.message };
     }
-  }, [ps, prof, measurements, show, routeOpt, preserve, order]);
+  }, [ps, prof, measurements, show, routeOpt, preserve, order,ctx,machineCode,node.bleedMm]);
   const registered = !!node.registration;
   const slots = [...new Set(ps.paths.map((q) => q.layer % PENS.length))];
   const known = Object.fromEntries(slots.filter((i) => measurements[i]).map((i) => [i, measurements[i]]));
@@ -107,16 +114,17 @@ function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patc
       {stats?.error && <span role="alert">{stats.error}</span>}
       {stats?.rows && (
         <div style={box}>
+          <PaperCheck report={stats.report} needle={ps.needleJob} {...{node,patch,onCorrect}}/>
           {stats.rows.map((r) => {
             const idx = r.layer % PENS.length,
               m = known[idx];
             return (
               <div key={r.layer} style={{ borderLeft: "3px solid " + PENS[idx].c, paddingLeft: 7 }}>
                 <strong>
-                  {idx} {PENS[idx].name} · {(r.seconds / 60).toFixed(2)} min
+                  {idx} {PENS[idx].name} · routed strokes
                 </strong>
                 <div>
-                  {r.lifts} lifts · {r.short} below {r.threshold} mm · {r.stops} stops
+                  {r.lifts} lifts · {r.stops} scheduled stops
                 </div>
                 <div>
                   Longest {fmt(r.longest)} mm · draw {fmt(r.draw)} mm
@@ -125,6 +133,7 @@ function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patc
                 {routeOpt && !ps.routed && r.lifts > 3000 && <div>Over 3,000 paths · source order kept</div>}
                 {m && (
                   <div>
+                    {!ps.needleJob && <div>{r.short} routed strokes shorter than minimum gap {r.threshold} mm</div>}
                     Coverage {m.tone}% · offset {m.dx}, {m.dy} mm
                     {spacing && (
                       <button
@@ -139,11 +148,10 @@ function Metrics({ ps, prof, measurements, routeOpt, preserve, order, node, patc
               </div>
             );
           })}
-          <div>
-            Full drawing · {fmt(stats.rows.reduce((t, r) => t + r.travel, 0))} mm pen-up. Feed and settle estimate
-            excludes acceleration, changes, service and return.
-          </div>
-          {(registered || Object.keys(known).length > 0) && node.type !== "testcard" && (
+          {stats.code ? <Timing key={prof.id} code={stats.code} prof={prof} setProf={setProf}
+            job={{slots,node:node.type,id:node.id,port:node.exportPort??0,frame:ctx.frameIdx+1,W:ctx.W,H:ctx.H,routeOpt,preserve}}/> :
+            <div>{stats.report.steps>250000 ? "Time check skipped above 250,000 points." : "No local G-code time estimate."}</div>}
+          {!ps.needleJob && (registered || Object.keys(known).length > 0) && node.type !== "testcard" && (
             <button onClick={() => patch({ registration: registered ? undefined : known })}>
               {registered ? "Remove registration" : "Apply measured offsets here"}
             </button>
@@ -283,7 +291,7 @@ function Clock({ def, ctx, params, node, patch }) {
     </div>
   );
 }
-export function AuditControls({ node, params, def, output, ps, ctx, prof, patch, routeOpt, preserve, order }) {
+export function AuditControls({ node, params, def, output, ps, ctx, prof, patch, routeOpt, preserve, order, setProf, machineCode, onCorrect }) {
   const [measurements, save] = useState(readMeasurements);
   const img = node.data?.img;
   return (
@@ -303,8 +311,8 @@ export function AuditControls({ node, params, def, output, ps, ctx, prof, patch,
       {["testcard", "cmyk_registration"].includes(node.type) && params.mode !== "Thermal receipt" && (
         <PenTests key={params.layer} {...{ params, patch, measurements, save }} />
       )}
-      {!!ps.paths.length && !ps.needleJob && !ps.brushInk && !ps.inkDecay && !ps.receiptText && (
-        <Metrics {...{ ps, prof, measurements, routeOpt, preserve, order, node, patch, def }} />
+      {!!ps.paths.length && !ps.brushInk && !ps.brushInkInvalid && !ps.inkDecay && !ps.inkDecayInvalid && !ps.receiptText && (
+        <Metrics {...{ ps, prof, measurements, routeOpt, preserve, order, node, patch, def, ctx, setProf, machineCode, onCorrect }} />
       )}
     </div>
   );

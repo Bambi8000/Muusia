@@ -4,6 +4,7 @@ import { parameterSource } from "./parameter-source.js";
 import { checkedOutput } from "./export-check.js";
 import { runStudy } from "./defs/node-studies.js";
 import { motionValue } from "./defs/motion.js";
+import { MachineChecks } from "./plot-check.jsx";
 import { AuditControls } from "./audit-controls.jsx";
 import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
@@ -1029,7 +1030,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.231"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.232"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -2485,6 +2486,14 @@ export default function App({ previewWorker } = {}) {
     bumpUse(type);
     const id = NEXT_ID++;
     setNodesL((ns) => [...ns, { id, type, x: Math.max(0, x), y: Math.max(0, y), params: defaults(type) }]);
+    setSelIds([id]);
+  };
+  const addPaperCorrection = (type,params) => {
+    const id=NEXT_ID++;
+    const edge={id:"e"+NEXT_ID++,from:primary,fromPort:port,to:id,toPort:0};
+    const node={id,type,x:primaryNode.x+NODE_W+45,y:primaryNode.y,
+      params:{...defaults(type),...params},bleedMm:primaryNode.bleedMm || 0};
+    setLevel(level=>({nodes:[...level.nodes,node],edges:[...level.edges,edge]}));
     setSelIds([id]);
   };
   const removeSelected = () => {
@@ -4587,6 +4596,7 @@ export default function App({ previewWorker } = {}) {
               }}/>
             </label>)}
             {primaryNode && DEFS[primaryNode.type] && <AuditControls key={"controls-"+primary} node={primaryNode} params={pvals[primary]||primaryNode.params}
+              setProf={setProf} machineCode={gcodeProf ? toGcode : null} onCorrect={addPaperCorrection}
               def={DEFS[primaryNode.type]} output={primaryOut} ps={primaryPS} ctx={ctx} prof={prof} routeOpt={routeOpt} preserve={preserveDir} order={routeOptimize}
               patch={changes=>setNodesL(ns=>ns.map(n=>n.id===primary?{...n,...changes}:n))}/>}
             {primaryNode && !evalResult.pending && !primaryError && <NodeInspector key={primary} node={primaryNode} params={pvals[primary]} ps={primaryPS}
@@ -4730,6 +4740,7 @@ export default function App({ previewWorker } = {}) {
                   <button onClick={exportMachine} title="Export machine profile"
                     style={{ background: T.panel2, border: `1px solid ${T.line}`, color: T.text, borderRadius: 3, fontSize: 12, padding: "3px 9px", cursor: "pointer", fontFamily: mono }}>⇡</button>
                 </div>
+                <MachineChecks prof={prof} setProf={setProf}/>
                 <button style={toolBtn(true)} onClick={() => {
                   setMachines(ms => [...ms, { ...DEFAULT_NEEDLE_MACHINE, workW: prof.workW || DEFAULT_NEEDLE_MACHINE.workW, workH: prof.workH || DEFAULT_NEEDLE_MACHINE.workH, originX: prof.originX || 0, originY: prof.originY || 0, flipY: !!prof.flipY, id: nextId(ms) }]);
                   setMachineIdx(machines.length);
