@@ -1,3 +1,4 @@
+import { exampleStart, isLesson } from "./example-start.js";
 import { ParameterSources } from "./parameter-sources.jsx";
 import { parameterSource } from "./parameter-source.js";
 import { checkedOutput } from "./export-check.js";
@@ -2442,25 +2443,34 @@ export default function App({ previewWorker } = {}) {
     setNodesL((ns) => ns.map((n) => (pos[n.id] ? { ...n, x: pos[n.id].x, y: pos[n.id].y } : n)));
   };
   /* --- aloittelijaesimerkit: src/examples.js; make(defaults) saa defaults-funktion tästä --- */
+  const [lessonHint,setLessonHint] = useState(null);
+  const startExample = (name,level,count) => {
+    const hint = exampleStart(name,level,count,DEFS);
+    setLessonHint(hint);
+    setSelIds(hint.id == null ? [] : [hint.id]);
+    setAnimPlay(false);
+    setFrameIdx((hint.frame || 1)-1);
+  };
   const loadExample = (ex) => {
     const data = ex.make(defaults);
     fileLoadRef.current.clear();
     if (Number.isInteger(ex.frames) && ex.frames >= 1 && ex.frames <= 999) {
       setAnimPlay(false); setFrameIdx(0); setFrameCount(ex.frames);
     }
-    setSurfaceSession(createSurfaceSession());
+    setSurfaceSession(readSurfaceSession(data.surface));
     setSurfaceLayouts(readSurfaceLayouts());
     setSurfaceFamily("Strips");
     setSurfaceOpen(false);
     NEXT_ID = 9500;
     setStack([]);
-    setSelIds([]);
-    setRoot({ nodes: data.nodes, edges: data.edges });
+    setMegaOn(false);
+    setRoot({ nodes:data.nodes, edges:data.edges, outputId:data.outputId, tutorial:data.tutorial });
     if (ex.canvas) { setCanvasW(ex.canvas.W || 300); setCanvasH(ex.canvas.H || 200); }
     if (ex.animation?.frames) {
       setAnimPlay(false); setFrameIdx(0);
       setFrameCount(Math.max(1, Math.min(999, Math.round(ex.animation.frames))));
     }
+    startExample(ex.name,data,ex.animation?.frames || ex.frames || frameCount);
     setTestCrop({ active: false, paper: "a4-portrait", margin: DEFAULT_TEST_MARGIN });
     setTestCropError("");
     setGcode(null);
@@ -3545,6 +3555,9 @@ export default function App({ previewWorker } = {}) {
       setStack([]);
       setSelIds([]);
       setRoot(data.root);
+      setLessonHint(null);
+      if (!silent && isLesson(data.name,data.root))
+        startExample(data.name,data.root,data.animation?.frames || frameCount);
       setSurfaceSession(restoredSurface);
       setSurfaceLayouts(restoredLayouts);
       setSurfaceFamily(data.mega?.kind === "Roll" ? "Roll" : data.mega ? "Sheets" : "Strips");
@@ -4521,6 +4534,11 @@ export default function App({ previewWorker } = {}) {
                 {nativeReceipt ? `${asciiLayers(nativeReceipt).length} ASCII layer(s) · ${asciiLayers(nativeReceipt).reduce((n, layer) => n + layer.lines.length, 0)} text rows` : <>{String(stats.n).padStart(4, "\u2007")} paths · {String(stats.pts).padStart(6, "\u2007")} pts · {(stats.L / 1000).toFixed(2).padStart(6, "\u2007")} m</>}
               </div>
             </div>
+            {lessonHint && !stack.length && (!lessonHint.id || lvl.nodes.some(n=>n.id===lessonHint.id)) &&
+              <aside style={{fontSize:11,lineHeight:1.55,padding:"6px 0",overflowWrap:"anywhere"}}>
+                <button aria-label="Dismiss project hint" style={{float:"right"}} onClick={()=>setLessonHint(null)}>×</button>
+                <strong>Start here</strong> · {lessonHint.text}
+              </aside>}
             {evalResult.pending && <div role="status">Calculating preview… <button onClick={evalResult.cancel}>Cancel</button></div>}
             {evalResult.timing && <div role="status" style={{fontSize:10,color:T.dim}}>
               Preview · {Math.round(evalResult.timing.compute)} ms compute · {Math.round(evalResult.timing.transfer)} ms startup + transfer
