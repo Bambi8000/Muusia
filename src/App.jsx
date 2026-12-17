@@ -7,6 +7,7 @@ import { motionValue } from "./defs/motion.js";
 import { AuditControls } from "./audit-controls.jsx";
 import { registerPaths } from "./pen-measurements.js";
 import { stageParameter, openStudioRecipe } from "./defs/type-studio.js";
+import { readReplay, replaySettings, sealBatch } from "./series-manifest.js";
 import { SeriesCheck } from "./series-check.jsx";
 import { planStops, orderPaths, routeNotice } from "./travel-plan.js";
 import React, { useState, useRef, useMemo, useEffect } from "react";
@@ -1028,7 +1029,7 @@ function jigGcode(positions, prof, sheetW, sheetH, label) {
   return { text: lines.join("\n") + "\n", warnings };
 }
 
-const APP_VERSION = "2.230"; /* single source: shown in the UI header and stamped into G-code */
+const APP_VERSION = "2.231"; /* single source: shown in the UI header and stamped into G-code */
 
 function toGcode(ps, ctx, prof) {
   if (ps.inkDecay || ps.inkDecayInvalid || prof.toolMode === "stamp" || ps.paths.some(p => p.__stamp))
@@ -2202,6 +2203,7 @@ export default function App({ previewWorker } = {}) {
   const fileLoadRef = useRef(new Map());
   const [frameCount, setFrameCount] = useState(12);
   const [animBusy, setAnimBusy] = useState(0);
+  const [includeReplay,setIncludeReplay] = useState(false);
   const [frameExportOrder, setFrameExportOrder] = useState("frames");
   const [frameNotice,setFrameNotice] = useState("");
   const [animExportError, setAnimExportError] = useState("");
@@ -3365,18 +3367,29 @@ export default function App({ previewWorker } = {}) {
     } catch (err) { /* sandbox may block downloads; preview still shows the jig */ }
   };
   /* --- kaikkien freimien vienti: uudelleenevaluointi per freimi --- */
-  const exportAllFrames = (kind) => {
+  const exportAllFrames = (kind,replayFile) => {
     if (!primaryNode || evalResult.pending || primaryError || animBusy || (kind === "gcode" && !gcodeProf) || (kind === "receipt" && megaOn)) return;
-    const byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob && !primaryPS.brushInk;
+    let optimize=routeOpt,preserve=preserveDir,expected,settings;
+    let byPen = kind !== "receipt" && frameExportOrder === "pens" && !primaryPS.inkDecay && !primaryPS.needleJob && !primaryPS.brushInk;
     const palette = PENS.map(p => ({ ...p }));
     const n = Math.max(1, frameCount);
     let f = 0;
     let files = [];
     const indexes = new WeakMap();
     const token = frameJob.current = {};
-    const doOne = () => {
+    const doOne = async () => {
       if (token !== frameJob.current) return;
       try {
+      if (!f && (includeReplay || replayFile)) {
+        if (replayFile) {
+          if (replayFile.size>16*1024*1024) throw Error("Replay manifest exceeds 16 MB.");
+          expected=JSON.parse(await replayFile.text());
+          ({kind,byPen,optimize,preserve}=readReplay(expected));
+          if(kind==="gcode" && !gcodeProf) throw Error("Select the original G-code machine profile.");
+        }
+        settings=await replaySettings({...seriesRequest,byPen,optimize,preserve},kind,APP_VERSION,prof,projName,expected);
+        if(token!==frameJob.current) return;
+      }
       const ctxF = { W: megaW, H: megaH, frameIdx: f, frameCount: n, machine: machineCtx(prof) };
       const res = evaluateAt(root, stack, ctxF, primaryNode.id, indexes);
       const ps = checkedOutput(res,primaryNode.id,port,byPen ? "pens" : kind==="receipt" ? "raster" : "frame");
@@ -3387,7 +3400,7 @@ export default function App({ previewWorker } = {}) {
       }
       const serialize = output => {
         if (kind === "receipt") return JSON.stringify({ format: "muusia-receipt", version: 1, ...renderAnimationReceipt(output.paths, canvasW, canvasH, f + 1, n), cut: true });
-        const ordered = routeOpt ? routeOptimize(output, preserveDir) : output;
+        const ordered = optimize ? routeOptimize(output, preserve) : output;
         const text = kind === "svg" ? (ordered.brushInk ? brushInkSVG(ordered, ctxF) : toSVG(ordered, ctxF)) : kind === "dxf" ? toDXF(ordered, ctxF) : toGcodeGated(ordered, ctxF);
         if (kind==="gcode" && text.includes("export blocked")) throw new Error("Frame " + (f+1) + " · " + text);
         return text;
@@ -3401,9 +3414,15 @@ export default function App({ previewWorker } = {}) {
       }
 
       f++;
-      setAnimBusy(f < n ? f / n : 0);
+      setAnimBusy(f / n);
       if (f < n) { setTimeout(doOne, 8); return; }
       if (byPen) files = finishPenPasses(files, { frameCount: n, W: megaW, H: megaH, pens: palette, kind, outputPort:port });
+        if (settings) {
+          await sealBatch(files,settings,expected);
+          if(token!==frameJob.current) return;
+          if(expected) setFrameNotice("Replay verified · "+n+" frames · "+kind.toUpperCase()+" · "+(byPen?"by pen":"by frame"));
+        }
+        setAnimBusy(0);
         const single = !byPen && files.length === 1;
         const blob = single
           ? new Blob([files[0].text], { type: kind === "svg" ? "image/svg+xml" : kind === "receipt" ? "application/json" : "text/plain" })
@@ -3417,6 +3436,7 @@ export default function App({ previewWorker } = {}) {
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       } catch (err) {
+        if(token!==frameJob.current) return;
         frameJob.current = null;
         setAnimBusy(0);
         setAnimExportError(`Export failed: ${err.message || err}`);
@@ -4633,6 +4653,20 @@ export default function App({ previewWorker } = {}) {
                   onLock={primaryNode.type==="fit_canvas" ? fit=>setNodesL(ns=>ns.map(n=>n.id===primary ?
                     {...n,params:{...n.params,mode:"Series lock"},seriesFit:fit}:n)) : null}
                   outputs={primaryNode.type==="collect_frames" ? primaryOut : null} disabled={animBusy>0}/>}
+              {!customSurfaceOutput && primaryOut?.[port]?.paths && !nativeReceipt && <div style={{fontSize:11,lineHeight:1.55,margin:"6px 0"}}>
+                <label><input type="checkbox" checked={includeReplay} disabled={animBusy>0}
+                  onChange={e=>setIncludeReplay(e.target.checked)}/> Include replay manifest</label>
+                <div>SVG, DXF and G-code ZIP · open the same project and select the same output to verify a repeat.</div>
+                <label style={{cursor:"pointer",color:T.value}}>Replay from manifest…
+                  <input aria-label="Replay from manifest" type="file" accept=".json,application/json"
+                    style={{display:"none"}} disabled={!!animBusy || !!primaryError || evalResult.pending}
+                    onChange={e=>{
+                      const file=e.target.files?.[0];
+                      e.target.value="";
+                      if(file) exportAllFrames(null,file);
+                    }}/>
+                </label>
+              </div>}
               {animBusy > 0 && <button onClick={cancelFrames}>Cancel export</button>}
               {frameNotice && <div role="status">{frameNotice}</div>}
               {animExportError && <div role="alert" style={{ color: T.accent, fontSize: 10 }}>{animExportError}</div>}
