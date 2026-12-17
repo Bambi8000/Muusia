@@ -22,7 +22,7 @@ export default {
       const { W, H } = ctx;
       const K = Math.max(1, Math.min(20, Math.round(p.copies)));
       const paths = [];
-      const clamp = ([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))];
+      const clamp = ([x, y, ...rest]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y)), ...rest];
       src.paths.forEach((path) => {
         if (p.orig) paths.push({ ...path, pts: path.pts.map((q) => q.slice()) });
         let pcx = W / 2, pcy = H / 2;
@@ -39,9 +39,11 @@ export default {
           const ox = p.dx * k, oy = p.dy * k;
           const layer = p.cycle ? ((path.layer + k) % PENS.length) : path.layer;
           paths.push({
-            pts: path.pts.map(([x, y]) => {
+            // Share the schedule, never duplicate an explicit stop or tool operation.
+            ...(path.__service ? { __service: path.__service } : {}),
+            pts: path.pts.map(([x, y, ...rest]) => {
               const lx = (x - pcx) * sc, ly = (y - pcy) * sc;
-              return clamp([pcx + lx * ca - ly * sa + ox, pcy + lx * sa + ly * ca + oy]);
+              return clamp([pcx + lx * ca - ly * sa + ox, pcy + lx * sa + ly * ca + oy, ...rest]);
             }),
             closed: path.closed, layer
           });

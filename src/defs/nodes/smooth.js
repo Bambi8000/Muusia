@@ -1,3 +1,4 @@
+import { lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, resample } from "../helpers.js";
 
 export default {
@@ -22,8 +23,7 @@ export default {
           if (!closed) out.push(pts[0].slice());
           for (let i = 0; i < last; i++) {
             const a = pts[i], b = pts[(i + 1) % N];
-            out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
-            out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+            out.push(lerpPoint(a, b, 0.25), lerpPoint(a, b, 0.75));
           }
           if (!closed) out.push(pts[N - 1].slice());
           return out;
@@ -55,7 +55,8 @@ export default {
               else { if (j < 0) j = 0; else if (j > N - 1) j = N - 1; }
               sx += pts[j][0]; sy += pts[j][1]; cnt++;
             }
-            out[i] = [sx / cnt, sy / cnt];
+            // Relax moves each sample laterally, keeping its arc-length pressure.
+            out[i] = [sx / cnt, sy / cnt, ...pts[i].slice(2)];
           }
           pts = out;
         }

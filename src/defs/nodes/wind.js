@@ -1,3 +1,4 @@
+import { lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, pathLength, noise2 } from "../helpers.js";
 
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(value)) ? Number(value) : lo));
@@ -76,7 +77,7 @@ export default {
         for (let j = 1; j <= count; j++) {
           if (closed && i === segments - 1 && j === count) continue;
           const t = j / count;
-          pts.push(j === count ? b.slice() : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          pts.push(lerpPoint(a, b, t));
           distances.push(travelled + segment * t);
         }
         travelled += segment;
@@ -128,7 +129,7 @@ export default {
         const gust = turbulence ? Math.max(0.2, 1 + 2.4 * turbulence * (noise2(pt[0] / gustScale + 19, pt[1] / gustScale - 11, seed + 1) - 0.5)) : 1;
         const along = localX * ux + localY * uy;
         const dx = localX - along * ux, dy = localY - along * uy;
-        return [pt[0] + dx * amount * envelope * field * gust, pt[1] + dy * amount * envelope * field * gust];
+        return [pt[0] + dx * amount * envelope * field * gust, pt[1] + dy * amount * envelope * field * gust, ...pt.slice(2)];
       });
       return { ...path, pts: bent };
     });
