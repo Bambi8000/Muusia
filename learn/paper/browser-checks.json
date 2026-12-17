@@ -1,0 +1,36 @@
+{
+  "bleed": {
+    "patch": "bd9e5c23bfb6df4c8cd6b9f449d8efe063e59bbdc8e3aa89ac4161907738d52f",
+    "paper": "Sheet · 76 points outside · right 2 mm\nInk footprint · 83 points outside · right 2.15 mm\nMachine XY · inside\nAllowed bleed mm\nKeep the original output and add a connected node for this frame’s bounds.\nAdd Move / Scale · -2.15, 0 mm\nAdd Crop · allow for pen width\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 102.861
+  },
+  "width": {
+    "patch": "33796de52f5dcb9aa73b6e23e667ff3d93123052881eacb348a57ea26175c9fe",
+    "paper": "Sheet · inside\nInk footprint · inside\nMachine XY · inside\nAllowed bleed mm\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 28.282
+  },
+  "retrace": {
+    "patch": "03539b8d07908ff1a96d7aa9abb23abec1374f61c9ab996187dce291dfbdd150",
+    "paper": "Sheet · inside\nInk footprint · inside\nMachine XY · inside\nAllowed bleed mm\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 60 mm. Collinear segments only.",
+    "seconds": 12.155
+  },
+  "short": {
+    "patch": "953f5cf64bc7afd62fdcf9f9ba0d3e841a8500d696b40dd1387dd4c5d6a39841",
+    "paper": "Sheet · inside\nInk footprint · inside\nMachine XY · inside\nAllowed bleed mm\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 10.478
+  },
+  "long": {
+    "patch": "4d5bb3d45fe936a2f361a1f28b59a7d979196fdd3bf1d2a5f6d0216d4072c5fe",
+    "paper": "Sheet · inside\nInk footprint · inside\nMachine XY · inside\nAllowed bleed mm\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 309.287
+  },
+  "service": {
+    "patch": "c24f05cb18a0fb99a58a2fce2e54bc5830e32f3d2e27b87e1ecc83b8ebbb570a",
+    "paper": "Sheet · inside\nInk footprint · inside\nMachine XY · inside\nAllowed bleed mm\nSlot 0 · Black\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSlot 2 · Red\nReference width 0.3 mm · 0 short strokes\n0 stationary Z operations · 0 points · 0 repeated XY intervals\nSame-pen retracing · 0 mm. Collinear segments only.",
+    "seconds": 62.362
+  },
+  "needle": {
+    "patch": "018f6d11e443b90e705e402ae0da8ba3985cd96db61d0f2431b25117b2128831",
+    "paper": "Sheet · inside\nMachine XY · inside\nSlot 0 · Black\n80 stationary Z operations · 0 points · 0 repeated XY intervals"
+  }
+}
