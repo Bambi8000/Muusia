@@ -1,0 +1,65 @@
+{
+  "version": "2.230",
+  "method": "Local Chrome, route optimization off. Compared ordered SVG frame ZIPs or single SVG downloads with the graph. Checked receipt text, character pages and ordering without hardware.",
+  "studies": {
+    "pdfimport": {
+      "patch": "6c7284128400fb54e1a81843a5b373712ef33463bc1de16f6ac7c9718ef9ab54",
+      "frames": 1,
+      "svgSha256": "b2e138253c4f7ca68bf4d129c328aae30b78c0ea7e1aed842b73499f5da0767c"
+    },
+    "surfacecontext": {
+      "patch": "6bdafe73b848bc484196cba4e613568cd58ae3d418687200422a9c32cf6e31ff",
+      "frames": 1,
+      "svgSha256": "43620be14a194c4722dabd5aacbb03d994ce34a9a0fb2c0d7f9489cf397947e3"
+    },
+    "thermal_text": {
+      "patch": "14522027dbaab37d4adf410a27845ee66dcc37bf53dcba7e8a7c84e625bdbfb6",
+      "receiptSha256": "537da40080ee112514c05192e2d3ba9bea3495e6e50fbd3d569b91c55476c66f",
+      "thermalText": [
+        {
+          "position": "before",
+          "text": "PÄIVÄ \nYÖ",
+          "hex": "",
+          "align": 1,
+          "font": "A",
+          "width": 1,
+          "height": 1,
+          "bold": true,
+          "underline": false,
+          "reverse": false,
+          "page": 2,
+          "country": 0
+        },
+        {
+          "position": "after",
+          "text": "Kiitos käynnistä!",
+          "hex": "",
+          "align": 0,
+          "font": "A",
+          "width": 1,
+          "height": 1,
+          "bold": false,
+          "underline": false,
+          "reverse": false,
+          "page": 2,
+          "country": 0
+        }
+      ]
+    },
+    "lathe": {
+      "patch": "00f9037993253905b3be06a95156a71497a2b9efb3500d3ed7f83d795d25756e",
+      "frames": 24,
+      "svgSha256": "5974c50bf061283b6530945945f2998e9842f7259cca2562cfc1064036114392"
+    },
+    "grid": {
+      "patch": "a905dba75cff8bd075ade7d27f3df155a1f9be85b631eb3a4f0dc6ef92932bf3",
+      "frames": 24,
+      "svgSha256": "09afa533d8d5cc2d491978d47b180338f1b4786f7712370ef8460c8f6c0d5eee"
+    },
+    "slice_raster": {
+      "patch": "583f24377a2cf4ef4f31b466e558c82ab2ed3e1199937b62bc56cccb1d41f153",
+      "frames": 1,
+      "svgSha256": "35fb6e5c3d03ff527616a32ed025f90cc4ea8c8ee88545bfdbc16bff19c99e8b"
+    }
+  }
+}

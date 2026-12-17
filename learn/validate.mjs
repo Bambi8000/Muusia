@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { validateControls } from "./controls/validate.mjs";
 import { validatePerformance } from "./performance/validate.mjs";
 import { validateReliability } from "./reliability/validate.mjs";
 import { validateComposition } from "./composition/validate.mjs";
@@ -146,6 +147,7 @@ for (const n of manifest.nodes) {
 
 validateOrganic(SITE);
 validateGlitch(SITE);
+validateControls(SITE);
 validatePerformance(SITE);
 validateReliability(SITE);
 validateComposition(SITE);
@@ -153,7 +155,7 @@ validateScience(SITE);
 validateLetterforms(SITE);
 validateNature(SITE);
 validateGeometry(SITE);
-const expected = new Set(['index.html', 'performance/index.html', 'reliability/index.html', 'composition/index.html', 'science/index.html', 'letterforms/index.html', 'nature/index.html', 'geometry/index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
+const expected = new Set(['index.html', 'controls/index.html', 'performance/index.html', 'reliability/index.html', 'composition/index.html', 'science/index.html', 'letterforms/index.html', 'nature/index.html', 'geometry/index.html', 'glitch/index.html', 'organic/index.html', 'tutorials/index.html', 'nodes/index.html', ...gridPages, ...designPages, ...morePages, ...plotterfilesPages, ...regionPages, ...shapesPages, ...craftPages, ...animationPages, ...typographyPages,
   ...tutorials.map(t => `tutorials/${t.id}/index.html`), ...PILOT_KEYS.map(key => `nodes/${key}/index.html`)]);
 let builtFiles = [];
 try { builtFiles = await walk(SITE); } catch { failures.push('dist/learn is missing. Build the app and run node learn/build.mjs before validation.'); }

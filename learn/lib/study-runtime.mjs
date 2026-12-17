@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { withParameterVisibility } from "../../src/defs/parameter-visibility.js";
+import { definitions } from "../../tools/validate-registry.mjs";
 import { motionValue } from "../../src/defs/motion.js";
 import { EMPTY, PENS } from "../../src/defs/helpers.js";
 
 export async function registerExamples(examples) {
   for (const lesson of examples) {
     for (const {type} of lesson.make(()=>({})).nodes) {
-      if (!defs[type]) defs[type] = withParameterVisibility((await import("../../src/defs/nodes/"+type+".js")).default);
+      assert.ok(definitions[type],lesson.name+" · unknown node "+type);
+      defs[type]=definitions[type];
     }
   }
 }
