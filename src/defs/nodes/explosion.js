@@ -84,7 +84,7 @@ export default {
         const my = Math.sin(A) * amt;
         return {
           ...path,
-          pts: path.pts.map(([x, y]) => [x + mx, y + my]),
+          pts: path.pts.map(([x, y, ...extra]) => [x + mx, y + my, ...extra]),
         };
       });
       return { paths };
