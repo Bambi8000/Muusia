@@ -264,6 +264,21 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### 2.234 — 2026-12-17 · Drawing checks
+
+Explosion preserves point depth on mixed Brush Z and plain paths. Blob Rings,
+Shape Packing, Seamless Tile and SVG Batch Layout signal incomplete work and
+block affected exports. Packing reports a smaller valid placement separately.
+SVG Batch warns when intact artwork exceeds a cell or sheet margin.
+
+See [P5.1](MUUSIA-P5.1.md) and [browser comparisons](p51-browser-checks.json).
+Five Drawing checks lessons share the same graphs in Help and Learn.
+Chrome verified 120 new frames, tile rejection and recovery, and seven
+downloads for existing lessons. All 16 focused tests, 54 earlier validation
+scripts, the catalog, production build, 50,457 Learn checks and the output
+checks for 424 Help and 308 Learn projects passed. No hardware was used.
+Other mixed-depth transformations remain for P5.2.
+
 ### 2.233 — 2026-12-17 · Creative studies and audit review
 
 Fourier adds an independent epicycle output, a phase control and sampled
