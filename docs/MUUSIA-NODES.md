@@ -799,6 +799,7 @@ shrink and converge toward the eye's horizon; wire Frame into Yaw to orbit),
 *View* Front elevation is the orthographic 2-D drawing. Fits inside *Margin*;
 masts on *Mast pen*, cages and feeds on *Dipole pen*, screen and ground on
 *Screen pen*.
+Isolate one structural plane without changing the camera. Spread moves the front and back planes apart in model space. Remove repeats skips matching two-point lines on the same pen.
 
 **Cage Dipoles** — the broadband wire-cage "fat dipoles" of the UTR-2 radio
 telescope at Kharkiv, the same family the Duga radar used: two cage arms on a
@@ -814,6 +815,7 @@ pen walks the cage without lifting. Camera: *Yaw* (wire Frame to orbit),
 photographed from the ground, near row large, far rows sinking toward the
 horizon. Fits inside *Margin*; poles and ground on *Pole pen*. No seed: the
 geometry is fully deterministic.
+Turn each successive row by an extra angle, including its poles. Check projection highlights matching segments at the selected resolution.
 
 **Fruits** — the Kosmos Botanika fruit bowl, Root Vegetables' companion:
 *Kind* Lemon, Apple, Pear, Kiwi, Avocado, Fig, Starfruit, Dragon fruit,
@@ -850,6 +852,7 @@ wireframe, Double draws every tube as two lines *Tube width* apart with
 open-end caps, ledgers stopping at the standard's surface. *Yaw* (wire Frame
 to orbit), *Pitch*, *Perspective*; fits inside *Margin*. Point budget guarded
 for the largest grids.
+Build the scaffold lift by lift in a fixed frame. Inspect joins highlights segments whose endpoints coincide at the chosen resolution.
 
 **Root Vegetables** — the Kosmos Botanika root cellar, Potato's companion:
 *Kind* Carrot, Turnip, Swede, Sugar beet, Onion, Garlic, Leek, Cauliflower,
@@ -1193,6 +1196,7 @@ wires* arc from every pad out past the die edge (the die shrinks to leave them
 room). Every segment is axis-aligned. *Die width* and *Aspect* are exact mm,
 shrink-only; the *Blocks* output carries the closed block outlines on their
 pens for fill nodes.
+Zoom into a numbered block on both outputs. Cycle pad pairs in drawing order. Inspect buses flags parallel bus tracks below the specified centre spacing in the magnified drawing.
 
 **Cross Stitch** — lettering for thread on paper. Text is set in a bitmap
 sampler font on a stitch grid; every filled cell is one cross stitch, and the
@@ -1337,6 +1341,7 @@ feedlines to the roof; Cartoon's *Wonk* bows booms, jitters elements, caps
 tips with dots and doubles the masts. Orientation Up keeps masts vertical on
 sloped roofs, Aim Same way points the whole neighbourhood at one transmitter.
 Oversized masts retry at 0.72× / 0.5× before skipping, keeping edges clean.
+Wind rocks every mast about its own roof anchor. Inspect fit marks smaller masts and rejected sites.
 
 **Snarled Line** — a tangle of fishing line: each strand is one continuous
 stroke with coil memory — curvature relaxes toward the spool loop (*Coil mm*,
@@ -1366,6 +1371,7 @@ foreshortens, and scaling is rotation-invariant, so wiring the animation Frame
 into Yaw orbits the galaxy without size jumps. *Dot shape*: Circle (small
 ring), Dash (a stroke streaking along the galactic rotation — star-trail
 look) or Point (0.1 mm pen poke).
+Wind individual arms by signed turns. Core clearance suppresses overlapping marks in the projected nucleus. Inspect core reports path starts per square centimetre.
 
 **Engrave Image** — turns a local PNG/JPG into four plotter-ready layers on
 one sheet. Flow bends long hatching strokes through the image tones;
@@ -1538,8 +1544,10 @@ Merge below removes shallow turns from the outline before the internal spokes ar
 **Asteroids** — vector-game asteroids: irregular polygons with in/out spikes (the
 classic silhouette), plus an optional player ship (triangle) and stray bullets.
 Jaggedness and vertex count shape the rocks.
+Spin each rock by a signed number of turns. Drift carries the field across the sheet and splits each crossing outline at the margins.
 
 **Seismic** — seismograph / EEG channel rows: a calm baseline per channel with 1–3 seeded burst events per row. Detail sets the channel count; annotations (ticks) go on their own pen.
+Sweep through synthetic traces or pasted numeric samples. A connected Series path supplies samples from its Y coordinates in drawing order. The scale stays fixed while the traces grow. Inspect clipping shows saturated samples.
 
 **Concrete Poetry** — text as image, using the built-in single-stroke font.
 Layouts: *Fill region* (repeating text rows clipped glyph-by-glyph to any closed
@@ -1675,6 +1683,7 @@ seamlessly in both directions) and Onion (nested C60 shells). Yaw / Pitch /
 Perspective are value-drivable — wire Frame into Yaw for a spinning molecule;
 *Front half* culls bonds facing away by surface normal for a solid look;
 *Atom dots* marks the carbons.
+Trace lattice bonds across the roll seam. Separate concentric shells by pen and rotate each by an extra angle. Inspect atoms measures the closest projected pair.
 
 **Plaid Grids 3D** — overlapping hand-drawn grids as planes in a fully
 rotatable 3D world. Each grid gets a seeded character: cell size, band
@@ -1739,6 +1748,7 @@ hand. *Hits* scatters up to thousands of dots through a density field:
 or toward the center, and every dot is a tiny filled polygon between *Dot
 min* and *Dot max* (small ones common, big ones rare). *Grid pen* and *Hit
 pen* split the layers — graticule in one colour, observations in another.
+Accumulate observations on a stationary grid. Grid hits measures which observation discs touch the surviving grid lines, excluding labels.
 
 **Lissajous** — x/y sinusoids with frequency ratio and phase; the *damping* parameter
 turns it into a harmonograph decay spiral.
@@ -1804,6 +1814,7 @@ segments are chained into long polylines.
 
 **Barcode** — vertical bars of varying width filled with boustrophedon strokes;
 a stark rhythm generator (feed it to Stretch).
+Decorative stripes only. Repeat widths in relative units and set the unit in millimetres. Check gaps estimates clear paper between filled bars after subtracting the nib width.
 
 **Solids** — wireframe 3-D: Sphere (lat/lon rings; *Solid* hides the back
 hemisphere, *Transparent* shows all), Cube, Tetra/Octa/Icosa/Dodecahedron (edges
@@ -1820,6 +1831,7 @@ oblique skew, island edge-fade, optional cross-line mesh.
 
 **Random Lines** — Molnár-style random segments: free endpoints or fixed length with
 angle constraints (any / H+V / diagonals / 45° quantized).
+Choose Weighted to pair angles and relative weights in order. Fix starts grows each stroke from its original point. Check directions plots a rose of sampled directions.
 
 **Starfield** — stars (uniform or noise-clustered, size variation) plus connection
 modes: none, all pairs within a distance, k-nearest, or *Constellations* (chained
@@ -1998,10 +2010,12 @@ Timeline* follows ANIMATE without wiring; *Manual* selects a frame number, and
 *Still* holds the seed. Scrubbing and export are repeatable. The cabinet stays
 fixed. Dense blackout frames take longer to plot. Help: Noise · Patent TV and
 Noise · Program signal and Noise · Inverted broadcast.
+Persistence slows cell refresh with staggered updates. Stuck cells keep fixed positions on a separate pen in the snow layer. Inspect changes compares snow occupancy with the previous frame.
 
 **Net** — netting with selectable mesh: Diamond (fishing net), Square, Triangle,
 Hexagon (chicken wire, drawn without doubled edges). Whole net sags like it hangs;
 irregularity jitters the knots; strands are subdivided so they bend smoothly.
+Suspend a net between specified percentages of the top edge, or take support positions from the first point of each incoming path. Check mesh flags local reversals of the displacement field.
 
 **Follow Lines** — the "follow the previous stroke" marker technique: iterative
 offsets whose distance varies along the length (*Drift*), so bundles pinch into
@@ -2020,6 +2034,7 @@ leg pairs with alternating gait; optional antennae.
 Leg swing animates opposite steps on a centipede. Pair lag delays successive leg pairs. Foot gap marks tips close to an earlier footfall.
 
 **Origami** — crease-pattern style folded-paper facets.
+Fold order draws each new crease once. Alternate mountain and valley pen assignments in construction order. Inspect pieces highlights the smallest remaining polygon. Decorative diagram, no foldability guarantee.
 
 **Mesh** — jittered structural grid with selectable diagonals (none, \\, /,
 alternating, random) — truss look (compare Fabric/Net for cloth).
@@ -2244,6 +2259,7 @@ segments and lines alternate direction (serpentine).
 Choose Uniform, Short bias or Long bias, then vary Length variation. Check lifts estimates moves between strokes before route optimisation.
 
 **Gravity Cascade** — particles launched into a field of gravity wells trace decaying orbits. *Wells layout* places the attractors (Triangle, Line, Ring, Center + ring, Random with a Wells count); *Launch* picks the start (Ring around the center, Top rain from the upper edge, Spiral). Paths end at the sheet edge.
+Multiply the pull of each well in layout order. Negative values repel. Escape pen colours tracks that leave the margin. Inspect wells marks the centres and exit points.
 
 **Hyperbolic Truchet Maze** — Truchet arcs on a polar grid whose rings crowd toward the center or the rim (Ring Crowding), so the maze reads as a hyperbolic disc. Arc strands connect seamlessly across cells; *Solve* traces the strand network and recolors one strand running from the center to the outer rim onto the Solve pen (arcs style only).
 
@@ -2333,6 +2349,7 @@ In Text mode the same capital and seed produce the same symbol anywhere in the t
 drawn with real hidden lines: tubes break where they pass behind each other and
 their own back side is hidden. Surface is one continuous spiral per tube or a
 ring-and-line wireframe; radius is noise-modulated; wire Drift to animate.
+Fork a thinner tube from each centreline. Rotate the departure direction around its local tangent. Pen per tube reveals which surface hides the other. Centres isolates the projected spines.
 
 **Girih** — Islamic star patterns by Hankin's method: rays leave every tile-edge
 midpoint at a contact angle and weave a continuous star-and-polygon lattice over
@@ -2396,6 +2413,7 @@ built into classic forms — Single crystal (nested at higher complexity), Colum
 Cluster (a two-layer cloud with pendants swinging on seeded thread lengths and
 angles). Rotate with View yaw and pitch; wire Frame into Yaw and the mobile
 spins through the animation. Shared straws are deduplicated.
+Swing the hanging assembly about its suspension point with a fixed camera. Show knots marks the ends of the strings.
 
 **Polka Dots** — plain dots or circles on a grid: Square rows, Hex (net-like
 offset rows), or Random with even spacing. Dot size 0 plots a bare pen touch;
@@ -2461,6 +2479,7 @@ three stay inside Margin, and Style affects Artwork only. Help: Leaves apart,
 Breezy scatter and Whorl.
 
 **Power Pole** — wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). Wires hangs catenary cables from the insulators; rotate with Yaw/Pitch, wire Frame to orbit.
+Draw a row of poles on one rolling height profile. Adjacent spans share attachment points. Mark lows shows each projected wire low point.
 
 **Parallel Lines** — a dense field of vertical lines rising from the bottom
 margin to a terraced height field, with expressive tops. *Grass* flops every tip
@@ -2544,6 +2563,7 @@ in long straights with wide rounded bends (Motorway bend 0 = dead straight) plus
 slip-road Ramps at crossings. River and lakes carve water with shorelines —
 streets keep off the banks, motorways bridge over. Fields hatches farm patches
 into empty districts, Landmarks stamps filled squares. Pens: roads, water, fields.
+Grow local streets from a selected block while waterways and arterial roads stay in place. Inspect connections marks local runs with neither endpoint near another road.
 
 **Map Import** — plots a real city from an OpenStreetMap GeoJSON extract
 (overpass-turbo.eu → Export → GeoJSON). Roads weight by OSM class (motorway 3
