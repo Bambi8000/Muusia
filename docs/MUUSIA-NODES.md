@@ -329,7 +329,7 @@ Help includes Needle Test · Depth and spacing.
 The existing needle profile needs its explicit 3 mm / 5 mm update before
 exporting depths over 2 mm; old profiles retain their previous 2 mm limit.
 
-**SVG Batch Layout** — Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. A page above 240k geometry points is empty with Overflow 1; reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first. Tutorial: Weave, build and prepare.
+**SVG Batch Layout** — Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. Overflow 1 warns of a cell or sheet mismatch. More than 240k points per page including marks and labels blocks export. Reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first. Tutorial: Weave, build and prepare.
 
 **Recursive Structure** — Recursive octant subdivision with seeded occupancy. Junction beams connects each occupied cell centre to its retained child centres with three axis-aligned beams; Nested boxes draws retained cell cages. Depth is bounded to 4 and occupancy to 75% to keep the complete structure affordable; the complete depth is lowered uniformly if the mesh would exceed 110k triangles. Retained children are a deterministic prefix as Depth increases. Drawing and Mesh share the same normalized object and camera; Mesh Render can supply other surface treatments. Beams are overlapping closed boxes, not a boolean-unioned watertight solid. Hidden-line removal is an approximate depth raster. Size fits the complete bounding sphere inside the margin. Tutorial: Weave, build and prepare.
 
@@ -2654,7 +2654,7 @@ specks. Gap is the constant white web between neighbours, Light spread adds extr
 spacing toward white, Wobble deforms circles into organic blobs (inner rings inherit
 the shape so fills never cross), Fill pitch matches your pen width for solid blacks.
 
-**Blob Rings** — Combined preserves the source order. Rings includes satellites and weight passes. Connectors isolates the links for a second pen. Check ring gaps reports the minimum opening between neighbouring bands in each blob after Line width, before styling. Breath contracts rings around fixed centres. Animate Phase with Delay for a travelling pulse. Bold ink blobs with nested rings: each blob is a stadium (spine
+**Blob Rings** — Above 120k points all three outputs stop together. Increase Ring pitch or reduce Blobs. Combined preserves the source order. Rings includes satellites and weight passes. Connectors isolates the links for a second pen. Check ring gaps reports the minimum opening between neighbouring bands in each blob after Line width, before styling. Breath contracts rings around fixed centres. Animate Phase with Delay for a travelling pulse. Bold ink blobs with nested rings: each blob is a stadium (spine
 segment swept by a radius) so nesting is a true EROSION — rings keep the spine and
 shrink the radius, leaving slot-like centers in elongated blobs. All rings of a blob
 sample one coherent wobble field (quasi-parallel, hand-sloppy from per-ring center
@@ -3134,7 +3134,7 @@ motif through the seam. Single unit is true size, centred on the page; 3×3 prev
 shrinks the whole repeat only when needed to fit Preview margin. Export Single unit
 as the repeat master. Clipped closed contours become open fragments without new
 border strokes. Source caps 12k paths / 120k points; oversized clip work/output is
-rejected whole (1M segment clips / 118k points). Help: Mirrored repeat.
+rejected whole (1M segment clips / 118k points). Switch to Single unit or simplify the input. Help: Mirrored repeat.
 
 **Mesh Render** — Mesh + Style into Drawing, plus normalized Mesh pass-through.
 Wire a mesh source, load a local binary/ASCII STL (up to 120k triangles), or start
@@ -3412,7 +3412,7 @@ crop for any geometry. *Gap* grows (+) or shrinks (−) the erased area from its
 edge, so a positive gap leaves breathing room at the cut. Closed paths that get
 cut reopen as arcs.
 
-**Explosion** — rigid per-shape translation (shapes keep their form). Blast from a
+**Explosion** — rigid per-shape translation preserving Brush Z on each stroke. Blast from a
 point (*Outward/Inward* with distance falloffs) or *Directional* at a fixed angle;
 effect limited to a circle or rectangle zone, and in rectangle mode movement can be
 constrained to the horizontal or vertical axis only. Jitter + angular spread keep it
@@ -3754,7 +3754,7 @@ Draw region optionally includes the boundary. Conservative convex envelopes keep
 source ink apart; very complex hulls use a rectangle, so concave/open motifs may
 leave extra space. Search has bounded attempts and geometric checks. Motif caps
 12k points / 2k paths; Region caps 12k points; complete output caps at 118k points.
-Pens stay with the motif. Help: Stars inside O.
+Reduced reports how many copies fit. Incomplete blocks export above the point limits or 3M boundary tests. Pens stay with the motif. Help: Stars inside O.
 
 **Frame Grid** — animation frame imposition: frames land in a grid on one
 sheet with photo_trace-compatible fiducial markers (hatch-filled squares,

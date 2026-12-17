@@ -3796,6 +3796,7 @@ export default {
 ## blobrings.js
 
 ```js
+import { incomplete } from "../work-limits.js";
 import { ringDistance } from "../ring-gap.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
@@ -3804,7 +3805,7 @@ export default {
   name: "Blob Rings",
   cat: "gen",
   group: "organic",
-  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes.",
+  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes. Above 120k points all outputs stop together. Increase Ring pitch or reduce Blobs.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths","Combined"), Pin("paths","Rings"), Pin("paths","Connectors")],
   params: [
@@ -3839,11 +3840,18 @@ export default {
     const L = Math.round(p.layer);
     const rng = mulberry32((Math.round(p.seed) || 1) * 1237 + 7);
     const paths = [];
-    let budget = 120000, minimum = Infinity;
+    const limit = 120000;
+    let points = 0, minimum = Infinity, failure;
     const bands = [];
     const push = (pts, closed) => {
-      if (pts.length < 2 || budget <= 0) return;
-      budget -= pts.length;
+      if (pts.length < 2 || failure) return;
+      points += pts.length;
+      if (points > limit) {
+        const error = incomplete(ctx, "points through next stroke", points, limit,
+          "Increase Ring pitch or reduce Blobs, Weight vary or Solid cores.");
+        failure = [error, error, error];
+        return;
+      }
       paths.push({ pts, closed, layer: L, link: !closed });
     };
 
@@ -3931,7 +3939,7 @@ export default {
          jolloin renkaat pysyvat kvasi-yhdensuuntaisina; sotkuisuus tulee
          per-rengas keskipistejitterista */
       const fieldSd = seed * 31 + bi * 101;
-      while (rr > 0.28 && budget > 0) {
+      while (rr > 0.28 && !failure) {
         const sd = fieldSd + ri * 7;
         const jr = mulberry32(sd + 3);
         const jx = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
@@ -3954,9 +3962,10 @@ export default {
         ri++;
       }
     };
-    blobs.forEach((b, bi) => {
+    for (const [bi, b] of blobs.entries()) {
       const first = paths.length;
       drawBlob(b, bi, 1);
+      if (failure) return failure;
       if (p.breath > 0) {
         const a = ((p.phase % 360)-bi*p.lag)*Math.PI/180;
         const f = 1 - p.breath/200*(1-Math.cos(a));
@@ -3965,7 +3974,7 @@ export default {
         // Connector clipping follows the breathing silhouette.
         b.silhouette = {ax:sx(b.ax),bx:sx(b.bx),ay:sy(b.ay),by:sy(b.by),r:b.r*f};
       }
-    });
+    }
 
     /* ---- yhdyslangat: kaareva viiva lahimpaan naapuriin, leikattu blobien reunoihin ---- */
     const distToSeg = (x, y, b) => {
@@ -4006,6 +4015,7 @@ export default {
           else if (run.length) { if (run.length >= 3) push(run, false); run = []; }
         }
         if (run.length >= 3) push(run, false);
+        if (failure) return failure;
       }
     }
 
@@ -4024,6 +4034,7 @@ export default {
       const b = { cx, cy, ax: cx, ay: cy, bx: cx, by: cy, r, solid: rng() < p.solid * 0.8 + 0.15 };
       sats.push(b);
       drawBlob(b, 4000 + placedSat, 0.55);
+      if (failure) return failure;
       placedSat++;
     }
 
@@ -16124,7 +16135,7 @@ export default {
         const my = Math.sin(A) * amt;
         return {
           ...path,
-          pts: path.pts.map(([x, y]) => [x + mx, y + my]),
+          pts: path.pts.map(([x, y, ...extra]) => [x + mx, y + my, ...extra]),
         };
       });
       return { paths };
@@ -50368,6 +50379,7 @@ export default {
 ## seamless_tile.js
 
 ```js
+import { checkSource, incomplete } from "../work-limits.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 export default {
@@ -50388,20 +50400,28 @@ export default {
  _layout(p,c){const w=Math.max(5,Math.min(500,Number.isFinite(+p.width)?+p.width:70)),h=Math.max(5,Math.min(500,Number.isFinite(+p.height)?+p.height:50)),uw=w*(p.repeat==='Straight'?1:2),uh=h*(p.repeat==='Mirror'?2:1),n=p.view==='Single unit'?1:3,m=Math.max(0,Math.min(Math.min(c.W,c.H)/2,+p.margin||0)),s=n===1?1:Math.max(0,Math.min(1,(c.W-2*m)/(uw*n),(c.H-2*m)/(uh*n)));return {w,h,uw,uh,n,s,x:(c.W-uw*n*s)/2,y:(c.H-uh*n*s)/2};},
  overlay(p,c){const f=this._layout(p,c),out=[];for(let j=0;j<f.n;j++)for(let i=0;i<f.n;i++)out.push({kind:'rect',x:f.x+i*f.uw*f.s,y:f.y+j*f.uh*f.s,w:f.uw*f.s,h:f.uh*f.s});return out;},
  compute(ins,p,c){
-  const src=ins[0]||EMPTY;if(!src.paths.length||src.paths.length>12000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  const src=ins[0]||EMPTY;if(!src.paths.length)return EMPTY;
+  const problem=checkSource(c,src.paths,12000);
+  if(problem)return problem;
+  const clipLimit=(reason,n)=>incomplete(c,reason,n,1000000,"Simplify the motif, reduce Scale or enlarge the cell.");
   const f=this._layout(p,c);if(!f.s)return EMPTY;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const q of src.paths)for(const [x,y]of q.pts){if(!Number.isFinite(x+y))return EMPTY;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   const sc=(p.fit==='Actual mm'?1:Math.min(f.w/Math.max(.001,x1-x0),f.h/Math.max(.001,y1-y0)))*Math.max(.01,Math.min(5,(Number.isFinite(+p.scale)?+p.scale:90)/100)),cx=(x0+x1)/2,cy=(y0+y1)/2,sx=Number.isFinite(+p.shiftX)?+p.shiftX:0,sy=Number.isFinite(+p.shiftY)?+p.shiftY:0;
   const seeds=[];for(let j=0;j<(p.repeat==='Mirror'?2:1);j++)for(let i=0;i<(p.repeat==='Straight'?1:2);i++)for(const q of src.paths)seeds.push({...q,pts:q.pts.map(([x,y])=>[(x-cx)*sc*(p.repeat==='Mirror'&&i?-1:1)+(i+.5)*f.w+sx,(y-cy)*sc*(p.repeat==='Mirror'&&j?-1:1)+(j+.5)*f.h+sy+(p.repeat==='Half drop'&&i?f.h/2:0)])});
   const clip=(a,b)=>{let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];for(const [u,v]of [[-dx,a[0]],[dx,f.uw-a[0]],[-dy,a[1]],[dy,f.uh-a[1]]]){if(Math.abs(u)<1e-12){if(v<0)return null;}else{const t=v/u;if(u<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null;}}return [[a[0]+lo*dx,a[1]+lo*dy],[a[0]+hi*dx,a[1]+hi*dy]];};
   const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-7,unit=[];let work=0,points=0;
   for(const q of seeds){let ax=Infinity,ay=Infinity,bx=-Infinity,by=-Infinity;for(const [x,y]of q.pts){ax=Math.min(ax,x);ay=Math.min(ay,y);bx=Math.max(bx,x);by=Math.max(by,y);}
-   const il=Math.ceil(-bx/f.uw),ir=Math.floor((f.uw-ax)/f.uw),jl=Math.ceil(-by/f.uh),jr=Math.floor((f.uh-ay)/f.uh);if((ir-il+1)*(jr-jl+1)*q.pts.length>1e6)return EMPTY;
+   const il=Math.ceil(-bx/f.uw),ir=Math.floor((f.uw-ax)/f.uw),jl=Math.ceil(-by/f.uh),jr=Math.floor((f.uh-ay)/f.uh);
+   const candidates=(ir-il+1)*(jr-jl+1)*q.pts.length;
+   if(candidates>1e6)return clipLimit("candidate points for one path",candidates);
    for(let j=jl;j<=jr;j++)for(let i=il;i<=ir;i++){
     const pts=q.pts.map(v=>[v[0]+i*f.uw,v[1]+j*f.uh]);if(pts.every(v=>v[0]>=0&&v[0]<=f.uw&&v[1]>=0&&v[1]<=f.uh)){unit.push({...q,pts});points+=pts.length;continue;}
-    const fragments=[];let cur=[];for(let k=0;k<pts.length-(q.closed?0:1);k++){if(++work>1e6)return EMPTY;const s=clip(pts[k],pts[(k+1)%pts.length]);if(!s||same(s[0],s[1])){if(cur.length>1)fragments.push(cur);cur=[];continue;}if(cur.length&&same(cur.at(-1),s[0]))cur.push(s[1]);else{if(cur.length>1)fragments.push(cur);cur=s;}}
+    const fragments=[];let cur=[];for(let k=0;k<pts.length-(q.closed?0:1);k++){if(++work>1e6)return clipLimit("segment clips",work);const s=clip(pts[k],pts[(k+1)%pts.length]);if(!s||same(s[0],s[1])){if(cur.length>1)fragments.push(cur);cur=[];continue;}if(cur.length&&same(cur.at(-1),s[0]))cur.push(s[1]);else{if(cur.length>1)fragments.push(cur);cur=s;}}
     if(cur.length>1)fragments.push(cur);if(q.closed&&fragments.length>1&&same(fragments.at(-1).at(-1),fragments[0][0])){fragments[0]=[...fragments.pop().slice(0,-1),...fragments[0]];}
     for(const pts of fragments){unit.push({pts,closed:false,layer:q.layer});points+=pts.length;}
-   }if(points*f.n*f.n>118000)return EMPTY;
+   }
+   const total=points*f.n*f.n;
+   if(total>118000)return incomplete(c,p.view+" points through current path",total,118000,
+     f.n===3?"Switch Drawing to Single unit or simplify the motif.":"Simplify the motif or choose Straight repeat.");
   }
   const paths=[];for(let j=0;j<f.n;j++)for(let i=0;i<f.n;i++)for(const q of unit)paths.push({...q,pts:q.pts.map(([x,y])=>[f.x+(x+i*f.uw)*f.s,f.y+(y+j*f.uh)*f.s])});return {paths};
  }
@@ -54421,11 +54441,12 @@ export default {
 ## shape_packing.js
 
 ```js
+import { incomplete, workStatus } from "../work-limits.js";
 import { Pin, EMPTY, mulberry32 } from "../helpers.js";
 
 export default {
  key:'shape_packing',name:'Shape Packing',cat:'duo',
- desc:'Pack copies of your Motif inside a closed Region, leaving Clearance between them and the boundary. Unwired Region uses the margin rectangle. Region contours use even-odd parity, so holes remain empty. Motif paths keep their pens. Packing uses conservative convex envelopes (a rectangle for exceptionally complex hulls), so open or concave motifs may leave more space than their ink alone requires. Rotations and sizes are seeded; the requested Copies is an upper bound and fewer may fit. Entire envelopes must fit: no motifs are cut at the edge. Search is bounded and stops after a fixed number of attempts. Adjust Largest size, Size variation or Clearance for denser packing. Maximum motif source 12k points / 2k paths, region 12k points.',
+ desc:'Pack copies of your Motif inside a closed Region, leaving Clearance between them and the boundary. Unwired Region uses the margin rectangle. Region contours use even-odd parity, so holes remain empty. Motif paths keep their pens. Packing uses conservative convex envelopes (a rectangle for exceptionally complex hulls), so open or concave motifs may leave more space than their ink alone requires. Rotations and sizes are seeded; the requested Copies is an upper bound and fewer may fit. Entire envelopes must fit: no motifs are cut at the edge. Search is bounded and stops after a fixed number of attempts. Adjust Largest size, Size variation or Clearance for denser packing. Maximum motif source 12k points / 2k paths, region 12k points. Reduced shows how many fit. Exceeding 118k output points or 3M boundary tests blocks export.',
  ins:[Pin('paths','Motif'),Pin('paths','Region')],outs:[Pin('paths')],
  params:[
   {key:'count',label:'Copies',type:'slider',min:1,max:160,step:1,def:35},
@@ -54439,9 +54460,16 @@ export default {
  ],
  overlay(p,c,ins){const r=ins?.[1]?.paths?.filter(q=>q.closed)||[];return r.length?r.slice(0,100).map(q=>({kind:'poly',pts:[...q.pts,q.pts[0]]})):[{kind:'rect',x:p.margin,y:p.margin,w:c.W-2*p.margin,h:c.H-2*p.margin}];},
  compute(ins,p,c){
-  const src=ins[0]||EMPTY;if(!src.paths.length||src.paths.length>2000||src.paths.reduce((n,q)=>n+q.pts.length,0)>12000)return EMPTY;
+  const src=ins[0]||EMPTY;
+  if(!src.paths.length)return EMPTY;
+  if(src.paths.length>2000)return incomplete(c,"motif paths",src.paths.length,2000,"Split the motif.");
+  const motifPoints=src.paths.reduce((n,q)=>n+q.pts.length,0);
+  if(motifPoints>12000)return incomplete(c,"motif points",motifPoints,12000,"Simplify the motif first.");
   const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),rng=mulberry32(Math.round(n('seed',37,-2e9,2e9))),gap=n('gap',2,0,100),count=Math.round(n('count',35,1,160));if(c.W<=2*m||c.H<=2*m)return EMPTY;
-  const reg=(ins[1]?.paths||[]).filter(q=>q.closed&&q.pts.length>=3);if(reg.reduce((v,q)=>v+q.pts.length,0)>12000)return EMPTY;const rings=reg.length?reg.map(q=>q.pts):[[[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]]];
+  const reg=(ins[1]?.paths||[]).filter(q=>q.closed&&q.pts.length>=3);
+  const regionPoints=reg.reduce((v,q)=>v+q.pts.length,0);
+  if(regionPoints>12000)return incomplete(c,"region points",regionPoints,12000,"Simplify the closed region.");
+  const rings=reg.length?reg.map(q=>q.pts):[[[m,m],[c.W-m,m],[c.W-m,c.H-m],[m,c.H-m]]];
   const cross=(a,b,d)=>(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
   const poly=(pt,ps)=>{let v=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])v=!v;}return v;};
   const inside=pt=>rings.reduce((v,r)=>v!==poly(pt,r),false);
@@ -54452,14 +54480,19 @@ export default {
   if(hull.length<3||hull.length>256)hull=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
   const cx=(x0+x1)/2,cy=(y0+y1)/2;let rx0=Infinity,ry0=Infinity,rx1=-Infinity,ry1=-Infinity;for(const r of rings)for(const [x,y]of r){rx0=Math.min(rx0,x);rx1=Math.max(rx1,x);ry0=Math.min(ry0,y);ry1=Math.max(ry1,y);}rx0=Math.max(m,rx0);ry0=Math.max(m,ry0);rx1=Math.min(c.W-m,rx1);ry1=Math.min(c.H-m,ry1);
   const separated=(a,b)=>{for(const list of [a,b])for(let i=0;i<list.length;i++){const A=list[i],B=list[(i+1)%list.length],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<1e-9)continue;const nx=-dy/L,ny=dx/L;let amin=Infinity,amax=-Infinity,bmin=Infinity,bmax=-Infinity;for(const q of a){const v=q[0]*nx+q[1]*ny;amin=Math.min(amin,v);amax=Math.max(amax,v);}for(const q of b){const v=q[0]*nx+q[1]*ny;bmin=Math.min(bmin,v);bmax=Math.max(bmax,v);}if(amin-bmax>gap||bmin-amax>gap)return true;}return false;};
-  const placed=[],out=[];let budget=0,tests=0;
-  search:for(let attempt=0;attempt<Math.min(16000,count*180)&&placed.length<count;attempt++){
+  const placed=[],out=[];let budget=p.keep?regionPoints:0,tests=0;
+  const stop=(reason,total,limit)=>incomplete(c,reason,total,limit,
+    placed.length+" of "+count+" copies placed before stopping. Reduce Copies or simplify the motif and region.");
+  for(let attempt=0;attempt<Math.min(16000,count*180)&&placed.length<count;attempt++){
    const scale=n('size',25,1,500)/span*(1-rng()*n('vary',50,0,95)/100),a=(rng()-.5)*2*n('rotate',180,0,360)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),ox=rx0+rng()*(rx1-rx0),oy=ry0+rng()*(ry1-ry0),map=q=>[ox+((q[0]-cx)*co-(q[1]-cy)*si)*scale,oy+((q[0]-cx)*si+(q[1]-cy)*co)*scale],hh=hull.map(map);
    if(hh.some(q=>q[0]<m+gap||q[0]>c.W-m-gap||q[1]<m+gap||q[1]>c.H-m-gap||!inside(q)))continue;
-   let bad=false;for(const ring of rings){for(let i=0;i<hh.length&&!bad;i++)for(let j=0;j<ring.length;j++){if(++tests>3000000)break search;const A=hh[i],B=hh[(i+1)%hh.length],D=ring[j],E=ring[(j+1)%ring.length];if(hit(A,B,D,E)||Math.min(dist(A,B,D),dist(A,B,E),dist(D,E,A),dist(D,E,B))<gap-1e-8){bad=true;break;}}if(ring.some(q=>poly(q,hh)))bad=true;if(bad)break;}
+   let bad=false;for(const ring of rings){for(let i=0;i<hh.length&&!bad;i++)for(let j=0;j<ring.length;j++){if(++tests>3000000)return stop("boundary tests",tests,3000000);const A=hh[i],B=hh[(i+1)%hh.length],D=ring[j],E=ring[(j+1)%ring.length];if(hit(A,B,D,E)||Math.min(dist(A,B,D),dist(A,B,E),dist(D,E,A),dist(D,E,B))<gap-1e-8){bad=true;break;}}if(ring.some(q=>poly(q,hh)))bad=true;if(bad)break;}
    if(bad||placed.some(q=>!separated(q,hh)))continue;
-   if(budget+pts.length>118000)break;placed.push(hh);budget+=pts.length;for(const q of src.paths)out.push({...q,pts:q.pts.map(map)});
+   if(budget+pts.length>118000)return stop("output points through next copy",budget+pts.length,118000);
+   placed.push(hh);budget+=pts.length;for(const q of src.paths)out.push({...q,pts:q.pts.map(map)});
   }
+  if(placed.length<count)workStatus(c,"reduced","whole copies placed",count,null,placed.length,
+    "Search finished. Reduce Largest size or Clearance to fit more.");
   return {paths:p.keep?[...out,...reg]:out};
  }
 };
@@ -60404,12 +60437,13 @@ export default {
 ## svg_batch.js
 
 ```js
+import { incomplete } from "../work-limits.js";
 import {unzipSync,strFromU8} from 'fflate';
 import { Pin, applyStyle, fontStrokes, parseSVG } from "../helpers.js";
 
 export default {
  key:'svg_batch',name:'SVG Batch Layout',cat:'gen',group:'textimg',fileBinary:true,fileLabel:'Load SVG / ZIP…',fileAccept:'.svg,.zip,.json,image/svg+xml,application/zip,application/json',
- desc:'Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. A page above 240k geometry points is empty with Overflow 1; reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first.',
+ desc:'Place independent SVG documents on paginated sheets, preserving all paths and colour groups within each document. Source colour groups map to successive Muusia pens per file in encounter order; configure your palette accordingly. Load one SVG, a ZIP of SVGs (alphabetical path order), or a JSON array of {name,svg} entries. Imported geometry is frozen in the patch. Columns, Rows, Cell width / height, Gap and Margin define physical sheet slots. Fit cell scales each document uniformly to its slot; Original mm uses SVG width units and clips nothing, reporting overflow when a motif exceeds its slot or page. Labels and cut marks are optional pen strokes. Copies repeats each document before moving to the next. Page selects one sheet; Timeline advances through pages for SVG frame export. Overflow 1 warns of a cell or sheet mismatch. More than 240k points per page including marks and labels blocks export. Reduce copies or slots. No file is silently dropped: intake rejects over 64 documents, 120k points or 12 MB unpacked data. SVG parser supports vector primitives, not embedded raster, CSS layout or text fonts: convert text to paths first.',
  ins:[Pin('style','Style')],outs:[Pin('paths','Drawing'),Pin('value','Pages'),Pin('value','Overflow')],params:[
  {key:'file',label:'SVG batch',type:'file',def:''},
  {key:'cols',label:'Columns',type:'slider',min:1,max:12,step:1,def:3},
@@ -60428,11 +60462,54 @@ export default {
  ],
  overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
  onFile(input){let text=String(input),batch=null;if(text.startsWith('data:')){const b=atob(text.slice(text.indexOf(',')+1));if(b.length>12000000)throw Error('Archive exceeds 12 MB');const u=Uint8Array.from(b,x=>x.charCodeAt(0));if(u[0]===80&&u[1]===75){let total=0,count=0;const files=unzipSync(u,{filter:f=>{if(!/\.svg$/i.test(f.name)||f.name.startsWith('__MACOSX/'))return false;count++;total+=f.originalSize;if(count>64||f.originalSize>2000000||total>12000000)throw Error('ZIP exceeds 64 SVGs / 12 MB unpacked');return true;}});batch=Object.keys(files).sort((a,b)=>a.localeCompare(b,'en')).map(name=>({name:name.split('/').at(-1),svg:strFromU8(files[name])}));}else text=strFromU8(u);}const entries=batch||(String(text).trim().startsWith('[')?JSON.parse(text):[{name:'drawing.svg',svg:String(text)}]);if(!Array.isArray(entries)||!entries.length||entries.length>64)throw Error('Load 1–64 SVG documents');let bytes=0,points=0;const files=entries.map((e,i)=>{const text=String(e.svg||'');bytes+=text.length;if(bytes>12000000||text.length>2000000)throw Error('SVG batch exceeds size limit');const data=parseSVG(text);data.paths=data.paths.map(q=>({pts:q.pts,closed:q.closed,layer:Math.max(0,Math.min(11,(+q.colorIdx||0)%12))}));points+=data.paths.reduce((s,q)=>s+q.pts.length,0);if(points>120000)throw Error('SVG batch exceeds 120k points');const doc=new DOMParser().parseFromString(text,'image/svg+xml'),svg=doc.querySelector('svg'),width=String(svg?.getAttribute('width')||''),match=width.match(/^\s*([\d.]+)\s*(mm|cm|in|pt|px)?\s*$/),view=String(svg?.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number),unit={mm:1,cm:10,in:25.4,pt:25.4/72,px:25.4/96},scale=match?+match[1]*(unit[match[2]||'px'])/(view.length===4&&view[2]>0?view[2]:+match[1]||1):25.4/96;return {name:String(e.name||'drawing-'+(i+1)+'.svg').slice(0,120),...data,mm:scale};});return {kind:'svg-batch',files};},
- compute(ins,p,c,node){const files=node?.data?.svg?.files;if(!Array.isArray(files)||!files.length||files.length>64)return [{paths:[]},0,0];const cols=Math.max(1,Math.min(12,Math.round(+p.cols||3))),rows=Math.max(1,Math.min(12,Math.round(+p.rows||2))),copies=Math.max(1,Math.min(30,Math.round(+p.copies||1))),capacity=cols*rows,pages=Math.ceil(files.length*copies/capacity),page=p.motion==='Timeline'?Math.min(pages-1,Math.floor(Math.max(0,c.frameIdx||0)/Math.max(1,(c.frameCount||1)-1)*pages)):Math.max(0,Math.min(pages-1,Math.round(+p.page||1)-1)),m=Math.max(0,+p.margin||0),gap=Math.max(0,+p.gap||0),w=Math.max(10,+p.cellW||80),h=Math.max(10,+p.cellH||80),paths=[],pen=Math.max(0,Math.min(11,Math.round(+p.labelPen||0)));let overflow=0,points=0;for(const f of files){if(!Array.isArray(f.paths)||!f.bbox)return [{paths:[]},0,1];points+=f.paths.reduce((s,q)=>s+(q.pts?.length||0),0);}if(points>120000)return [{paths:[]},pages,1];let pagePoints=0;for(let j=0;j<capacity;j++){const k=page*capacity+j;if(k>=files.length*copies)break;pagePoints+=files[Math.floor(k/copies)].paths.reduce((s,q)=>s+q.pts.length,0);}if(pagePoints>240000)return [{paths:[]},pages,1];
- for(let j=0;j<capacity;j++){const k=page*capacity+j;if(k>=files.length*copies)break;const f=files[Math.floor(k/copies)],b=f.bbox,x=m+(j%cols)*(w+gap),y=m+Math.floor(j/cols)*(h+gap),label=p.labels?6:0,available=Math.max(1,h-label),scale=p.fit==='Original mm'?Math.max(.00001,+f.mm||25.4/96):Math.min(w/Math.max(.001,b.w),available/Math.max(.001,b.h)),ox=x+(w-b.w*scale)/2,oy=y+(available-b.h*scale)/2;overflow|=+(b.w*scale>w+.001||b.h*scale>available+.001||x+w>c.W-m+.001||y+h>c.H-m+.001);
+ compute(ins,p,c,node){
+  const files=node?.data?.svg?.files;
+  if(!Array.isArray(files)||!files.length)return [{paths:[]},0,0];
+  const cols=Math.max(1,Math.min(12,Math.round(+p.cols||3)));
+  const rows=Math.max(1,Math.min(12,Math.round(+p.rows||2)));
+  const copies=Math.max(1,Math.min(30,Math.round(+p.copies||1)));
+  const capacity=cols*rows,pages=Math.ceil(files.length*copies/capacity);
+  const page=p.motion==='Timeline'
+    ? Math.min(pages-1,Math.floor(Math.max(0,c.frameIdx||0)/Math.max(1,(c.frameCount||1)-1)*pages))
+    : Math.max(0,Math.min(pages-1,Math.round(+p.page||1)-1));
+  const stop=(reason,total,limit,hint)=>[incomplete(c,reason,total,limit,hint),pages,1];
+  if(files.length>64)return stop("SVG files",files.length,64,"Split the batch.");
+  const sizes=[];
+  let points=0;
+  for(const f of files){
+    if(!Array.isArray(f?.paths)||!f.bbox)return stop("invalid SVG document",null,null,"Reload the batch.");
+    const size=f.paths.reduce((s,q)=>s+(q.pts?.length||0),0);
+    sizes.push(size);
+    points+=size;
+  }
+  if(points>120000)return stop("SVG source points",points,120000,"Simplify the files or split the batch.");
+
+  // Count just the copies on this page before allocating their coordinates.
+  let pagePoints=0;
+  const start=page*capacity,end=Math.min(start+capacity,files.length*copies);
+  for(let k=start;k<end;k++)pagePoints+=sizes[Math.floor(k/copies)];
+  const pageLimit=total=>stop("page "+(page+1)+" of "+pages+" points",total,240000,
+    "Reduce Columns, Rows or Copies per file, or simplify the source.");
+  if(pagePoints>240000)return pageLimit(pagePoints);
+  const m=Math.max(0,+p.margin||0),gap=Math.max(0,+p.gap||0),w=Math.max(10,+p.cellW||80),h=Math.max(10,+p.cellH||80);
+  const paths=[],pen=Math.max(0,Math.min(11,Math.round(+p.labelPen||0)));
+  let overflow=0;
+ for(let j=0;j<capacity;j++){const k=page*capacity+j;if(k>=files.length*copies)break;const f=files[Math.floor(k/copies)],b=f.bbox,x=m+(j%cols)*(w+gap),y=m+Math.floor(j/cols)*(h+gap),label=p.labels?6:0,available=Math.max(1,h-label),scale=p.fit==='Original mm'?Math.max(.00001,+f.mm||25.4/96):Math.min(w/Math.max(.001,b.w),available/Math.max(.001,b.h)),ox=x+(w-b.w*scale)/2,oy=y+(available-b.h*scale)/2;
+  const outsideCell=b.w*scale>w+.001||b.h*scale>available+.001;
+  const outsideSheet=x+w>c.W-m+.001||y+h>c.H-m+.001;
+  if(!overflow && (outsideCell||outsideSheet)){
+    overflow=1;
+    c.report?.("Overflow · page "+(page+1)+" · "+f.name+" · "+
+      (outsideCell?"Artwork exceeds cell. Choose Fit cell. ":"")+
+      (outsideSheet?"Cell exceeds sheet margin. Reduce cell size, Columns or Rows.":""));
+  }
  for(const q of f.paths)paths.push({...q,group:k,layer:Math.max(0,Math.min(11,Math.round(+q.layer||0))),pts:q.pts.map(a=>[ox+(a[0]-b.x)*scale,oy+(a[1]-b.y)*scale,...a.slice(2)])});
  if(p.labels){const text=f.name.replace(/\.svg$/i,'').slice(0,28),g=fontStrokes(text,2.6,1),sc=Math.min(1,w/Math.max(1,g.width));for(const pts of g.strokes)paths.push({pts:pts.map(a=>[x+a[0]*sc,y+h-3.2+a[1]*sc]),closed:false,layer:pen,group:k});}
  if(p.marks)for(const [X,Y,sx,sy]of [[x,y,1,1],[x+w,y,-1,1],[x+w,y+h,-1,-1],[x,y+h,1,-1]])paths.push({pts:[[X+sx*2,Y],[X,Y],[X,Y+sy*2]],closed:false,layer:pen,group:k});
+ }
+ if(p.labels||p.marks){
+   const total=paths.reduce((sum,q)=>sum+q.pts.length,0);
+   if(total>240000)return pageLimit(total);
  }
  return [applyStyle({paths},ins[0]),pages,overflow];
  }

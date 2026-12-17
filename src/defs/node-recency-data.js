@@ -102,8 +102,8 @@ export const NODE_RECENCY = {
   },
   "blobrings": {
     "date": "2026-12-17",
-    "order": 256,
-    "sha256": "ee47a8e9768d35002aea192ac19706a7b126c263a4e51c55772e50bd80faf2a5"
+    "order": 259,
+    "sha256": "a2c3621e98dc8100ea506d9301803b6c6ac2b3aac3d599b1ab350eeca33c7d4c"
   },
   "block_field": {
     "date": "2026-10-19",
@@ -441,9 +441,9 @@ export const NODE_RECENCY = {
     "sha256": "4665f25d7c91b60c21e1d7922be2d3183e09777223d8ed06aac3df6fe292210d"
   },
   "explosion": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "1cba589dfd741c9a3c5ab98741a339e5eabc594664cfca1d59022dbe3908f399"
+    "date": "2026-12-17",
+    "order": 259,
+    "sha256": "9d306609feb73b3bc378e0b42643fefe6af366c0025569c963cf5a67de08aaed"
   },
   "fabric": {
     "date": "2026-07-22",
@@ -1386,9 +1386,9 @@ export const NODE_RECENCY = {
     "sha256": "2ab3dbd04191347afa5209083a70ad3f4fa690e1abac0671b4a3fff21f0ece81"
   },
   "seamless_tile": {
-    "date": "2026-10-19",
-    "order": 89,
-    "sha256": "099004c45bb42cbf781038b27630eda3201c8be5bba665935bf76d3de1871368"
+    "date": "2026-12-17",
+    "order": 259,
+    "sha256": "ac4bfdd64f42b9bf391e1109549c8aef4753191e75f9ef870e7a2964d056b804"
   },
   "seams": {
     "date": "2026-12-16",
@@ -1411,9 +1411,9 @@ export const NODE_RECENCY = {
     "sha256": "b79a71afee947e2cb5bbe568f27257f058b8c9dcebcf84bb9a388da450437b5a"
   },
   "shape_packing": {
-    "date": "2026-10-19",
-    "order": 89,
-    "sha256": "1246061092e35ef127fe41a844284555abb52a1c5179234a753d103eaacd2ea8"
+    "date": "2026-12-17",
+    "order": 259,
+    "sha256": "047d96429c2ecd3bd098837b7712926da8ca9324083da8c3ab35749bb1b4ae57"
   },
   "shaper": {
     "date": "2026-07-22",
@@ -1606,9 +1606,9 @@ export const NODE_RECENCY = {
     "sha256": "da14485394afdfbe522176cdf67ba0439fd154763ca36fe8d89dea1c97a49f83"
   },
   "svg_batch": {
-    "date": "2026-10-20",
-    "order": 93,
-    "sha256": "1967b9c2a1b7a454d495c3fc20151785cc7ae5afb34619599380356033fe3c75"
+    "date": "2026-12-17",
+    "order": 259,
+    "sha256": "0e1620cc501eada195eaf8661338ab05b00b19f839cddf513417c30c920e839c"
   },
   "svgimport": {
     "date": "2026-12-16",
