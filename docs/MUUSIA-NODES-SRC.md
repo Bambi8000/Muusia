@@ -1,4 +1,4 @@
-# MUUSIA v2.29 — Node Sources (374 files, generated)
+# MUUSIA v2.29 — Node Sources (375 files, generated)
 
 All built-in node definitions from `src/defs/nodes/`. Engine, UI and the
 `group`/`reititys` entries live in `src/App.jsx`; shared helpers in `src/defs/helpers.js`.
@@ -6,7 +6,7 @@ All built-in node definitions from `src/defs/nodes/`. Engine, UI and the
 ## aaltoilu.js
 
 ```js
-import { Pin, EMPTY, resample } from "../helpers.js";
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "aaltoilu",
@@ -22,7 +22,7 @@ export default {
       {key:'separation',label:'Source separation mm',type:'slider',min:0,max:180,step:1,def:65,showIf:p=>p.mode==='Interference'},
       { key: "amp", label: "Amplitude mm", type: "slider", min: 0, max: 20, step: 0.25, def: 3 },
       { key: "wl", label: "Wavelength mm", type: "slider", min: 2, max: 120, step: 1, def: 30 },
-      { key: "phase", label: "Phase", type: "slider", min: 0, max: 6.28, step: 0.05, def: 0, showIf:p=>!p.mode||p.mode==='Along path' },
+      { key: "phase", label: "Phase rad", type: "slider", min: 0, max: 6.28, step: 0.05, def: 0, showIf:p=>!p.mode||p.mode==='Along path' },
     ],
     _sources(ins,p){const paths=ins?.[1]?.paths||[];if(paths.length)return paths.slice(0,24).filter(q=>q.pts?.length).map(q=>q.closed?q.pts.reduce((a,b)=>[a[0]+b[0]/q.pts.length,a[1]+b[1]/q.pts.length],[0,0]):q.pts[0]);const x=+p.sourceX||0,y=+p.sourceY||0,d=Math.max(0,+p.separation||0)/2;return p.mode==='Interference'?[[x-d,y],[x+d,y]]:[[x,y]];},
     overlay(p,c,ins){return p.mode&&p.mode!=='Along path'?this._sources(ins,p).map(q=>({kind:'point',x:q[0],y:q[1]})):[];},
@@ -35,13 +35,15 @@ export default {
       const src = ins[0] || EMPTY;
       const paths = src.paths.map((path) => {
         const pts = resample(path.pts, path.closed, Math.max(0.8, p.wl / 14));
+        const perimeter=p._fit && path.closed ? pathLength(pts,true) : 0;
+        const wavelength=perimeter ? perimeter/Math.max(1,Math.round(perimeter/p.wl)) : Math.max(.5,p.wl);
         let d = 0;
         const out = pts.map((pt, i) => {
           if (i > 0) d += Math.hypot(pt[0] - pts[i - 1][0], pt[1] - pts[i - 1][1]);
-          const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
+          const nI = perimeter?(i+1)%pts.length:Math.min(i + 1, pts.length - 1), pI = perimeter?(i+pts.length-1)%pts.length:Math.max(i - 1, 0);
           const tx = pts[nI][0] - pts[pI][0], ty = pts[nI][1] - pts[pI][1];
           const tl = Math.hypot(tx, ty) || 1;
-          const off = Math.sin((d / Math.max(0.5, p.wl)) * Math.PI * 2 + p.phase) * p.amp;
+          const off = Math.sin((d / wavelength) * Math.PI * 2 + p.phase) * p.amp;
           return [pt[0] + (-ty / tl) * off, pt[1] + (tx / tl) * off];
         });
         return { ...path, pts: out };
@@ -392,7 +394,7 @@ export default {
       else if (p.ver === "Bottom") dy = ctx.H - p.margin - y1;
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: path.pts.map(([x, y]) => [x + dx, y + dy]),
+        pts: path.pts.map(([x, y, ...tail]) => [x + dx, y + dy, ...tail]),
       }));
       return { paths };
     }
@@ -403,6 +405,7 @@ export default {
 ## antenna.js
 
 ```js
+import { radians, marker } from "../science.js";
 import { Pin, mulberry32, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -443,7 +446,7 @@ export default {
   name: "TV Antennas",
   cat: "gen",
   group: "structural",
-  desc: "The analog-era rooftop antenna forest planted along a wired Roofline path (baseline when unwired). Masts carry 1..Heads stacked heads and every head rolls its own type, size, boom tilt and element foreshortening, so no two antennas are copies; Vary spreads mast heights 0.5x-2.2x. Types: Yagi, Log-periodic, VHF/UHF combo, mesh Panel with X-brace, radial FM star, satellite Dish - and Mixed turns a share of sites into parapet-level dish clusters under towering masts. Braces lean diagonal struts or tie guy wires, Cables hangs catenaries between mast tops, Cartoon's Wonk bows booms and caps tips with dots. Oversized masts retry shorter before skipping, keeping edges clean.",
+  desc: "The analog-era rooftop antenna forest planted along a wired Roofline path (baseline when unwired). Masts carry 1..Heads stacked heads and every head rolls its own type, size, boom tilt and element foreshortening, so no two antennas are copies; Vary spreads mast heights 0.5x-2.2x. Types: Yagi, Log-periodic, VHF/UHF combo, mesh Panel with X-brace, radial FM star, satellite Dish - and Mixed turns a share of sites into parapet-level dish clusters under towering masts. Braces lean diagonal struts or tie guy wires, Cables hangs catenaries between mast tops, Cartoon's Wonk bows booms and caps tips with dots. Oversized masts retry shorter before skipping, keeping edges clean. Wind rocks every mast about its own roof anchor. Inspect fit marks smaller masts and rejected sites.",
   ins: [Pin("paths", "Roofline"), Pin("style", "Style")],
   outs: [Pin("paths")],
 
@@ -466,6 +469,9 @@ export default {
     { key: "baseY", label: "Base Y % (unwired)", type: "slider", min: 10, max: 95, step: 1, def: 70 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "wind", label: "Wind amplitude (°)", type: "slider", def: 0, min: 0, max: 30, step: 1 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.wind>0 },
+    { key: "check", label: "Inspect fit", type: "check", def: false },
   ],
 
   compute(ins, p, ctx) {
@@ -477,6 +483,8 @@ export default {
     const w = cartoon ? Math.max(0, Math.min(1, Number(p.wonk) || 0)) : 0;
     const v = Math.max(0, Math.min(1, Number(p.vary) == null ? 0.7 : Number(p.vary)));
     const HEADPOOL = ["Yagi", "Log-periodic", "VHF/UHF combo", "Panel", "FM star"];
+    const gust=radians(p.wind)*Math.sin(radians(p.phase));
+    let reduced=0,rejected=0;
     const globalAim = rng() < 0.5 ? -1 : 1;
 
     const src = ins[0];
@@ -516,12 +524,13 @@ export default {
         }
 
         /* build at shrinking scales until the ink fits the canvas */
+        let fitted=false;
         for (const sc of [1, 0.72, 0.5]) {
           const sr = mulberry32(siteSeed);
           const buf = [];
           const seg = (pts, closed) => buf.push({ pts, closed: !!closed });
 
-          const lean = (p.tilt * Math.PI) / 180 +
+          const lean = gust + (p.tilt * Math.PI) / 180 +
             (cartoon ? (sr() - 0.5) * 2 * 0.26 * w : (sr() - 0.5) * 0.07 * v);
           const cl = Math.cos(lean), sl = Math.sin(lean);
           const Ux = ux * cl - uy * sl, Uy = ux * sl + uy * cl;
@@ -664,6 +673,8 @@ export default {
 
           const world = buf.map((q) => ({ pts: q.pts.map(([lx, ly]) => P(lx, ly)), closed: q.closed }));
           if (world.every((q) => inCanvas(q.pts))) {
+            fitted=true;
+            if (p.check && sc<1) { reduced++; marker(ctx,rpts[si],1.5); }
             let ok2 = true;
             for (const q of world) if (!emit(q.pts, q.closed)) { ok2 = false; break; }
             if (ok2) { tops.push(P(0, mastH)); anchors.push([rpts[si][0], rpts[si][1]]); }
@@ -671,6 +682,7 @@ export default {
             break;
           }
         }
+        if (p.check && !fitted) { rejected++; marker(ctx,rpts[si],3); }
       }
 
       /* cables: catenaries between neighbouring mast tops, some drop to roof */
@@ -696,6 +708,7 @@ export default {
         }
       }
     }
+    if (p.check) ctx.report?.(reduced+" reduced · "+rejected+" omitted");
     return applyStyle({ paths }, ins[1]);
   },
 
@@ -1167,11 +1180,14 @@ export default {
 ## asteroids.js
 
 ```js
+import { clipPolylineToRect } from "../clip-rectangle.js";
+import { radians, series, marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "asteroids",
-    name: "Asteroids", cat: "gen", group: "space",
+    name: "Asteroids", desc: "Spin each rock by a signed number of turns. Drift carries the field across the sheet and splits each crossing outline at the margins.",
+    cat: "gen", group: "space",
     ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "count", label: "Asteroids", type: "slider", min: 1, max: 40, step: 1, def: 10 },
@@ -1184,6 +1200,11 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 175 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "motion", label: "Move rocks", type: "check", def: false },
+      { key: "rates", label: "Turns per rock", type: "text", def: "1 -1 2 0", showIf: p => p.motion },
+      { key: "phase", label: "Orbit (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.motion },
+      { key: "drift", label: "Drift", type: "select", def: "Across", options: ["Across", "Down", "None"], showIf: p => p.motion },
+      { key: "check", label: "Show crossings", type: "check", def: false, showIf: p => p.motion },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -1192,18 +1213,39 @@ export default {
       const rng = mulberry32(p.seed * 8747 + 83);
       const paths = [];
       /* klassinen vektoriasteroidi: epasaannollinen monikulmio jossa sisaan/ulos-piikkeja */
-      const oneRock = (cx, cy, sz, sd) => {
+      const rates=p.motion ? series(p.rates,"Turns",-16,16) : [0];
+      if (rates.some(v=>!Number.isInteger(v))) throw Error("Use whole turns per rock.");
+      const turn=p.motion ? radians(p.phase) : 0;
+      const w=W-2*m,h=H-2*m;
+      if (p.motion && (w<=0 || h<=0)) return {paths:[]};
+      let crossings=0;
+      const oneRock = (cx, cy, sz, sd, index) => {
+        if (p.motion && p.drift==="Across") cx=m+(cx-m+w*turn/(2*Math.PI)+w)%w;
+        if (p.motion && p.drift==="Down") cy=m+(cy-m+h*turn/(2*Math.PI)+h)%h;
         const rr = mulberry32(sd);
         const nV = Math.round(p.verts);
         const pts = [];
         for (let i = 0; i < nV; i++) {
-          const a = (i / nV) * Math.PI * 2;
+          const a = (i / nV) * Math.PI * 2 + turn*rates[index%rates.length];
           /* piikit: osa pisteista sisaan, osa ulos -> Asteroids-siluetti */
           const spike = rr() < 0.4 ? 1 - p.jag : 1 + p.jag * 0.5;
           const r = sz * 0.5 * spike;
           pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
         }
-        paths.push({ pts, closed: true, layer: L });
+        if (!p.motion) { paths.push({ pts, closed: true, layer: L }); return; }
+        const xOffsets=[0],yOffsets=[0];
+        if (pts.some(q=>q[0]<m)) xOffsets.push(w);
+        if (pts.some(q=>q[0]>W-m)) xOffsets.push(-w);
+        if (pts.some(q=>q[1]<m)) yOffsets.push(h);
+        if (pts.some(q=>q[1]>H-m)) yOffsets.push(-h);
+        if (xOffsets.length+yOffsets.length>2) {
+          crossings++;
+          if (p.check) marker(ctx,[cx,cy],2);
+        }
+        for (const dx of xOffsets) for (const dy of yOffsets) {
+          const shifted=pts.map(([x,y])=>[x+dx,y+dy]);
+          for (const arc of clipPolylineToRect(shifted,true,m,m,W-m,H-m)) paths.push({...arc,layer:L});
+        }
       };
       const n = Math.round(p.count);
       const placed = [];
@@ -1217,10 +1259,11 @@ export default {
         for (const [px, py, ps] of placed) if (Math.hypot(cx - px, cy - py) < (sz + ps) * 0.5) { ok = false; break; }
         if (!ok) continue;
         placed.push([cx, cy, sz]);
-        oneRock(cx, cy, sz, p.seed + i * 37);
+        oneRock(cx, cy, sz, p.seed + i * 37,i);
         i++;
       }
       /* alus: klassinen kolmio + peräliekki-viiri */
+      if (p.motion && p.check) ctx.report?.(crossings+" rocks cross the margins");
       if (p.ship) {
         const sx = W / 2, sy = H * 0.7, ss = p.size * 0.6;
         const dir = -Math.PI / 2 + (rng() - 0.5) * 0.6;
@@ -1245,6 +1288,7 @@ export default {
 ## attractor.js
 
 ```js
+import { planStops } from "../../travel-plan.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -1256,6 +1300,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "maxRun", label: "Max stroke m (0 off)", type: "slider", min: 0, max: 20, step: 0.1, def: 0 },
+    { key: "fixed", label: "Fixed mm/unit (0 auto)", type: "slider", min: 0, max: 100, step: 0.1, def: 0 },
+    { key: "skip", label: "Warm-up (−1 auto)", type: "slider", min: -1, max: 5000, step: 1, def: -1 },
     { key: "type", label: "Type", type: "select", options: ["Clifford", "De Jong", "Lorenz"], def: "Clifford" },
     { key: "plane", label: "Plane (Lorenz)", type: "select", options: ["x-z", "x-y", "y-z"], def: "x-z" },
     { key: "a", label: "a", type: "slider", min: -3, max: 3, step: 0.01, def: -1.4 },
@@ -1283,17 +1330,19 @@ export default {
       const sigma = Math.max(1, 10 + p.b * 3);
       const beta = Math.max(0.4, 8 / 3 + p.c * 0.8);
       const dt = 0.006 * Math.max(0.25, 1 + 0.5 * p.d);
-      for (let i = 0; i < iters + 200; i++) {
+      const skip = p.skip >= 0 ? Math.round(p.skip) : 200;
+      for (let i = 0; i < iters + skip; i++) {
         const dx = sigma * (y - x);
         const dy = x * (rho - z) - y;
         const dz = x * y - beta * z;
         x += dx * dt; y += dy * dt; z += dz * dt;
-        if (i >= 200) raw.push(p.plane === "x-y" ? [x, y] : p.plane === "y-z" ? [y, z] : [x, z]);
+        if (i >= skip) raw.push(p.plane === "x-y" ? [x, y] : p.plane === "y-z" ? [y, z] : [x, z]);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) break;
       }
     } else {
       let x = rng() * 0.2, y = rng() * 0.2;
-      for (let i = 0; i < iters + 100; i++) {
+      const skip = p.skip >= 0 ? Math.round(p.skip) : 100;
+      for (let i = 0; i < iters + skip; i++) {
         let nx, ny;
         if (p.type === "De Jong") {
           nx = Math.sin(p.a * y) - Math.cos(p.b * x);
@@ -1303,7 +1352,7 @@ export default {
           ny = Math.sin(p.b * x) + p.d * Math.cos(p.b * y);
         }
         x = nx; y = ny;
-        if (i >= 100) raw.push([x, y]);
+        if (i >= skip) raw.push([x, y]);
       }
     }
     if (raw.length < 10) return applyStyle({ paths: [] }, ins[0]);
@@ -1313,16 +1362,16 @@ export default {
       if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
       if (y < by0) by0 = y; if (y > by1) by1 = y;
     }
-    const sc = Math.min(bw / ((bx1 - bx0) || 1), bh / ((by1 - by0) || 1));
-    const ox = m + (bw - (bx1 - bx0) * sc) / 2 - bx0 * sc;
-    const oy = m + (bh - (by1 - by0) * sc) / 2 - by0 * sc;
+    const sc = p.fixed || Math.min(bw / ((bx1 - bx0) || 1), bh / ((by1 - by0) || 1));
+    const ox = p.fixed ? m+bw/2 : m + (bw - (bx1 - bx0) * sc) / 2 - bx0 * sc;
+    const oy = p.fixed ? m+bh/2 : m + (bh - (by1 - by0) * sc) / 2 - by0 * sc;
     const map = ([x, y]) => [x * sc + ox, y * sc + oy];
     const L = Math.round(p.layer);
     const paths = [];
     if (p.mode === "Dashes") {
       /* the classic attractor-dust look; stride-capped for the pen's sake */
       const MAXD = 6000;
-      const stride = Math.max(1, Math.floor(raw.length / MAXD));
+      const stride = Math.max(1, Math.ceil(raw.length / MAXD));
       for (let i = 0; i + stride < raw.length; i += stride) {
         const A = map(raw[i]), B = map(raw[i + 1]);
         const dx = B[0] - A[0], dy = B[1] - A[1];
@@ -1343,6 +1392,12 @@ export default {
         if (pts.length >= 100000) break;
       }
       if (pts.length > 1) paths.push({ pts, closed: false, layer: L });
+    }
+    ctx.report?.(raw.length + "/" + iters + " samples · " + paths.length + " strokes · " + sc.toFixed(3) + " mm/unit");
+    if (p.maxRun > 0) {
+      const split = planStops(paths.map(pa => ({...pa,__service:{every:p.maxRun*1000,split:true}})));
+      for (const pa of split) delete pa.__stop;
+      return applyStyle({paths:split},ins[0]);
     }
     return applyStyle({ paths }, ins[0]);
   }
@@ -1438,7 +1493,7 @@ export default {
   params:[
     {key:'preset',label:'Body preset',type:'select',options:['Male','Female'],def:'Male'},
     {key:'area',label:'Body area',type:'select',options:AREAS,def:'Body'},
-    ...AVATAR_CONTROLS.filter(c=>c.key!=='seed').map(c=>({key:c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:c.def,showIf:p=>p.area===c.group})),
+    ...AVATAR_CONTROLS.filter(c=>c.key!=='seed').map(c=>({key:c.key,label:c.label,type:'slider',min:c.min,max:c.max,step:c.step||1,def:c.def,panel:{key:"area",value:c.group},showIf:p=>p.area===c.group})),
     {key:'seed',label:'Anatomy seed',type:'seed',def:17},
     {key:'quality',label:'Mesh quality',type:'select',options:['Draft','Review'],def:'Draft'},
     {key:'poseMode',label:'Posing',type:'select',options:['Pose transition','Walk cycle','Stand / walk / run'],def:'Pose transition'},
@@ -1567,7 +1622,7 @@ export default {
   name: "Barbed Wire",
   cat: "mod",
   group: "deform",
-  desc: "Turns every wired line into barbed wire. Star barbs draws a twisted double strand with straight, crossed spikes and small wire knots. Twisted pair has hooked barb pairs; Alternating thorns uses one strand with sharp hooks; Razor blades adds pointed closed blades. Spacing, barb length, lean angle, side, strand gap, twist pitch and variation shape the result. The source pen is inherited by default. Closed paths wrap without a twist seam. Clip to paper trims tips at the margin. Dense input is thinned evenly to bound the drawing.",
+  desc: "Turns every wired line into barbed wire. Star barbs draws a twisted double strand with straight, crossed spikes and small wire knots. Twisted pair has hooked barb pairs; Alternating thorns uses one strand with sharp hooks; Razor blades adds pointed closed blades. Spacing, barb length, lean angle, side, strand gap, twist pitch and variation shape the result. The source pen is inherited by default. Closed paths wrap without a twist seam. Clip to paper trims tips at the margin. Dense input is thinned evenly to bound the drawing. Turn limit omits decorative clusters at sharp bends. Preview reach marks the extent on both sides of the host before clipping.",
   ins: [Pin("paths", "Line")],
   outs: [Pin("paths")],
   params: [
@@ -1586,6 +1641,8 @@ export default {
     { key: "inherit", label: "Inherit source pens", type: "check", def: true },
     { key: "layer", label: "Pen", type: "pen", def: 0, showIf: p => !p.inherit },
     { key: "seed", label: "Seed", type: "seed", def: 17 },
+    { key: "bendLimit", label: "Turn limit ° (0 off)", type: "slider", min: 0, max: 180, step: 1, def: 0 },
+    { key: "bounds", label: "Preview reach", type: "check", def: false },
   ],
   overlay(p, ctx) {
     if (!p.clip || !ctx) return [];
@@ -1630,6 +1687,7 @@ export default {
       }
       flush();
     };
+    let skipped=0;
     routes.forEach((r, ri) => {
       const rng = mulberry32(((p.seed || 0) * 7919 + ri * 104729 + 17) >>> 0);
       if (twisted) {
@@ -1654,8 +1712,18 @@ export default {
       for (let k = 0; k < n; k++) {
         const s = (k + 0.5 + (rng() - 0.5) * 0.5 * vary) * r.length / n;
         const q = r.at(s), len = barbLength * (1 + (rng() - 0.5) * 0.7 * vary);
+        if (p.bendLimit>0) {
+          const span=Math.min(spacing/2,len,r.length/4);
+          const a=r.at(s-span),b=r.at(s+span);
+          const angle=Math.acos(clamp(a.tx*b.tx+a.ty*b.ty,-1,1))*180/Math.PI;
+          if (angle>p.bendLimit) {skipped++;continue;}
+        }
         const sides = p.side === "Left" ? [1] : p.side === "Right" ? [-1] : p.side === "Alternate" ? [k % 2 ? -1 : 1] : [1, -1];
         const point = (along, across) => [q.x + q.tx * along + q.nx * across, q.y + q.ty * along + q.ny * across];
+        if (p.bounds) {
+          const reach=star && p.arms===2 ? len*0.88 : len;
+          ctx?.guide?.([point(0,sides.includes(-1)?-reach:0),point(0,sides.includes(1)?reach:0)]);
+        }
         for (const side of sides) {
           if (star) {
             const arms = clamp(Math.round(p.arms ?? 2), 1, 3);
@@ -1683,6 +1751,7 @@ export default {
         }
       }
     });
+    if (p.bendLimit>0) ctx?.report?.(skipped+" clusters omitted at bends");
     return { paths };
   },
 };
@@ -1691,15 +1760,17 @@ export default {
 ## barcode.js
 
 ```js
+import { series } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "barcode",
-    name: "Barcode", cat: "gen", group: "scientific", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Barcode", desc: "Decorative stripes only. Repeat widths in relative units and set the unit in millimetres. Check gaps estimates clear paper between filled bars after subtracting the nib width.",
+    cat: "gen", group: "scientific", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "orient", label: "Orientation", type: "select", options: ["Vertical bars", "Horizontal bars"], def: "Vertical bars" },
-      { key: "barMin", label: "Bar min mm", type: "slider", min: 0.3, max: 20, step: 0.1, def: 0.8 },
-      { key: "barMax", label: "Bar max mm", type: "slider", min: 0.5, max: 40, step: 0.1, def: 8 },
+      { key: "barMin", showIf: p => !p.repeat, label: "Bar min mm", type: "slider", min: 0.3, max: 20, step: 0.1, def: 0.8 },
+      { key: "barMax", showIf: p => !p.repeat, label: "Bar max mm", type: "slider", min: 0.5, max: 40, step: 0.1, def: 8 },
       { key: "gapMin", label: "Gap min mm", type: "slider", min: 0.3, max: 20, step: 0.1, def: 1 },
       { key: "gapMax", label: "Gap max mm", type: "slider", min: 0.5, max: 40, step: 0.1, def: 6 },
       { key: "fill", label: "Fill spacing mm", type: "slider", min: 0.2, max: 5, step: 0.05, def: 0.6 },
@@ -1707,6 +1778,11 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 41 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "repeat", label: "Repeat widths", type: "check", def: false },
+      { key: "code", label: "Width sequence", type: "text", def: "1 1 3 2 4 1", showIf: p => p.repeat },
+      { key: "unit", label: "Unit mm", type: "slider", def: 1, min: 0.3, max: 5, step: 0.05, showIf: p => p.repeat },
+      { key: "check", label: "Check gaps", type: "check", def: false },
+      { key: "nib", label: "Nib mm", type: "slider", def: 0.35, min: 0.05, max: 2, step: 0.05, showIf: p => p.check },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -1718,11 +1794,15 @@ export default {
       const gMin = Math.min(p.gapMin, p.gapMax), gMax = Math.max(p.gapMin, p.gapMax);
       const L = Math.round(p.layer);
       const paths = [];
+      const widths=p.repeat ? series(p.code,"Widths",.1,40) : null;
+      let previous=null, gap=Infinity, pair;
       let x = across0;
       let flip = false; /* boustrophedon: joka toinen viiva vastakkaiseen suuntaan */
       let guard = 0;
-      while (x < across1 - bMin && guard++ < 4000) {
-        const w = Math.min(bMin + rng() * (bMax - bMin), across1 - x);
+      while (x < across1 - (widths ? .01 : bMin) && guard++ < 4000) {
+        const w = Math.min(widths ? widths[(guard-1)%widths.length]*p.unit : bMin+rng()*(bMax-bMin),across1-x);
+        if (previous!==null && x-previous<gap) { gap=x-previous; pair=[previous,x]; }
+        previous=x+w;
         /* korkeusjitter per palkki */
         const a0 = along0 + rng() * p.hJit * (along1 - along0) * 0.35;
         const a1 = along1 - rng() * p.hJit * (along1 - along0) * 0.35;
@@ -1738,6 +1818,11 @@ export default {
           flip = !flip;
         }
         x += w + gMin + rng() * (gMax - gMin);
+      }
+      if (p.check && pair) {
+        const mid=(along0+along1)/2;
+        ctx.guide?.(pair.map(u=>vert?[u,mid]:[mid,u]));
+        ctx.report?.("Decorative · minimum clear gap "+(gap-p.nib).toFixed(2)+" mm");
       }
       return applyStyle({ paths }, ins[0]);
     },
@@ -3711,6 +3796,7 @@ export default {
 ## blobrings.js
 
 ```js
+import { ringDistance } from "../ring-gap.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -3718,9 +3804,9 @@ export default {
   name: "Blob Rings",
   cat: "gen",
   group: "organic",
-  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded.",
+  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Combined"), Pin("paths","Rings"), Pin("paths","Connectors")],
   params: [
     { key: "count", label: "Blobs", type: "slider", min: 3, max: 60, step: 1, def: 18 },
     { key: "size", label: "Size mm", type: "slider", min: 4, max: 40, step: 0.5, def: 13 },
@@ -3739,19 +3825,26 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 58 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "checkGap", label: "Check ring gaps", type: "check", def: false },
+    { key: "lineWidth", label: "Line width mm", type: "slider", min: 0.01, max: 3, step: 0.01, def: 0.3, showIf: p => p.checkGap },
+    { key: "minGap", label: "Minimum gap mm", type: "slider", min: 0, max: 5, step: 0.01, def: 0.2, showIf: p => p.checkGap },
+    { key: "breath", label: "Breath %", type: "slider", min: 0, max: 65, step: 1, def: 0 },
+    { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.breath > 0 },
+    { key: "lag", label: "Delay °", type: "slider", min: 0, max: 180, step: 1, def: 35, showIf: p => p.breath > 0 },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
-    if (W - 2 * m < 20 || H - 2 * m < 20) return EMPTY;
+    if (W - 2 * m < 20 || H - 2 * m < 20) return [EMPTY, EMPTY, EMPTY];
     const L = Math.round(p.layer);
     const rng = mulberry32((Math.round(p.seed) || 1) * 1237 + 7);
     const paths = [];
-    let budget = 120000;
+    let budget = 120000, minimum = Infinity;
+    const bands = [];
     const push = (pts, closed) => {
       if (pts.length < 2 || budget <= 0) return;
       budget -= pts.length;
-      paths.push({ pts, closed, layer: L });
+      paths.push({ pts, closed, layer: L, link: !closed });
     };
 
     /* ---- stadium-rengas: selkaranka A-B, sade rr, per-rengas wobble ---- */
@@ -3832,7 +3925,7 @@ export default {
     /* ---- renkaat sisaanpain: eroosio = sama selkaranka, pienempi sade ---- */
     const seed = Math.round(p.seed) || 1;
     const drawBlob = (b, bi, pitchMul) => {
-      let rr = b.r;
+      let rr = b.r, previous;
       let ri = 0;
       /* koherentti muodonvaaristys: koko blobi nayteistaa SAMAA kohinakenttaa,
          jolloin renkaat pysyvat kvasi-yhdensuuntaisina; sotkuisuus tulee
@@ -3843,11 +3936,17 @@ export default {
         const jr = mulberry32(sd + 3);
         const jx = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
         const jy = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
+        const first = paths.length;
         push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr, fieldSd), true);
         /* painovaihtelu: osa renkaista tuplataan paksuksi vedoksi */
         if (jr() < p.weight * 0.45 && rr > 0.9) {
           push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr - 0.32, fieldSd), true);
           if (jr() < 0.4 && rr > 1.3) push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr - 0.64, fieldSd), true);
+        }
+        if (p.checkGap) {
+          const band = paths.slice(first);
+          if (previous) bands.push([previous, band]);
+          previous = band;
         }
         const solidNow = b.solid && rr <= b.r * 0.55;
         const step = solidNow ? 0.38 : Math.max(0.4, p.pitch * pitchMul * (1 + (jr() - 0.5) * 0.6 * p.wobble));
@@ -3855,7 +3954,18 @@ export default {
         ri++;
       }
     };
-    blobs.forEach((b, bi) => drawBlob(b, bi, 1));
+    blobs.forEach((b, bi) => {
+      const first = paths.length;
+      drawBlob(b, bi, 1);
+      if (p.breath > 0) {
+        const a = ((p.phase % 360)-bi*p.lag)*Math.PI/180;
+        const f = 1 - p.breath/200*(1-Math.cos(a));
+        const sx = x => b.cx+(x-b.cx)*f, sy = y => b.cy+(y-b.cy)*f;
+        for (let i=first; i<paths.length; i++) paths[i].pts = paths[i].pts.map(([x,y])=>[sx(x),sy(y)]);
+        // Connector clipping follows the breathing silhouette.
+        b.silhouette = {ax:sx(b.ax),bx:sx(b.bx),ay:sy(b.ay),by:sy(b.by),r:b.r*f};
+      }
+    });
 
     /* ---- yhdyslangat: kaareva viiva lahimpaan naapuriin, leikattu blobien reunoihin ---- */
     const distToSeg = (x, y, b) => {
@@ -3879,6 +3989,7 @@ export default {
         done.add(key);
         if (rng() >= p.connectors) continue;
         const A = blobs[i], B = blobs[bj];
+        const a = A.silhouette || A, b = B.silhouette || B;
         const mx2 = (A.cx + B.cx) / 2, my2 = (A.cy + B.cy) / 2;
         const px2 = -(B.cy - A.cy), py2 = B.cx - A.cx;
         const pl = Math.hypot(px2, py2) || 1;
@@ -3889,7 +4000,7 @@ export default {
           const t = k / 28;
           const x = (1 - t) * (1 - t) * A.cx + 2 * (1 - t) * t * c1x + t * t * B.cx;
           const y = (1 - t) * (1 - t) * A.cy + 2 * (1 - t) * t * c1y + t * t * B.cy;
-          const out2 = distToSeg(x, y, A) > A.r + 0.3 && distToSeg(x, y, B) > B.r + 0.3 &&
+          const out2 = distToSeg(x, y, a) > a.r + 0.3 && distToSeg(x, y, b) > b.r + 0.3 &&
             x > m && x < W - m && y > m && y < H - m;
           if (out2) run.push([x, y]);
           else if (run.length) { if (run.length >= 3) push(run, false); run = []; }
@@ -3916,7 +4027,25 @@ export default {
       placedSat++;
     }
 
-    return applyStyle({ paths }, ins[0]);
+    for (const [outer,inner] of bands) {
+      minimum = ringDistance(outer.map(q=>q.pts), inner.map(q=>q.pts), minimum);
+      if (minimum === 0) break;
+    }
+    if (p.checkGap) {
+      const clear = minimum - p.lineWidth;
+      ctx.report?.(!Number.isFinite(minimum) ? "No adjacent ring bands" :
+        "Minimum ring gap " + Math.max(0,clear).toFixed(3) + " mm · " +
+        (clear < 0 ? "ink overlaps" : clear < p.minGap ? "below target" : "target met") + " · before styling");
+    }
+    // Style once in the original order. Dashed styles use the path index
+    // as a random seed and turn closed rings into open marks.
+    const combined = applyStyle({ paths }, ins[0]), rings = [], links = [];
+    for (const path of combined.paths) {
+      const part = path.link ? links : rings;
+      delete path.link;
+      part.push({ ...path, pts: path.pts.map(pt=>pt.slice()) });
+    }
+    return [combined, { paths:rings }, { paths:links }];
   },
 };
 ```
@@ -3998,6 +4127,7 @@ export default {
 ## bluesprig.js
 
 ```js
+import { grow, mark } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -4005,7 +4135,7 @@ export default {
     name: "Blueberry Sprig",
     cat: "gen",
     group: "nature",
-    desc: "Hand-drawn blueberry sprigs after an embroidered original: a wandering main stem with sharp little kinks, sparse side branches, berries as small circles on stalk tips (sometimes clustered), and loose open cup flowers. Tip mix balances berries against cups; Leaves adds pointed ovals along the branches. A light ink wobble is baked in - chain into Hand Drawn for more.",
+    desc: "Hand-drawn blueberry sprigs after an embroidered original: a wandering main stem with sharp little kinks, sparse side branches, berries as small circles on stalk tips (sometimes clustered), and loose open cup flowers. Tip mix balances berries against cups; Leaves adds pointed ovals along the branches. A light ink wobble is baked in - chain into Hand Drawn for more. Open buds from the lowest branch to the tip. Diamonds show branch and leaf joints.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -4017,7 +4147,9 @@ export default {
       { key: "wobble", label: "Ink wobble", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 14 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "bloom", label: "Bud opening (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+      { key: "check", label: "Show joints", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -4068,7 +4200,9 @@ export default {
         const fine = resample(stem, false, 1.6);
         push(jig(fine), false);
         /* --- tips: stem top + branch ends carry berries or cups --- */
-        const tipAt = (tx, ty, dirAng) => {
+        const NB = Math.round(p.branches);
+        const tipAt = (tx, ty, dirAng, order = NB) => {
+          const first = paths.length;
           const roll = rng();
           if (roll < 1 - p.tipMix) {
             /* berry cluster: 1-3 circles on short fanning stalklets */
@@ -4109,13 +4243,13 @@ export default {
             }
             push(jig(cup), false);
           }
+          grow(paths, first, [tx, ty], (p.bloom ?? 100) * (NB+1) / 100 - order);
         };
         /* stem top tip */
         const tip = fine[fine.length - 1];
         const tipPrev = fine[Math.max(0, fine.length - 4)];
         tipAt(tip[0], tip[1], Math.atan2(tip[1] - tipPrev[1], tip[0] - tipPrev[0]));
         /* --- branches --- */
-        const NB = Math.round(p.branches);
         for (let b = 0; b < NB; b++) {
           const t = 0.25 + (b / Math.max(1, NB - 1)) * 0.6 + (rng() - 0.5) * 0.06;
           const idx = Math.min(fine.length - 2, Math.max(1, Math.round(t * fine.length)));
@@ -4136,7 +4270,8 @@ export default {
           }
           const bf = resample(br, false, 1.6);
           push(jig(bf), false);
-          tipAt(bx2, by2, ba);
+          if (p.check) mark(ctx, bp);
+          tipAt(bx2, by2, ba, b);
           /* leaves along the branch */
           if (rng() < p.leaves * 1.6) {
             const li = Math.max(1, Math.round(bf.length * (0.3 + rng() * 0.4)));
@@ -4159,6 +4294,7 @@ export default {
                          lp[1] + Math.sin(la) * along + Math.cos(la) * w2]);
             }
             push(jig(leaf), true);
+            if (p.check) mark(ctx, lp);
           }
         }
       }
@@ -4604,7 +4740,7 @@ export default {
   name: "Broken Grid",
   cat: "gen",
   group: "geometric",
-  desc: "A grid falling apart by regions. Every cell edge is its own seeded decision driven by two noise fields, one for vertical edges and one for horizontal: Zones sets the size of the regions, Contrast sharpens them from gentle drift to hard either-or territories, Density scales everything, and Mix couples the two fields - at 0 vertical and horizontal zones live separate lives (columns of dashes here, rows there), at 1 they agree and the drawing becomes solid boxes against empty voids. Every drawn edge is a dash: Gap shortens it at both ends with per-edge jitter, Shift knocks it off the lattice by a fraction of the cell, Doubles gives a share of edges a second parallel stroke (the inked-twice look) and Wobble bends them by hand. All decisions are hashed per edge - fully deterministic. A built-in guard scans the lattice for isolated swastika-reading motifs (both chiralities, arm lengths 1-2) and deterministically removes one bend edge from any it finds, so the pattern can never accidentally form one; motifs buried inside dense grid regions do not read and are left alone.",
+  desc: "A grid falling apart by regions. Every cell edge is its own seeded decision driven by two noise fields, one for vertical edges and one for horizontal: Zones sets the size of the regions, Contrast sharpens them from gentle drift to hard either-or territories, Density scales everything, and Mix couples the two fields - at 0 vertical and horizontal zones live separate lives (columns of dashes here, rows there), at 1 they agree and the drawing becomes solid boxes against empty voids. Every drawn edge is a dash: Gap shortens it at both ends with per-edge jitter, Shift knocks it off the lattice by a fraction of the cell, Doubles gives a share of edges a second parallel stroke (the inked-twice look) and Wobble bends them by hand. All decisions are hashed per edge - fully deterministic. A built-in guard scans the lattice for isolated swastika-reading motifs (both chiralities, arm lengths 1-2) and deterministically removes one bend edge from any it finds, so the pattern can never accidentally form one; motifs buried inside dense grid regions do not read and are left alone. Sweep the fracture through seeded zones. Intact cells keep their four edges. Check cells counts complete cells and reports the double stroke offset.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -4620,6 +4756,10 @@ export default {
     { key: "wobble", label: "Wobble", type: "slider", min: 0, max: 1, step: 0.05, def: 0.25 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
+    { key: "fracture", label: "Fracture %", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "preserve", label: "Intact cells %", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "doubleGap", label: "Double spacing mm", type: "slider", def: 0.55, min: 0.1, max: 3, step: 0.05, showIf: p => p.doubles>0 },
+    { key: "check", label: "Check cells", type: "check", def: false },
   ],
 
   overlay(p, ctx, ins, node) {
@@ -4695,7 +4835,7 @@ export default {
         }
       };
       emit(0);
-      if (hash2(id, 5, kSeed + 23) < p.doubles) emit(0.55);
+      if (hash2(id, 5, kSeed + 23) < p.doubles) emit(p.doubleGap ?? 0.55);
     };
 
     /* pass 1: every edge decision into a lattice
@@ -4776,16 +4916,29 @@ export default {
       }
     }
 
+    // Resolve shared edges once. Neighbouring intact cells never double a line.
+    const keepCell=(i,j)=>i>=0 && j>=0 && i<nx && j<ny &&
+      hash2(i,j,kSeed+41)<p.preserve/100;
+    const unbroken=(x,y)=>(p.fracture<100 && p.fracture/100<=
+      0.7*(x-ox)/(nx*cell)+0.3*noise2(x/(cell*4),y/(cell*4),kSeed+33));
+    const vertical=(i,j)=>j<ny && (keepCell(i,j)||keepCell(i-1,j)||unbroken(ox+i*cell,oy+(j+.5)*cell));
+    const horizontal=(i,j)=>i<nx && (keepCell(i,j)||keepCell(i,j-1)||unbroken(ox+(i+.5)*cell,oy+j*cell));
+    let intact=0;
     /* pass 3: render */
     for (let i = 0; i <= nx; i++) {
       for (let j = 0; j <= ny; j++) {
         const x = ox + i * cell, y = oy + j * cell;
-        if (gV(i, j)) dash(x, y, x, y + cell, i * 4096 + j * 2 + 0);
-        if (gH(i, j)) dash(x, y, x + cell, y, i * 4096 + j * 2 + 1);
+        const v=vertical(i,j), h=horizontal(i,j);
+        if(p.check && v && h && vertical(i+1,j) && horizontal(i,j+1)) intact++;
+        if (v) push([[x,y],[x,y+cell]]);
+        else if (gV(i, j)) dash(x, y, x, y + cell, i * 4096 + j * 2 + 0);
+        if(h) push([[x,y],[x+cell,y]]);
+        else if (gH(i, j)) dash(x, y, x + cell, y, i * 4096 + j * 2 + 1);
         if (used > BUDGET) break;
       }
       if (used > BUDGET) break;
     }
+    if(p.check) ctx.report?.(intact+" intact cells of "+(nx*ny)+(p.doubles>0?" · double spacing "+p.doubleGap+" mm":""));
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -4801,7 +4954,7 @@ export default {
   name: "Brush Z",
   cat: "mod",
   group: "penout",
-  desc: "Brush pressure modulation for a real Z axis: press down for a fat stroke, lift for a hairline. Encodes a Z value into every point (third component, millimetres below the profile's pen-down contact) that the G-code export turns into simultaneous Z moves \u2014 the brush breathes while it draws. Z min/max set the pressure band as fractions of Depth (mm of plunge at full press). Wave oscillates along each stroke's arc length: Sine, Triangle, Square, Pulse (with Duty), seeded Noise, Ramp up/down or Constant; Wavelength sets the period, Phase shifts it, Phase jitter and Amp jitter randomise per stroke, Noise adds seeded wobble on top of any wave. End taper eases pressure to zero at stroke ends for natural brush entry/exit (open paths only). Sample densifies points so the pressure curve is smooth. Ghost width draws a preview envelope of the stroke shape on its own pen (a visual aid \u2014 delete or keep). IMPORTANT: place this LAST in the chain; any modifier after it strips the Z data. Preview shows plain lines \u2014 the pressure lives in the export.",
+  desc: "Brush pressure modulation for a real Z axis: press down for a fat stroke, lift for a hairline. Encodes a Z value into every point (third component, millimetres below the profile's pen-down contact) that the G-code export turns into simultaneous Z moves \u2014 the brush breathes while it draws. Z min/max set the pressure band as fractions of Depth (mm of plunge at full press). Wave oscillates along each stroke's arc length: Sine, Triangle, Square, Pulse (with Duty), seeded Noise, Ramp up/down or Constant; Wavelength sets the period, Phase shifts it, Phase jitter and Amp jitter randomise per stroke, Noise adds seeded wobble on top of any wave. End taper eases pressure to zero at stroke ends for natural brush entry/exit (open paths only). Sample densifies points so the pressure curve is smooth. Ghost width shows the envelope as a preview guide. The depth chart follows pen-down distance. Use Bed Z to plot pressure. Move / Scale preserves depth and incompatible modifiers report a loss before export.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
@@ -4837,7 +4990,9 @@ export default {
     const paths = [];
     let budget = 112000;
     const push = (q) => {
-      if (q.pts.length < 2 || budget <= 0) return;
+      if (q.pts.length < 2) return;
+      if (q.__ghost) { paths.push(q); return; }
+      if (q.pts.length > budget) throw new Error("Brush Z exceeds 112,000 points. Increase sample spacing.");
       budget -= q.pts.length;
       paths.push(q);
     };
@@ -4874,7 +5029,7 @@ export default {
         zs.push(z);
         out.push([pts[i][0], pts[i][1], z * depth]); // Z in mm below pen-down
       }
-      push({ pts: out, closed: path.closed, layer: path.layer });
+      push({ ...path, pts: out });
 
       /* ghost envelope: preview of the intended stroke width */
       if (p.ghost && out.length >= 2) {
@@ -4891,10 +5046,10 @@ export default {
           R.push([out[i][0] + dy * w2, out[i][1] - dx * w2]);
         }
         if (path.closed) {
-          push({ pts: L, closed: true, layer: ghostPen });
-          push({ pts: R, closed: true, layer: ghostPen });
+          push({ pts: L, closed: true, layer: ghostPen, __ghost: true });
+          push({ pts: R, closed: true, layer: ghostPen, __ghost: true });
         } else {
-          push({ pts: [...L, ...R.reverse()], closed: true, layer: ghostPen });
+          push({ pts: [...L, ...R.reverse()], closed: true, layer: ghostPen, __ghost: true });
         }
       }
     });
@@ -4995,6 +5150,7 @@ export default {key:"brushink",name:"Brush / Ink Decay",cat:"gen",group:"textimg
 ## burr_cluster.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -5002,7 +5158,7 @@ export default {
   name: "Burr Cluster",
   cat: "gen",
   group: "nature",
-  desc: "A clustered mass of overlapping seed pods \u2014 burrs \u2014 grown by chaining noise-edged lobes onto each other. Every lobe fills with stitched-panel rows that follow the pod's own outline — the top rows bow with the upper edge, the bottom rows with the lower, squeezing together at the tips like quilted seams (Angle jitter turns each pod's grain, Speckle skips short ink gaps along the rows, Wobble bends them); lobes layer over one another and Seam gap erodes a clean white channel between the panels so every pod reads as its own stitched piece; Spread runs from a deeply merged mass to pods sitting side by side. The signature bristle: short spikes radiate from every visible edge \u2014 outer silhouette and internal seams alike \u2014 with jittered angles and crossing X pairs (Spikes sets density, Spike length their reach). Blots splatters small filled ink dots across the mass. Lobes and Lobe size grow the colony from a sprig to a full sheet; the cluster chains from the Center point. Tip: two clusters on separate pens, slightly overlapping, make the classic double-pod composition.",
+  desc: "A clustered mass of overlapping seed pods \u2014 burrs \u2014 grown by chaining noise-edged lobes onto each other. Every lobe fills with stitched-panel rows that follow the pod's own outline — the top rows bow with the upper edge, the bottom rows with the lower, squeezing together at the tips like quilted seams (Angle jitter turns each pod's grain, Speckle skips short ink gaps along the rows, Wobble bends them); lobes layer over one another and Seam gap erodes a clean white channel between the panels so every pod reads as its own stitched piece; Spread runs from a deeply merged mass to pods sitting side by side. The signature bristle: short spikes radiate from every visible edge \u2014 outer silhouette and internal seams alike \u2014 with jittered angles and crossing X pairs (Spikes sets density, Spike length their reach). Blots splatters small filled ink dots across the mass. Lobes and Lobe size grow the colony from a sprig to a full sheet; the cluster chains from the Center point. Tip: two clusters on separate pens, slightly overlapping, make the classic double-pod composition. Keep spikes within a rotating fan. Diamonds show doubled bristles along internal seams.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -5022,6 +5178,9 @@ export default {
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 10 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "fan", label: "Spike sector (°)", type: "slider", def: 360, min: 10, max: 360, step: 1 },
+    { key: "phase", label: "Direction (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.fan < 360 },
+    { key: "check", label: "Check seams", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -5203,7 +5362,9 @@ export default {
                                 L.y + Math.sin(ang) * (R - 1.2));
           if (inTop !== L.i || outTop === L.i) continue;
           if (outTop > L.i) continue; // seam hidden under a higher lobe
+          if (p.fan < 360 && Math.cos(ang-radians(p.phase)) < Math.cos(radians(p.fan/2))) continue;
           const nCross = 1 + (hash2(s2, L.i + 40, seed) < 0.45 ? 1 : 0);
+          if (p.check && outTop >= 0 && nCross > 1) mark(ctx, [bx,by], .75);
           for (let c2 = 0; c2 < nCross; c2++) {
             const tilt = (hash2(s2 * 3 + c2, L.i, seed + 21) - 0.5) *
               (c2 === 0 ? 0.7 : 1.6);
@@ -5246,74 +5407,112 @@ export default {
 ## cables.js
 
 ```js
+import { crossingMap } from "../composition.js";
+import { radians } from "../science.js";
 import { Pin, PENS, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "cables",
-    name: "Cables", cat: "gen", group: "organic", ins: [Pin("style", "Style")], outs: [Pin("paths")],
-    params: [
-      { key: "count", label: "Cables", type: "slider", min: 1, max: 40, step: 1, def: 9 },
-      { key: "length", label: "Length mm", type: "slider", min: 50, max: 2000, step: 10, def: 600 },
-      { key: "waviness", label: "Waviness", type: "slider", min: 0.05, max: 1.5, step: 0.05, def: 0.45 },
-      { key: "wscale", label: "Turn scale", type: "slider", min: 0.2, max: 5, step: 0.1, def: 1.5 },
-      { key: "startMode", label: "Layout", type: "select", options: ["Edges (in & out)", "Pile (inside)"], def: "Edges (in & out)" },
-      { key: "penPer", label: "Pen per cable", type: "check", def: false },
-      { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "seed", label: "Seed", type: "seed", def: 63 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 },
-    ],
-    compute(ins, p, ctx) {
-      const { W, H } = ctx;
-      const m = p.margin;
-      const paths = [];
-      for (let c = 0; c < Math.round(p.count); c++) {
-        const rng = mulberry32(p.seed * 1447 + c * 331 + 17);
-        let x, y, heading;
-        if (p.startMode === "Pile (inside)") {
-          x = W * (0.3 + rng() * 0.4);
-          y = H * (0.3 + rng() * 0.4);
-          heading = rng() * Math.PI * 2;
-        } else {
-          /* aloitus satunnaiselta reunalta, suunta sisaanpain */
-          const edge = Math.floor(rng() * 4);
-          if (edge === 0) { x = m + rng() * (W - 2 * m); y = m; heading = Math.PI / 2; }
-          else if (edge === 1) { x = W - m; y = m + rng() * (H - 2 * m); heading = Math.PI; }
-          else if (edge === 2) { x = m + rng() * (W - 2 * m); y = H - m; heading = -Math.PI / 2; }
-          else { x = m; y = m + rng() * (H - 2 * m); heading = 0; }
-          heading += (rng() - 0.5) * 0.8;
-        }
-        const pts = [[x, y]];
-        const step = 1.2;
-        const nSteps = Math.min(4000, Math.round(p.length / step));
-        for (let i = 0; i < nSteps; i++) {
-          /* pehmea kohinaohjattu kaantyminen (johdon jaykkyys = inertia) */
-          const turn = (noise2(i * 0.02 * p.wscale, c * 13.7, p.seed) - 0.5) * 2 * p.waviness * 0.35;
-          heading += turn;
-          /* pehmea tyonto reunoilta sisaanpain */
-          const edgeD = 22;
-          let steer = 0;
-          const toCenter = Math.atan2(H / 2 - y, W / 2 - x);
-          const dEdge = Math.min(x - m, W - m - x, y - m, H - m - y);
-          if (dEdge < edgeD) {
-            let dA = toCenter - heading;
-            while (dA > Math.PI) dA -= Math.PI * 2;
-            while (dA < -Math.PI) dA += Math.PI * 2;
-            steer = dA * (1 - dEdge / edgeD) * 0.25;
-          }
-          heading += steer;
-          x += Math.cos(heading) * step;
-          y += Math.sin(heading) * step;
-          x = Math.max(m, Math.min(W - m, x));
-          y = Math.max(m, Math.min(H - m, y));
-          pts.push([x, y]);
-        }
-        paths.push({
-          pts, closed: false,
-          layer: p.penPer ? (Math.round(p.layer) + c) % PENS.length : Math.round(p.layer),
-        });
+  name: "Cables", desc: "Draw free coils or pair ports on opposite edges. Paired edges keeps both ends fixed while Phase moves the waves. Choose parallel, reversed or shuffled partners and advance the destination by Shift slots. Inspect maps crossings between cables before styling.",
+  cat: "gen", group: "organic", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+  params: [
+    { key: "count", label: "Cables", type: "slider", min: 1, max: 40, step: 1, def: 9 },
+    { key: "length", label: "Length mm", type: "slider", min: 50, max: 2000, step: 10, def: 600, showIf: p=>p.startMode!=="Paired edges" },
+    { key: "waviness", label: "Waviness", type: "slider", min: 0.05, max: 1.5, step: 0.05, def: 0.45 },
+    { key: "wscale", label: "Turn scale", type: "slider", min: 0.2, max: 5, step: 0.1, def: 1.5 },
+    { key: "startMode", label: "Layout", type: "select", options: ["Edges (in & out)", "Pile (inside)", "Paired edges"], def: "Edges (in & out)" },
+    { key: "penPer", label: "Pen per cable", type: "check", def: false },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "seed", label: "Seed", type: "seed", def: 63 },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "axis", label: "Edges", type: "select", def: "Left to right", options: ["Left to right", "Top to bottom"], showIf: p => p.startMode==="Paired edges" },
+    { key: "pairing", label: "Pairing", type: "select", def: "Parallel", options: ["Parallel", "Reverse", "Shuffle"], showIf: p => p.startMode==="Paired edges" },
+    { key: "shift", label: "Shift slots", type: "slider", def: 0, min: -39, max: 39, step: 1, showIf: p => p.startMode==="Paired edges" },
+    { key: "phase", label: "Wave phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.startMode==="Paired edges" },
+    { key: "check", label: "Inspect crossings", type: "check", def: false },
+  ],
+  compute(ins, p, ctx) {
+    const { W, H } = ctx;
+    const m = Math.min(p.margin,W/2,H/2);
+    if (2*m>=Math.min(W,H)) return {paths:[]};
+    const count=Math.round(p.count);
+    const paired=p.startMode==="Paired edges";
+    const ends=Array.from({length:count},(_,i)=>i);
+    if (paired && p.pairing==="Reverse") ends.reverse();
+    if (paired && p.pairing==="Shuffle") {
+      const shuffle=mulberry32(p.seed+997);
+      for (let i=count-1;i>0;i--) {
+        const j=Math.floor(shuffle()*(i+1));
+        [ends[i],ends[j]]=[ends[j],ends[i]];
       }
-      return applyStyle({ paths }, ins[0]);
-    },
+    }
+    const paths = [];
+    for (let c = 0; c < Math.round(p.count); c++) {
+      const rng = mulberry32(p.seed * 1447 + c * 331 + 17);
+      if (paired) {
+        const vertical=p.axis==="Top to bottom";
+        const span=(vertical ? H : W)-2*m, width=(vertical ? W : H)-2*m;
+        const start=(c+0.5)/count;
+        const end=(((ends[c]+Math.round(p.shift||0))%count+count)%count+0.5)/count;
+        const phase=rng()*Math.PI*2+radians(p.phase);
+        const steps=Math.min(2500,Math.max(80,Math.ceil(Math.hypot(span,width*(start-end)))));
+        const pts=Array.from({length:steps+1},(_,i)=>{
+          const t=i/steps, u=start+(end-start)*t;
+          const wave=Math.sin(t*Math.PI*2*p.wscale+phase)*Math.sin(t*Math.PI);
+          const v=i===steps ? end : u+Math.min(u,1-u)*0.6*p.waviness*wave;
+          const a=m+span*t,b=m+width*v;
+          return vertical ? [b,a] : [a,b];
+        });
+        paths.push({pts,closed:false,layer:p.penPer ? (Math.round(p.layer)+c)%PENS.length : Math.round(p.layer)});
+        continue;
+      }
+      let x, y, heading;
+      if (p.startMode === "Pile (inside)") {
+        x = W * (0.3 + rng() * 0.4);
+        y = H * (0.3 + rng() * 0.4);
+        heading = rng() * Math.PI * 2;
+      } else {
+        /* aloitus satunnaiselta reunalta, suunta sisaanpain */
+        const edge = Math.floor(rng() * 4);
+        if (edge === 0) { x = m + rng() * (W - 2 * m); y = m; heading = Math.PI / 2; }
+        else if (edge === 1) { x = W - m; y = m + rng() * (H - 2 * m); heading = Math.PI; }
+        else if (edge === 2) { x = m + rng() * (W - 2 * m); y = H - m; heading = -Math.PI / 2; }
+        else { x = m; y = m + rng() * (H - 2 * m); heading = 0; }
+        heading += (rng() - 0.5) * 0.8;
+      }
+      const pts = [[x, y]];
+      const step = 1.2;
+      const nSteps = Math.min(4000, Math.round(p.length / step));
+      for (let i = 0; i < nSteps; i++) {
+        /* pehmea kohinaohjattu kaantyminen (johdon jaykkyys = inertia) */
+        const turn = (noise2(i * 0.02 * p.wscale, c * 13.7, p.seed) - 0.5) * 2 * p.waviness * 0.35;
+        heading += turn;
+        /* pehmea tyonto reunoilta sisaanpain */
+        const edgeD = 22;
+        let steer = 0;
+        const toCenter = Math.atan2(H / 2 - y, W / 2 - x);
+        const dEdge = Math.min(x - m, W - m - x, y - m, H - m - y);
+        if (dEdge < edgeD) {
+          let dA = toCenter - heading;
+          while (dA > Math.PI) dA -= Math.PI * 2;
+          while (dA < -Math.PI) dA += Math.PI * 2;
+          steer = dA * (1 - dEdge / edgeD) * 0.25;
+        }
+        heading += steer;
+        x += Math.cos(heading) * step;
+        y += Math.sin(heading) * step;
+        x = Math.max(m, Math.min(W - m, x));
+        y = Math.max(m, Math.min(H - m, y));
+        pts.push([x, y]);
+      }
+      paths.push({
+        pts, closed: false,
+        layer: p.penPer ? (Math.round(p.layer) + c) % PENS.length : Math.round(p.layer),
+      });
+    }
+    if (p.check) crossingMap(ctx,paths);
+    return applyStyle({ paths }, ins[0]);
+  },
   
 };
 ```
@@ -5321,6 +5520,7 @@ export default {
 ## cagedipole.js
 
 ```js
+import { radians, projectedRuns } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -5335,7 +5535,7 @@ export default {
   name: "Cage Dipoles",
   cat: "gen",
   group: "structural",
-  desc: "The broadband wire-cage dipoles of the UTR-2 radio telescope at Kharkiv (the same fat-dipole family the Duga over-the-horizon radar used): two cage arms on a common boom, each a cylinder of longitudinal Wires closed by a cone to the feed Gap and a cone to the boom end, Hoops at the cylinder ends and along it, optional diagonal Stays. Per row puts dipoles end to end on one boom, Rows lines up several booms at Row gap, Poles carries the booms on posts of Pole height with a short cross-arm, Ground draws the horizon under the field. Diameter and Cylinder shape the cage. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit; everything is fitted inside Margin. Poles and ground draw on the Pole pen.",
+  desc: "The broadband wire-cage dipoles of the UTR-2 radio telescope at Kharkiv (the same fat-dipole family the Duga over-the-horizon radar used): two cage arms on a common boom, each a cylinder of longitudinal Wires closed by a cone to the feed Gap and a cone to the boom end, Hoops at the cylinder ends and along it, optional diagonal Stays. Per row puts dipoles end to end on one boom, Rows lines up several booms at Row gap, Poles carries the booms on posts of Pole height with a short cross-arm, Ground draws the horizon under the field. Diameter and Cylinder shape the cage. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit; everything is fitted inside Margin. Poles and ground draw on the Pole pen. Turn each successive row by an extra angle, including its poles. Check projection highlights matching segments at the selected resolution.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -5358,6 +5558,8 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
     { key: "penPole", label: "Pole pen", type: "pen", def: 8 },
+    { key: "stepAngle", label: "Turn per row (°)", type: "slider", def: 0, min: -90, max: 90, step: 1, showIf: p => p.rows>1 },
+    { key: "tolerance", label: "Check projection mm", type: "slider", def: 0, min: 0, max: 1, step: 0.05 },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -5388,11 +5590,16 @@ export default {
     const view = (x, y, z) => { const vx = x * cy - y * sy, vy = x * sy + y * cy, vz = z - eye; return [vx, vy * cp - vz * sp, vz * cp + vy * sp]; };
 
     /* --- world geometry: collect view-space polylines, project + fit at the end --- */
+    let rowTurn=0, rowY=0;
     const raw = [];
     let budget = 115000;
     const add = (wpts, closed, layer) => {
       if (budget <= 0 || wpts.length < 2) return;
       budget -= wpts.length;
+      if (rowTurn) {
+        const c=Math.cos(rowTurn),s=Math.sin(rowTurn);
+        wpts=wpts.map(([x,y,z])=>[x*c-(y-rowY)*s,rowY+x*s+(y-rowY)*c,z]);
+      }
       raw.push({ v: wpts.map((q) => view(q[0], q[1], q[2])), closed, layer });
     };
     const arm = (x0, y, sgn, flip) => {
@@ -5427,6 +5634,8 @@ export default {
     const yOf = (r) => (r - (rows - 1) / 2) * rowGap;
     for (let r = 0; r < rows; r++) {
       const y = yOf(r);
+      rowY=y;
+      rowTurn=radians(p.stepAngle)*r;
       /* boom: one line for the whole row plus a short overhang */
       add([[-halfX - 0.06, y, 0], [halfX + 0.06, y, 0]], false, pen);
       for (let d = 0; d < per; d++) {
@@ -5443,6 +5652,7 @@ export default {
         }
       }
     }
+    rowTurn=0;
     if (polesOn && p.ground) {
       const y0 = yOf(0) - rowGap * 0.5, y1 = yOf(rows - 1) + rowGap * 0.5;
       const ext = 0.4;
@@ -5464,6 +5674,7 @@ export default {
     const k = Math.min(boxW / Math.max(1e-6, x1 - x0), boxH / Math.max(1e-6, y1 - y0));
     const cx = (x0 + x1) / 2, cyy = (y0 + y1) / 2;
     const paths = proj.map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
+    if (p.tolerance>0) projectedRuns(paths,ctx,{show:true,tolerance:p.tolerance});
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -5544,6 +5755,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "diagB", label: "Measured B mm (0 off)", type: "slider", min: 0, max: 2000, step: 0.01, def: 0 },
+    { key: "diagA", label: "Measured A mm (0 off)", type: "slider", min: 0, max: 2000, step: 0.01, def: 0 },
+    { key: "number", label: "Number by frame", type: "check", def: false },
     { key: "size", label: "Square size mm", type: "slider", min: 20, max: 600, step: 1, def: 100 },
     { key: "anchor", label: "Position", type: "select", options: ["Centre", "Custom"], def: "Centre" },
     { key: "posX", label: "Left edge X mm", type: "slider", min: 0, max: 700, step: 1, def: 30, showIf: (p) => p.anchor === "Custom" },
@@ -5582,6 +5796,8 @@ export default {
   compute(ins, p, ctx) {
     const L = this && this._layout ? this._layout(p, ctx) : null;
     if (!L) return applyStyle({ paths: [] }, ins[0]);
+    const nominal = L.size*Math.SQRT2;
+    ctx.report?.("Diagonal " + nominal.toFixed(2) + " mm" + ["A","B"].map(key=>p["diag"+key]>0 ? " · Δ" + key + " " + (p["diag"+key]-nominal).toFixed(2) + " mm" : "").join(""));
     const { W, H, size, x0, y0, x1, y1, cs, fits } = L;
     const pen = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
     const mark = Math.max(0, Math.min(11, Math.round(Number(p.markPen) || 0)));
@@ -5665,7 +5881,7 @@ export default {
          marks. A calibration sheet that overhangs the paper by a label is a
          calibration sheet you cannot plot. */
       const want = Math.max(1.5, Number(p.textSize) || 4);
-      const str = size + " MM  " + passes + "X";
+      const str = size + " MM  " + passes + "X" + (p.number ? "  NO " + ((ctx.frameIdx || 0)+1) : "");
       const probe = fontStrokes(str, 10, 1).width || 1;
       const h = Math.min(want, 10 * size / probe);
       const below = (p.ruler ? Math.max(0, Number(p.tickLen) || 0) : 0) + (p.crosses ? cs / 2 : 0);
@@ -6041,6 +6257,7 @@ export default {
 ## carve.js
 
 ```js
+import { lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, pathLength } from "../helpers.js";
 
 export default {
@@ -6051,6 +6268,8 @@ export default {
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
     params: [
+    { key: "travel", label: "Show pen-up moves", type: "check", def: false },
+    { key: "whole", label: "One clock for drawing", type: "check", def: false },
       { key: "t0", label: "Start t (0-1)", type: "slider", min: 0, max: 1, step: 0.001, def: 0 },
       { key: "t1", label: "End t (0-1, wire Frame)", type: "slider", min: 0, max: 1, step: 0.001, def: 1 },
       { key: "invert", label: "Keep outside", type: "check", def: false }
@@ -6060,7 +6279,7 @@ export default {
       let a = Math.max(0, Math.min(1, Math.min(p.t0, p.t1)));
       let b = Math.max(0, Math.min(1, Math.max(p.t0, p.t1)));
       const paths = [];
-      const extract = (pts, s0, s1, layer) => {
+      const extract = (pts, s0, s1, path) => {
         /* substring of a polyline by arc length, interpolated cut points */
         if (s1 - s0 < 0.01) return;
         const out = [];
@@ -6075,35 +6294,48 @@ export default {
             const f0 = Math.max(0, (s0 - e0) / seg);
             const f1 = Math.min(1, (s1 - e0) / seg);
             if (!started) {
-              out.push([ax + (bx - ax) * f0, ay + (by - ay) * f0]);
+              out.push(lerpPoint(pts[i - 1], pts[i], f0));
               started = true;
             }
-            out.push([ax + (bx - ax) * f1, ay + (by - ay) * f1]);
+            out.push(lerpPoint(pts[i - 1], pts[i], f1));
           }
           acc = e1;
           if (e1 >= s1) break;
         }
-        if (out.length > 1) paths.push({ pts: out, closed: false, layer });
+        if (out.length > 1) paths.push({ ...path, pts: out, closed: false });
       };
+      const length = p.whole ? src.paths.reduce((sum, pa) => sum + pathLength(pa.pts, pa.closed), 0) : 0;
+      let distance = 0;
       src.paths.forEach((path) => {
         const raw = path.closed ? [...path.pts, path.pts[0]] : path.pts;
         const total = pathLength(raw, false);
+        if (!total && raw.some(pt => pt[2] != null)) throw new Error("Carve before creating stationary punches.");
         if (total < 0.01 || raw.length < 2) return;
+        if (p.whole) {
+          const unit = f => Math.min(1, Math.max(0, (f * length - distance) / total));
+          a = unit(Math.min(p.t0, p.t1));
+          b = unit(Math.max(p.t0, p.t1));
+          distance += total;
+        }
         if (!p.invert && a <= 0.0005 && b >= 0.9995) {
           paths.push({ ...path, pts: path.pts.map((q) => q.slice()) });
           return;
         }
         if (!p.invert) {
-          extract(raw, a * total, b * total, path.layer);
+          extract(raw, a * total, b * total, path);
         } else if (path.closed) {
           /* complement of the window wraps around a closed path */
           const dbl = [...raw.slice(0, -1), ...raw];
-          extract(dbl, b * total, (a + 1) * total, path.layer);
+          extract(dbl, b * total, (a + 1) * total, path);
         } else {
-          extract(raw, 0, a * total, path.layer);
-          extract(raw, b * total, total, path.layer);
+          extract(raw, 0, a * total, path);
+          extract(raw, b * total, total, a > 0 ? { ...path, __stop: undefined } : path);
         }
       });
+      if (p.travel) for (let i=1; i<paths.length; i++) {
+        const prev = paths[i-1];
+        ctx?.guide?.([prev.closed ? prev.pts[0] : prev.pts.at(-1),paths[i].pts[0]]);
+      }
       return { paths };
     }
   
@@ -6421,11 +6653,15 @@ export default {
     group: "deform",
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
-    params: [
+    desc: "Pair adjacent cells by row or column so they share a displacement across their seam. Check edges reports the shortest surviving fragment edge.",
+  params: [
       { key: "seed", label: "Seed", type: "seed", def: 719 },
       { key: "scale", label: "Cell Size (mm)", type: "slider", min: 3, max: 40, step: 0.5, def: 12 },
       { key: "shatter", label: "Shatter Explode", type: "slider", min: 0, max: 25, step: 0.5, def: 8 },
-      { key: "quantize", label: "Snap to Grid", type: "check", def: false }
+      { key: "quantize", label: "Snap to Grid", type: "check", def: false },
+      { key: "pair", label: "Linked seams", type: "select", options: ["Off","Across","Down"], def: "Off" },
+      { key: "link", label: "Pair influence %", type: "slider", min: 0, max: 100, step: 1, def: 100, showIf: p => p.pair && p.pair !== "Off" },
+      { key: "measure", label: "Check edges", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
@@ -6433,6 +6669,7 @@ export default {
       const cellSize = Math.max(1, p.scale);
       const q = cellSize / 4; /* sub-lattice pitch for quantize mode */
 
+      let shortest=Infinity;
       const flushSeg = (pts, layer) => {
         /* drop consecutive duplicates; a path of identical points is a
            zero-length pen mark */
@@ -6440,6 +6677,7 @@ export default {
         for (const pt of pts) {
           const last = clean[clean.length - 1];
           if (!last || Math.abs(last[0] - pt[0]) > 1e-6 || Math.abs(last[1] - pt[1]) > 1e-6) {
+            if (p.measure && last) shortest=Math.min(shortest,Math.hypot(last[0]-pt[0],last[1]-pt[1]));
             clean.push(pt);
           }
         }
@@ -6455,9 +6693,13 @@ export default {
           const [x, y] = densified[i];
           const gx = Math.floor(x / cellSize);
           const gy = Math.floor(y / cellSize);
-          const hx = hash2(gx, gy, p.seed);
-          const hy = hash2(gx, gy, p.seed + 555);
-          const cellKey = gx + "_" + gy;
+          const ax = p.pair==="Across"?2*Math.floor(gx/2):gx;
+          const ay = p.pair==="Down"?2*Math.floor(gy/2):gy;
+          const mix = p.pair && p.pair!=="Off" ? Math.min(1,p.link/100) : 0;
+          const shift = seed => mix===0 ? hash2(gx,gy,seed) : mix===1 ? hash2(ax,ay,seed) :
+            (1-mix)*hash2(gx,gy,seed)+mix*hash2(ax,ay,seed);
+          const hx=shift(p.seed), hy=shift(p.seed+555);
+          const cellKey = mix===1 ? ax+"_"+ay : gx+"_"+gy;
           if (cellKey !== lastCellKey && currentPts.length > 0) {
             flushSeg(currentPts, path.layer);
             currentPts = [];
@@ -6478,6 +6720,7 @@ export default {
         }
         flushSeg(currentPts, path.layer);
       });
+      if (p.measure && Number.isFinite(shortest)) ctx.report?.("Shortest edge · "+shortest.toFixed(3)+" mm");
       return { paths };
     }
   
@@ -6514,7 +6757,7 @@ export default {
   name: "Chain",
   cat: "gen",
   group: "geometric",
-  desc: "Interlocking chain links drawn as flat hatched bands with real hidden-line removal. Each link is a closed ribbon in its own plane, so where two links cross the one behind is cut away exactly - the over/under weave is a consequence of the geometry, never a decoration. Element picks the link outline: Circle, Triangle, Square or Hexagon, with Corner round softening the polygons (rounding is also what keeps the inner edge of a wide band from folding over itself at the corners, so it is clamped, not free). Layout runs the chain along a straight line, closes it into a ring, or follows any paths wired into the Spine input. Alternate tilt is the character control: 90 degrees gives a real chain with every second link edge-on, low values lay all the links nearly face-on so they read as overlapping ellipses. Link spin turns each element inside its own plane and Spin / link adds to that per link, so square links can alternate square-diamond-square or a hexagon chain can twist gradually along its length - a circle is rotationally symmetric so spin only shifts its hatch phase, but on the polygons it reshapes the whole silhouette. Offset slides every second link sideways within its plane, staggering the chain into a zigzag; the sign alternates because a constant offset would only translate the whole drawing and disappear in the centring. Hatch fills the band - Chevron sends a V across it (Lean sets how far the apex leans along the band), Chevron alternating flips every rung into a herringbone, plus plain Rungs, Diagonal and Cross. Overlap sets how deeply consecutive links pass through each other, Yaw and Pitch turn the whole chain in space and Rotate spins the finished drawing on the sheet. Hatch spacing drives plotting time more than any other parameter.",
+  desc: "Interlocking chain links drawn as flat hatched bands with real hidden-line removal. Each link is a closed ribbon in its own plane, so where two links cross the one behind is cut away exactly - the over/under weave is a consequence of the geometry, never a decoration. Element picks the link outline: Circle, Triangle, Square or Hexagon, with Corner round softening the polygons (rounding is also what keeps the inner edge of a wide band from folding over itself at the corners, so it is clamped, not free). Layout runs the chain along a straight line, closes it into a ring, or follows any paths wired into the Spine input. Alternate tilt is the character control: 90 degrees gives a real chain with every second link edge-on, low values lay all the links nearly face-on so they read as overlapping ellipses. Link spin turns each element inside its own plane and Spin / link adds to that per link, so square links can alternate square-diamond-square or a hexagon chain can twist gradually along its length - a circle is rotationally symmetric so spin only shifts its hatch phase, but on the polygons it reshapes the whole silhouette. Offset slides every second link sideways within its plane, staggering the chain into a zigzag; the sign alternates because a constant offset would only translate the whole drawing and disappear in the centring. Hatch fills the band - Chevron sends a V across it (Lean sets how far the apex leans along the band), Chevron alternating flips every rung into a herringbone, plus plain Rungs, Diagonal and Cross. Overlap sets how deeply consecutive links pass through each other, Yaw and Pitch turn the whole chain in space and Rotate spins the finished drawing on the sheet. Hatch spacing drives plotting time more than any other parameter. Repeat a series of relative link sizes between 0.4 and 1.5. Check openings flags link centres hidden by a closer band.",
   ins: [Pin("paths", "Spine (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -6539,6 +6782,8 @@ export default {
     { key: "rot", label: "Rotate °", type: "slider", min: -180, max: 180, step: 1, def: 90 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 14 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "series", label: "Link sizes", type: "text", def: "1" },
+    { key: "check", label: "Check openings", type: "check", def: false, showIf: p => p.links>1 && p.hidden },
   ],
 
   /* ---------------------------------------------------------------- build
@@ -6742,6 +6987,9 @@ export default {
 
     /* --- link frames in view space --- */
     const tiltR = Math.max(0, Math.min(90, p.tilt)) * rad;
+    const series=String(p.series??"1").trim().split(/[ ,]+/).map(Number);
+    if(series.length>64 || series.some(v=>!Number.isFinite(v) || v<0.4 || v>1.5))
+      throw Error("Use 1–64 link sizes from 0.4 to 1.5, separated by spaces.");
     const links = [];
     for (let i = 0; i < NL; i++) {
       const T = tangent(i);
@@ -6775,14 +7023,14 @@ export default {
       }
       const Cv = toView(Cw);
       const N = [Uv[1] * Vv[2] - Uv[2] * Vv[1], Uv[2] * Vv[0] - Uv[0] * Vv[2], Uv[0] * Vv[1] - Uv[1] * Vv[0]];
-      links.push({ C: Cv, U: Uv, V: Vv, N });
+      links.push({ factor:series[i%series.length], C: Cv, U: Uv, V: Vv, N });
     }
 
     /* --- fit: bbox of every projected outer edge point --- */
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const lk of links) {
       for (let i = 0; i < NC; i += 2) {
-        const u = (cl[i][0] + nrm[i][0] * hU) * R, v = (cl[i][1] + nrm[i][1] * hU) * R;
+        const u = (cl[i][0] + nrm[i][0] * hU) * R * lk.factor, v = (cl[i][1] + nrm[i][1] * hU) * R * lk.factor;
         const x = lk.C[0] + lk.U[0] * u + lk.V[0] * v;
         const y = lk.C[1] + lk.U[1] * u + lk.V[1] * v;
         if (x < x0) x0 = x; if (x > x1) x1 = x;
@@ -6828,12 +7076,23 @@ export default {
         if (t <= 1e-6) continue;                /* that plane is behind this point */
         const qz = P[2] + t;
         const dx = P[0] - lk.C[0], dy = P[1] - lk.C[1], dz = qz - lk.C[2];
-        const u = (dx * lk.U[0] + dy * lk.U[1] + dz * lk.U[2]) / R;
-        const v = (dx * lk.V[0] + dy * lk.V[1] + dz * lk.V[2]) / R;
+        const u = (dx * lk.U[0] + dy * lk.U[1] + dz * lk.U[2]) / (R*lk.factor);
+        const v = (dx * lk.V[0] + dy * lk.V[1] + dz * lk.V[2]) / (R*lk.factor);
         if (nearCenterline(u, v)) return false;
       }
       return true;
     };
+
+    if(p.check && doHide){
+      let covered=0;
+      for(const [i,lk] of links.entries()){
+        if(visible(lk.C,i)) continue;
+        covered++;
+        const [x,y]=proj(lk.C[0],lk.C[1]);
+        ctx.guide?.([[x-2,y],[x+2,y],[x,y],[x,y-2],[x,y+2]]);
+      }
+      ctx.report?.(covered+" covered link centres");
+    }
 
     /* ---- clip a view-space polyline to its visible runs, cutting by bisection ---- */
     const emit = (pts3, self, closed) => {
@@ -6892,9 +7151,9 @@ export default {
     };
 
     const at = (lk, u, v) => [
-      lk.C[0] + lk.U[0] * u * R + lk.V[0] * v * R,
-      lk.C[1] + lk.U[1] * u * R + lk.V[1] * v * R,
-      lk.C[2] + lk.U[2] * u * R + lk.V[2] * v * R,
+      lk.C[0] + lk.U[0] * u * R * lk.factor + lk.V[0] * v * R * lk.factor,
+      lk.C[1] + lk.U[1] * u * R * lk.factor + lk.V[1] * v * R * lk.factor,
+      lk.C[2] + lk.U[2] * u * R * lk.factor + lk.V[2] * v * R * lk.factor,
     ];
     /* centerline point + outward normal at arc position s (0..per), wrapping */
     const atS = (s) => {
@@ -6934,10 +7193,11 @@ export default {
       const SAMP = Math.max(4, Math.min(14, Math.round((2 * hU * R * S) / 1.6) + 2));
       const est = () => (perMM / gapMM) * SAMP * links.length * (mode === "Cross" ? 2 : 1);
       while (est() > BUDGET * 0.9 && gapMM < 40 / S) gapMM *= 1.35;
-      const nR = Math.max(3, Math.round(perMM / gapMM));
+      const baseRungs=perMM/gapMM;
       const leanU = ((p.lean || 0) / S) / R;   /* paper mm -> local -> unit */
 
       for (let i = 0; i < links.length && used < BUDGET; i++) {
+        const nR=Math.max(3,Math.round(baseRungs*links[i].factor));
         for (let r = 0; r < nR && used < BUDGET; r++) {
           const s0 = (r / nR) * per;
           const flip = (mode === "Chevron alternating" && (r % 2)) ? -1 : 1;
@@ -6949,7 +7209,7 @@ export default {
               let shift = 0;
               if (mode === "Diagonal" || mode === "Cross") shift = leanU * arm * w;
               else if (mode === "Chevron" || mode === "Chevron alternating") shift = leanU * arm * (Math.abs(w) - 0.5) * 2;
-              const [c, n] = atS(s0 + shift);
+              const [c, n] = atS(s0 + shift/links[i].factor);
               pts.push(at(links[i], c[0] + n[0] * hU * w, c[1] + n[1] * hU * w));
             }
             emit(pts, i, false);
@@ -6980,6 +7240,8 @@ export default {
 ## chipdie.js
 
 ```js
+import { marker } from "../science.js";
+import { clipPolylineToRect } from "../clip-rectangle.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -6987,7 +7249,7 @@ export default {
   name: "Chip Die",
   cat: "gen",
   group: "structural",
-  desc: "A microchip die shot drawn the way a die is built. The outer edge carries a seal ring and a ring of bond pads; inside, the core area is split hierarchically into blocks with routing channels left between them, and every channel carries a bus of parallel traces whose width shrinks with the depth of the split. Each block gets a texture from its type: SRAM as sub-arrays of dense word lines broken by bit-line groups with a decoder strip between them, standard-cell logic as power-rail rows filled with cell ticks and short metal stubs, analog as interdigitated transistor fingers and a rectangular spiral inductor, capacitor arrays as a lattice of squares, IO as nested frames, and empty silicon as sparse dummy fill. Routed blocks are the tangle of a 1970s die: thick Manhattan traces walked on a grid so they never cross, a via square at every end, drawn as centre lines or as outlined rods at Trace width. Style picks the floorplan: Processor repeats identical cores mirrored like a real multicore with L2 arrays above and an IO strip below, Memory is banks of arrays with decoder logic, FPGA a uniform grid of tiles with channels on every row and column, Analog a few large mixed-signal blocks, Vintage one routed die with a wide power ring and a handful of big pads, Random a seeded floorplan of everything. Colour by type puts every class on its own pen counted up from Pen (seal and pads, SRAM +1, logic +2, analog +3, IO +4, buses +5, routing +6) so a multi-pen plot reads like a false-colour die shot; Bond wires arc from every pad out past the die edge. Density sets the feature pitch; Blocks output carries the closed block outlines for fill nodes.",
+  desc: "A microchip die shot drawn the way a die is built. The outer edge carries a seal ring and a ring of bond pads; inside, the core area is split hierarchically into blocks with routing channels left between them, and every channel carries a bus of parallel traces whose width shrinks with the depth of the split. Each block gets a texture from its type: SRAM as sub-arrays of dense word lines broken by bit-line groups with a decoder strip between them, standard-cell logic as power-rail rows filled with cell ticks and short metal stubs, analog as interdigitated transistor fingers and a rectangular spiral inductor, capacitor arrays as a lattice of squares, IO as nested frames, and empty silicon as sparse dummy fill. Routed blocks are the tangle of a 1970s die: thick Manhattan traces walked on a grid so they never cross, a via square at every end, drawn as centre lines or as outlined rods at Trace width. Style picks the floorplan: Processor repeats identical cores mirrored like a real multicore with L2 arrays above and an IO strip below, Memory is banks of arrays with decoder logic, FPGA a uniform grid of tiles with channels on every row and column, Analog a few large mixed-signal blocks, Vintage one routed die with a wide power ring and a handful of big pads, Random a seeded floorplan of everything. Colour by type puts every class on its own pen counted up from Pen (seal and pads, SRAM +1, logic +2, analog +3, IO +4, buses +5, routing +6) so a multi-pen plot reads like a false-colour die shot; Bond wires arc from every pad out past the die edge. Density sets the feature pitch; Blocks output carries the closed block outlines for fill nodes. Zoom into a numbered block on both outputs. Cycle pad pairs in drawing order. Inspect buses flags parallel bus tracks below the specified centre spacing in the magnified drawing.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Lines"), Pin("paths", "Blocks")],
   params: [
@@ -7008,6 +7270,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 21 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "zoom", label: "Block zoom", type: "slider", def: 1, min: 1, max: 16, step: 0.1 },
+    { key: "block", label: "Block number", type: "slider", def: 1, min: 1, max: 256, step: 1, showIf: p => p.zoom>1 },
+    { key: "cycle", label: "Cycle pad pens", type: "check", def: false, showIf: p => p.pads },
+    { key: "clearance", label: "Inspect buses mm", type: "slider", def: 0, min: 0, max: 2, step: 0.05, showIf: p => p.buses },
   ],
 
   compute(ins, p, ctx, node) {
@@ -7085,6 +7351,7 @@ export default {
         for (let i = 0; i < n; i++) {
           const cx = x0 + dxp * i, cy = y0 + dyp * i;
           const r = { x: cx - padS / 2, y: cy - padS / 2, w: padS, h: padS };
+          if (p.cycle) curPen=(pen+padPos.length)%12;
           L(rect(r), true);
           L(rect(inset(r, padS * 0.22)), true);
           padPos.push([cx, cy]);
@@ -7096,6 +7363,7 @@ export default {
       along(ring.x + padS / 2, ring.y + ring.h - padS / 2, sx, 0, nx);
       along(ring.x + padS / 2, ring.y + padS / 2 + sy, 0, sy, ny - 1);
       along(ring.x + ring.w - padS / 2, ring.y + padS / 2 + sy, 0, sy, ny - 1);
+      curPen=penFor("frame");
       inner = inset(inner, padS * 1.9);
     }
     inner = inset(inner, gut * 0.5);
@@ -7396,6 +7664,17 @@ export default {
       const fn = FILL[lf.type] || dummy;
       fn(inset(lf.r, ds * 0.6), lf.k);
     }
+    const factor=p.zoom||1;
+    const index=Math.max(0,Math.min(blocks.length-1,Math.round(p.block||1)-1));
+    const box=blocks[index]?.pts;
+    const transform=([x,y])=>[W/2+(x-(box[0][0]+box[2][0])/2)*factor,H/2+(y-(box[0][1]+box[2][1])/2)*factor];
+    const render=paths=>{
+      if (!box || factor<=1) return paths;
+      return paths.flatMap(q=>clipPolylineToRect(q.pts.map(transform),q.closed,margin,margin,W-margin,H-margin)
+        .map(run=>({...run,layer:q.layer})));
+    };
+    if (factor>1 && box) ctx.report?.("Block "+(index+1)+" of "+blocks.length);
+    const busStart=lines.length;
     curPen = penFor("bus");
     if (p.buses) {
       for (const g of gutters) {
@@ -7410,7 +7689,22 @@ export default {
         }
       }
     }
-    return [applyStyle({ paths: lines }, ins[0]), { paths: blocks }];
+    const output=render(lines);
+    if (p.clearance>0 && p.buses) {
+      // Only consecutive parallel strokes with a shared span form a bus pair.
+      let count=0, min=Infinity, previous;
+      for (const {pts:[a,b]} of render(lines.slice(busStart))) {
+        const axis=a[0]===b[0]?0:1, u=1-axis;
+        if (previous && previous.axis===axis && previous.a[u]===a[u] && previous.b[u]===b[u]) {
+          const gap=Math.abs(previous.a[axis]-a[axis]);
+          min=Math.min(min,gap);
+          if (gap<p.clearance && ++count<=150) marker(ctx,[(a[0]+b[0])/2,(a[1]+b[1])/2]);
+        }
+        previous={a,b,axis};
+      }
+      ctx.report?.(Number.isFinite(min) ? "Min bus pitch "+min.toFixed(2)+" mm · "+count+" close pairs" : "No visible bus pairs");
+    }
+    return [applyStyle({paths:output},ins[0]), {paths:render(blocks)}];
   },
 
   overlay(p, ctx, ins) {
@@ -8405,7 +8699,7 @@ export default {
   name: "Clock Face",
   cat: "gen",
   group: "geometric",
-  desc: "A clock dial without hands or numerals: hour batons around a circle, minute marks between them, an optional center dot and rim ring. Each hour marker is a closed quad — Keystone tapers it (0 = rectangle, positive = wider at the rim like a classic radial baton, negative = wider toward the center; at ±1 it collapses to a triangle). Hours is a parameter (12 = a clock, 24 = a day dial, other counts go abstract). Quarter scale enlarges the markers at the quarter positions (with 12 hours: 12, 3, 6 and 9 — the markers that land exactly on a quarter fraction of the circle grow, so counts not divisible by 4 scale fewer of them — e.g. 10 hours scales top and bottom only). Minute marks: None, Dots or radial Lines, with Subdivisions per hour gap; they draw on their own pen. Rim is an optional full circle whose radius is set as a percentage of the dial radius. Outlines only — wire the output through a hatch or fill node to blacken the batons. Center X/Y and Diameter are value ports, so the whole dial can be driven or animated.",
+  desc: "A clock dial without hands or numerals: hour batons around a circle, minute marks between them, an optional center dot and rim ring. Each hour marker is a closed quad — Keystone tapers it (0 = rectangle, positive = wider at the rim like a classic radial baton, negative = wider toward the center; at ±1 it collapses to a triangle). Hours is a parameter (12 = a clock, 24 = a day dial, other counts go abstract). Quarter scale enlarges the markers at the quarter positions (with 12 hours: 12, 3, 6 and 9 — the markers that land exactly on a quarter fraction of the circle grow, so counts not divisible by 4 scale fewer of them — e.g. 10 hours scales top and bottom only). Minute marks: None, Dots or radial Lines, with Subdivisions per hour gap; they draw on their own pen. Rim is an optional full circle whose radius is set as a percentage of the dial radius. Outlines only — wire the output through a hatch or fill node to blacken the batons. Center X/Y and Diameter are value ports, so the whole dial can be driven or animated. Highlight one hour interval and its subdivisions on a separate pen. Check minutes shows the first mark at its fitted size.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -8430,6 +8724,10 @@ export default {
     { key: "rimR", label: "Rim % of radius", type: "slider", min: 20, max: 140, step: 1, def: 100 },
     { key: "penH", label: "Markers pen", type: "pen", def: 0 },
     { key: "penM", label: "Minutes pen", type: "pen", def: 0 },
+    { key: "highlight", label: "Highlight interval", type: "check", def: false },
+    { key: "phase", label: "Highlight °", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.highlight },
+    { key: "accent", label: "Highlight pen", type: "pen", def: 2, showIf: p => p.highlight },
+    { key: "check", label: "Check minutes", type: "check", def: false, showIf: p => p.minutes!=="None" },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -8465,6 +8763,7 @@ export default {
     /* hour batons: closed trapezoids (keystone quads) */
     const k = Math.max(-1, Math.min(1, p.keystone));
     const step = 360 / hours;
+    const active=p.highlight ? Math.floor((p.phase%360)*hours/360) : -1;
     for (let i = 0; i < hours; i++) {
       const q = p.quarterScale !== 1 && (i * 4) % hours === 0 ? p.quarterScale : 1;
       const a = p.rot + i * step;
@@ -8476,7 +8775,7 @@ export default {
       const hIn = Math.max(0, (p.wid * q * (1 - k)) / 2);
       const P = (r, h, s) => [X + dx * r + tx * h * s, Y + dy * r + ty * h * s];
       const pts = [P(rOut, hOut, -1), P(rOut, hOut, 1), P(rIn, hIn, 1), P(rIn, hIn, -1)];
-      paths.push({ pts, closed: true, layer: LH });
+      paths.push({ pts, closed: true, layer: i===active ? p.accent : LH });
     }
     /* minute marks between the hours */
     if (p.minutes !== "None") {
@@ -8488,12 +8787,13 @@ export default {
         if (j % per === 0) continue; /* hour position */
         const a = p.rot + (j / total) * 360;
         const [dx, dy] = dir(a);
+        const pen=Math.floor(j/per)===active ? p.accent : LM;
         if (p.minutes === "Dots") {
           const rr = Math.max(0.15, p.minDot / 2);
-          circle(X + dx * (rOut - rr), Y + dy * (rOut - rr), rr, LM);
+          circle(X + dx * (rOut - rr), Y + dy * (rOut - rr), rr, pen);
         } else {
           const rIn = Math.max(0, rOut - p.minTick);
-          paths.push({ pts: [[X + dx * rOut, Y + dy * rOut], [X + dx * rIn, Y + dy * rIn]], closed: false, layer: LM });
+          paths.push({ pts: [[X + dx * rOut, Y + dy * rOut], [X + dx * rIn, Y + dy * rIn]], closed: false, layer: pen });
         }
       }
     }
@@ -8514,7 +8814,15 @@ export default {
     }
     /* rim ring */
     if (p.rim) circle(X, Y, Math.max(0.5, (R * p.rimR) / 100), LH);
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const result=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.check && p.minutes!=="None" && result[hours]){
+      const {pts,closed}=result[hours];
+      const size=closed ? 2*(pts[0][0]-pts.reduce((a,q)=>a+q[0],0)/pts.length)
+        : Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]);
+      ctx.guide?.(closed?[...pts,pts[0]]:pts);
+      ctx.report?.("Minute mark · "+size.toFixed(2)+" mm");
+    }
+    return applyStyle({paths:result},ins[0]);
   },
 };
 ```
@@ -8522,6 +8830,7 @@ export default {
 ## clouds.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -8529,7 +8838,7 @@ export default {
   name: "Clouds",
   cat: "gen",
   group: "nature",
-  desc: "Old-etching cumulus: each cloud is a row of overlapping lobe circles plus a few stacked on top, drawn as scalloped visible arcs. Inner creases lets each arc continue a little way behind its neighbour, like an engraver's line; Hatch shading adds horizontal rows that thin upward plus a dashed drop shadow under the flat base.",
+  desc: "Old-etching cumulus: each cloud is a row of overlapping lobe circles plus a few stacked on top, drawn as scalloped visible arcs. Inner creases lets each arc continue a little way behind its neighbour, like an engraver's line; Hatch shading adds horizontal rows that thin upward plus a dashed drop shadow under the flat base. Move cloud layers at different depths and shift hatching away from the light. Check hatch crossings.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -8545,6 +8854,11 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 33 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "shadePen", label: "Shade pen", type: "pen", def: 0 },
+    { key: "drift", label: "Drift (mm)", type: "slider", def: 0, min: 0, max: 40, step: 0.5 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.drift > 0 },
+    { key: "light", label: "Shadow offset (mm)", type: "slider", def: 0, min: 0, max: 15, step: 0.5 },
+    { key: "angle", label: "Light (°)", type: "slider", def: 270, min: 0, max: 360, step: 1, showIf: p => p.light > 0 },
+    { key: "check", label: "Check crossings", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -8559,6 +8873,7 @@ export default {
       const nL = Math.max(3, Math.round(p.lobes));
       const nB = Math.max(2, Math.round(nL * 0.6));
       const nT = Math.max(0, nL - nB);
+      const outline = paths.length;
       const lobes = [];
       for (let i = 0; i < nB; i++) {
         const t = nB === 1 ? 0.5 : i / (nB - 1);
@@ -8627,6 +8942,7 @@ export default {
       }
       /* hatch shading: horizontal rows thinning upward, inset from the silhouette */
       if (p.shade > 0.02) {
+        const shade = paths.length;
         const inside = (x, y) => {
           if (p.flat && y > baseY - 0.4) return false;
           for (const c of lobes) if (Math.hypot(x - c.x, y - c.y) < c.r - 0.7) return true;
@@ -8663,6 +8979,24 @@ export default {
             }
           }
         }
+        for (let i=shade; i<paths.length; i++) {
+          const line = paths[i];
+          if (p.light) line.pts = line.pts.map(([x,y]) => [
+            Math.max(.5,Math.min(W-.5,x-p.light*Math.cos(radians(p.angle)))),
+            Math.max(.5,Math.min(H-.5,y-p.light*Math.sin(radians(p.angle))))
+          ]);
+          if (!p.check || !ctx.guide) continue;
+          const [[lo,level],[hi]] = line.pts;
+          for (let j=outline; j<shade; j++) {
+            const edge = paths[j].pts;
+            for (let k=paths[j].closed ? 0 : 1; k<edge.length; k++) {
+              const [x,y] = edge.at(k-1), [u,v] = edge[k];
+              if ((y>level) === (v>level)) continue;
+              const hit = x+(level-y)*(u-x)/(v-y);
+              if (hit>lo && hit<hi) mark(ctx,[hit,level],.6);
+            }
+          }
+        }
       }
     };
 
@@ -8686,7 +9020,10 @@ export default {
       }
       if (!ok) continue;
       placed.push([cx, cy, w, h]);
-      drawCloud(cx, cy, w, h, p.seed * 197 + placed.length * 131);
+      const depth = (cy-m)/zoneH;
+      const wind = (p.drift || 0)*(.3+.7*depth)*Math.sin(radians(p.phase)-depth);
+      const shift = Math.sign(wind)*Math.min(Math.abs(wind),Math.max(0,(wind>0?W-cx:cx)-we/2));
+      drawCloud(cx+shift, cy, w, h, p.seed * 197 + placed.length * 131);
     }
     return applyStyle({ paths }, ins[0]);
   },
@@ -9180,13 +9517,10 @@ export default {
    * Frame node sees frameCount = N here regardless of the ANIMATE panel,
    * so the fan is complete and seamless whatever the panel is set to.
    *
-   * Costs and bounds, stated honestly: every evaluation of a patch that
-   * contains this node runs the level N extra times, so a heavy generator
-   * behind a 16-frame collector multiplies its cost by 17 on every param
-   * tweak. Inside a Group the level's own upstream animates but the group's
-   * BOUND inputs arrive frozen at the outer frame; chained collectors do
-   * not nest (the inner one yields empty frames during collection) — one
-   * collector per dependency chain.
+   * The collector requests only the upstream branch for each frame and
+   * reuses this level's edge index. Other visible previews can still run
+   * once. Group inputs are fixed at the outer frame. A nested collector
+   * reports an error instead of exporting a partially evaluated job.
    *
    * Without the seam (validators, older builds, and the engine's own inner
    * collection passes) compute falls back to routing the single current
@@ -9203,7 +9537,7 @@ export default {
 
   ins: [Pin("paths", "animated")],
   outs: (node) => {
-    const n = Math.max(2, Math.min(16, Math.round((node && node.params && node.params.count) || 6)));
+    const n = Math.max(2, Math.min(16, Math.round(node?.params?.count ?? 6) || 2));
     return Array.from({ length: n }, (_, i) => Pin("paths", "frame " + (i + 1)));
   },
 
@@ -9466,6 +9800,7 @@ export default {
 ## colour_neighbours.js
 
 ```js
+import { workStatus } from "../work-limits.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 export default {
@@ -9492,7 +9827,7 @@ export default {
     return paths.filter(q => q?.closed && Array.isArray(q.pts) && q.pts.length >= 3).slice(0, 12)
       .map(q => ({ kind: "poly", pts: q.pts }));
   },
-  compute(ins, p) {
+  compute(ins, p, ctx) {
     const src = ins?.[0]?.paths;
     if (!Array.isArray(src) || src.length === 0) return [EMPTY, EMPTY];
     const finite = v => Number.isFinite(+v);
@@ -9509,7 +9844,13 @@ export default {
       const q = src[i], pts = q?.pts;
       if (!q?.closed || !Array.isArray(pts) || pts.length < 3 || !pts.every(v => Array.isArray(v) && finite(v[0]) && finite(v[1]))) continue;
       vertices += pts.length;
-      if (regions.length >= 2200 || vertices > 50000) return [{ paths: src }, EMPTY];
+      if (regions.length >= 2200 || vertices > 50000) {
+        const byCount = regions.length >= 2200;
+        workStatus(ctx,"skipped",byCount ? "region analysis" : "vertex analysis",
+          "at least "+(byCount ? regions.length+1 : vertices),byCount ? 2200 : 50000,
+          "original pens","Conflicts unknown. Split or simplify the regions.");
+        return [{ paths: src }, EMPTY];
+      }
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const v of pts) { x0 = Math.min(x0, +v[0]); x1 = Math.max(x1, +v[0]); y0 = Math.min(y0, +v[1]); y1 = Math.max(y1, +v[1]); }
       regions.push({ index: i, pts, box: [x0, y0, x1, y1], cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
@@ -9579,6 +9920,8 @@ export default {
 ## colour_scribble.js
 
 ```js
+import { crossingMap } from "../composition.js";
+import { radians, series } from "../science.js";
 import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -9586,7 +9929,7 @@ export default {
   name: "Colour Scribble",
   cat: "gen",
   group: "organic",
-  desc: "Overlapping coloured bundles of pen strokes: a compact Knot, flying Burst, winding River or scattered Islands. Gesture chooses straight Hatching, bending Arcs, angular Zigzags or a Mixed drawing. Bundles controls the number of gestures; Lines per bundle changes their density without moving their centres. Stroke length and Bundle width are physical millimetres. Spread opens the composition, Size variation mixes small and large marks, and Disorder loosens their alignment. Curvature bends Arcs and Mixed strokes; Loose threads adds wandering lines between the dense patches. One to six independently chosen pens colour whole bundles, with the same geometry in mono and colour. Rotation turns the composition around Centre X/Y. Every mark is an open, unfilled plotter path clipped to Margin. Seed reproduces the drawing. Dense settings reduce curve sampling evenly to stay within the point budget. Use a fine pen to keep overlapping colours readable; SVG colours become separate pen groups, not transparency effects.",
+  desc: "Overlapping coloured bundles of pen strokes: a compact Knot, flying Burst, winding River or scattered Islands. Gesture chooses straight Hatching, bending Arcs, angular Zigzags or a Mixed drawing. Bundles controls the number of gestures; Lines per bundle changes their density without moving their centres. Stroke length and Bundle width are physical millimetres. Spread opens the composition, Size variation mixes small and large marks, and Disorder loosens their alignment. Curvature bends Arcs and Mixed strokes; Loose threads adds wandering lines between the dense patches. One to six independently chosen pens colour whole bundles, with the same geometry in mono and colour. Rotation turns the composition around Centre X/Y. Every mark is an open, unfilled plotter path clipped to Margin. Seed reproduces the drawing. Dense settings reduce curve sampling evenly to stay within the point budget. Use a fine pen to keep overlapping colours readable; SVG colours become separate pen groups, not transparency effects. Gesture order cycles palette slots separately for arcs, hatching and zigzags. Enter whole slot numbers starting at 1. Loose threads follow their bundle. Turn rotates each gesture around its fixed root. Inspect pairs maps crossings between different pens before styling.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -9613,6 +9956,12 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 4, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 5, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    { key: "order", label: "Pen order", type: "select", def: "Cycle", options: ["Cycle", "By gesture"] },
+    { key: "arcs", label: "Arc slots", type: "text", def: "1 3 5", showIf: p => p.order==="By gesture" && ["Arcs","Mixed"].includes(p.gesture) },
+    { key: "hatch", label: "Hatch slots", type: "text", def: "2 4 6", showIf: p => p.order==="By gesture" && ["Hatching","Mixed"].includes(p.gesture) },
+    { key: "zig", label: "Zigzag slots", type: "text", def: "1 2 3", showIf: p => p.order==="By gesture" && p.gesture==="Zigzags" },
+    { key: "turn", label: "Turn gesture (°)", type: "slider", def: 0, min: -180, max: 180, step: 1 },
+    { key: "check", label: "Inspect pairs", type: "check", def: false },
   ],
   _num(v, d, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d)); },
   _region(p, ctx) {
@@ -9657,6 +10006,18 @@ export default {
     const length = this._num(p.length,32,0.5,600), width = this._num(p.width,10,0.1,150);
     const angle = this._num(p.rotation,0,-36000,36000)*Math.PI/180, co = Math.cos(angle), si = Math.sin(angle);
     const colours = Math.round(this._num(p.colours,6,1,6));
+    const orders=new Map();
+    function slot(kind,i) {
+      if (p.order!=="By gesture") return i%colours;
+      if (!orders.has(kind)) {
+        const text=kind==="Arcs" ? p.arcs : kind==="Hatching" ? p.hatch : p.zig;
+        const slots=series(text,kind+" slots",1,6);
+        if (!slots.every(Number.isInteger)) throw Error("Use whole palette slot numbers.");
+        orders.set(kind,{slots,index:0});
+      }
+      const order=orders.get(kind);
+      return (order.slots[order.index++%order.slots.length]-1)%colours;
+    }
     const palette = [p.layer,p.pen2,p.pen3,p.pen4,p.pen5,p.pen6].map((v,i)=>Math.round(this._num(v,[1,7,6,4,5,10][i],0,11)));
     const world = ([x,y]) => [r.cx+x*co-y*si,r.cy+x*si+y*co];
     const paths = [];
@@ -9691,13 +10052,13 @@ export default {
         direction = a+Math.PI/2;
       }
       x *= spread; y *= spread;
-      const turn = direction+(rng()-0.5)*Math.PI*2*disorder;
+      const turn = direction+(rng()-0.5)*Math.PI*2*disorder+radians(p.turn);
       const dx = Math.cos(turn), dy = Math.sin(turn), nx = -dy, ny = dx;
       scale *= 1+variation*(Math.pow(rng(),1.5)*2.8-0.8);
       const len = length*scale, wide = width*scale*(0.65+rng()*0.7);
       const bend = (rng()*2-1)*curve*len*0.65, slant = (rng()-0.5)*len*0.4;
       const kind = p.gesture === "Mixed" ? (rng()<0.65 ? "Arcs" : "Hatching") : p.gesture;
-      const colourIndex = i%colours, layer = palette[colourIndex];
+      const colourIndex = slot(kind,i), layer = palette[colourIndex];
       const segments = kind === "Hatching" ? 1 : kind === "Zigzags" ? Math.min(6,maxSegments) : Math.min(maxSegments,Math.max(4,Math.ceil(len/0.8)));
       for (let j = 0; j < density; j++) {
         const lrng = mulberry32(seed+Math.imul(i+1,104729)+Math.imul(j+1,8191));
@@ -9729,6 +10090,7 @@ export default {
         add(pts,layer);
       }
     }
+    if (p.check) crossingMap(ctx,paths,true);
     return applyStyle({paths},ins[0]);
   },
 };
@@ -9737,6 +10099,7 @@ export default {
 ## comets.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -9744,7 +10107,7 @@ export default {
     name: "Comets",
     cat: "gen",
     group: "nature",
-    desc: "Comets with a nucleus and a sweeping tail. Detailed style draws the ball with coma arcs and a fan of curved tail streamlines; Minimal is just a dot and a single line. Body and tail on separate pens for two-color plots. Tails all point away from the sun direction with a little natural scatter.",
+    desc: "Comets with a nucleus and a sweeping tail. Detailed style draws the ball with coma arcs and a fan of curved tail streamlines; Minimal is just a dot and a single line. Body and tail on separate pens for two-color plots. Tails all point away from the sun direction with a little natural scatter. Move each nucleus on an arc with a trailing fan. Inspect strands clamped at the sheet edge.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -9758,7 +10121,10 @@ export default {
       { key: "bodyPen", label: "Ball pen", type: "pen", def: 0 },
       { key: "tailPen", label: "Tail pen", type: "pen", def: 1 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
-      { key: "seed", label: "Seed", type: "seed", def: 2 }
+      { key: "seed", label: "Seed", type: "seed", def: 2 },
+      { key: "orbit", label: "Orbit radius (mm)", type: "slider", def: 0, min: 0, max: 50, step: 0.5 },
+      { key: "phase", label: "Orbit (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.orbit > 0 },
+      { key: "check", label: "Check sheet edge", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -9771,6 +10137,10 @@ export default {
       let total = 0;
       const push = (pts, closed, layer) => {
         if (pts.length < 2 || total + pts.length > BUDGET) return;
+        if (p.check && !closed) {
+          const cut = pts.find(([x,y]) => x<.5 || x>W-.5 || y<.5 || y>H-.5);
+          if (cut) mark(ctx,[Math.max(.5,Math.min(W-.5,cut[0])),Math.max(.5,Math.min(H-.5,cut[1]))]);
+        }
         total += pts.length;
         paths.push({
           pts: pts.map(([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))]),
@@ -9793,7 +10163,7 @@ export default {
         const r = (p.size / 2) * (0.6 + rng() * 0.6);
         const fitTail = Math.min(p.tailLen, Math.max(10, Math.min(x1 - x0, y1 - y0) * 0.45));
         const tl = fitTail * (0.6 + rng() * 0.5);
-        const ta = ((p.sunAng + 180) * Math.PI) / 180 + (rng() - 0.5) * 0.35; /* tail away from sun */
+        let ta = ((p.sunAng + 180) * Math.PI) / 180 + (rng() - 0.5) * 0.35; /* tail away from sun */
         /* keep ball + tail box inside margins */
         const pad = r * 2 + 2;
         const ex = Math.cos(ta) * tl, ey = Math.sin(ta) * tl;
@@ -9805,10 +10175,16 @@ export default {
           ok = lo(cx, ex) >= x0 - 0.5 && hi(cx, ex) <= x1 + 0.5 && lo(cy, ey) >= y0 - 0.5 && hi(cy, ey) <= y1 + 0.5;
         }
         if (!ok) continue;
+        // Solve placement once at phase zero. Rotating before rejection sampling reshuffles the sky.
+        if (p.orbit > 0) {
+          ta += radians(p.phase);
+          cx -= p.orbit*Math.sin(ta);
+          cy += p.orbit*Math.cos(ta);
+        }
         if (p.style === "Minimal") {
           if (p.size < 1.2) push([[cx, cy], [cx + 0.1, cy]], false, bodyPen);
           else push(circle(cx, cy, r), true, bodyPen);
-          push([[cx + Math.cos(ta) * r, cy + Math.sin(ta) * r], [cx + ex, cy + ey]], false, tailPen);
+          push([[cx + Math.cos(ta) * r, cy + Math.sin(ta) * r], [cx + Math.cos(ta)*tl, cy + Math.sin(ta)*tl]], false, tailPen);
           continue;
         }
         /* Detailed: nucleus + coma arcs + fan of curved streamlines */
@@ -9861,6 +10237,8 @@ export default {
     desc: "Living typography made from real pen strokes. Choose Columns for repeated phrases, then select one of fourteen Motion modes. Zoom builds a growing letter or phrase from more fixed-size copies of each letter. Zoom uses a centred text block (| starts a new line), not Layout; Size mm is always the small letter size. Max rows sets the largest letter grid, Cell spacing sets its pitch. The grid grows in whole-cell steps. In & out returns to its starting size; Zoom in/out restart at the loop boundary. Region limits stamp centres and centres the composition. Very large Zoom output stops at the point budget without enlarging the small letters. Shift keeps a filled field of fixed letter cells while their order changes: Rows and Columns wrap cyclically; Shuffle follows a seeded permutation. Use Fill region for a full text field. Shift skips spaces and unsupported characters and changes in whole-letter steps. Timeline follows Muusia’s ANIMATE controls automatically; Phase input uses Phase 0–1, which can be wired. Cycles sets whole motion repeats. Row lag and Letter lag send motion through the text. Word collapse removes letters toward Short text when it is a subsequence of the phrase; otherwise it condenses the whole phrase. Outer edges aligns alternate columns to opposite edges. Travel mm sets displacement; Amount sets effect strength. Clip to page clips animated strokes to the margin box. Other motions use Region for initial placement; moving letters can leave its outline. Motion Off preserves the four original layouts. Very dense animated text outside Zoom increases the effective font size and keeps a stable selection of complete glyphs under the point budget. Text is uppercase single-stroke geometry; export the current frame or an SVG frame set.",
     ins: [Pin("paths", "Region (optional)"), Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+    { key: "reveal", label: "Complete rows %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
+    { key: "baselines", label: "Show baselines", type: "check", def: false },
       { key: "text", label: "Text (| = line, space = word)", type: "text", def: "WORD IS IMAGE" },
       { key: "mode", label: "Layout", type: "select", options: ["Fill region", "Spiral", "Wave", "Scatter words", "Columns"], def: "Fill region", showIf: p => p.motion !== "Zoom" },
       { key: "columns", label: "Columns", type: "slider", min: 1, max: 4, step: 1, def: 2, showIf: p => p.mode === "Columns" && p.motion !== "Zoom" },
@@ -10042,9 +10420,12 @@ export default {
     },
     // Keep the legacy layout's operation order intact when motion is disabled.
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.track) && p.track >= 0.6)) p = { ...p, track: 0.6 };
+      if (!(Number.isFinite(p.lineh) && p.lineh >= 0.9)) p = { ...p, lineh: 0.9 };
+      if (!(Number.isFinite(p.size) && p.size >= 2)) p = { ...p, size: 2 };
       const num=(v,d,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(+v)?+v:d));
       const motion=p.motion||"Off",amount=["Shift","Zoom"].includes(motion)?1:num(p.amount,0.8,0,1);
-      if(p.mode!=="Columns"&&(motion==="Off"||amount===0))return this._layout(ins,p,ctx);
+      if(!p.baselines && !(p.reveal<100) && p.mode!=="Columns"&&(motion==="Off"||amount===0))return this._layout(ins,p,ctx);
       const W=num(ctx.W,210,1,10000),H=num(ctx.H,297,1,10000);
       const q={...p,text:String(p.text||"").slice(0,2000),motion,amount,
         margin:num(p.margin,12,0,Math.min(W,H)/2),size:num(p.size,7,2,200),
@@ -10062,8 +10443,12 @@ export default {
       // Canonicalise the seam, including negative frame indices, before sin/cos.
       const phase=Math.round(((raw%1+1)%1)*1e12)/1e12%1,theta=phase*tau;
       if(motion==="Zoom"){
-        const paths=[];
-        for(const g of this._zoomGlyphs(ins,q,{W,H},phase)){
+        const paths=[], glyphs=this._zoomGlyphs(ins,q,ctx,phase);
+        const rows=[...new Set(glyphs.map(g=>g.y))].sort((a,b)=>a-b);
+        const visible=new Set(rows.slice(0,Math.ceil(rows.length*(p.reveal??100)/100)));
+        if (p.baselines) for(const y of visible) ctx.guide?.([[q.margin,y],[W-q.margin,y]]);
+        for(const g of glyphs){
+          if (!visible.has(g.y)) continue;
           const font=SFONT[g.ch],sc=g.size/10;
           for(const stroke of font.s){
             if(stroke.length<2)continue;
@@ -10081,6 +10466,12 @@ export default {
         q.size=Math.max(q.size,(H-2*q.margin)*q.columns*longest/(18000*q.lineh));
       }
       let glyphs=this._layout(ins,q,{...ctx,W,H},true);
+      if (p.baselines || p.reveal<100) {
+        const rows=[...new Set(glyphs.map(g=>g.row))].sort((a,b)=>a-b);
+        const selected=new Set(rows.slice(0,Math.ceil(rows.length*(p.reveal??100)/100)));
+        glyphs=glyphs.filter(g=>selected.has(g.row));
+        if (p.baselines) for (const g of glyphs) if (selected.delete(g.row)) ctx.guide?.([[q.margin,g.y],[W-q.margin,g.y]]);
+      }
       if(!glyphs.length)return EMPTY;
       const rowLag=num(p.rowLag,0.06,0,0.5),letterLag=num(p.letterLag,0.025,0,0.3);
       const travel=num(p.distance,12,0,50)*amount;
@@ -10113,10 +10504,10 @@ export default {
       const cost=g=>Math.max(0,(SFONT[g.ch]||SFONT[" "]).s.reduce((n,s)=>n+Math.max(0,s.length-1)*2,0));
       const shiftCost=motion==="Shift"?Math.max(...glyphs.map(cost)):0;
       const total=glyphs.reduce((n,g)=>n+(shiftCost||cost(g)),0),stride=Math.max(1,Math.ceil(total/112000));
-      const paths=[];let budget=112000;
+      const paths=[];let budget=112000, drawnGlyphs=0;
       const cx=W/2,cy=H/2,radius=Math.max(1,Math.min(W,H)/2-q.margin);
       for(const g of glyphs){
-        const reserve=shiftCost||cost(g);if(g.index%stride||reserve>budget)continue;budget-=reserve;
+        const reserve=shiftCost||cost(g);if(g.index%stride||reserve>budget)continue;budget-=reserve;drawnGlyphs++;
         const ca=Math.cos(g.ang),sa=Math.sin(g.ang),baseSx=g.baseSx||1;
         let x=g.x+g.adv/2*ca+g.size/2*sa,y=g.y+g.adv/2*sa-g.size/2*ca;
         let sx=1,sy=1,angle=g.ang;
@@ -10176,6 +10567,7 @@ export default {
           for(const part of pieces)paths.push({pts:part,closed:false,layer:q.layer});
         }
       }
+      if (drawnGlyphs<glyphs.length) ctx.report?.(drawnGlyphs+"/"+glyphs.length+" glyphs fit the point budget");
       return applyStyle({paths},ins[1]);
     },
     // Rasterise the enlarged stroke font into letter cells, then draw each cell
@@ -10237,7 +10629,7 @@ export default {
             const bx=(stroke[k][0]-f.x0)/Math.max(1,f.w)*(f.cols-1),by=(stroke[k][1]-f.y0)/Math.max(1,f.h)*(rows-1);
             const steps=Math.max(1,Math.ceil(Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2));
             for(let k=0;k<=steps;k++){
-              if(++work>200000)return result;
+              if(++work>200000){ctx.report?.("Zoom work limit · "+result.length+" glyphs placed");return result;}
               add(ax+(bx-ax)*k/steps,ay+(by-ay)*k/steps);
             }
           }
@@ -10245,7 +10637,7 @@ export default {
             const [col,row]=cell.split(":").map(Number),cx=x+col*pitch,cy=y+row*pitch;
             if(p.clip!==false&&(cx+size<x0||cx-size>x1||cy+size<y0||cy-size>y1))continue;
             if(!inside(cx,cy))continue;
-            if(f.cost>budget)return result;
+            if(f.cost>budget){ctx.report?.("Zoom · "+result.length+" glyphs placed · "+(112000-budget)+"/112000 points");return result;}
             budget-=f.cost;
             result.push({ch:f.ch,x:cx,y:cy,size,mx:f.mx,my:f.my,line,letter,col,row});
           }
@@ -10633,6 +11025,7 @@ export default {
 ## container.js
 
 ```js
+import { clipPaths, lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, resample } from "../helpers.js";
 
 export default {
@@ -10643,6 +11036,7 @@ export default {
   ins: [Pin("paths", "Content"), Pin("paths", "Region (closed)")],
   outs: [Pin("paths")],
   params: [
+    { key: "rule", label: "Wired regions", type: "select", options: ["Union","Even-odd"], def:"Union", showIf:p => p.shape === "Wired region" },
     { key: "shape", label: "Shape", type: "select", options: ["Wired region", "Rectangle", "Circle", "Triangle"], def: "Wired region" },
     { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 105 },
     { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 148 },
@@ -10694,7 +11088,7 @@ export default {
       for (const pa of wired.paths) {
         if (pa.closed && pa.pts.length >= 3) polys.push(pa.pts);
       }
-      if (!polys.length) return src; /* nothing to contain: pass through */
+      if (!polys.length) { ctx?.report?.("No closed region. Passing through."); return src; } /* nothing to contain: pass through */
     } else if (p.shape === "Rectangle") {
       const a = (p.rot * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
       polys.push([[-p.rw / 2, -p.rh / 2], [p.rw / 2, -p.rh / 2], [p.rw / 2, p.rh / 2], [-p.rw / 2, p.rh / 2]]
@@ -10737,15 +11131,17 @@ export default {
       return Math.sqrt(bd);
     };
     const insideAny = (x, y) => {
+      let odd = false;
       for (const poly of polys) {
         let inn = false;
         for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
           const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
           if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inn = !inn;
         }
-        if (inn) return true;
+        if (inn && p.rule !== "Even-odd") return true;
+        if (inn) odd = !odd;
       }
-      return false;
+      return odd;
     };
     const g = p.gap;
     const inRegion = (x, y) => {
@@ -10754,6 +11150,18 @@ export default {
       if (g > 0) return inn || distToBoundary(x, y) <= g;   /* grow */
       return inn && distToBoundary(x, y) >= -g;             /* shrink */
     };
+    if (g && ctx?.guide) {
+      // Draw short normals at the sampled offset boundary, including holes.
+      const stride = Math.max(1, Math.ceil(segs.length/180));
+      for (let i=0; i<segs.length; i+=stride) {
+        const [x,y,X,Y] = segs[i], dx=X-x, dy=Y-y, d=Math.hypot(dx,dy);
+        if (!d) continue;
+        const mx=(x+X)/2, my=(y+Y)/2;
+        const offset = insideAny(mx-dy/d*.001,my+dx/d*.001) ? -g : g;
+        const a=mx-dy/d*offset, b=my+dx/d*offset;
+        ctx.guide([[a-dx/2,b-dy/2],[a+dx/2,b+dy/2]]);
+      }
+    }
     const wantInside = p.keep === "Inside";
     const want = ([x, y]) => inRegion(x, y) === wantInside;
 
@@ -10761,13 +11169,15 @@ export default {
     const cross = (a, b) => { /* a wanted, b not */
       let lo = a, hi = b;
       for (let i = 0; i < 10; i++) {
-        const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+        const mid = lerpPoint(lo, hi, .5);
         if (want(mid)) lo = mid; else hi = mid;
       }
-      return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+      return lerpPoint(lo, hi, .5);
     };
     const paths = [];
-    for (const path of src.paths) {
+    if (p.shape === "Rectangle" && !p.rot && !g) {
+      for (const pa of clipPaths(src, {x:p.cx-p.rw/2,y:p.cy-p.rh/2,w:p.rw,h:p.rh}, !wantInside).paths) paths.push(pa);
+    } else for (const path of src.paths) {
       const pts = resample(path.pts, path.closed, 0.8);
       const seq = path.closed && pts.length > 1 ? [...pts, pts[0]] : pts;
       let run = [];
@@ -11054,7 +11464,19 @@ export default {
       const gens = Math.max(0, Math.min(400, Math.floor(p.gens)));
       const wrap = !!p.wrap;
       let next = new Uint8Array(cols * rows);
+      const history = [];
       for (let g = 0; g < gens; g++) {
+        if(p._rule) {
+          const period=history.findIndex(state=>state.every((v,i)=>grid[i]===v))+1;
+          if(period) {
+            ctx.report?.("Grid period "+period+" at generation "+g);
+            const skip=Math.floor((gens-g)/period)*period;
+            g+=skip;
+            if(g===gens)break;
+          }
+          history.unshift(grid.slice());
+          if(history.length>8)history.pop();
+        }
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
             let n = 0;
@@ -11068,7 +11490,7 @@ export default {
               }
             }
             const alive = grid[y * cols + x];
-            next[y * cols + x] = (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
+            next[y * cols + x] = p._rule ? Number((alive ? p._rule.survive : p._rule.birth).includes(String(n))) : (alive && (n === 2 || n === 3)) || (!alive && n === 3) ? 1 : 0;
           }
         }
         const t = grid; grid = next; next = t;
@@ -11133,7 +11555,7 @@ export default {
         if (x < mx0) mx0 = x; if (x > mx1) mx1 = x;
         if (y < my0) my0 = y; if (y > my1) my1 = y;
       }
-      const mcx = (mx0 + mx1) / 2, mcy = (my0 + my1) / 2;
+      const mcx = (mx0 + mx1) / 2 + (p._anchorX||0), mcy = (my0 + my1) / 2 + (p._anchorY||0);
       const paths = [];
       const BUDGET = 100000;
       let total = 0, idx = 0;
@@ -11602,69 +12024,85 @@ export default {
 ## crop.js
 
 ```js
+import { clipPaths, lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, resample } from "../helpers.js";
+
+// Match the sampled geometry of pre-P1 artwork, including its point spacing.
+function sampledCrop(src, p) {
+  const insideRect = ([x, y]) =>
+    x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h;
+  const want = (pt) => (p.keep === "Inside" ? insideRect(pt) : !insideRect(pt));
+  /* rajanylityksen tarkennus bisektiolla (a haluttu, b ei) */
+  const cross = (a, b) => {
+    let lo = a, hi = b;
+    for (let i = 0; i < 10; i++) {
+      const mid = lerpPoint(lo, hi, .5);
+      if (want(mid)) lo = mid; else hi = mid;
+    }
+    return lerpPoint(lo, hi, .5);
+  };
+  const paths = [];
+  for (const path of src.paths) {
+    const pts = resample(path.pts, path.closed, 0.8);
+    const seq = path.closed && pts.length > 1 ? [...pts, pts[0]] : pts;
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) paths.push({ ...path, pts: run, closed: false, layer: path.layer });
+      run = [];
+    };
+    for (let i = 0; i < seq.length; i++) {
+      const cur = seq[i];
+      const inW = want(cur);
+      if (inW) {
+        if (run.length === 0 && i > 0 && !want(seq[i - 1])) run.push(cross(cur, seq[i - 1]));
+        run.push(cur);
+      } else {
+        if (run.length > 0) {
+          run.push(cross(seq[i - 1], cur));
+          flush();
+        }
+      }
+    }
+    /* kokonaan sisalla pysynyt suljettu polku sailyy suljettuna */
+    if (path.closed && run.length === seq.length) {
+      run.pop();
+      paths.push({ ...path, pts: run, closed: true, layer: path.layer });
+    } else flush();
+  }
+  return { paths };
+}
 
 export default {
   key: "crop",
       name: "Crop",
     cat: "mod", group: "cutsplit",
     ins: [Pin("paths")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths", "Kept"), Pin("paths", "Removed")],
     params: [
       { key: "x", label: "X mm", type: "slider", min: -100, max: 400, step: 1, def: 40 },
       { key: "y", label: "Y mm", type: "slider", min: -100, max: 400, step: 1, def: 30 },
-      { key: "w", label: "Width mm", type: "slider", min: 5, max: 400, step: 1, def: 220 },
-      { key: "h", label: "Height mm", type: "slider", min: 5, max: 400, step: 1, def: 140 },
+      { key: "w", label: "Width mm", type: "slider", min: 0.01, max: 400, step: 0.01, def: 220 },
+      { key: "h", label: "Height mm", type: "slider", min: 0.01, max: 400, step: 0.01, def: 140 },
+      { key: "sampling", label: "Clipping", type: "select", options: ["Exact", "Sampled (legacy)"], def: "Exact" },
       { key: "keep", label: "Keep", type: "select", options: ["Inside", "Outside"], def: "Inside" },
     ],
     overlay(p) {
       return [{ kind: "rect", x: p.x, y: p.y, w: p.w, h: p.h }];
     },
-    compute(ins, p) {
+    compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      const insideRect = ([x, y]) =>
-        x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h;
-      const want = (pt) => (p.keep === "Inside" ? insideRect(pt) : !insideRect(pt));
-      /* rajanylityksen tarkennus bisektiolla (a haluttu, b ei) */
-      const cross = (a, b) => {
-        let lo = a, hi = b;
-        for (let i = 0; i < 10; i++) {
-          const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
-          if (want(mid)) lo = mid; else hi = mid;
-        }
-        return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
-      };
-      const paths = [];
-      for (const path of src.paths) {
-        const pts = resample(path.pts, path.closed, 0.8);
-        const seq = path.closed && pts.length > 1 ? [...pts, pts[0]] : pts;
-        let run = [];
-        const flush = () => {
-          if (run.length > 1) paths.push({ pts: run, closed: false, layer: path.layer });
-          run = [];
-        };
-        for (let i = 0; i < seq.length; i++) {
-          const cur = seq[i];
-          const inW = want(cur);
-          if (inW) {
-            if (run.length === 0 && i > 0 && !want(seq[i - 1])) run.push(cross(cur, seq[i - 1]));
-            run.push(cur);
-          } else {
-            if (run.length > 0) {
-              run.push(cross(seq[i - 1], cur));
-              flush();
-            }
-          }
-        }
-        /* kokonaan sisalla pysynyt suljettu polku sailyy suljettuna */
-        if (path.closed && run.length === seq.length) {
-          run.pop();
-          paths.push({ pts: run, closed: true, layer: path.layer });
-        } else flush();
+      const outside = p.keep === "Outside";
+      const outputs = p.sampling === "Sampled (legacy)"
+        ? [sampledCrop(src, p), sampledCrop(src, { ...p, keep: outside ? "Inside" : "Outside" })]
+        : [clipPaths(src, p, outside), clipPaths(src, p, !outside)];
+      let narrow = 0;
+      for (const path of outputs[0].paths) if (!path.closed && path.pts.length === 2) {
+        const [a,b]=path.pts;
+        if (Math.hypot(b[0]-a[0],b[1]-a[1])<1) { narrow++; ctx?.guide?.([a,b]); }
       }
-      return { paths };
+      if (narrow) ctx?.report?.(narrow + " retained fragments under 1 mm");
+      return outputs;
     }
-  
 };
 ```
 
@@ -12016,10 +12454,19 @@ export default {
     { key: "v6", label: "CH6", type: "slider", min: 0, max: 1, step: 0.001, def: 0.5, showIf: (p) => p.layout === "Channels" && Math.round(p.count) >= 6 },
   ],
 
-  compute(ins, p) {
+  compute(ins, p, ctx, node) {
     const L = this && this._layouts ? this._layouts[p.layout] : null;
     const n = L ? L.length
       : Math.max(1, Math.min(6, Number.isFinite(Math.round(p.count)) ? (Math.round(p.count) || 1) : 1));
+    if (node?.take?.play) {
+      const {layout,frames}=node.take;
+      if (layout!==p.layout+":"+n || !Array.isArray(frames) || !frames.length)
+        throw Error("Recorded channel layout differs. Turn Replay off or restore the original layout.");
+      const values=frames[((ctx?.cycleOffset || 0)+(ctx?.frameIdx || 0))%frames.length];
+      if (!Array.isArray(values) || values.length!==n || !values.every(Number.isFinite))
+        throw Error("Invalid recorded Controller frame.");
+      return n===1 ? values[0] : [...values];
+    }
     const lo = Number.isFinite(p.min) ? p.min : 0;
     const hi = Number.isFinite(p.max) ? p.max : 1;
     const bot = Math.min(lo, hi), top = Math.max(lo, hi);
@@ -12469,6 +12916,7 @@ export default {
     name: "Dazzle Camouflage",
     cat: "gen",
     group: "geometric",
+    desc: "Split the sheet into striped polygon patches. Choose a minimum angle between neighbouring primary stripes. Check angles outlines patches where the palette cannot satisfy the limit.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -12482,6 +12930,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 17 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "avoid", label: "Minimum angle °", type: "slider", def: 0, min: 0, max: 90, step: 1 },
+    { key: "turn", label: "Stripe turn °", type: "slider", def: 0, min: 0, max: 180, step: 1 },
+    { key: "check", label: "Check angles", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -12552,6 +13003,22 @@ export default {
       ];
       const angleSteps = [0, 30, 60, 90, 120, 150];
       let prevIdx = -1;
+      const painted=[];
+      let conflicts=0;
+      // Split lines may end halfway along an older edge. A shared vertex
+      // alone is insufficient to make two patches neighbours.
+      const adjacent=(a,b)=>a.some(([x,y],i)=>{
+        const [u,v]=a[(i+1)%a.length], dx=u-x, dy=v-y, length=Math.hypot(dx,dy);
+        if(length<1e-7) return false;
+        const on=([X,Y])=>Math.abs((X-x)*dy-(Y-y)*dx)<1e-6*length;
+        const along=([X,Y])=>((X-x)*dx+(Y-y)*dy)/length;
+        return b.some((q,j)=>{
+          const r=b[(j+1)%b.length];
+          if(!on(q)||!on(r)) return false;
+          const s=along(q),t=along(r);
+          return Math.min(length,Math.max(s,t))-Math.max(0,Math.min(s,t))>1e-6;
+        });
+      });
 
       const hatch = (poly, phi, spacing, wavyAmp, wavePhase) => {
         const dx = Math.cos(phi), dy = Math.sin(phi);
@@ -12613,7 +13080,24 @@ export default {
         if (ai === prevIdx) ai = (ai + 2) % angleSteps.length;
         prevIdx = ai;
         const jit = (hash2(i * 7 + 3, 11, p.seed) - 0.5) * 24 * Math.max(0, Math.min(1, p.jitter));
-        const phi = ((angleSteps[ai] + jit) * Math.PI) / 180;
+        let angle=angleSteps[ai]+jit;
+        if(p.avoid>0 || p.check){
+          const neighbours=painted.filter(item=>adjacent(poly,item.poly));
+          const score=a=>neighbours.reduce((min,item)=>{
+            const d=Math.abs(a-item.angle)%180;
+            return Math.min(min,d,180-d);
+          },90);
+          const limit=p.avoid||10;
+          if(p.avoid>0 && score(angle)<limit){
+            for(const step of angleSteps) if(score(step+jit)>score(angle)) angle=step+jit;
+          }
+          if(score(angle)+1e-7<limit){
+            conflicts++;
+            if(p.check) ctx.guide?.([...poly,poly[0]]);
+          }
+          painted.push({poly,angle});
+        }
+        const phi = ((angle+(p.turn||0)) * Math.PI) / 180;
         const spLocal = sp * (0.75 + 0.5 * hash2(i * 7 + 4, 13, p.seed));
         const isWavy = hash2(i * 7 + 5, 15, p.seed) < Math.max(0, Math.min(1, p.wavy));
         const amp = isWavy ? Math.min(spLocal * 0.32, 1.6) : 0;
@@ -12623,6 +13107,7 @@ export default {
           hatch(poly, phi + Math.PI / 2 + 0.12, spLocal * 1.4, 0, 0);
         }
       }
+      if(p.check) ctx.report?.(conflicts+" patches below "+(p.avoid||10)+"°");
       return applyStyle({ paths }, ins[0]);
     },
   
@@ -13224,18 +13709,19 @@ export default {
   name: "Dice Pips",
   cat: "gen",
   group: "geometric",
-  desc: "Draws classic dice-pip numbers. Single makes one face; Sequence accepts values such as 1-6, 0 2 4 6 8, or 987 and lays them out as a centered grid that shrinks to fit the sheet. Values 1-6 use standard die faces; 0 and 7-9 use conventional domino-style extensions on the same 3×3 grid. Choose pips only or add a square, rounded-square, or circular frame. Rings and Spiral fill modes make solid-looking plotter dots; set Fill pitch to suit the pen.",
+  desc: "Draws classic dice-pip numbers. Single makes one face; Sequence accepts values such as 1-6, 0 2 4 6 8, or 987 and lays them out as a centered grid that shrinks to fit the sheet. Values 1-6 use standard die faces; 0 and 7-9 use conventional domino-style extensions on the same 3×3 grid. Choose pips only or add a square, rounded-square, or circular frame. Rings and Spiral fill modes make solid-looking plotter dots; set Fill pitch to suit the pen. Custom mode lets you position pips by dragging them. Check fill compares the actual diameter with the requested pitch.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Mode", type: "select", options: ["Single", "Sequence"], def: "Sequence" },
+    { key: "mode", label: "Mode", type: "select", options: ["Single", "Sequence", "Custom"], def: "Sequence" },
+    { key: "points", label: "Pip layout", type: "drawpath", pointsOnly:true, def: [[.15,.15],[.85,.15],[.5,.5],[.15,.85],[.85,.85]], showIf:p=>p.mode==="Custom" },
     { key: "value", label: "Value", type: "slider", min: 0, max: 9, step: 1, def: 5, showIf: (p) => p.mode === "Single" },
     { key: "values", label: "Values", type: "text", def: "1-6", showIf: (p) => p.mode === "Sequence" },
     { key: "columns", label: "Columns", type: "slider", min: 1, max: 9, step: 1, def: 3, showIf: (p) => p.mode === "Sequence" },
     { key: "size", label: "Face size mm", type: "slider", min: 5, max: 180, step: 1, def: 38 },
     { key: "gap", label: "Grid gap mm", type: "slider", min: 0, max: 50, step: 1, def: 8, showIf: (p) => p.mode === "Sequence" },
-    { key: "centerX", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode === "Single" },
-    { key: "centerY", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode === "Single" },
+    { key: "centerX", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode !== "Sequence" },
+    { key: "centerY", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: (p) => p.mode !== "Sequence" },
     { key: "frame", label: "Frame", type: "select", options: ["None", "Square", "Rounded square", "Circle"], def: "Rounded square" },
     { key: "roundness", label: "Corner radius %", type: "slider", min: 0, max: 45, step: 1, def: 18, showIf: (p) => p.frame === "Rounded square" },
     { key: "pipSize", label: "Pip diameter %", type: "slider", min: 4, max: 28, step: 1, def: 16 },
@@ -13244,6 +13730,7 @@ export default {
     { key: "pen", label: "Pip pen", type: "pen", def: 0 },
     { key: "framePen", label: "Frame pen", type: "pen", def: 0, showIf: (p) => p.frame !== "None" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
+    { key: "checkFill", label: "Check fill", type: "check", def: false, showIf: p => p.fill!=="Outline" },
   ],
   compute(ins, p, ctx) {
     const W=Math.max(1,Number(ctx.W)||210),H=Math.max(1,Number(ctx.H)||297);
@@ -13274,6 +13761,19 @@ export default {
       else if(frame==="Rounded square")roundedRect(cx,cy,s,s*Math.max(0,Math.min(45,Number(p.roundness)||0))/100,framePen);
       else if(frame==="Circle")circle(cx,cy,s/2,framePen);
       const positions=[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]],off=s*.27,r=s*Math.max(4,Math.min(28,Number(p.pipSize)||16))/200;
+      if(p.checkFill && p.fill!=="Outline"){
+        ctx.report?.("Pip Ø "+(2*r).toFixed(2)+" mm · "+(2*r/p.fillPitch).toFixed(1)+" pitches across"+(r<p.fillPitch?" · reduce fill pitch":""));
+      }
+      if(p.mode==="Custom"){
+        const half=Math.max(0,s/2-r);
+        const limit=frame==="Circle" ? half/Math.SQRT2 : half;
+        for(const q of (Array.isArray(p.points)?p.points:[]).slice(0,128)){
+          if(!Array.isArray(q) || !q.slice(0,2).every(Number.isFinite) || q.length<2) continue;
+          const coord=v=>Math.max(-1,Math.min(1,2*v-1))*limit;
+          pip(cx+coord(q[0]),cy+coord(q[1]),r);
+        }
+        return;
+      }
       for(const index of PATTERNS[value]||[]){const q=positions[index];pip(cx+q[0]*off,cy+q[1]*off,r);}
     };
     const parseValues=(raw)=>{
@@ -13281,7 +13781,7 @@ export default {
       while((m=re.exec(src))&&out.length<81){if(m[3]!==undefined)out.push(Number(m[3]));else{const a=Number(m[1]),b=Number(m[2]),step=a<=b?1:-1;for(let v=a;;v+=step){out.push(v);if(v===b||out.length>=81)break;}}}
       return out.length?out:[1,2,3,4,5,6];
     };
-    if(p.mode==="Single"){
+    if(p.mode==="Single" || p.mode==="Custom"){
       const maxS=Math.max(1,Math.min(W-2*margin,H-2*margin)),s=Math.max(1,Math.min(Number(p.size)||38,maxS));
       const half=s/2,xMin=margin+half,xMax=W-margin-half,yMin=margin+half,yMax=H-margin-half;
       const rawX=W*Math.max(0,Math.min(100,Number(p.centerX)||0))/100,rawY=H*Math.max(0,Math.min(100,Number(p.centerY)||0))/100;
@@ -13299,7 +13799,7 @@ export default {
   overlay(p,ctx){
     try{
       const W=Math.max(1,Number(ctx.W)||210),H=Math.max(1,Number(ctx.H)||297),margin=Math.max(0,Number(p.margin)||0);
-      if(p.mode==="Single"){
+      if(p.mode==="Single" || p.mode==="Custom"){
         const s=Math.max(1,Math.min(Number(p.size)||38,W-2*margin,H-2*margin)),half=s/2,xMin=margin+half,xMax=W-margin-half,yMin=margin+half,yMax=H-margin-half;
         const rawX=W*Math.max(0,Math.min(100,Number(p.centerX)||0))/100,rawY=H*Math.max(0,Math.min(100,Number(p.centerY)||0))/100,cx=xMax>=xMin?Math.max(xMin,Math.min(xMax,rawX)):W/2,cy=yMax>=yMin?Math.max(yMin,Math.min(yMax,rawY)):H/2;
         return[{kind:"rect",x:cx-half,y:cy-half,w:s,h:s}];
@@ -13551,8 +14051,9 @@ export default {
     { key: "tolerance", label: "Angle tolerance °", type: "slider", min: 0, max: 15, step: 0.1, def: 0.1 },
     { key: "preview", label: "Preview", type: "select", options: ["All", "Horizontal", "Vertical", "Other"], def: "All" },
   ],
-  compute(ins, p) {
+  compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
+    const lengths = [0,0,0];
     const groups = [[], [], []];
     const tolerance = Math.max(0, Math.min(44.9, Number.isFinite(p.tolerance) ? p.tolerance : 0.1));
     const clone = path => ({ ...path, pts: path.pts.map(q => q.slice()) });
@@ -13565,6 +14066,7 @@ export default {
         if (Math.hypot(dx, dy) <= 1e-9) { types.push(null); continue; }
         const angle = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI;
         types.push(angle <= tolerance + 1e-9 ? 0 : angle >= 90 - tolerance - 1e-9 ? 1 : 2);
+        lengths[types.at(-1)] += Math.hypot(dx, dy);
       }
       const first = types.find(type => type !== null);
       if (first === undefined) { groups[2].push(clone(path)); continue; }
@@ -13591,6 +14093,7 @@ export default {
         groups[run.type].push(fragment);
       });
     }
+    ctx?.report?.("H / V / Other · " + lengths.map(l => l.toFixed(1)).join(" / ") + " mm · Other " + (100*lengths[2]/(lengths.reduce((a,b)=>a+b)||1)).toFixed(1) + "%");
     const passes = groups.map(paths => ({ paths }));
     const selected = ["Horizontal", "Vertical", "Other"].indexOf(p.preview);
     const preview = selected < 0 ? { paths: (src.paths || []).filter(path => path.pts && path.pts.length >= 2).map(clone) } : passes[selected];
@@ -13821,6 +14324,7 @@ export default {
 ## drape.js
 
 ```js
+import { meshIssue } from "../mesh-contract.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle, resample, pathLength } from "../helpers.js";
 import { renderFlyingCloth } from "../flying-cloth.js";
 
@@ -13955,6 +14459,8 @@ export default {
     /* wired objects: paths (closed -> blocks, open -> ridges) and a triangle mesh */
     const toCloth = ([x, y]) => [(x - margin) / Math.max(1e-6, W - 2 * margin) * CW, (y - margin) / Math.max(1e-6, H - 2 * margin) * CH];
     const wiredPaths = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1].paths.filter((q) => q.pts && q.pts.length >= 2).map((q) => ({ pts: q.pts.map(toCloth), closed: !!q.closed && q.pts.length >= 3 })) : [];
+    const problem = meshIssue(ins[2]);
+    if (problem) throw new Error(problem);
     const mesh = ins[2] && ins[2].kind === "mesh" && ins[2].v && ins[2].tri > 0 ? ins[2] : null;
     const wired = wiredPaths.length > 0 || !!mesh;
     const blockH = heightF * 0.45 * 0.8, ridgeR = sizeF * 0.5 * 0.5, softE = 0.035;
@@ -14529,6 +15035,7 @@ export default {
 ## duga.js
 
 ```js
+import { projectedRuns } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -14543,7 +15050,7 @@ export default {
   name: "Duga Array",
   cat: "gen",
   group: "structural",
-  desc: "The Chernobyl-2 over-the-horizon radar receiver (Duga-1 - the 'Russian Woodpecker', often miscalled Duga-3) as a rotatable 3-D wireframe: a low-band curtain about 150 m tall and 500 m long and a high-band curtain about 90 m by 250 m beside it, each a row of free-standing square lattice masts carrying horizontal trusses, wire-cage dipoles hung in every bay at Dipole pitch on stand-off pipes in front of the masts, ladder-line Feed lines running up each bay, and a wire reflector Screen behind. Sections picks Both, Low band or High band; Tower detail trades lattice bracing for speed; Stagger offsets alternate dipole levels by half a bay. View = Front elevation is the orthographic 2-D drawing; Camera uses Yaw / Pitch / Perspective / Eye height (wire Frame into Yaw to orbit). Everything fits inside Margin. Pens: masts and trusses, Dipoles (with feed lines), Screen (with the ground line).",
+  desc: "The Chernobyl-2 over-the-horizon radar receiver (Duga-1 - the 'Russian Woodpecker', often miscalled Duga-3) as a rotatable 3-D wireframe: a low-band curtain about 150 m tall and 500 m long and a high-band curtain about 90 m by 250 m beside it, each a row of free-standing square lattice masts carrying horizontal trusses, wire-cage dipoles hung in every bay at Dipole pitch on stand-off pipes in front of the masts, ladder-line Feed lines running up each bay, and a wire reflector Screen behind. Sections picks Both, Low band or High band; Tower detail trades lattice bracing for speed; Stagger offsets alternate dipole levels by half a bay. View = Front elevation is the orthographic 2-D drawing; Camera uses Yaw / Pitch / Perspective / Eye height (wire Frame into Yaw to orbit). Everything fits inside Margin. Pens: masts and trusses, Dipoles (with feed lines), Screen (with the ground line). Isolate one structural plane without changing the camera. Spread moves the front and back planes apart in model space. Remove repeats skips matching two-point lines on the same pen.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -14575,6 +15082,10 @@ export default {
     { key: "pen", label: "Mast pen", type: "pen", def: 0 },
     { key: "penDip", label: "Dipole pen", type: "pen", def: 0 },
     { key: "penScreen", label: "Screen pen", type: "pen", def: 9 },
+    { key: "plane", label: "Show", type: "select", def: "All", options: ["All", "Supports", "Dipoles", "Feeds", "Screen"] },
+    { key: "spread", label: "Spread m", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "clean", label: "Remove repeats", type: "check", def: false },
+    { key: "check", label: "Inspect repeats", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -14611,12 +15122,14 @@ export default {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
     const view = (x, y, z) => { const wx = x - xMid, vz = z - eye; const vx = wx * cy - y * sy, vy = wx * sy + y * cy; return [vx, vy * cp - vz * sp, vz * cp + vy * sp]; };
 
+    let plane="Supports";
     const raw = [];
     let budget = 115000;
     const add = (wpts, closed, layer) => {
       if (budget <= 0 || wpts.length < 2) return;
       budget -= wpts.length;
-      raw.push({ v: wpts.map((q) => view(q[0], q[1], q[2])), closed, layer });
+      const shift=({Supports:0,Dipoles:-1,Feeds:-.5,Screen:1})[plane]*(p.spread||0);
+      raw.push({ plane,v:wpts.map(q=>view(q[0],q[1]+shift,q[2])),closed,layer });
     };
 
     /* --- masts: square lattice, legs + horizontal rings + X bracing on front/back faces --- */
@@ -14667,10 +15180,12 @@ export default {
     for (const s of secs) {
       const xs = []; for (let i = 0; i < s.n; i++) xs.push(s.x0 + i * bay);
       const levels = []; for (let z = pitchZ * 0.9; z <= s.h - R - 1; z += pitchZ) levels.push(z);
+      plane="Supports";
       /* top truss and level trusses between masts (mast plane y = 0) */
       add([[xs[0], 0, s.h], [xs[xs.length - 1], 0, s.h]], false, pen);
       for (const z of levels) add([[xs[0], 0, z], [xs[xs.length - 1], 0, z]], false, pen);
       for (const x of xs) mast(x, s.h);
+      plane="Dipoles";
       /* dipoles, one per bay per level, optionally staggered by half a bay on alternate levels */
       let flip = false;
       for (let li = 0; li < levels.length; li++) {
@@ -14682,6 +15197,7 @@ export default {
           cage(xc, -off, z, flip); flip = !flip;
         }
       }
+      plane="Feeds";
       /* ladder-line feeds: two parallel wires up the bay centre with a rung at every dipole level */
       if (p.feeds && levels.length) {
         const zTop = s.h, lw = Math.max(0.3, R * 0.25), yf = -off * 0.55;
@@ -14692,6 +15208,7 @@ export default {
           for (const z of levels) add([[xc - lw, yf, z], [xc + lw, yf, z]], false, penD);
         }
       }
+      plane="Screen";
       /* reflector screen behind the masts */
       if (p.screen !== "None") {
         const sg = cl(p.screenGap, 0.5, 100), ys = tw / 2 + 1.5;
@@ -14701,6 +15218,7 @@ export default {
         if (p.screen === "Mesh") for (let z = sg * 3; z < s.h; z += sg * 3) add([[xa, ys, z], [xb, ys, z]], false, penS);
       }
     }
+    plane="Supports";
     if (p.ground) {
       const ext = bay * 0.6;
       add([[-ext, 0, 0], [xEnd + ext, 0, 0]], false, penS);
@@ -14717,8 +15235,8 @@ export default {
     const boxW = Math.max(1, W - 2 * m), boxH = Math.max(1, H - 2 * m);
     const k = Math.min(boxW / Math.max(1e-6, x1 - x0), boxH / Math.max(1e-6, y1 - y0));
     const cx = (x0 + x1) / 2, cyy = (y0 + y1) / 2;
-    const paths = proj.map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
-    return applyStyle({ paths }, ins[0]);
+    const paths = proj.filter((_,i)=>!p.plane || p.plane==="All" || raw[i].plane===p.plane).map((q) => ({ pts: q.s.map(([x, y]) => [W / 2 + (x - cx) * k, H / 2 + (y - cyy) * k]), closed: q.closed, layer: q.layer }));
+    return applyStyle({paths:projectedRuns(paths,ctx,{show:p.check,remove:p.clean})},ins[0]);
   },
 };
 ```
@@ -14750,7 +15268,7 @@ export default {
       const { W, H } = ctx;
       const K = Math.max(1, Math.min(20, Math.round(p.copies)));
       const paths = [];
-      const clamp = ([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))];
+      const clamp = ([x, y, ...rest]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y)), ...rest];
       src.paths.forEach((path) => {
         if (p.orig) paths.push({ ...path, pts: path.pts.map((q) => q.slice()) });
         let pcx = W / 2, pcy = H / 2;
@@ -14767,9 +15285,11 @@ export default {
           const ox = p.dx * k, oy = p.dy * k;
           const layer = p.cycle ? ((path.layer + k) % PENS.length) : path.layer;
           paths.push({
-            pts: path.pts.map(([x, y]) => {
+            // Share the schedule, never duplicate an explicit stop or tool operation.
+            ...(path.__service ? { __service: path.__service } : {}),
+            pts: path.pts.map(([x, y, ...rest]) => {
               const lx = (x - pcx) * sc, ly = (y - pcy) * sc;
-              return clamp([pcx + lx * ca - ly * sa + ox, pcy + lx * sa + ly * ca + oy]);
+              return clamp([pcx + lx * ca - ly * sa + ox, pcy + lx * sa + ly * ca + oy, ...rest]);
             }),
             closed: path.closed, layer
           });
@@ -15716,7 +16236,8 @@ export default {
   ],
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
-    const ramp = (u) => {
+    const ramp = (u,start=false) => {
+      if(p._shape)return Math.pow(Math.max(0,Math.min(1,u)),p._shape[start?0:1]);
       u = Math.max(0, Math.min(1, u));
       if (p.shape === "Soft") return u * u * (3 - 2 * u);
       if (p.shape === "Long") return u * u;
@@ -15785,7 +16306,7 @@ export default {
         for (let k = nSt; k >= 1; k--) {
           const d = (k / nSt) * extF;
           const u = (startFadeEnd + d) / dom; /* farther out = more lift */
-          push(ax - ux * d, ay - uy * d, -liftF * ramp(u));
+          push(ax - ux * d, ay - uy * d, -liftF * ramp(u,true));
         }
       }
       /* start fade inside the stroke */
@@ -15793,7 +16314,7 @@ export default {
         for (let s = 0; s < startFadeEnd - 1e-6; s += step) {
           const [x, y, bz] = atArc(s);
           const u = (startFadeEnd - s) / dom;
-          push(x, y, -liftF * ramp(u));
+          push(x, y, -liftF * ramp(u,true));
         }
       }
       /* untouched middle: original points strictly inside (startFadeEnd, endFadeStart) */
@@ -15857,25 +16378,27 @@ export default {
   key: "fan",
     name: "Fan", cat: "math",
     ins: [Pin("value", "Value")],
-    outs: (node) => Array.from({ length: (node && node.params && Math.round(node.params.count)) || 3 }, (_, i) => Pin("value", String(i + 1))),
+    outs: (node) => Array.from({ length: Math.max(2, Math.min(6, Math.round(node?.params?.count ?? 3) || 2)) }, (_, i) => Pin("value", String(i + 1))),
     params: [
       { key: "count", label: "Outputs", type: "slider", min: 2, max: 6, step: 1, def: 3 },
       { key: "base", label: "Value (if unwired)", type: "slider", min: -100, max: 100, step: 0.5, def: 3 },
-      { key: "mode", label: "Spread", type: "select", options: ["Same", "Step +", "Factor ×", "Random"], def: "Step +" },
+      { key: "mode", label: "Spread", type: "select", options: ["Same", "Symmetric", "Step +", "Factor ×", "Random"], def: "Step +" },
       { key: "step", label: "Step", type: "slider", min: -50, max: 50, step: 0.25, def: 2 },
       { key: "seed", label: "Seed", type: "seed", def: 8 },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx) {
       const v = typeof ins[0] === "number" ? ins[0] : p.base;
-      const n = Math.round(p.count);
+      const n = Math.max(2, Math.min(6, Math.round(p.count) || 2));
       const rng = mulberry32(p.seed * 613 + 29);
       const outs = [];
       for (let i = 0; i < n; i++) {
         if (p.mode === "Same") outs.push(v);
+        else if (p.mode === "Symmetric") outs.push(v + p.step * (i - (n - 1) / 2));
         else if (p.mode === "Step +") outs.push(v + p.step * i);
         else if (p.mode === "Factor ×") outs.push(v * Math.pow(p.step === 0 ? 1 : p.step, i));
         else outs.push(v + (rng() - 0.5) * 2 * p.step);
       }
+      ctx?.report?.(outs.map((v,i) => (i+1) + " → " + +v.toFixed(3)).join(" · "));
       return outs;
     },
   
@@ -15896,6 +16419,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "join", label: "Join ridge gaps mm", type: "slider", min: 0, max: 3, step: 0.1, def: 0 },
     { key: "seeds", label: "Centers", type: "slider", min: 1, max: 40, step: 1, def: 12 },
     { key: "gap", label: "Ring gap mm", type: "slider", min: 1, max: 8, step: 0.1, def: 2.2 },
     { key: "merge", label: "Merge", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
@@ -15974,11 +16498,11 @@ export default {
     /* ---- ring levels, marching squares, chaining ---- */
     const paths = [];
     const BUDGET = 116000;
-    let total = 0;
+    let total = 0, dots = 0, short = 0, joined = 0;
     const toMM = ([cx2, cy2]) => [m + (cx2 / gx) * bw, m + (cy2 / gy) * bh];
     const dotify = (x, y) => {
       if (total + 2 > BUDGET) return;
-      total += 2;
+      total += 2; dots++;
       paths.push({ pts: [[x, y], [x + 0.05, y]], closed: false, layer: L });
     };
     const emit = (ptsG, closed) => {
@@ -15992,6 +16516,7 @@ export default {
       }
       /* dashed ridges: draw stretches broken by short pen-up gaps, dots in some gaps */
       const rs = resample(pts, closed, 0.45);
+      let previous;
       let i = 0;
       while (i < rs.length - 1) {
         const drawLen = (6 + rng() * 24) * (1.25 - p.breaks);
@@ -15999,7 +16524,14 @@ export default {
         const piece = rs.slice(i, Math.min(rs.length, i + nDraw + 1));
         if (piece.length >= 2 && total + piece.length <= BUDGET) {
           total += piece.length;
-          paths.push({ pts: piece, closed: false, layer: L });
+          if ((piece.length-1)*.45 < 3) short++;
+          const last=previous?.at(-1);
+          if (last && p.join>0 && Math.hypot(last[0]-piece[0][0],last[1]-piece[0][1])<=p.join) {
+            previous.push(...piece); joined++;
+          } else {
+            paths.push({ pts: piece, closed: false, layer: L });
+            previous=piece;
+          }
         }
         i += nDraw;
         const gapLen = 0.8 + rng() * 1.8;
@@ -16080,6 +16612,7 @@ export default {
         else emit(chain, false);
       });
     }
+    ctx.report?.(dots+" dots · "+short+" ridge fragments <3 mm · "+joined+" joined");
     return applyStyle({ paths }, ins[0]);
   }
 };
@@ -16088,6 +16621,8 @@ export default {
 ## fish.js
 
 ```js
+import { radians, unit } from "../nature.js";
+import { school } from "../school.js";
 import { Pin, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -16095,7 +16630,7 @@ export default {
   name: "Fish",
   cat: "gen",
   group: "creatures",
-  desc: "Line-drawn fish in two hands. Simple is a child's fish: a lens body, a triangle tail, one big eye, a smile, a few fins and stripes, every stroke shaken by Wobble so it reads as crayon rather than geometry. Detailed is a naturalist's ink drawing: a species body profile (perch, pike, roach, bream, burbot, trout or Generic), rayed fins, gill cover, lateral line, eye with pupil, species markings and crescent scales whose density follows Detail %. Mixed rolls the style and the species per fish. Layout Rows fills a Count x Rows grid, School scatters a shoal swimming toward Heading with Turn jitter, Spine strings fish along a wired path facing its travel direction, offset to a side or sitting on the line. Bodies output carries the closed body-and-tail silhouettes for fill and hatch nodes.",
+  desc: "Line-drawn fish in two hands. Simple is a child's fish: a lens body, a triangle tail, one big eye, a smile, a few fins and stripes, every stroke shaken by Wobble so it reads as crayon rather than geometry. Detailed is a naturalist's ink drawing: a species body profile (perch, pike, roach, bream, burbot, trout or Generic), rayed fins, gill cover, lateral line, eye with pupil, species markings and crescent scales whose density follows Detail %. Mixed rolls the style and the species per fish. Layout Rows fills a Count x Rows grid, School scatters a shoal swimming toward Heading with Turn jitter, Spine strings fish along a wired path facing its travel direction, offset to a side or sitting on the line. Bodies output carries the closed body-and-tail silhouettes for fill and hatch nodes. A swim wave moves the body and trails down the tail. Inspect intersecting body boxes.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
   outs: [Pin("paths", "Lines"), Pin("paths", "Bodies")],
   params: [
@@ -16120,10 +16655,13 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "swim", label: "Swim (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "phase", label: "Swim cycle (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.swim > 0 },
+    { key: "lag", label: "Tail lag (°)", type: "slider", def: 110, min: 0, max: 360, step: 1, showIf: p => p.swim > 0 },
+    { key: "check", label: "Check body boxes", type: "check", def: false },
   ],
 
   compute(ins, p, ctx, node) {
-    const W = ctx.W, H = ctx.H;
     const seed = Math.round(Number(p.seed) || 0);
     const pen = Math.max(0, Math.min(11, Math.round(Number(p.layer) || 0)));
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16444,72 +16982,8 @@ export default {
     };
 
     /* ---------------------------------------------------------- placement */
-    const styleMode = p.style, spMode = p.species, layout = p.layout;
-    const baseSize = Math.max(2, Number(p.size) || 40);
-    const rngG = mulberry32(seed * 7919 + 11);
-    const placements = [];   /* { cx, cy, ang, L, mirror } */
-    const extraFront = p.bubbles ? 0.2 : 0.02;   /* bubbles stick out past the nose */
-    const totalW = (L) => L * (1 + extraFront);
-
-    if (layout === "Rows") {
-      const cols = Math.max(1, Math.round(Number(p.count) || 1)), rows = Math.max(1, Math.round(Number(p.rows) || 1));
-      const cw = (W - 2 * margin) / cols, ch = (H - 2 * margin) / rows;
-      const Lfit = Math.min(baseSize, cw * 0.92 / (1 + extraFront), ch * 0.9 / 0.62);   /* shrink only */
-      const jit = clamp(Number(p.jitter) || 0, 0, 100) / 100;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const L = Math.max(0.5, Lfit * (1 - vary * 0.55 * rngG()));
-        const cx0 = margin + cw * (c + 0.5) - L * extraFront * 0.5, cy0 = margin + ch * (r + 0.5);
-        const fx = (cw - totalW(L)) / 2 * jit * (rngG() * 2 - 1), fy = (ch - L * 0.62) / 2 * jit * (rngG() * 2 - 1);
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: cx0 + fx, cy: cy0 + fy, ang: 0, L, mirror, box: [margin + cw * c + cw * 0.03, margin + ch * r + ch * 0.03, margin + cw * (c + 1) - cw * 0.03, margin + ch * (r + 1) - ch * 0.03] });
-      }
-    } else if (layout === "School") {
-      const N = Math.max(1, Math.round(Number(p.count) || 1));
-      const head = ((Number(p.heading) || 0) * Math.PI) / 180, turn = ((Number(p.turn) || 0) * Math.PI) / 180;
-      const avail = Math.min(W, H) - 2 * margin;
-      const Lmax = Math.min(baseSize, Math.max(2, avail * 0.7));
-      for (let i = 0; i < N; i++) {
-        const L = Lmax * (1 - vary * 0.6 * rngG());
-        const R = L * 0.62;
-        let best = null, bestD = -Infinity;
-        for (let a = 0; a < 30; a++) {
-          const cx = margin + R + rngG() * Math.max(0, W - 2 * margin - 2 * R);
-          const cy = margin + R + rngG() * Math.max(0, H - 2 * margin - 2 * R);
-          let d = 1e9;
-          for (const q of placements) d = Math.min(d, Math.hypot(q.cx - cx, q.cy - cy) - (q.L + L) * 0.42);
-          if (d > bestD) { bestD = d; best = [cx, cy]; }
-          if (d > 0) break;
-        }
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: best[0], cy: best[1], ang: head + (rngG() * 2 - 1) * turn, L, mirror, box: [margin, margin, W - margin, H - margin] });
-      }
-    } else {
-      /* Spine */
-      const src = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1] : null;
-      const spines = src ? src.paths.filter((q) => q.pts && q.pts.length >= 2) : [{ pts: [[margin + baseSize * 0.6, H / 2], [W - margin - baseSize * 0.6, H / 2]], closed: false }];
-      const space = Math.max(3, Number(p.space) || 45);
-      let alt = false;
-      spines.forEach((sp, si) => {
-        const pts = resample(sp.pts, sp.closed, space);
-        const rngS = mulberry32(seed * 883 + si * 127 + 5);
-        pts.forEach((pt, i) => {
-          if (placements.length > 4000) return;
-          const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
-          let tx0 = pts[nI][0] - pts[pI][0], ty0 = pts[nI][1] - pts[pI][1];
-          if (Math.hypot(tx0, ty0) < 1e-9) { const a0 = sp.pts[0], a1 = sp.pts[sp.pts.length - 1]; tx0 = a1[0] - a0[0]; ty0 = a1[1] - a0[1]; }
-          const tl = Math.hypot(tx0, ty0) || 1, tx = tx0 / tl, ty = ty0 / tl;
-          const L = baseSize * (1 - vary * 0.55 * rngS());
-          let s = 0;
-          if (p.mount === "Left") s = 1;
-          else if (p.mount === "Right") s = -1;
-          else if (p.mount === "Both (alternate)") { s = alt ? 1 : -1; alt = !alt; }
-          else if (p.mount === "Both (random)") s = rngS() > 0.5 ? 1 : -1;
-          /* Fur convention: Left normal is (-ty, tx) relative to travel */
-          const off = s === 0 ? 0 : L * 0.36;
-          placements.push({ cx: pt[0] + (-ty) * s * off, cy: pt[1] + tx * s * off, ang: Math.atan2(ty, tx), L, mirror: false, box: null });
-        });
-      });
-    }
+    const styleMode = p.style, spMode = p.species;
+    const placements = school(ins,p,ctx,seed,margin,vary,p.bubbles ? .2 : .02);
 
     /* ------------------------------------------------------------ assemble */
     /* Each fish is transformed, then fitted into its box: shrink only (never grow),
@@ -16526,7 +17000,15 @@ export default {
       const mouthOpen = p.mouth === "Open" ? true : p.mouth === "Closed" ? false : rng() < 0.3;
       const F = drawFish(pl.L, simple, spKey, rng, i, mouthOpen);
       const c = Math.cos(pl.ang), sn = Math.sin(pl.ang), mx = pl.mirror ? -1 : 1;
-      const T0 = ([x, y]) => { const xx = x * mx; return [pl.cx + xx * c - y * sn, pl.cy + xx * sn + y * c]; };
+      const cycle = radians(p.phase)+i*.83;
+      const T0 = ([x, y]) => {
+        if (p.swim > 0) {
+          const t = unit(.5-x/pl.L);
+          const wave = Math.sin(cycle-(p.lag || 0)*Math.PI/180*t);
+          y += pl.L*p.swim*.001*(.36*Math.sin(cycle)+1.2*t*t*wave);
+          x += pl.L*p.swim*.0006*Math.cos(cycle);
+        }
+        const xx = x * mx; return [pl.cx + xx * c - y * sn, pl.cy + xx * sn + y * c]; };
       const tE = F.ess.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tX = F.ext.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tB = F.body ? F.body.map(T0) : null;
@@ -16556,6 +17038,23 @@ export default {
     /* decoration last, so a budget cut removes scales before it removes fish */
     outer: for (const ext of extras) {
       for (const q of ext) { if (total > BUDGET) break outer; lines.push(q); total += q.pts.length; }
+    }
+    if (p.check) {
+      const boxes = bodies.map(({pts}) => {
+        let l=Infinity, r=-Infinity, t=Infinity, b=-Infinity;
+        for (const [x,y] of pts) { l=Math.min(l,x); r=Math.max(r,x); t=Math.min(t,y); b=Math.max(b,y); }
+        return {l,r,t,b,pts};
+      }).sort((a,b)=>a.l-b.l);
+      const hits = new Set();
+      for (let i=0; i<boxes.length; i++) {
+        const a = boxes[i];
+        for (let j=i+1; j<boxes.length && boxes[j].l<a.r; j++) {
+          const b = boxes[j];
+          if (a.b>b.t && b.b>a.t) { hits.add(a); hits.add(b); }
+        }
+      }
+      for (const q of hits) ctx.guide?.(q.pts);
+      ctx.report?.(hits.size+" fish with overlapping body boxes");
     }
     return [applyStyle({ paths: lines }, ins[0]), { paths: bodies }];
   },
@@ -16595,10 +17094,11 @@ export default {
     ins: [Pin("paths")],
     outs: [Pin("paths")],
     params: [
+    { key:"fixedScale", label:"Series scale %", type:"slider", min:1, max:500, step:1, def:100, showIf:p=>p.mode==="Fixed scale" },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 80, step: 1, def: 15 },
-      { key: "mode", label: "Mode", type: "select", options: ["Fit (contain)", "Stretch (fill)", "Fit width", "Fit height"], def: "Fit (contain)" },
+      { key: "mode", label: "Mode", type: "select", options: ["Fit (contain)", "Stretch (fill)", "Fit width", "Fit height", "Fixed scale", "Series lock"], def: "Fit (contain)" },
     ],
-    compute(ins, p, ctx) {
+    compute(ins, p, ctx, node) {
       const src = ins[0] || EMPTY;
       if (!src.paths.length) return EMPTY;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -16606,17 +17106,35 @@ export default {
         if (x < x0) x0 = x; if (y < y0) y0 = y;
         if (x > x1) x1 = x; if (y > y1) y1 = y;
       }
-      const bw = Math.max(0.01, x1 - x0), bh = Math.max(0.01, y1 - y0);
+      if (!Number.isFinite(x0)) return EMPTY;
+      ctx.measureFit?.(node,x0,y0,x1,y1,p.margin);
+      const bw = x1 - x0, bh = y1 - y0;
       const aw = Math.max(1, ctx.W - 2 * p.margin), ah = Math.max(1, ctx.H - 2 * p.margin);
-      let sx, sy;
-      if (p.mode === "Stretch (fill)") { sx = aw / bw; sy = ah / bh; }
-      else if (p.mode === "Fit width") { sx = sy = aw / bw; }
-      else if (p.mode === "Fit height") { sx = sy = ah / bh; }
-      else { sx = sy = Math.min(aw / bw, ah / bh); }
+      const fx = bw ? aw / bw : bh ? ah / bh : 1;
+      const fy = bh ? ah / bh : fx;
+      let sx = Math.min(fx, fy), sy = sx;
+      if (p.mode === "Stretch (fill)") { sx = fx; sy = fy; }
+      else if (p.mode === "Fit width") sx = sy = fx;
+      else if (p.mode === "Fit height") sx = sy = fy;
+      else if (p.mode === "Fixed scale") sx = sy = (p.fixedScale || 100) / 100;
+      if (p.mode === "Series lock") {
+        const lock=node?.seriesFit;
+        if (![lock?.scale,lock?.x,lock?.y].every(Number.isFinite) || lock.scale<=0) {
+          ctx.report?.("No lock yet. Run Check all frames and choose Lock series fit. Showing Fit (contain).");
+        } else {
+          const {x,y,scale}=lock;
+          const tx=u=>ctx.W/2+(u-x)*scale, ty=v=>ctx.H/2+(v-y)*scale;
+          const overflowX=Math.max(0,p.margin-tx(x0),tx(x1)+p.margin-ctx.W);
+          const overflowY=Math.max(0,p.margin-ty(y0),ty(y1)+p.margin-ctx.H);
+          ctx.report?.(`Series lock · anchor ${x.toFixed(2)}, ${y.toFixed(2)} mm · scale ${scale.toFixed(5)} · frame ${ctx.frameIdx+1} · overflow X ${overflowX.toFixed(2)} Y ${overflowY.toFixed(2)} mm`);
+          return {paths:src.paths.map(path=>({...path,pts:path.pts.map(([u,v,...tail])=>[tx(u),ty(v),...tail])}))};
+        }
+      }
+      ctx.report?.(`Scale ${sx.toFixed(3)} × ${sy.toFixed(3)} · overflow X ${Math.max(0,bw*sx-aw).toFixed(2)} Y ${Math.max(0,bh*sy-ah).toFixed(2)} mm`);
       const ox = (ctx.W - bw * sx) / 2, oy = (ctx.H - bh * sy) / 2;
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: path.pts.map(([x, y]) => [ox + (x - x0) * sx, oy + (y - y0) * sy]),
+        pts: path.pts.map(([x, y, ...tail]) => [ox + (x - x0) * sx, oy + (y - y0) * sy, ...tail]),
       }));
       return { paths };
     }
@@ -16627,6 +17145,7 @@ export default {
 ## flash_distort.js
 
 ```js
+import { readRhythm, rhythmAt } from "../deformation.js";
 import { Pin, EMPTY, mulberry32 } from "../helpers.js";
 
 export default {
@@ -16634,7 +17153,7 @@ export default {
   name: "Flash Distort",
   cat: "mod",
   group: "deform",
-  desc: "The lightning-bolt poster cut: slices everything into parallel strips and slides each strip along its own direction, so stripes and shapes break into jagged flashes. Angle rotates the whole cut (0 = vertical strips shifted up/down, 90 = horizontal strips shifted sideways); Segments sets the strip count across the sheet and Width variation makes them unequal thicknesses (Uniform / Random / Ramp / Wave). Shift is the travel in mm and Shift pattern picks how strips move: Alternate (the classic zigzag), Ramp (staircase), Wave, Random, or Walk (drifting random walk); Jitter adds seeded randomness on top of any pattern. Cuts are exact. Close cut faces clips closed shapes into per-strip closed polygons (new edges along the cuts) - feed those into Hatch Fill for the filled flash-stripe poster look; off, outlines just break at the cuts. Output clamped to the sheet; dashed guides show the cuts and the + shift direction.",
+  desc: "The lightning-bolt poster cut: slices everything into parallel strips and slides each strip along its own direction, so stripes and shapes break into jagged flashes. Angle rotates the whole cut (0 = vertical strips shifted up/down, 90 = horizontal strips shifted sideways); Segments sets the strip count across the sheet and Width variation makes them unequal thicknesses (Uniform / Random / Ramp / Wave). Shift is the travel in mm and Shift pattern picks how strips move: Alternate (the classic zigzag), Ramp (staircase), Wave, Random, or Walk (drifting random walk); Jitter adds seeded randomness on top of any pattern. Cuts are exact. Close cut faces clips closed shapes into per-strip closed polygons (new edges along the cuts) - feed those into Hatch Fill for the filled flash-stripe poster look; off, outlines just break at the cuts. Output clamped to the sheet; dashed guides show the cuts and the + shift direction. Rhythm repeats signed strip shifts. Animate Rhythm phase to slide the pattern. Show closures marks new edges along cut boundaries.",
   ins: [Pin("paths", "Source")],
   outs: [Pin("paths")],
   params: [
@@ -16643,10 +17162,13 @@ export default {
     { key: "widthMode", label: "Widths", type: "select", options: ["Uniform", "Random", "Ramp", "Wave"], def: "Random" },
     { key: "widthAmt", label: "Width variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
     { key: "shift", label: "Shift mm", type: "slider", min: 0, max: 80, step: 0.5, def: 14 },
-    { key: "shiftMode", label: "Shift pattern", type: "select", options: ["Alternate", "Ramp", "Wave", "Random", "Walk"], def: "Alternate" },
+    { key: "shiftMode", label: "Shift pattern", type: "select", options: ["Alternate", "Ramp", "Wave", "Random", "Walk", "Rhythm"], def: "Alternate" },
     { key: "jitter", label: "Jitter", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
     { key: "closeCuts", label: "Close cut faces", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "rhythm", label: "Rhythm −1 … 1", type: "text", def: "1 0 -0.5 0 1 -1", showIf: p => p.shiftMode === "Rhythm" },
+    { key: "phase", label: "Rhythm phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.shiftMode === "Rhythm" },
+    { key: "closures", label: "Show closures", type: "check", def: false, showIf: p => p.closeCuts },
   ],
   overlay(p, ctx) {
     /* cut lines + shift direction; MUST mirror the strip math in compute */
@@ -16723,10 +17245,12 @@ export default {
       for (let i = 0; i < n; i++) { acc += rng() * 2 - 1; walk.push(acc); mx = Math.max(mx, Math.abs(acc)); }
       for (let i = 0; i < n; i++) walk[i] /= mx;
     }
+    const beat = p.shiftMode === "Rhythm" && readRhythm(p.rhythm);
     const shifts = [];
     for (let i = 0; i < n; i++) {
       const t = n > 1 ? i / (n - 1) : 0;
-      const pat = p.shiftMode === "Alternate" ? (i % 2 ? -1 : 1)
+      const pat = beat ? rhythmAt(beat,i,p.phase)
+        : p.shiftMode === "Alternate" ? (i % 2 ? -1 : 1)
         : p.shiftMode === "Ramp" ? -1 + 2 * t
         : p.shiftMode === "Wave" ? Math.sin(t * Math.PI * 2)
         : p.shiftMode === "Random" ? rng() * 2 - 1
@@ -16779,7 +17303,7 @@ export default {
       for (const r of runs) {
         if (r.pts.length >= 2) {
           const mid = r.pts[Math.floor(r.pts.length / 2)];
-          r.s = stripOf(U(mid) === U(r.pts[0]) && r.pts.length === 2
+          r.s = stripOf((beat || U(mid) === U(r.pts[0])) && r.pts.length === 2
             ? (U(r.pts[0]) + U(r.pts[1])) / 2 : U(mid));
         }
       }
@@ -16809,11 +17333,20 @@ export default {
         let mn = 1e18, mx = -1e18;
         for (const q of path.pts) { const u = U(q); if (u < mn) mn = u; if (u > mx) mx = u; }
         const k0 = stripOf(mn), k1 = stripOf(mx);
+        const originals = p.closures ? new Set(path.pts) : null;
         for (let k = k0; k <= k1; k++) {
-          let poly = path.pts.map((q) => q.slice());
-          poly = clipHalf(poly, B[k], 1);
+          let poly = clipHalf(path.pts, B[k], 1);
           if (poly.length >= 3) poly = clipHalf(poly, B[k + 1], -1);
-          if (poly.length >= 3) emit(shifted(poly, k), true, path.layer);
+          if (poly.length >= 3) {
+            const moved=shifted(poly,k);
+            if (originals) for (let i=0;i<poly.length;i++) {
+              const j=(i+1)%poly.length;
+              if (originals.has(poly[i]) && originals.has(poly[j])) continue;
+              if ([B[k],B[k+1]].some(u=>Math.abs(U(poly[i])-u)<1e-7 && Math.abs(U(poly[j])-u)<1e-7))
+                ctx.guide?.([clampP(moved[i]),clampP(moved[j])]);
+            }
+            emit(moved,true,path.layer);
+          }
         }
         return;
       }
@@ -17141,7 +17674,7 @@ export default {
   name: "FM Rose",
   cat: "gen",
   group: "geometric",
-  desc: "Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen.",
+  desc: "Maurer joins 360 samples of r = sin(n × angle), using Angular step degrees between samples; Rose outline adds the smooth curve. Ring pens colours complete rings, preserving continuity. FM synthesis as a polar curve: a modulator warps the carrier that shapes the radius. Low index gives rosettes, high index chaotic flowers; Rings stacks scaled copies with per-ring rotation, and Ring pens cycles successive rings through that many pens starting from Pen. Lock an FM ratio and vary Multiples to scale both frequencies together. In Maurer mode First cycle removes repeated passes at integer angular steps.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -17157,7 +17690,11 @@ export default {
     { key: "pens", label: "Ring pens (cycle)", type: "slider", min: 1, max: 12, step: 1, def: 1 },
     { key: "rot", label: "Rotate deg / ring", type: "slider", min: 0, max: 90, step: 1, def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
-    { key: "layer", label: "Pen", type: "pen", def: 0 }
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "ratio", label: "Lock FM ratio", type: "check", def: false, showIf: p => p.mode==="FM" },
+    { key: "multiple", label: "Multiples", type: "slider", def: 1, min: 1, max: 6, step: 1, showIf: p => p.mode==="FM" && p.ratio },
+    { key: "first", label: "First cycle", type: "check", def: false, showIf: p => p.mode==="Maurer" },
+    { key: "showClose", label: "Check closure", type: "check", def: false },
   ],
   overlay(p,c){return [{kind:"circle",cx:c.W/2,cy:c.H/2,r:Math.max(0,Math.min(c.W,c.H)/2-(+p.margin||0))}];},
   compute(ins, p, ctx) {
@@ -17168,14 +17705,23 @@ export default {
     const cx = W / 2, cy = H / 2;
     if(p.mode==="Maurer"){
       const n=Math.max(1,Math.min(30,Math.round(+p.petals||6))),d=Math.max(1,Math.min(359,+p.angleStep||71))*Math.PI/180,K=Math.max(1,Math.min(16,Math.round(+p.rings||1))),NP=Math.max(1,Math.min(12,Math.round(+p.pens||1))),paths=[];
-      for(let k=0;k<K;k++){const off=(+p.rot||0)*Math.PI/180*k,point=t=>{const r=R*(K-k)/K*Math.sin(n*t);return [cx+r*Math.cos(t+off),cy+r*Math.sin(t+off)];};paths.push({pts:Array.from({length:360},(_,i)=>point(i*d)),closed:true,layer:((+p.layer||0)+k%NP)%12});if(p.outline)paths.push({pts:Array.from({length:720},(_,i)=>point(i/720*Math.PI*2)),closed:true,layer:((+p.layer||0)+k%NP)%12});}return applyStyle({paths},ins[0]);
+      const period=n%2===1 ? 180 : 360;
+      const gcd=(a,b)=>b?gcd(b,a%b):a;
+      const step=Number(p.angleStep);
+      const cycle=Number.isInteger(step)?period/gcd(period,step):360;
+      const count=p.first?cycle:360;
+      if(p.showClose) ctx.report?.(Number.isInteger(step) ? "First repeating cycle · "+cycle+" steps" : "Choose an integer step to check the cycle");
+      if(p.first && (cycle<3 || (n*step)%180===0)) throw Error("This step collapses the rose. Change Angular step.");
+      for(let k=0;k<K;k++){const off=(+p.rot||0)*Math.PI/180*k,point=t=>{const r=R*(K-k)/K*Math.sin(n*t);return [cx+r*Math.cos(t+off),cy+r*Math.sin(t+off)];};paths.push({pts:Array.from({length:count},(_,i)=>point(i*d)),closed:true,layer:((+p.layer||0)+k%NP)%12});if(p.outline)paths.push({pts:Array.from({length:p.first && n%2===1 ? 360 : 720},(_,i)=>point(i/720*Math.PI*2)),closed:true,layer:((+p.layer||0)+k%NP)%12});}return applyStyle({paths},ins[0]);
     }
-    const fc = Math.max(1, Math.round(p.fc)), fm = Math.max(1, Math.round(p.fm));
+    const factor=p.ratio?Math.max(1,Math.min(6,Math.round(p.multiple))):1;
+    const fc = Math.max(1, Math.round(p.fc))*factor, fm = Math.max(1, Math.round(p.fm))*factor;
+    if(p.showClose) ctx.report?.("Carrier / modulator · "+fc+" / "+fm+" · closes at 360°");
     const depth = Math.max(0, Math.min(1, p.depth));
     const K = Math.max(1, Math.min(24, Math.round(p.rings)));
     const NP = Math.max(1, Math.min(PENS.length, Math.round(p.pens)));
     const paths = [];
-    const NPTS = 720;
+    const NPTS = 720*factor;
     for (let k = 0; k < K; k++) {
       const scale = (K - k) / K;
       const off = (p.rot * Math.PI / 180) * k;
@@ -17404,21 +17950,39 @@ export default {
 ```js
 import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
+// Exact sampled geometry is the key. Retain at most 64 contours in this
+// execution context, including across worker clones and harmonic sweeps.
+const M = 256;
+const spectra = new Map();
+function spectrum(zs) {
+  const key = JSON.stringify(zs);
+  const old = spectra.get(key);
+  if (old) spectra.delete(key);
+  else if (spectra.size >= 64) spectra.delete(spectra.keys().next().value);
+  const coefficients = old || new Map();
+  spectra.set(key, coefficients);
+  return coefficients;
+}
+
 export default {
   key: "fourier",
     name: "Fourier",
     cat: "mod",
     group: "deform",
     ins: [Pin("paths", "Source")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Drawing"), Pin("paths","Epicycles")],
     params: [
       { key: "harm", label: "Harmonics (wire Frame/LFO)", type: "slider", min: 1, max: 64, step: 1, def: 8 },
-      { key: "epi", label: "Draw epicycles", type: "check", def: false },
+      { key: "epi", label: "Include epicycles in Drawing", type: "check", def: false },
+      { key: "epiPen", label: "Epicycles output pen", type: "pen", def: 2 },
+      { key: "phase", label: "Epicycle phase °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
       { key: "keepOpen", label: "Pass open paths through", type: "check", def: true }
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      const M = 256;
+      const phase = ((p.phase || 0) % 360) * Math.PI / 180;
+      const circles = [];
+      let error = 0, samples = 0;
       const H = Math.max(1, Math.min(Math.floor(M / 2) - 1, Math.floor(p.harm)));
       const paths = [];
       src.paths.forEach((path) => {
@@ -17433,8 +17997,9 @@ export default {
         const zs = smp.slice(0, M);
         while (zs.length < M) zs.push(zs[zs.length - 1]);
         /* DFT coefficients for n in [-H..H] (elliptic Fourier reconstruction) */
-        const coef = [];
+        const coef = [], saved = spectrum(zs);
         for (let n = -H; n <= H; n++) {
+          if (saved.has(n)) { coef.push(saved.get(n)); continue; }
           let re = 0, im = 0;
           for (let k = 0; k < M; k++) {
             const ang = (-2 * Math.PI * n * k) / M;
@@ -17442,7 +18007,8 @@ export default {
             re += zs[k][0] * c - zs[k][1] * s;
             im += zs[k][0] * s + zs[k][1] * c;
           }
-          coef.push({ n, re: re / M, im: im / M });
+          saved.set(n, { n, re: re / M, im: im / M });
+          coef.push(saved.get(n));
         }
         /* rebuild with the kept harmonics: shape morphs circle -> original */
         const out = [];
@@ -17454,11 +18020,13 @@ export default {
             x += re * c - im * s;
             y += re * s + im * c;
           }
+          error += (x-zs[k][0])**2 + (y-zs[k][1])**2;
+          samples++;
           out.push([x, y]);
         }
         paths.push({ pts: out, closed: true, layer: path.layer });
         /* optional epicycle ghost circles: largest terms chained from the center */
-        if (p.epi) {
+        {
           const terms = coef.filter((t) => t.n !== 0)
             .sort((a, b) => (b.re * b.re + b.im * b.im) - (a.re * a.re + a.im * a.im))
             .slice(0, Math.min(10, 2 * H));
@@ -17472,12 +18040,16 @@ export default {
               const th = (a / 16) * Math.PI * 2;
               ring.push([cxx + Math.cos(th) * r, cyy + Math.sin(th) * r]);
             }
-            paths.push({ pts: ring, closed: true, layer: path.layer });
-            cxx += t.re; cyy += t.im;
+            circles.push({ pts: ring, closed: true, layer: p.epiPen ?? 2 });
+            if (p.epi) paths.push({ pts: ring.map(q=>q.slice()), closed: true, layer: path.layer });
+            const c = Math.cos(t.n * phase), s = Math.sin(t.n * phase);
+            cxx += t.re*c - t.im*s;
+            cyy += t.re*s + t.im*c;
           }
         }
       });
-      return { paths };
+      if (samples) ctx.report?.("Contour RMS error " + Math.sqrt(error/samples).toFixed(3) + " mm · " + circles.length + " epicycles");
+      return [{ paths }, { paths: circles }];
     }
   
 };
@@ -17535,15 +18107,20 @@ export default {
     { key: "bangChance", label: "Chance %", type: "slider", min: 0, max: 100, step: 1, def: 25, showIf: p => p.bangRate === "Random" },
     { key: "bangSeed", label: "Bang seed", type: "seed", def: 41, showIf: p => p.bangRate === "Random" && (Number.isFinite(+p.bangChance) ? +p.bangChance : 25) > 0 && (Number.isFinite(+p.bangChance) ? +p.bangChance : 25) < 100 },
   ],
-  compute(ins, p, ctx) {
+  compute(ins, p, ctx, node) {
     // Keep the original five clock outputs and their port indices unchanged.
     const n = Math.max(1, ctx.frameCount || 1);
     const i = Math.min(n - 1, Math.max(0, ctx.frameIdx || 0));
     const t = n > 1 ? i / (n - 1) : 0;
-    const tl = i / n;
+    const c=node?.clock;
+    const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number.isFinite(v)?Math.round(v):min));
+    const tl = c ? (i/n*clamp(c.cycles,1,32)+clamp(c.phase,0,359)/360)%1 : i/n;
     const wave = 0.5 - 0.5 * Math.cos(tl * Math.PI * 2);
     const pp = tl < 0.5 ? tl * 2 : 2 - tl * 2;
-    const frame = Math.floor(i) + 1;
+    // Series diagnostics advance pulse history through the boundary while
+    // timeline phase restarts. Ordinary playback and exports use no offset.
+    const offset=ctx.cycleOffset===n ? n : 0;
+    const frame = Math.max(0,offset+Math.floor(i) + 1-clamp(c?.pulse,0,n-1));
     let bang, hits;
     if (p.bangRate === "Random") {
       const chance = Number.isFinite(+p.bangChance) ? Math.max(0, Math.min(100, +p.bangChance)) / 100 : .25;
@@ -17555,7 +18132,7 @@ export default {
       const parsed = /^1\/(\d+)$/.exec(p.bangRate || "1/4");
       const requested = p.bangRate === "Custom" ? +p.bangEvery : parsed ? +parsed[1] : 4;
       const every = Number.isFinite(requested) ? Math.max(1, Math.min(1000000, Math.round(requested))) : 4;
-      hits = Math.floor(frame / every); bang = frame % every === 0 ? 1 : 0;
+      hits = Math.floor(frame / every); bang = frame > 0 && frame % every === 0 ? 1 : 0;
     }
     return [t, i, wave, pp, tl * 360, bang, hits % 2];
   },
@@ -17615,14 +18192,14 @@ export default {
   key: "frame_grid",
   name: "Frame Grid",
   cat: "duo",
-  desc: "Animation frame imposition: lays frames into a grid with camera fiducial markers. Hatched squares keep photo_trace compatibility. Light outlines use only six pen strokes: four squares, with an X in the top-left one. Choose the matching Light outlines style in Liike Whole sheets mode; keep all four squares clear of artwork. Animate mode takes the whole animation through ONE input via the frameFan engine seam and pages overflow frames onto further sheets (outer frameIdx = sheet, P n/N tag, global numbering; evaluation cost multiplies by Total frames). Inputs mode gives one pin per cell; Clock mode places a single input into cell frameIdx for per-frame export merging. Canvas maps into every cell with one shared scale so frames stay registered. For per-frame close-up capture, Clearance mm keeps an ink-free band between the drawing and the cell frame line (the shared scale shrinks, registration holds) and Corner dots plots a 3 mm orientation circle outside each cell's top-left corner - the cell frame rectangle becomes the registration quad, the dot the rotation anchor.",
+  desc: "Animation frame imposition: lays frames into a grid with camera fiducial markers. Hatched squares keep photo_trace compatibility. Light outlines use only six pen strokes: four squares, with an X in the top-left one. Choose the matching Light outlines style in Liike Whole sheets mode; keep all four squares clear of artwork. Animate mode takes the whole animation through ONE input via the frameFan engine seam and pages overflow frames onto further sheets (outer frameIdx = sheet, P n/N tag, global numbering; only the current sheet is evaluated). Inputs mode gives one pin per cell; Clock mode places a single input into cell frameIdx for per-frame export merging. Canvas maps into every cell with one shared scale so frames stay registered. For per-frame close-up capture, Clearance mm keeps an ink-free band between the drawing and the cell frame line (the shared scale shrinks, registration holds) and Corner dots plots a 3 mm orientation circle outside each cell's top-left corner - the cell frame rectangle becomes the registration quad, the dot the rotation anchor.",
 
   ins: (node) => {
     const p = node && node.params;
     const fill = (p && p.fill) || "Animate";
     if (fill === "Animate") return [Pin("paths", "animation")];
     if (fill === "Clock") return [Pin("paths", "frames")];
-    const n = Math.max(2, Math.min(16, Math.round((p && p.count) || 6)));
+    const n = Math.max(2, Math.min(16, Math.round(p?.count ?? 6) || 2));
     return Array.from({ length: n }, (_, i) => Pin("paths", "frame " + (i + 1)));
   },
 
@@ -17738,12 +18315,13 @@ export default {
     const pages = anim && cellsN ? Math.max(1, Math.ceil(total / cellsN)) : 1;
     const page = anim ? Math.min(pages - 1, Math.max(0, fIdx)) : 0;
     const BUDGET = 110000;
-    let used = 0;
+    let used = 0, requested = 0;
     const paths = [];
-    const push = (pts, closed, layer) => {
-      if (used + pts.length > BUDGET) return false;
+    const push = (pts, closed, layer, source) => {
+      requested += pts.length;
+      if (used + pts.length > BUDGET) return;
       used += pts.length;
-      paths.push({ pts, closed, layer });
+      paths.push({ ...source, pts, closed, layer });
       return true;
     };
 
@@ -17872,9 +18450,10 @@ export default {
         oy = q.y + (q.h - L.H * s) / 2;
       }
       for (const pa of src.paths) {
+        if (used+pa.pts.length>BUDGET) { requested+=pa.pts.length; continue; }
         const pts = pa.pts.map((pt) =>
           pt.length > 2 ? [ox + pt[0] * s, oy + pt[1] * s, pt[2]] : [ox + pt[0] * s, oy + pt[1] * s]);
-        if (!push(pts, !!pa.closed, pa.layer)) return;
+        push(pts, !!pa.closed, pa.layer, pa);
       }
     };
 
@@ -17893,7 +18472,7 @@ export default {
       for (let i = 0; i < n && i < L.cells.length; i++) place(ins[i], L.cells[i]);
     }
 
-    return { paths };
+    return requested > used ? { paths, limitError: "Frame Grid · " + used + "/" + requested + " points fit. Reduce cells or simplify first." } : { paths };
   },
 
   overlay(p, ctx) {
@@ -17918,7 +18497,7 @@ export default {
 ## frame_split.js
 
 ```js
-import { Pin } from "../helpers.js";
+import { Pin, pathLength } from "../helpers.js";
 
 export default {
   /* Frame Split — chops ONE drawing into animation frames: a single paths
@@ -17997,6 +18576,30 @@ export default {
 
     const outs = [];
 
+    if (p.by === "Plot time") {
+      const m=ctx.machine||{}, cumulative=[0];
+      let prev=[0,0];
+      for(const path of works) {
+        const first=path.pts[0];
+        let seconds=0;
+        if(first) {
+          seconds=60*pathLength(path.pts,path.closed)/Math.max(1,m.feedDraw||1200)
+            +60*Math.hypot(first[0]-prev[0],first[1]-prev[1])/Math.max(1,m.feedTravel||3000)
+            +((m.penDelayDown||0)+(m.penDelayUp||0))/1000;
+          prev=path.closed?first:path.pts.at(-1);
+        }
+        cumulative.push(cumulative.at(-1)+seconds);
+      }
+      let start=0,end=0;
+      for(let k=1;k<=n;k++){
+        const target=cumulative.at(-1)*bounds[k];
+        while(end<works.length && (k===n || (cumulative[end]+cumulative[end+1])/2<=target))end++;
+        outs.push({paths:works.slice(start,end)});
+        if(p.mode==="Windows")start=end;
+      }
+      ctx.report?.("Source order · lifts per frame "+outs.map(o=>o.paths.length).join(", "));
+      return outs;
+    }
     if (p.by === "Path count") {
       const P = works.length;
       const idx = bounds.map((u) => Math.max(0, Math.min(P, Math.round(u * P))));
@@ -18426,6 +19029,7 @@ export default {
   key: "fresnel",
     name: "Fresnel Lens", cat: "mod", group: "fillstyle", ins: [Pin("paths")], outs: [Pin("paths")],
     params: [
+    { key: "profile", label: "Show refraction profile", type: "check", def: false },
       { key: "mode", label: "Lens", type: "select", options: ["Circular", "Linear"], def: "Circular" },
       { key: "cx", label: "Center X mm", type: "slider", min: -100, max: 500, step: 1, def: 150 },
       { key: "cy", label: "Center Y mm", type: "slider", min: -100, max: 500, step: 1, def: 100 },
@@ -18437,6 +19041,7 @@ export default {
       { key: "edge", label: "Edge falloff", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
     ],
     overlay(p) {
+      if (!(Number.isFinite(p.zoneW) && p.zoneW >= 2)) p = { ...p, zoneW: 2 };
       const g = [{ kind: "point", x: p.cx, y: p.cy }];
       if (p.mode === "Circular") {
         g.push({ kind: "circle", cx: p.cx, cy: p.cy, r: p.radius / 2 });
@@ -18462,6 +19067,7 @@ export default {
       return g;
     },
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.zoneW) && p.zoneW >= 2)) p = { ...p, zoneW: 2 };
       const src = ins[0] || EMPTY;
       /* fresnel: linssin taittuma vyohykkeittain — siirtyma nollautuu joka uran
          reunalla -> samankeskiset leikkaus-epajatkuvuudet kuten oikeassa linssissa.
@@ -18474,12 +19080,16 @@ export default {
         if (p.curve === "Prism (linear)") {
           /* lineaarinen puristus vyohykkeen alkuun/loppuun */
           const k = 1 + s * 1.6;
-          const v = Math.pow(u, k);
+          const v = Math.pow(u, Math.max(.05,k));
           return v;
         }
         /* sileä linssikayra: eksponenttikartoitus (monotoninen) */
-        return Math.pow(u, 1 + s * 2.2);
+        return Math.pow(u, Math.max(.05,1 + s * 2.2));
       };
+      if (p.profile) ctx?.guide?.(Array.from({length:301}, (_,i) => {
+        const x=i*R/300, u=x/p.zoneW%1;
+        return [p.cx+x,p.cy-12*(remapU(u,1)-u)];
+      }));
       const paths = src.paths.map((path) => ({
         ...path,
         pts: resample(path.pts, path.closed, 0.7).map(([x, y]) => {
@@ -18521,6 +19131,8 @@ export default {
 ## fruits.js
 
 ```js
+import { sideRuns } from "../deformation.js";
+import { lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle, fontStrokes } from "../helpers.js";
 
 export default {
@@ -18536,12 +19148,12 @@ export default {
   name: "Fruits",
   cat: "gen",
   group: "nature",
-  desc: "A fruit bowl for the Kosmos Botanika plates: Lemon, Apple, Pear, Kiwi, Avocado, Fig, Starfruit, Dragon fruit and Pomegranate, or Mix for a seeded medley. Cut draws them Whole, Halved or a Mix - a halved kiwi shows its seed ring and pale core, an avocado its pit, a lemon its segments, a starfruit its five-point star, a pomegranate its honeycomb of arils, a dragon fruit its speckled flesh, apple and pear their core and seeds. Every specimen is an outline from a kind-specific profile roughened by Irregularity (apple dimple, lemon nipples, pear neck, fig teardrop), Fill hatches, contours or stipples the peel (only the peel band on halved fruit, never under the sticker) at Fill density, and Details adds what belongs to the kind: lemon pores, kiwi fuzz, avocado bumps, fig meridians, starfruit ridges, dragon-fruit scales, the pomegranate crown, seeds and membranes inside. Stems draws stems and leaves on the Leaf pen; Sticker puts a small produce sticker with Label text on whole fruit. Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random (lemons and kiwis lie on their side); Placement No overlap keeps specimens apart by bounding box, Loose lets them touch. Pens: body, Detail (flesh, seeds), Leaf, Sticker.",
+  desc: "A fruit bowl for the Kosmos Botanika plates: Lemon, Apple, Pear, Kiwi, Avocado, Fig, Starfruit, Dragon fruit and Pomegranate, or Mix for a seeded medley. Cut draws them Whole, Halved or a Mix - a halved kiwi shows its seed ring and pale core, an avocado its pit, a lemon its segments, a starfruit its five-point star, a pomegranate its honeycomb of arils, a dragon fruit its speckled flesh, apple and pear their core and seeds. Every specimen is an outline from a kind-specific profile roughened by Irregularity (apple dimple, lemon nipples, pear neck, fig teardrop), Fill hatches, contours or stipples the peel (only the peel band on halved fruit, never under the sticker) at Fill density, and Details adds what belongs to the kind: lemon pores, kiwi fuzz, avocado bumps, fig meridians, starfruit ridges, dragon-fruit scales, the pomegranate crown, seeds and membranes inside. Stems draws stems and leaves on the Leaf pen; Sticker puts a small produce sticker with Label text on whole fruit. Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random (lemons and kiwis lie on their side); Placement No overlap keeps specimens apart by bounding box, Loose lets them touch. Pens: body, Detail (flesh, seeds), Leaf, Sticker. Section sweeps across fixed specimens. Seeds isolates pips, pits and arils. Inspect the shortest visible peel fill.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Out"), Pin("paths","Seeds")],
   params: [
     { key: "kind", label: "Kind", type: "select", options: ["Mix", "Lemon", "Apple", "Pear", "Kiwi", "Avocado", "Fig", "Starfruit", "Dragon fruit", "Pomegranate"], def: "Mix" },
-    { key: "cut", label: "Cut", type: "select", options: ["Whole", "Halved", "Mix"], def: "Mix" },
+    { key: "cut", label: "Cut", type: "select", options: ["Whole", "Halved", "Mix", "Section"], def: "Mix" },
     { key: "count", label: "Specimens", type: "slider", min: 1, max: 40, step: 1, def: 8 },
     { key: "size", label: "Size mm (body height)", type: "slider", min: 10, max: 150, step: 1, def: 48 },
     { key: "sizeVar", label: "Size variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.3 },
@@ -18561,6 +19173,8 @@ export default {
     { key: "penDetail", label: "Detail pen", type: "pen", def: 8 },
     { key: "penLeaf", label: "Leaf pen", type: "pen", def: 3 },
     { key: "penSticker", label: "Sticker pen", type: "pen", def: 1 },
+    { key: "slice", label: "Section (%)", type: "slider", def: 50, min: 0, max: 100, step: 1, showIf: p => p.cut === "Section" },
+    { key: "check", label: "Shortest fill", type: "check", def: false },
   ],
 
   overlay(p, ctx) {
@@ -18583,7 +19197,8 @@ export default {
     const det = cl(p.details, 0, 1);
     const dens = cl(p.fillDens, 0.05, 1);
     const TWO_PI = Math.PI * 2;
-    const paths = [];
+    const paths = [], seeds = [];
+    let shortest = Infinity, guide;
     const BUDGET = 110000;
     let pts = 0;
 
@@ -18652,6 +19267,12 @@ export default {
     };
     const ellipse = (cx, cy, rx, ry, n, rot) => { const C = []; const ca = Math.cos(rot || 0), sa = Math.sin(rot || 0); for (let i = 0; i < n; i++) { const a = (i / n) * TWO_PI; const x = Math.cos(a) * rx, y = Math.sin(a) * ry; C.push([cx + x * ca - y * sa, cy + x * sa + y * ca]); } return C; };
     const dot = (out, x, y, r, pen) => push(out, [[x + r, y], [x, y + r], [x - r, y], [x, y - r]], pen, true);
+    // Tag primitives before clipping so visible seed fragments keep their identity.
+    const seedStroke = (out, pts, layer, closed) => out.push({pts,closed,layer,seed:true});
+    const seedDot = (out,x,y,r,layer) => {
+      dot(out,x,y,r,layer);
+      out.at(-1).seed = true;
+    };
     /* leaf blade: closed outline along a curved centreline + midrib */
     const blade = (out, base, ang, len, wid, bend, pen, midrib, tipSharp) => {
       const N = 12, L = [], R = [], C = [];
@@ -18755,6 +19376,7 @@ export default {
         }
       }
 
+      const fillAt = out.length;
       /* ---- fill of the peel ---- */
       if (p.fill !== "None") {
         const keep = halved ? (x, y) => inBody(x, y) && !inFlesh(x, y) : (x, y) => inBody(x, y) && !inSticker(x, y);
@@ -18773,6 +19395,7 @@ export default {
         }
       }
 
+      for (let i=fillAt; p.check && i<out.length; i++) out[i].fill = true;
       /* ---- details: whole fruit skin ---- */
       if (!halved && det > 0) {
         if (kind === "Lemon") { const n = Math.round(det * 45); for (let i = 0; i < n; i++) { const t = 0.08 + r() * 0.84; const x = (r() * 2 - 1) * hwAt(t, 0) * 0.85, y = yAt(t); if (!inSticker(x, y)) dot(out, x, y, h * 0.004, penB); } }
@@ -18818,7 +19441,7 @@ export default {
           const cy = kind === "Pear" ? h * 0.18 : h * 0.02, lh = h * 0.2, lw = w2 * 0.2;
           const lens = []; for (let i = 0; i <= 14; i++) { const u = i / 14; lens.push([lw * Math.sin(Math.PI * u), cy - lh + 2 * lh * u]); } for (let i = 14; i >= 0; i--) { const u = i / 14; lens.push([-lw * Math.sin(Math.PI * u), cy - lh + 2 * lh * u]); }
           push(out, lens.filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1e-6), penD, true);
-          for (const s of [-1, 1]) { const sx = s * lw * 0.35, sy = cy + lh * 0.1; const sd = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * TWO_PI; const rr = h * 0.03 * (a < Math.PI ? 1 : 0.55); sd.push([sx + Math.sin(a) * rr * 0.5 * s * -1, sy + Math.cos(a) * rr]); } push(out, sd, penD, true); }
+          for (const s of [-1, 1]) { const sx = s * lw * 0.35, sy = cy + lh * 0.1; const sd = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * TWO_PI; const rr = h * 0.03 * (a < Math.PI ? 1 : 0.55); sd.push([sx + Math.sin(a) * rr * 0.5 * s * -1, sy + Math.cos(a) * rr]); } seedStroke(out, sd, penD, true); }
           push(out, [[0, cy - lh], [0, topY + h * 0.02]], penD, false);
           push(out, [[0, cy + lh], [0, h / 2 - h * 0.03]], penD, false);
           if (det > 0.4) push(out, [[-w2 * 0.06, h / 2 - h * 0.05], [0, h / 2 - h * 0.02], [w2 * 0.06, h / 2 - h * 0.05]], penD, false);
@@ -18831,25 +19454,25 @@ export default {
             const nv = Math.round(det * 5); if (nv > 0) for (let i = 0; i < ns; i++) for (let k = 0; k < nv; k++) { const a = a0 + ((i + 0.12 + 0.76 * r()) / ns) * TWO_PI; const R = fOf(a); const u0 = 0.35 + r() * 0.3, u1 = Math.min(0.93, u0 + 0.15 + r() * 0.25); push(out, [[Math.cos(a) * R * u0, Math.sin(a) * R * u0], [Math.cos(a) * R * u1, Math.sin(a) * R * u1]], penD, false); }
           } else if (kind === "Kiwi") {
             push(out, ellipse(0, 0, w2 * 0.16, h * 0.15, 20), penD, true);
-            const ns = Math.round(14 + det * 26); for (let i = 0; i < ns; i++) { const a = (i / ns) * TWO_PI + (r() - 0.5) * 0.2; const R = fOf(a) * (0.33 + r() * 0.16); const x = Math.cos(a) * R, y = Math.sin(a) * R; const l = h * 0.012; push(out, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], penD, false); }
+            const ns = Math.round(14 + det * 26); for (let i = 0; i < ns; i++) { const a = (i / ns) * TWO_PI + (r() - 0.5) * 0.2; const R = fOf(a) * (0.33 + r() * 0.16); const x = Math.cos(a) * R, y = Math.sin(a) * R; const l = h * 0.012; seedStroke(out, [[x - Math.cos(a) * l, y - Math.sin(a) * l], [x + Math.cos(a) * l, y + Math.sin(a) * l]], penD, false); }
             const nr = Math.round(det * 22); for (let i = 0; i < nr; i++) { const a = (i / nr) * TWO_PI + r() * 0.1; const R = fOf(a); push(out, [[Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5], [Math.cos(a) * R * 0.94, Math.sin(a) * R * 0.94]], penD, false); }
           } else if (kind === "Avocado") {
             const pr = w2 * 0.62, pcy = h * 0.17;
-            push(out, ellipse(0, pcy, pr, pr * 1.05, 32), penD, true);
+            seedStroke(out, ellipse(0, pcy, pr, pr * 1.05, 32), penD, true);
             if (det > 0) { for (const k of [0.82, 0.62]) { if (k < 0.7 && det < 0.5) break; const C = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.7 + (i / 14) * Math.PI * 1.1; C.push([Math.cos(a) * pr * k, pcy + Math.sin(a) * pr * 1.05 * k]); } push(out, C, penD, false); } }
           } else if (kind === "Fig") {
             const cav = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * TWO_PI; const rr = h * 0.13 * (1 + 0.15 * noiseAt(i * 0.5, 3)); cav.push([Math.cos(a) * rr * 0.9, h * 0.08 + Math.sin(a) * rr]); } push(out, cav, penD, true);
-            const n = Math.round(det * 60); for (let i = 0; i < n; i++) { const a = r() * TWO_PI; const R1 = fOf(a) * 0.95; const R0 = h * 0.14; const c = [0, h * 0.08]; const u0 = 0.15 + r() * 0.55; const x0 = c[0] + Math.cos(a) * (R0 + (R1 - R0) * u0) * 0.95, y0 = c[1] + Math.sin(a) * (R0 + (R1 - R0) * u0); const l = h * 0.03; push(out, [[x0, y0], [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]], penD, false); dot(out, x0 + Math.cos(a) * l * 1.15, y0 + Math.sin(a) * l * 1.15, h * 0.005, penD); }
+            const n = Math.round(det * 60); for (let i = 0; i < n; i++) { const a = r() * TWO_PI; const R1 = fOf(a) * 0.95; const R0 = h * 0.14; const c = [0, h * 0.08]; const u0 = 0.15 + r() * 0.55; const x0 = c[0] + Math.cos(a) * (R0 + (R1 - R0) * u0) * 0.95, y0 = c[1] + Math.sin(a) * (R0 + (R1 - R0) * u0); const l = h * 0.03; seedStroke(out, [[x0, y0], [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]], penD, false); seedDot(out, x0 + Math.cos(a) * l * 1.15, y0 + Math.sin(a) * l * 1.15, h * 0.005, penD); }
           } else if (kind === "Starfruit") {
             const R = h * 0.5;
             push(out, ellipse(0, 0, R * 0.09, R * 0.09, 8), penD, true);
-            for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + Math.PI / 5 + (i / 5) * TWO_PI; push(out, ellipse(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3, R * 0.05, R * 0.1, 10, a + Math.PI / 2), penD, true); }
+            for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + Math.PI / 5 + (i / 5) * TWO_PI; seedStroke(out, ellipse(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3, R * 0.05, R * 0.1, 10, a + Math.PI / 2), penD, true); }
             if (det > 0.3) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * TWO_PI; const R1 = fOf(a); push(out, [[Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12], [Math.cos(a) * R1 * 0.9, Math.sin(a) * R1 * 0.9]], penD, false); }
           } else if (kind === "Dragon fruit") {
             const nb = Math.round(3 + det * 5), Lb = body.length;
             for (let i = 0; i < nb; i++) { const j = Math.floor(((i + 0.3 + r() * 0.4) / nb) * Lb) % Lb; const q = body[j]; const a = Math.atan2(q[1], q[0]) + (q[1] < 0 ? (q[0] < 0 ? 0.5 : -0.5) : (q[0] < 0 ? 1 : -1) * 1.1); blade(out, [q[0] * 0.92, q[1] * 0.92], a, h * (0.1 + r() * 0.05), h * 0.025, (q[0] < 0 ? -1 : 1) * 0.5, penB, false, true); }
             const n = Math.min(500, Math.round(det * (bb[2] - bb[0]) * (bb[3] - bb[1]) * 0.06));
-            for (let i = 0; i < n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), y = bb[1] + r() * (bb[3] - bb[1]); if (inFlesh(x, y) && Math.hypot(x, y) < fOf(Math.atan2(y, x)) * 0.94) dot(out, x, y, h * 0.005, penD); }
+            for (let i = 0; i < n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), y = bb[1] + r() * (bb[3] - bb[1]); if (inFlesh(x, y) && Math.hypot(x, y) < fOf(Math.atan2(y, x)) * 0.94) seedDot(out, x, y, h * 0.005, penD); }
           } else if (kind === "Pomegranate") {
             const nm = 5, a0 = r() * TWO_PI, mem = [];
             for (let i = 0; i < nm; i++) { const a = a0 + (i / nm) * TWO_PI + (r() - 0.5) * 0.3; mem.push(a); const R = fOf(a) * 0.97; const C = []; for (let j = 0; j <= 8; j++) { const u = j / 8; const aa = a + 0.25 * Math.sin(Math.PI * u) * (r() > 0.5 ? 1 : -1) * 0.5; C.push([Math.cos(aa) * R * u, Math.sin(aa) * R * u]); } push(out, C, penD, false); }
@@ -18861,7 +19484,7 @@ export default {
                 if (rr > fOf(th) * 0.9 || rr < h * 0.05) continue;
                 let near = false; for (const a of mem) { let d = Math.abs(Math.atan2(Math.sin(th - a), Math.cos(th - a))); if (d * rr < cell * 0.45) { near = true; break; } }
                 if (near || r() > 0.2 + det * 0.8) continue;
-                const A = []; const rot = r() * TWO_PI; for (let k = 0; k < 6; k++) { const a = rot + (k / 6) * TWO_PI; A.push([x + Math.cos(a) * ar * (0.85 + r() * 0.3), y + Math.sin(a) * ar * (0.85 + r() * 0.3)]); } push(out, A, penD, true);
+                const A = []; const rot = r() * TWO_PI; for (let k = 0; k < 6; k++) { const a = rot + (k / 6) * TWO_PI; A.push([x + Math.cos(a) * ar * (0.85 + r() * 0.3), y + Math.sin(a) * ar * (0.85 + r() * 0.3)]); } seedStroke(out, A, penD, true);
               } }
             }
           }
@@ -18882,7 +19505,8 @@ export default {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
     while (made < target && guard++ < target * 12 && pts < BUDGET) {
       const kind = p.kind === "Mix" ? order[made % order.length] : (PROF[p.kind] ? p.kind : "Lemon");
-      const halved = p.cut === "Halved" ? true : p.cut === "Whole" ? false : rng() < 0.5;
+      const section = p.cut === "Section";
+      const halved = section || p.cut === "Halved" ? true : p.cut === "Whole" ? false : rng() < 0.5;
       const h = Math.max(4, (+p.size || 10) * (1 - cl(p.sizeVar, 0, 1) * rng()));
       if (h > diag) continue;
       const PP = halved && HALF[kind] ? { ...PROF[kind], ...HALF[kind] } : PROF[kind];
@@ -18893,9 +19517,13 @@ export default {
       /* body-only rotated bbox: skip a specimen that cannot fit before building its details */
       const bw0 = (h / PP.aspect) * Math.abs(ca) + h * Math.abs(sa), bh0 = (h / PP.aspect) * Math.abs(sa) + h * Math.abs(ca);
       if (bw0 * 0.95 > W - 2 * m || bh0 * 0.95 > H - 2 * m) continue;
-      const spec = specimen(kind, h, halved, rng);
+      // Replay both views from the same seed. Reserve their union before moving the cut.
+      const id = seed*4937+guard;
+      const spec = specimen(kind, h, halved, section ? mulberry32(id) : rng);
+      const whole = section ? specimen(kind,h,false,mulberry32(id)) : null;
+      const skin = section ? rot([...whole.body,...whole.parts],ca,sa) : [];
       const body = rot(spec.body, ca, sa), parts = rot(spec.parts, ca, sa);
-      const bb = noOv ? bboxOf([...body, ...parts]) : bboxOf(body);
+      const bb = noOv || section ? bboxOf([...body,...parts,...skin]) : bboxOf(body);
       const bw = bb[2] - bb[0], bh = bb[3] - bb[1];
       if (bw > W - 2 * m || bh > H - 2 * m) continue;
       let cx = 0, cy = 0, box = null, ok = false;
@@ -18907,11 +19535,30 @@ export default {
       }
       if (!ok) continue;
       placed.push(box);
-      for (const q of [...body, ...parts]) { paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
+      let visible = [...body,...parts];
+      if (section) {
+        const cut = bb[0]-.01 + (bw+.02)*p.slice/100;
+        const distance = ([x]) => x-cut;
+        visible = [...sideRuns(visible,distance)[0].paths,...sideRuns(skin,distance)[1].paths];
+      }
+      for (const q of visible) {
+        const item = {pts:q.pts.map(([x,y])=>[x+cx,y+cy]),closed:q.closed,layer:q.layer};
+        paths.push(item);
+        if (q.seed) seeds.push(item);
+        if (q.fill) {
+          const len = lengthMM(item.closed ? [...item.pts,item.pts[0]] : item.pts);
+          if (len < shortest) { shortest = len; guide = item.pts; }
+        }
+        pts += item.pts.length;
+      }
       made++;
     }
     for (const q of paths) q.pts = q.pts.map(([x, y]) => [Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, y))]);
-    return applyStyle({ paths }, ins && ins[0]);
+    if (guide) {
+      ctx.guide?.(guide);
+      ctx.report?.("Shortest fill · "+shortest.toFixed(2)+" mm");
+    }
+    return [applyStyle({paths},ins?.[0]),applyStyle({paths:seeds},ins?.[0])];
   },
 };
 ```
@@ -18919,11 +19566,13 @@ export default {
 ## fur.js
 
 ```js
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, EMPTY, mulberry32, resample } from "../helpers.js";
 
 export default {
   key: "fur",
-    name: "Fur", cat: "dec", ins: [Pin("paths")], outs: [Pin("paths")],
+    name: "Fur", cat: "dec", ins: [Pin("paths"), Pin("paths", "Field")], outs: [Pin("paths")],
+    desc: "Grow hairs from either side of a source stroke. Brush bends each tip along the host. Soft tip delays the bend. Supply a Vector Field or a drawn guide to comb the tips.",
     params: [
       { key: "spacing", label: "Spacing mm", type: "slider", min: 0.5, max: 20, step: 0.25, def: 3 },
       { key: "length", label: "Length mm", type: "slider", min: 0.5, max: 30, step: 0.25, def: 5 },
@@ -18934,10 +19583,15 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 43 },
       { key: "layer", label: "Hair pen", type: "pen", def: 0 },
       { key: "keepCol", label: "Use path pen", type: "check", def: true },
+      fieldMix(),
+      { key: "brush", label: "Brush °", type: "slider", min: -135, max: 135, step: 1, def: 0 },
+      { key: "tip", label: "Soft tip %", type: "slider", min: 0, max: 100, step: 1, def: 55 },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx = {}) {
+      const steer = comb(ins[1], p, ctx);
       const src = ins[0] || EMPTY;
       const paths = [];
+      let points = 0;
       src.paths.forEach((path, pi) => {
         if (p.host) paths.push(path);
         const rng = mulberry32(p.seed * 883 + pi * 127 + 5);
@@ -18946,7 +19600,6 @@ export default {
         pts.forEach((pt, i) => {
           const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
           const tx = pts[nI][0] - pts[pI][0], ty = pts[nI][1] - pts[pI][1];
-          const tl = Math.hypot(tx, ty) || 1;
           let s;
           if (p.side === "Left") s = 1;
           else if (p.side === "Right") s = -1;
@@ -18955,13 +19608,28 @@ export default {
           const baseA = Math.atan2(tx, -ty) + (s < 0 ? Math.PI : 0); /* normaalin suunta */
           const a = baseA + ((rng() - 0.5) * 2 * p.angJit * Math.PI) / 180;
           const len = Math.max(0.2, p.length * (1 - p.lenJit * rng()));
+          const hair = [[pt[0],pt[1]]];
+          if (steer || p.brush) {
+            const target = a - s * (p.brush || 0) * Math.PI / 180;
+            const end = steer ? steer(pt[0], pt[1], target) : target;
+            const n = Math.min(12, Math.max(2, Math.ceil(len / 0.9)));
+            for (let j = 0; j < n; j++) {
+              const t = (j + 0.5) / n;
+              const heading = a + (end-a) * Math.pow(t, 0.3 + 0.025 * p.tip);
+              hair.push([hair[j][0]+Math.cos(heading)*len/n, hair[j][1]+Math.sin(heading)*len/n]);
+            }
+          } else hair.push([pt[0] + Math.cos(a) * len, pt[1] + Math.sin(a) * len]);
+          points += hair.length;
+          if ((steer || p.brush) && points > 160000)
+            throw Error("Fur exceeds 160,000 hair points. Increase spacing or reduce length.");
           paths.push({
-            pts: [[pt[0], pt[1]], [pt[0] + Math.cos(a) * len, pt[1] + Math.sin(a) * len]],
+            pts: hair,
             closed: false,
             layer: p.keepCol ? path.layer : Math.round(p.layer),
           });
         });
       });
+      if (p.brush || steer) ctx.report?.((paths.length - (p.host ? src.paths.length : 0)) + " hairs on " + src.paths.length + " paths");
       return { paths };
     },
   
@@ -18971,6 +19639,7 @@ export default {
 ## galaxy.js
 
 ```js
+import { segmentIndex, series, radians } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -18990,7 +19659,7 @@ export default {
   name: "Galaxy",
   cat: "gen",
   group: "scientific",
-  desc: "A spiral galaxy as a rotatable 3D point cloud, deterministic from Seed. Stars sets the dot count, Arms and Twist wind the logarithmic spiral arms, Arm spread scatters stars around them, Bulge % and Bulge size fill the core with a 3D gaussian ball, Thickness sets the disc's vertical depth and Halo % sprinkles a sparse spherical halo. Three pens make it multicoloured: Core pen draws the bulge and halo, Arm pen the disc stars, and Sparkle % of arm stars land on Sparkle pen slightly enlarged - young star clusters along the arms. Core glow enlarges dots toward the centre. Yaw and Pitch rotate the whole galaxy in 3D (pitch 90 is face-on, 0 is edge-on), Perspective adds depth foreshortening, and the size is rotation-invariant, so wire the animation Frame into Yaw and the galaxy orbits smoothly. Dot shape picks the plotted mark: Circle (small ring sized by Dot mm), Dash (a short stroke streaking along the galactic rotation - star-trail look), or Point (a minimal 0.1 mm pen poke). Colors Extended unlocks three more pens: Halo pen separates the spherical halo from the bulge, Inner disc % with Inner disc pen splits the disc into an inner (older, yellower) and outer population across a dithered blend zone, and HII regions % re-tags arm stars as star-forming knots on HII pen, drawn 1.5x - six pens in one galaxy. Classic (3 pens) keeps the original output byte-identical.",
+  desc: "A spiral galaxy as a rotatable 3D point cloud, deterministic from Seed. Stars sets the dot count, Arms and Twist wind the logarithmic spiral arms, Arm spread scatters stars around them, Bulge % and Bulge size fill the core with a 3D gaussian ball, Thickness sets the disc's vertical depth and Halo % sprinkles a sparse spherical halo. Three pens make it multicoloured: Core pen draws the bulge and halo, Arm pen the disc stars, and Sparkle % of arm stars land on Sparkle pen slightly enlarged - young star clusters along the arms. Core glow enlarges dots toward the centre. Yaw and Pitch rotate the whole galaxy in 3D (pitch 90 is face-on, 0 is edge-on), Perspective adds depth foreshortening, and the size is rotation-invariant, so wire the animation Frame into Yaw and the galaxy orbits smoothly. Dot shape picks the plotted mark: Circle (small ring sized by Dot mm), Dash (a short stroke streaking along the galactic rotation - star-trail look), or Point (a minimal 0.1 mm pen poke). Colors Extended unlocks three more pens: Halo pen separates the spherical halo from the bulge, Inner disc % with Inner disc pen splits the disc into an inner (older, yellower) and outer population across a dithered blend zone, and HII regions % re-tags arm stars as star-forming knots on HII pen, drawn 1.5x - six pens in one galaxy. Classic (3 pens) keeps the original output byte-identical. Wind individual arms by signed turns. Core clearance suppresses overlapping marks in the projected nucleus. Inspect core reports path starts per square centimetre.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -19021,6 +19690,10 @@ export default {
     { key: "hiipen", label: "HII pen", type: "pen", def: 7, showIf: (p) => p.colors === "Extended" },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 42 },
+    { key: "phase", label: "Arm phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1 },
+    { key: "rates", label: "Arm turns", type: "text", def: "1 -1 2" },
+    { key: "clearance", label: "Core clearance mm", type: "slider", def: 0, min: 0, max: 3, step: 0.05 },
+    { key: "check", label: "Inspect core", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const st = ins[0];
@@ -19043,6 +19716,8 @@ export default {
     const bulgeR = p.bulger / 100;
     const zSig = p.flat / 100;
     const arms = Math.round(p.arms);
+    const speeds=series(p.rates??"1","Arm turns",-16,16);
+    if (speeds.some(v=>!Number.isInteger(v))) throw Error("Use whole turns per arm.");
     const pts = []; /* [x, y, z, kind, rn] kind: 0 core, 1 arm, 2 sparkle */
     for (let i = 0; i < nBulge; i++) {
       const x = gauss() * bulgeR, y = gauss() * bulgeR, z = gauss() * bulgeR * 0.8;
@@ -19056,7 +19731,7 @@ export default {
       const base = (arm / arms) * 2 * Math.PI;
       const wind = p.twist * 2 * Math.PI * Math.sqrt(rn);
       const scatter = gauss() * p.armw * (0.5 + rn);
-      const th = base + wind + scatter;
+      const th = base + wind + scatter + radians(p.phase)*speeds[arm%speeds.length];
       const rr = rn * (1 + gauss() * 0.04);
       const x = rr * Math.cos(th), y = rr * Math.sin(th);
       const z = gauss() * zSig * (0.4 + 0.6 * (1 - rn));
@@ -19107,6 +19782,9 @@ export default {
     const BUDGET = 110000;
     let total = 0;
     const paths = [];
+    const coreRadius=Math.max(.5,sc*bulgeR*2);
+    const index=p.clearance>0 ? segmentIndex() : null;
+    let core=0, skipped=0;
     const penOf = [Math.round(p.corepen), Math.round(p.armpen), Math.round(p.sparklepen),
       Math.round(p.hiipen == null ? 7 : p.hiipen), Math.round(p.armpen2 == null ? 10 : p.armpen2),
       Math.round(p.halopen == null ? 9 : p.halopen)];
@@ -19120,6 +19798,12 @@ export default {
       r = Math.max(0.15, r * ps);
       const rc = p.shape === "Point" ? 0.15 : r;
       if (sx < m + rc || sx > W - m - rc || sy2 < m + rc || sy2 > Hh - m - rc) continue;
+      if (Math.hypot(sx-cx,sy2-cyc)<=coreRadius) {
+        const pt=[sx,sy2];
+        if (index?.touches(pt,rc+p.clearance)) { skipped++; continue; }
+        index?.add(pt,pt,rc);
+        core++;
+      }
       if (p.shape === "Dash") {
         if (total + 2 > BUDGET) break;
         paths.push({ pts: [[sx - tsx * r, sy2 - tsy * r], [sx + tsx * r, sy2 + tsy * r]], closed: false, layer: penOf[kind] });
@@ -19139,6 +19823,10 @@ export default {
         paths.push({ pts: ring, closed: true, layer: penOf[kind] });
         total += segs;
       }
+    }
+    if (p.check) {
+      ctx.guide?.(Array.from({length:65},(_,i)=>[cx+coreRadius*Math.cos(i*Math.PI/32),cyc+coreRadius*Math.sin(i*Math.PI/32)]));
+      ctx.report?.((100*core/(Math.PI*coreRadius**2)).toFixed(1)+" core starts/cm² · "+skipped+" suppressed");
     }
     return applyStyle({ paths }, st);
   },
@@ -19161,6 +19849,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "progress", label: "Replay %", type: "slider", min: 0, max: 100, step: 0.1, def: 100 },
     { key: "filename", label: "G-code file", type: "file", def: "" },
     { key: "mode", label: "Pen detect", type: "select", options: ["Auto (Muusia/Latu)", "G0 travel / G1 draw", "Z threshold"], def: "Auto (Muusia/Latu)" },
     { key: "zthresh", label: "Z threshold mm", type: "slider", min: -5, max: 20, step: 0.1, def: 0.5, showIf: (p) => p.mode === "Z threshold" },
@@ -19183,6 +19872,7 @@ export default {
   onFile(text) {
     const ops = [];
     const meta = { muusia: false, cw: null, ch: null, ox: 0, oy: 0, flip: false, sUp: null, sDown: null };
+    let skipped = 0;
     const lines = String(text || "").split(/\r?\n/);
     let skip = false;
     for (let li = 0; li < lines.length; li++) {
@@ -19215,7 +19905,7 @@ export default {
       if (w0 === "G28") { ops.push(["H"]); continue; }
       const g = (w0 === "G0" || w0 === "G00") ? 0 : (w0 === "G1" || w0 === "G01") ? 1
         : (w0 === "G2" || w0 === "G02") ? 2 : (w0 === "G3" || w0 === "G03") ? 3 : -1;
-      if (g < 0) continue;
+      if (g < 0) { skipped++; continue; }
       const P = {};
       const re = /([XYZIJR])\s*(-?\d*\.?\d+(?:[eE]-?\d+)?)/g;
       let mm;
@@ -19238,12 +19928,13 @@ export default {
           P.R !== undefined ? P.R : null]);
       }
     }
-    return { kind: "gcode", meta, ops };
+    return { kind: "gcode", meta, ops, skipped };
   },
 
   compute(ins, p, ctx, node) {
     const d = node && node.data && node.data.svg;
-    if (!d || d.kind !== "gcode" || !Array.isArray(d.ops) || !d.ops.length) return EMPTY;
+    if (!d || d.kind !== "gcode" || !Array.isArray(d.ops)) return EMPTY;
+    if (!d.ops.length) { ctx.report?.("No supported motion · unsupported lines "+(d.skipped ?? "?")); return EMPTY; }
     const meta = d.meta || {};
     const ops = d.ops;
 
@@ -19259,6 +19950,8 @@ export default {
 
     const auto = p.mode === "Auto (Muusia/Latu)";
     const gMode = p.mode === "G0 travel / G1 draw" || (auto && !hasServo && !hasZop);
+    const units = [...new Set(ops.filter(o => ["G20","G21"].includes(o[0])).map(o => o[0] === "G20" ? "in" : "mm"))];
+    ctx.report?.((units.join(" / ") || "mm (assumed)") + " · " + (gMode ? "G0/G1" : auto && hasServo ? "Servo" : "Z") + " · unsupported lines " + (d.skipped ?? "?"));
     const single = p.layers === "Single pen";
     const useL = p.layers === "Auto (pen comments)" && hasL;
     const splitP = p.layers === "Split at pauses" || (p.layers === "Auto (pen comments)" && !hasL);
@@ -19435,7 +20128,8 @@ export default {
     const BUDGET = 115000;
     let used = 0;
     const outPaths = [];
-    for (const q of paths) {
+    const visible = paths.slice(0, Math.ceil(paths.length*(p.progress ?? 100)/100));
+    for (const q of visible) {
       if (used >= BUDGET) break;
       if (used + q.pts.length <= BUDGET) { outPaths.push(q); used += q.pts.length; }
       else {
@@ -19444,6 +20138,7 @@ export default {
         used = BUDGET;
       }
     }
+    ctx.report?.(outPaths.length + "/" + paths.length + " paths · " + outPaths.reduce((n,q)=>n+q.pts.length,0) + "/" + visible.reduce((n,q)=>n+q.pts.length,0) + " points in selection");
     return applyStyle({ paths: outPaths }, ins[0]);
   },
 
@@ -19818,6 +20513,7 @@ export default {
 ## girih.js
 
 ```js
+import { joinBraid } from "../pattern-geometry.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -19825,24 +20521,30 @@ export default {
     name: "Girih",
     cat: "gen",
     group: "geometric",
-    desc: "Islamic star patterns by Hankin's method: a polygon tiling where two rays leave every edge midpoint at a contact angle and meet inside the tile, weaving a continuous star-and-polygon lattice. One angle slider morphs through the whole pattern family (54 deg is the classic); hexagon and square tilings.",
+    desc: "Islamic star patterns by Hankin's method: a polygon tiling where two rays leave every edge midpoint at a contact angle and meet inside the tile, weaving a continuous star-and-polygon lattice. One angle slider morphs through the whole pattern family (54 deg is the classic); hexagon and square tilings. Braid joins rays across tile boundaries. Use a gap on every underpass or set it to zero for continuous threads. Check joins marks failed cells and counts free ends.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Drawing"), Pin("paths","Braid")],
     params: [
       { key: "tiling", label: "Tiling", type: "select", options: ["Hexagons", "Squares"], def: "Hexagons" },
       { key: "cell", label: "Tile size mm", type: "slider", min: 8, max: 60, step: 1, def: 24 },
       { key: "angle", label: "Contact angle deg (wire LFO)", type: "slider", min: 15, max: 85, step: 0.5, def: 54 },
       { key: "tileLines", label: "Draw tile edges", type: "check", def: false },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "weave", label: "Draw braid", type: "check", def: false },
+    { key: "under", label: "Underpass gap mm", type: "slider", def: 0, min: 0, max: 5, step: 0.1 },
+    { key: "joins", label: "Check joins", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
-      if (x1 - x0 < 15 || y1 - y0 < 15) return applyStyle({ paths: [] }, ins[0]);
+      if (x1 - x0 < 15 || y1 - y0 < 15) return [{paths:[]},{paths:[]}];
       const s = Math.max(4, p.cell);
       const tiles = [];
+      const cells=(x1-x0)*(y1-y0)/(s*s);
+      if(cells>(p.tiling==="Squares"?30000:16000))
+        throw Error("Too many tiles for a continuous braid. Increase Tile size or reduce the sheet.");
       if (p.tiling === "Squares") {
         for (let y = y0; y + s <= y1 + 0.01; y += s) {
           for (let x = x0; x + s <= x1 + 0.01; x += s) {
@@ -19870,7 +20572,8 @@ export default {
         }
       }
       const th = (p.angle * Math.PI) / 180;
-      const paths = [];
+      const paths = [], rings = [], outlines = [];
+      let failed=0;
       const L = Math.round(p.layer);
       for (const poly of tiles) {
         const n = poly.length;
@@ -19909,11 +20612,21 @@ export default {
           }
           ring.push(mids[i].slice(), X);
         }
-        if (!ok || ring.length < 4) continue;
+        if (!ok || ring.length < 4) {
+          failed++;
+          if (p.joins) ctx.guide?.([...poly,poly[0]]);
+          continue;
+        }
         paths.push({ pts: ring, closed: true, layer: L });
-        if (p.tileLines) paths.push({ pts: poly.map((q) => q.slice()), closed: true, layer: L });
+        rings.push(paths.at(-1));
+        if (p.tileLines) {
+          paths.push({pts:poly,closed:true,layer:L});
+          outlines.push(paths.at(-1));
+        }
       }
-      return applyStyle({ paths }, ins[0]);
+      if (p.joins && failed) ctx.report?.(failed+" incomplete tiles");
+      const braid=joinBraid(rings,p.under,ctx,p.joins);
+      return [applyStyle({paths:p.weave ? [...braid.paths,...outlines] : paths},ins[0]),braid];
     }
   
 };
@@ -19927,18 +20640,48 @@ import { Pin, EMPTY, mulberry32 } from "../helpers.js";
 export default {
   key: "glitch",
     name: "Glitch", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
-    params: [
+    desc: "Break up individual strokes. Protect an area to keep strokes crossing the circle and freeze the points inside it. Ghosts show omitted strokes in preview only.",
+  params: [
       { key: "amount", label: "Amount %", type: "slider", min: 0, max: 100, step: 1, def: 20 },
       { key: "amp", label: "Displacement mm", type: "slider", min: 0, max: 30, step: 0.5, def: 6 },
       { key: "skip", label: "Drop strokes %", type: "slider", min: 0, max: 90, step: 1, def: 0 },
       { key: "seed", label: "Seed", type: "seed", def: 5 },
+      { key: "lock", label: "Protected radius mm", type: "slider", min: 0, max: 160, step: 1, def: 0 },
+      { key: "cx", label: "Protected X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => p.lock > 0 },
+      { key: "cy", label: "Protected Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => p.lock > 0 },
+      { key: "ghost", label: "Show dropped strokes", type: "check", def: false },
     ],
-    compute(ins, p) {
+    overlay(p,{W,H}) {
+      return p.lock>0 ? [{kind:"circle",cx:W*p.cx/100,cy:H*p.cy/100,r:p.lock}] : [];
+    },
+    compute(ins, p, ctx = {}) {
       const src = ins[0] || EMPTY;
       const rng = mulberry32(p.seed * 7919 + 13);
       const paths = [];
+      const cx=ctx.W*p.cx/100, cy=ctx.H*p.cy/100;
+      let skipped=0;
       for (const path of src.paths) {
-        if (rng() * 100 < p.skip) continue;
+        const protectedPoints=new Set();
+        if (p.lock>0) {
+          // Protect both ends of a segment crossing the circle, even on a
+          // sparsely sampled drawing with no point inside the lock.
+          for (let i=0;i<path.pts.length;i++) {
+            const j=i+1<path.pts.length?i+1:path.closed?0:i;
+            const [x,y]=path.pts[i], dx=path.pts[j][0]-x, dy=path.pts[j][1]-y;
+            const t=Math.max(0,Math.min(1,((cx-x)*dx+(cy-y)*dy)/(dx*dx+dy*dy||1)));
+            if (Math.hypot(x+t*dx-cx,y+t*dy-cy)<=p.lock) {
+              protectedPoints.add(i); protectedPoints.add(j);
+            }
+          }
+        }
+        if (rng()*100 < p.skip) {
+          if (protectedPoints.size) paths.push(path);
+          else {
+            skipped++;
+            if (p.ghost && path.pts.length>1) ctx.guide?.(path.closed ? [...path.pts,path.pts[0]] : path.pts);
+          }
+          continue;
+        }
         const pts = path.pts.map((pt) => pt.slice());
         const segs = Math.max(1, Math.floor((pts.length * p.amount) / 400));
         for (let g = 0; g < segs; g++) {
@@ -19946,10 +20689,11 @@ export default {
           const i0 = Math.floor(rng() * pts.length);
           const len = 1 + Math.floor(rng() * Math.max(2, pts.length / 10));
           const dx = (rng() - 0.5) * 2 * p.amp, dy = (rng() - 0.5) * 2 * p.amp;
-          for (let i = i0; i < Math.min(pts.length, i0 + len); i++) { pts[i][0] += dx; pts[i][1] += dy; }
+          for (let i = i0; i < Math.min(pts.length, i0 + len); i++) { if (protectedPoints.has(i)) continue; pts[i][0] += dx; pts[i][1] += dy; }
         }
         paths.push({ ...path, pts });
       }
+      if (p.ghost) ctx.report?.(skipped+" dropped strokes");
       return { paths };
     },
   
@@ -19966,7 +20710,7 @@ export default {
     name: "3D Glitch",
     cat: "mod",
     group: "deform",
-    desc: "Throws the 2D drawing into 3D space and corrupts it: the sheet undulates with noise relief, tilts with yaw and pitch under perspective, then glitches in screen space - horizontal bands tear loose and shift sideways, some quantize into blocky steps. Color split adds a displaced duplicate on another pen (plotter chromatic aberration). Wire Drift to Frame and the corruption crawls through an animation.",
+    desc: "Throws the 2D drawing into 3D space and corrupts it: the sheet undulates with noise relief, tilts with yaw and pitch under perspective, then glitches in screen space - horizontal bands tear loose and shift sideways, some quantize into blocky steps. Color split adds a displaced duplicate on another pen (plotter chromatic aberration). Wire Drift to Frame and the corruption crawls through an animation. Depth delay offsets an automatic one-turn wave by the local relief. Drift still sets the base position. Show overlaps marks the vertical overlap between the main and split bands.",
     ins: [Pin("paths", "Paths")],
     outs: [Pin("paths")],
     params: [
@@ -19979,7 +20723,9 @@ export default {
       { key: "split", label: "Color split", type: "check", def: false },
       { key: "splitPen", label: "Split pen", type: "pen", def: 1 },
       { key: "drift", label: "Drift (wire Frame)", type: "slider", min: 0, max: 10, step: 0.05, def: 0 },
-      { key: "seed", label: "Seed", type: "seed", def: 9 }
+      { key: "seed", label: "Seed", type: "seed", def: 9 },
+      { key: "delay", label: "Depth delay °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
+      { key: "overlap", label: "Show overlaps", type: "check", def: false, showIf: p => p.split },
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
@@ -20000,9 +20746,15 @@ export default {
       const cyw = Math.cos(ya), syw = Math.sin(ya);
       const cpw = Math.cos(pa2), spw = Math.sin(pa2);
       const FOC = Math.max(bw, bh) * 2.2;
+      const clock = 2*Math.PI*(ctx.frameIdx||0)/Math.max(1,ctx.frameCount||1);
       const proj = (x, y) => {
         const ox = x - cx, oy = y - cy;
-        const z = (noise2(x * f + D, y * f + D * 0.7, p.seed) - 0.5) * 2 * zAmp;
+        let d = D;
+        if (p.delay>0) {
+          const depth = noise2(x*f,y*f,p.seed);
+          d += 0.55*Math.sin(clock-depth*p.delay*Math.PI/180);
+        }
+        const z = (noise2(x * f + d, y * f + d * 0.7, p.seed) - 0.5) * 2 * zAmp;
         /* yaw around vertical, pitch around horizontal */
         let X = ox * cyw + z * syw;
         let Z = -ox * syw + z * cyw;
@@ -20065,11 +20817,19 @@ export default {
           if (bandQ[b] > 0) gx = Math.round(gx / bandQ[b]) * bandQ[b];
           run.push([gx, y]);
         }
-        if (run.length > 1) glitched.push({ pts: run, closed: curB === bandOf(pts[0][1]) && pa.closed && glitched.length === 0 ? false : false, layer: pa.layer });
+        if (run.length > 1) glitched.push({ pts: run, closed: false, layer: pa.layer });
       }
       for (const g of glitched) emit(g.pts, g.closed, g.layer);
       if (p.split) {
         const dx = 0.6 + p.glitch * 1.6, dy = -0.3 - p.glitch * 0.5;
+        if (p.overlap) {
+          const overlap=Math.min(bandH,Math.abs(dy));
+          for (let i=1;i<NB;i++) {
+            const y=by0+i*bandH;
+            ctx.guide?.([[bx0,y],[bx1,y],[bx1,y-overlap],[bx0,y-overlap],[bx0,y]]);
+          }
+          ctx.report?.("Split into previous band · "+overlap.toFixed(2)+" mm");
+        }
         const sp = Math.round(p.splitPen);
         for (const g of glitched) emit(g.pts.map(([x, y]) => [x + dx, y + dy]), g.closed, sp);
       }
@@ -20082,7 +20842,7 @@ export default {
 ## glitch_loom.js
 
 ```js
-import { Pin, EMPTY, mulberry32, hash2, noise2, resample } from "../helpers.js";
+import { Pin, EMPTY, mulberry32, hash2, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "glitch_loom",
@@ -20090,19 +20850,22 @@ export default {
     cat: "mod",
     group: "deform",
     ins: [Pin("paths", "Source")],
-    outs: [Pin("paths")],
-    params: [
+    outs: [Pin("paths","Fabric"), Pin("paths","Warp"), Pin("paths","Weft")],
+    desc: "Separate displaced rows (Weft) from hanging threads (Warp). Alternate gaps trim opposite ends of successive rows. Thread reach reports the longest continuous pen stroke.",
+  params: [
       { key: "seed", label: "Seed", type: "seed", def: 42 },
       { key: "pitch", label: "Loom Pitch (mm)", type: "slider", min: 1, max: 20, step: 0.5, def: 6 },
       { key: "shift", label: "Max Warp Shift", type: "slider", min: 0, max: 60, step: 1, def: 20 },
       { key: "fray", label: "Fray Probability", type: "slider", min: 0, max: 1, step: 0.05, def: 0.25 },
-      { key: "fray_len", label: "Fray Length", type: "slider", min: 2, max: 40, step: 1, def: 12 }
+      { key: "fray_len", label: "Fray Length", type: "slider", min: 2, max: 40, step: 1, def: 12 },
+      { key: "gap", label: "Alternate gaps mm", type: "slider", min: 0, max: 10, step: 0.1, def: 0 },
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       const { W, H } = ctx;
       const rng = mulberry32(p.seed * 48611 + 12345);
-      const paths = [];
+      const paths = [], warp = [], weft = [];
+      let longest=0;
       const pitchVal = Math.max(0.5, p.pitch);
       const stepSize = Math.max(0.2, pitchVal / 6);
       /* the app does not clip out-of-canvas geometry, so the mod must:
@@ -20120,8 +20883,26 @@ export default {
           const rowSeed = hash2(0, row, p.seed);
           const dx = (rowSeed - 0.5) * 2 * p.shift;
           const shiftedPts = currentSegment.map(([sx, sy]) => [clampX(sx + dx), sy]);
-          paths.push({ pts: shiftedPts, closed: false, layer: path.layer });
-          if (rng() < p.fray) {
+          if (p.gap>0) {
+            const reverse=row%2!==0;
+            if (reverse) shiftedPts.reverse();
+            let remaining=p.gap, i=0;
+            while (i+1<shiftedPts.length && remaining>0) {
+              const a=shiftedPts[i], b=shiftedPts[i+1], d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+              if (d<=remaining) { remaining-=d; i++; }
+              else {
+                shiftedPts[i]=[a[0]+(b[0]-a[0])*remaining/d,a[1]+(b[1]-a[1])*remaining/d];
+                break;
+              }
+            }
+            shiftedPts.splice(0,i);
+            if (reverse) shiftedPts.reverse();
+          }
+          const fray=rng()<p.fray;
+          if (shiftedPts.length<2) { currentSegment=[]; return; }
+          const thread={ pts: shiftedPts, closed: false, layer: path.layer };
+          paths.push(thread); weft.push(thread);
+          if (fray) {
             const lastPt = shiftedPts[shiftedPts.length - 1];
             const frayPts = [lastPt.slice()];
             const steps = 6;
@@ -20131,7 +20912,8 @@ export default {
               const fy = clampY(lastPt[1] + t * p.fray_len);
               frayPts.push([fx, fy]);
             }
-            paths.push({ pts: frayPts, closed: false, layer: path.layer });
+            const tail={ pts: frayPts, closed: false, layer: path.layer };
+            paths.push(tail); warp.push(tail);
           }
           currentSegment = [];
         };
@@ -20144,7 +20926,9 @@ export default {
         }
         flush(lastRow);
       });
-      return { paths };
+      for(const line of paths) longest=Math.max(longest,pathLength(line.pts,false));
+      if(paths.length) ctx.report?.("Longest thread · "+longest.toFixed(2)+" mm");
+      return [{paths},{paths:warp},{paths:weft}];
     }
   
 };
@@ -20694,6 +21478,7 @@ export default {
 ## gravity_cascade.js
 
 ```js
+import { series, marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -20701,7 +21486,7 @@ export default {
   name: "Gravity Cascade",
   cat: "gen",
   group: "scientific",
-  desc: "Particles launched into a field of gravity wells trace decaying orbits. Wells layout places the attractors (Triangle is the classic three; Line, Ring, Center + ring and Random use the Wells count). Launch picks the start: Ring around the center, Top rain falling from the upper edge, or Spiral with staggered radii. Paths end at the sheet edge.",
+  desc: "Particles launched into a field of gravity wells trace decaying orbits. Wells layout places the attractors (Triangle is the classic three; Line, Ring, Center + ring and Random use the Wells count). Launch picks the start: Ring around the center, Top rain falling from the upper edge, or Spiral with staggered radii. Paths end at the sheet edge. Multiply the pull of each well in layout order. Negative values repel. Escape pen colours tracks that leave the margin. Inspect wells marks the centres and exit points.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -20714,7 +21499,14 @@ export default {
     { key: "pull", label: "Gravity Strength", type: "slider", min: 0.1, max: 3.0, step: 0.1, def: 1.2 },
     { key: "damping", label: "Friction Decay", type: "slider", min: 0.0, max: 0.02, step: 0.001, def: 0.003 },
     { key: "margin", label: "Margin (mm)", type: "slider", min: 0, max: 60, step: 1, def: 8 },
-    { key: "layer", label: "Pen Index", type: "pen", def: 0 }
+    { key: "layer", label: "Pen Index", type: "pen", def: 0 },
+    { key: "custom", label: "Weight wells", type: "check", def: false },
+    { key: "strengths", label: "Well multipliers", type: "text", def: "1 2 0.5", showIf: p => p.custom },
+    { key: "focus", label: "Focus well", type: "slider", def: 1, min: 1, max: 6, step: 1, showIf: p => p.custom },
+    { key: "gain", label: "Focus gain", type: "slider", def: 1, min: -10, max: 20, step: 0.1, showIf: p => p.custom },
+    { key: "split", label: "Separate escapes", type: "check", def: false },
+    { key: "escape", label: "Escape pen", type: "pen", def: 7, showIf: p => p.split },
+    { key: "check", label: "Inspect wells", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -20762,6 +21554,12 @@ export default {
       ];
     }
 
+    const weights=p.custom ? series(p.strengths,"Well multipliers",-100,100) : [1];
+    const focus=Math.min(centers.length,Math.round(p.focus||1))-1;
+    if (p.custom && p.focus>centers.length) ctx.report?.("Focus limited to well "+centers.length);
+    const strengths=centers.map((_,i)=>weights[i%weights.length]*(p.custom && i===focus ? p.gain : 1));
+    if (p.check) centers.forEach((q,i)=>marker(ctx,q,i===focus && p.custom?3:1.5));
+    let escaped=0;
     const orbitCount = Math.round(p.orbits);
     const maxSteps = Math.round(p.steps);
     const dt = 0.4;
@@ -20798,6 +21596,7 @@ export default {
       }
 
       const pts = [[px, py]];
+      let exits=false;
       let lastX = px, lastY = py;
       for (let s = 0; s < maxSteps; s++) {
         let ax = 0, ay = 0;
@@ -20806,7 +21605,7 @@ export default {
           const dy = centers[c][1] - py;
           const distSq = dx * dx + dy * dy + 15.0;
           const dist = Math.sqrt(distSq);
-          const force = p.pull / distSq;
+          const force = p.pull * strengths[c] / distSq;
           ax += (dx / dist) * force;
           ay += (dy / dist) * force;
         }
@@ -20814,7 +21613,12 @@ export default {
         vx *= (1.0 - p.damping); vy *= (1.0 - p.damping);
         px += vx * dt; py += vy * dt;
         /* end the path AT the sheet: out-of-canvas points must not be emitted */
-        if (!inside(px, py)) break;
+        if (!inside(px, py)) {
+          exits=true;
+          escaped++;
+          if (p.check) marker(ctx,[px,py]);
+          break;
+        }
         /* decimation: tight orbits crawl; only emit once the pen has moved */
         if (Math.hypot(px - lastX, py - lastY) >= 0.35) {
           pts.push([px, py]);
@@ -20823,8 +21627,9 @@ export default {
           if (totalPts >= BUDGET) break;
         }
       }
-      if (pts.length > 2) paths.push({ pts, closed: false, layer: L });
+      if (pts.length > 2) paths.push({ pts, closed: false, layer: exits && p.split ? Math.round(p.escape) : L });
     }
+    if (p.check) ctx.report?.(escaped+" paths left the margin · "+centers.length+" wells");
     return applyStyle({ paths }, ins[0]);
   }
 };
@@ -20839,6 +21644,7 @@ export default {
   key: "grid",
     name: "Grid", cat: "gen", group: "geometric", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
+    { key: "wave", label: "Row wave", type: "slider", min: -1, max: 1, step: 0.05, def: 0 },
       { key: "vlines", label: "Vertical lines", type: "slider", min: 0, max: 60, step: 1, def: 13 },
       { key: "hlines", label: "Horizontal lines", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
@@ -20846,6 +21652,7 @@ export default {
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.res) && p.res >= 0.5)) p = { ...p, res: 0.5 };
       const { W, H } = ctx;
       const x0 = p.margin, y0 = p.margin, x1 = W - p.margin, y1 = H - p.margin;
       const paths = [];
@@ -20856,9 +21663,13 @@ export default {
         paths.push({ pts, closed: false, layer: Math.round(p.layer) });
       };
       const hN = Math.round(p.hlines), vN = Math.round(p.vlines);
+      const estimate = hN*(1+Math.max(2,Math.ceil(Math.abs(x1-x0)/p.res))) + vN*(1+Math.max(2,Math.ceil(Math.abs(y1-y0)/p.res)));
+      if (!(estimate <= 2000000)) throw new Error(estimate + " points exceed 2M. Increase resolution in mm.");
+      ctx.report?.(estimate + " grid points before styling");
       for (let r = 0; r < hN; r++) {
         const y = hN === 1 ? (y0 + y1) / 2 : y0 + ((y1 - y0) * r) / (hN - 1);
-        line(x0, y, x1, y);
+        const dy = hN > 1 ? (p.wave || 0)*(y1-y0)*Math.sin(2*Math.PI*r/(hN-1))/(2*Math.PI) : 0;
+        line(x0, y+dy, x1, y+dy);
       }
       for (let c = 0; c < vN; c++) {
         const x = vN === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * c) / (vN - 1);
@@ -20873,6 +21684,7 @@ export default {
 ## grid_hairs.js
 
 ```js
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -20880,8 +21692,8 @@ export default {
   name: "Grid Hairs",
   cat: "gen",
   group: "organic",
-  desc: "Small fields of pen strokes, one inside every grid cell. Cell width and Cell height set the grid in millimetres; full cells are centred inside Margin. Tufts shares a direction within each cell, Crosshatch crosses two directions, Scatter turns each stroke freely, and Flow lets neighbouring cells follow a common field. Lines per cell sets the maximum count; Density variation thins selected cells. Length is a percentage of the smaller cell dimension, shortened where necessary to stay inside the cell. Angle turns the strokes, Direction scatter loosens them, and Bend curves them. Cell gap leaves white space between groups. Draw grid adds the actual cell borders with a separate Grid pen; the dashed selected-node guides never export. Colours 1–6 assigns a pen to each cell without changing its geometry. Seed reproduces the drawing. Very fine grids are limited to 4096 cells, and dense settings reduce strokes or curve samples across the entire sheet to keep the base drawing under 110,000 points before Style.",
-  ins: [Pin("style", "Style")],
+  desc: "Small fields of pen strokes, one inside every grid cell. Cell width and Cell height set the grid in millimetres; full cells are centred inside Margin. Tufts shares a direction within each cell, Crosshatch crosses two directions, Scatter turns each stroke freely, and Flow lets neighbouring cells follow a common field. Lines per cell sets the maximum count; Density variation thins selected cells. Length is a percentage of the smaller cell dimension, shortened where necessary to stay inside the cell. Angle turns the strokes, Direction scatter loosens them, and Bend curves them. Cell gap leaves white space between groups. Draw grid adds the actual cell borders with a separate Grid pen; the dashed selected-node guides never export. Colours 1–6 assigns a pen to each cell without changing its geometry. Seed reproduces the drawing. Very fine grids are limited to 4096 cells, and dense settings reduce strokes or curve samples across the entire sheet to keep the base drawing under 110,000 points before Style. Feed Vector Field into Field for a continuous comb direction across cells. Cell gap still protects the borders.",
+  ins: [Pin("style", "Style"), Pin("paths", "Field")],
   outs: [Pin("paths")],
   params: [
     { key: "cellW", label: "Cell width mm", type: "slider", min: 2, max: 60, step: 0.5, def: 10 },
@@ -20907,6 +21719,7 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 5, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 7, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    fieldMix(),
   ],
   _num(v, d, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d)); },
   _grid(p, ctx) {
@@ -20932,7 +21745,9 @@ export default {
     return guides;
   },
   compute(ins, p, ctx) {
+    const steer = comb(ins[1], p, ctx);
     const g = this._grid(p, ctx); if (!g) return EMPTY;
+    let clearance = Infinity;
     const paths = [], cells = g.cols*g.rows, gridPoints = p.drawGrid ? 2*(g.cols+g.rows+2) : 0;
     const gap = g.gap/2, iw = g.cw-g.gap, ih = g.ch-g.gap;
     const seed = Math.round(this._num(p.seed,28,-2147483648,2147483647));
@@ -20960,6 +21775,7 @@ export default {
         let a=base+jitter*scatter;
         if (p.pattern === "Crosshatch") a+=(i%2)*Math.PI/2;
         if (p.pattern === "Scatter") a=angle+jitter*Math.PI;
+        if (steer) a=steer(x,y,a);
         const len=length*(1-lenVar*shortening), dx=Math.cos(a), dy=Math.sin(a);
         // Clip the line through its interior centre against its own cell.
         let t0=-len/2, t1=len/2;
@@ -20968,6 +21784,7 @@ export default {
         }
         if (t1-t0<1e-6) continue;
         const ax=x+dx*t0, ay=y+dy*t0, bx=x+dx*t1, by=y+dy*t1;
+        if (steer) clearance = Math.min(clearance,bx-x0,x1-bx,by-y0,y1-by);
         const off=bend*curve*(t1-t0)*0.6;
         const qx=Math.max(x0,Math.min(x1,(ax+bx)/2-dy*off)), qy=Math.max(y0,Math.min(y1,(ay+by)/2+dx*off));
         const pts=[];
@@ -20981,6 +21798,7 @@ export default {
       for(let c=0;c<=g.cols;c++) paths.push({pts:[[g.x+c*g.cw,g.y],[g.x+c*g.cw,g.y+g.h]],closed:false,layer});
       for(let r=0;r<=g.rows;r++) paths.push({pts:[[g.x,g.y+r*g.ch],[g.x+g.w,g.y+r*g.ch]],closed:false,layer});
     }
+    if (Number.isFinite(clearance)) ctx.report?.("Closest end to cell border · "+(gap+clearance).toFixed(2)+" mm");
     return applyStyle({paths},ins[0]);
   },
 };
@@ -21025,6 +21843,7 @@ export default {
         : [{ kind: "rect", x: p.margin, y: p.margin, w: ctx.W - 2 * p.margin, h: ctx.H - 2 * p.margin }];
     },
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       /* differential growth: silmukka kasvaa — naapurivetovoima pitaa kasassa,
          lahitorjunta tyontaa erilleen, pitkat sarmat halkeavat -> poimuttuva kayra */
       const { W, H } = ctx;
@@ -21234,7 +22053,7 @@ export default {
   name: "Gull Tracks",
   cat: "gen",
   group: "creatures",
-  desc: "Seagull footprint trails wandering across the sheet - the webbed three-toe prints gulls leave on wet sand. Each trail is a seeded walk that steers itself back inside the margin box; steps alternate left/right foot at Straddle width and each foot turns slightly inward (Toe-in), like the real bird. Every single print is unique: Variation jitters toe angles, lengths, curvatures and the web attach points per print (0 = identical rubber-stamp prints, 1 = wildly individual). Foot size and Toe spread shape the print, Web sag pulls the webbing curve back toward the heel, Hind toe adds the tiny rear hallux mark. Wander bends the walking line, Step length sets the stride. Tip: two or three trails at different Foot sizes on one sheet reads like a whole flock came through; chain into Smudge or Jitter for wet-sand softness.",
+  desc: "Seagull footprint trails wandering across the sheet - the webbed three-toe prints gulls leave on wet sand. Each trail is a seeded walk that steers itself back inside the margin box; steps alternate left/right foot at Straddle width and each foot turns slightly inward (Toe-in), like the real bird. Every single print is unique: Variation jitters toe angles, lengths, curvatures and the web attach points per print (0 = identical rubber-stamp prints, 1 = wildly individual). Foot size and Toe spread shape the print, Web sag pulls the webbing curve back toward the heel, Hind toe adds the tiny rear hallux mark. Wander bends the walking line, Step length sets the stride. Tip: two or three trails at different Foot sizes on one sheet reads like a whole flock came through; chain into Smudge or Jitter for wet-sand softness. Reveal anchored tracks with a pause after each group. Assign a second pen to alternating feet.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -21252,6 +22071,11 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 1 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "walk", label: "Walk (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "beat", label: "Pause every", type: "slider", def: 4, min: 1, max: 16, step: 1 },
+    { key: "rest", label: "Pause (beats)", type: "slider", def: 0, min: 0, max: 12, step: 1 },
+    { key: "alternate", label: "Alternate feet", type: "check", def: false },
+    { key: "other", label: "Second foot", type: "pen", def: 2, showIf: p => p.alternate },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -21287,7 +22111,10 @@ export default {
     /* one footprint; emits exactly 3 paths (4 with hind toe), in this order:
        outer-toe V [tipL, bulgeL, heel, bulgeR, tipR] -> middle toe -> web (-> hind).
        tools/validate-gull_tracks.mjs chunks the output by this contract. */
-    const stamp = (hx, hy, footA, SS, rng) => {
+    const beat = Math.max(1,p.beat || 4), rest = p.rest || 0;
+    const tick = k => k+Math.floor(k/beat)*rest;
+    const elapsed = (p.walk ?? 100)/100*(tick(steps-1)+1);
+    const stamp = (hx, hy, footA, SS, rng, layer) => {
       const j = () => (rng() - 0.5) * 2 * vary; /* [-vary, vary] */
       const midLen = SS * (1 + 0.12 * j());
       const lenL = SS * (0.78 + 0.1 * j());
@@ -21305,8 +22132,8 @@ export default {
       const bL = bulge(tipL, angL, lenL, SS * 0.08 * j());
       const bR = bulge(tipR, angR, lenR, SS * 0.08 * j());
       const bM = bulge(tipM, angM, midLen, SS * 0.08 * j());
-      paths.push({ pts: [tipL, bL, [hx, hy], bR, tipR], closed: false, layer: L });
-      paths.push({ pts: [[hx, hy], bM, tipM], closed: false, layer: L });
+      paths.push({ pts: [tipL, bL, [hx, hy], bR, tipR], closed: false, layer });
+      paths.push({ pts: [[hx, hy], bM, tipM], closed: false, layer });
       /* webbing: two quadratic arcs sagging toward the heel */
       const att = (a, l, f) => tip(a, l * f);
       const wL = att(angL, lenL, 0.88 + 0.06 * j());
@@ -21325,11 +22152,11 @@ export default {
       };
       quad(wL, wM, false);
       quad(wM, wR, true);
-      paths.push({ pts: web, closed: false, layer: L });
+      paths.push({ pts: web, closed: false, layer });
       if (hind) {
         const ha = footA + Math.PI + 0.4 * j();
         const hl = SS * 0.18 * (1 + 0.4 * j());
-        paths.push({ pts: [[hx, hy], [hx + Math.cos(ha) * hl, hy + Math.sin(ha) * hl]], closed: false, layer: L });
+        paths.push({ pts: [[hx, hy], [hx + Math.cos(ha) * hl, hy + Math.sin(ha) * hl]], closed: false, layer });
       }
     };
 
@@ -21348,7 +22175,7 @@ export default {
         const fy = y + ny0 * (straddle / 2) * side;
         const footA = a - side * toein;
         const pRng = mulberry32(seed * 7919 + ti * 613 + k * 31 + 5);
-        stamp(fx, fy, footA, S * scale, pRng);
+        if (tick(k) < elapsed) stamp(fx, fy, footA, S * scale, pRng, p.alternate && side<0 ? Math.round(p.other) : L);
         printCount++;
         a += bias + (noise2(k * 0.17, ti * 13.7, seed * 3 + 7) - 0.5) * 2 * wander * 0.55;
         let nxp = x + Math.cos(a) * stride, nyp = y + Math.sin(a) * stride;
@@ -21639,11 +22466,13 @@ export default {
 ## hairs.js
 
 ```js
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "hairs",
-    name: "Hairs", cat: "gen", group: "organic", ins: [Pin("paths", "Region (optional)"), Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Hairs", cat: "gen", group: "organic", ins: [Pin("paths", "Region (optional)"), Pin("style", "Style"), Pin("paths", "Field")], outs: [Pin("paths")],
+    desc: "Fill a region with curling hairs. Connect a Vector Field or draw comb strokes on Field to steer growth locally. Check tips marks neighbours closer than the chosen distance in the preview.",
     params: [
       { key: "count", label: "Hairs", type: "slider", min: 20, max: 4000, step: 10, def: 700 },
       { key: "length", label: "Length mm", type: "slider", min: 1, max: 40, step: 0.5, def: 7 },
@@ -21656,8 +22485,11 @@ export default {
       { key: "margin", label: "Margin mm (no region)", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 71 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      fieldMix(),
+      { key: "tipGap", label: "Check tips mm", type: "slider", min: 0, max: 3, step: 0.1, def: 0 },
     ],
     compute(ins, p, ctx) {
+      const steer = comb(ins[2], p, ctx);
       const { W, H } = ctx;
       const L = Math.round(p.layer);
       /* alue: suljetut sisaantulopolut (even-odd) tai koko canvas */
@@ -21697,6 +22529,7 @@ export default {
         if (p.dirMode === "Fixed angle") a = (p.angle * Math.PI) / 180 + (rng() - 0.5) * 0.4;
         else if (p.dirMode === "Radial out") a = Math.atan2(y0 - H / 2, x0 - W / 2) + (rng() - 0.5) * 0.3;
         else a = noise2(x0 * p.fscale, y0 * p.fscale, p.seed + 3) * Math.PI * 4;
+        if (steer) a = steer(x0,y0,a);
         const len = Math.max(0.5, p.length * (1 - p.lenVar * rng()));
         const nSeg = 6;
         const step = len / nSeg;
@@ -21711,11 +22544,31 @@ export default {
           while (dA > Math.PI) dA -= Math.PI * 2;
           while (dA < -Math.PI) dA += Math.PI * 2;
           ha += dA * p.droop * 0.12;
+          if (steer) ha += (steer(x,y,ha)-ha)*0.33;
           x += Math.cos(ha) * step;
           y += Math.sin(ha) * step;
           pts.push([x, y]);
         }
         paths.push({ pts, closed: false, layer: L });
+      }
+      if (p.tipGap > 0) {
+        const grid = new Map(), gap = p.tipGap;
+        let close = 0;
+        for (const {pts} of paths) {
+          const [x,y] = pts.at(-1), u = Math.floor(x/gap), v = Math.floor(y/gap);
+          let found = false;
+          for (let i=u-1; i<=u+1 && !found; i++) for (let j=v-1; j<=v+1 && !found; j++) {
+            found = grid.get(i+","+j)?.some(([a,b]) => Math.hypot(a-x,b-y) < gap);
+          }
+          if (found) {
+            close++;
+            ctx.guide?.([[x-gap,y-gap],[x+gap,y+gap]]);
+          }
+          const key = u+","+v;
+          if (!grid.has(key)) grid.set(key,[]);
+          grid.get(key).push([x,y]);
+        }
+        ctx.report?.(close+" tips near earlier tips · "+gap+" mm");
       }
       return applyStyle({ paths }, ins[1]);
     },
@@ -22067,6 +22920,7 @@ export default {
 ## hands.js
 
 ```js
+import { mark, unit } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -22074,7 +22928,7 @@ export default {
   name: "Hands",
   cat: "gen",
   group: "creatures",
-  desc: "Anatomically proportioned arms with hands, each a single closed silhouette built by walking a skeleton contour (real finger ratios, knuckle arc, tapered forearm). Pose presets set spread and curl; Mutation slides from correct anatomy toward classic AI-hand chaos: joints past their limits, scattered knuckles, extra or missing fingers. Detail controls outline point density, so low values give the angular low-poly look independent of Mutation. Layout Rows plants a grid of hands (fingers up, arm down) fitted per cell; Layout Spine grows an arm along each wired path with the hand at its end. Cuff draws an open sleeve-tube mouth at the cut end; Nails adds small closed nail shapes. Chain into Hand Drawn for ink wobble.",
+  desc: "Anatomically proportioned arms with hands, each a single closed silhouette built by walking a skeleton contour (real finger ratios, knuckle arc, tapered forearm). Pose presets set spread and curl; Mutation slides from correct anatomy toward classic AI-hand chaos: joints past their limits, scattered knuckles, extra or missing fingers. Detail controls outline point density, so low values give the angular low-poly look independent of Mutation. Layout Rows plants a grid of hands (fingers up, arm down) fitted per cell; Layout Spine grows an arm along each wired path with the hand at its end. Cuff draws an open sleeve-tube mouth at the cut end; Nails adds small closed nail shapes. Chain into Hand Drawn for ink wobble. Close one finger after another. Check projected fingertips and preview a row of poses.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
   outs: [Pin("paths")],
   params: [
@@ -22088,7 +22942,7 @@ export default {
     { key: "armlen", label: "Arm", type: "select", options: ["Hand only", "Forearm", "Full arm"], def: "Forearm" },
     { key: "armw", label: "Arm width %", type: "slider", min: 40, max: 180, step: 1, def: 100 },
     { key: "cut", label: "Cut end", type: "select", options: ["Cuff", "Flat"], def: "Cuff" },
-    { key: "pose", label: "Pose", type: "select", options: ["Relaxed", "Spread", "Point", "Pinch", "Claw", "Wave", "Flip the bird", "Rock horns", "Half heart", "Mix"], def: "Relaxed" },
+    { key: "pose", label: "Pose", type: "select", options: ["Relaxed", "Spread", "Point", "Pinch", "Claw", "Wave", "Flip the bird", "Rock horns", "Half heart", "Mix"], def: "Relaxed", showIf: p => !p.poses || p.layout !== "Rows" },
     { key: "posejit", label: "Pose jitter %", type: "slider", min: 0, max: 100, step: 1, def: 25 },
     { key: "spread", label: "Spread %", type: "slider", min: 0, max: 150, step: 1, def: 100 },
     { key: "wrist", label: "Wrist bend °", type: "slider", min: -45, max: 45, step: 1, def: 0 },
@@ -22099,6 +22953,10 @@ export default {
     { key: "jitter", label: "Jitter %", type: "slider", min: 0, max: 100, step: 1, def: 30, showIf: (p) => p.layout === "Rows" || (p.layout === "Spine" && p.mount !== "Along") },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "grip", label: "Close (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "delay", label: "Finger delay (%)", type: "slider", def: 55, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Check fingertips", type: "check", def: false },
+    { key: "poses", label: "Pose strip", type: "check", def: false, showIf: p => p.layout === "Rows" },
   ],
 
   overlay(p, ctx, ins) {
@@ -22200,9 +23058,9 @@ export default {
     };
 
     // ---- build one hand+arm silhouette in local y-up frame (units: hand lengths) ----
-    const buildHand = (rng, stepL) => {
+    const buildHand = (rng, stepL, index = 0) => {
       const jn = () => (rng() - 0.5) * 2;
-      const pose = p.pose === "Mix"
+      const pose = p.poses && p.layout === "Rows" ? Object.values(POSES)[index % Object.keys(POSES).length] : p.pose === "Mix"
         ? POSES[POSE_KEYS[Math.floor(rng() * POSE_KEYS.length)]]
         : POSES[p.pose] || POSES.Relaxed;
       const wristHalf = 0.175 * clamp(1 + mutG * jn() * 0.4, 0.4, 2);
@@ -22238,7 +23096,10 @@ export default {
         }
         return pts;
       };
-      for (const f of fingers) {
+      for (const [i,f] of fingers.entries()) {
+        const delay = (p.delay ?? 55)*.008;
+        const t = unit(((p.grip || 0)/100-delay*i/(fingers.length-1))/(1-delay));
+        if (t) f.curl = f.curl.map((c,k)=>c+([60,70,35][k]-c)*t);
         f.chain = chainOf(f.bx, f.by, f.ang, PHX.map((q) => q * f.len), f.curl);
         f.rTip = f.r * 0.76;
       }
@@ -22295,7 +23156,15 @@ export default {
       }
       out.push([0.215 + mutG * jn() * 0.05, 0.3 + mutG * jn() * 0.04]);
       out.push([wristHalf, 0]);
-      return { out, nailShapes, wristHalf };
+      const tips = [thumb,...fingers].map(f=>f.chain.at(-1));
+      const inspect = transform => {
+        if (!p.check) return;
+        for (let i=0; i<tips.length; i++) {
+          const [x,y] = tips[i];
+          if (tips.slice(0,i).some(([u,v])=>Math.hypot(x-u,y-v)<.105)) mark(ctx,transform(tips[i]));
+        }
+      };
+      return { out, nailShapes, wristHalf, inspect };
     };
 
     // ---- arm radius profile (u: 0 = wrist, 1 = cut end), local hand-length units ----
@@ -22420,6 +23289,7 @@ export default {
               const px = (pt[0] - e[0]) * sizeMm, py = (pt[1] - e[1]) * sizeMm;
               return [anc[0] + bxC[0] * px + dirC[0] * py, anc[1] + bxC[1] * px + dirC[1] * py];
             };
+            hb.inspect(T);
             let sil = L.sil.map(T), nails = L.nails.map((ee) => ee.map(T)), rim = L.rim ? L.rim.map(T) : null;
             if (mir) { sil = sil.slice().reverse(); nails = nails.map((ee) => ee.slice().reverse()); }
             emit(sil, true);
@@ -22447,6 +23317,7 @@ export default {
         const T = (pt) => add(wristPt, add(mul(bx, pt[0] * s), mul(by, pt[1] * s)));
         const mir = p.which === "Left" || (p.which === "Mix" && rng() < 0.5);
         const hb = buildHand(rng, stepMm / s);
+        hb.inspect(pt=>T(mir ? [-pt[0],pt[1]] : pt));
         let hpts = hb.out.map((pt) => T(mir ? [-pt[0], pt[1]] : pt));
         let nails = hb.nailShapes.map((e) => e.map((pt) => T(mir ? [-pt[0], pt[1]] : pt)));
         if (mir) { hpts = hpts.slice().reverse(); nails = nails.map((e) => e.slice().reverse()); }
@@ -22479,7 +23350,7 @@ export default {
       const rng = mulberry32(seed * 7919 + i * 131 + 1);
       const jn = () => (rng() - 0.5) * 2;
       const mir = p.which === "Left" || (p.which === "Mix" && rng() < 0.5);
-      const hb = buildHand(rng, stepMm / sizeMm);
+      const hb = buildHand(rng, stepMm / sizeMm, i);
       const L = localSilhouette(rng, hb, i);
       let sil = L.sil;
       let nails = L.nails;
@@ -22502,6 +23373,7 @@ export default {
       const cy = M + chh * (r + 0.5) + jn() * jitAmt * chh * 0.08;
       const bx0 = (x0 + x1) / 2, by0 = (y0 + y1) / 2;
       const fin = (pt) => [cx + (pt[0] - bx0) * k, cy + (pt[1] - by0) * k];
+      hb.inspect(pt=>fin(place(pt)));
       sp = sp.map(fin); np = np.map((e) => e.map(fin)); rp = rp ? rp.map(fin) : null;
       if (mir) { sp = sp.slice().reverse(); np = np.map((e) => e.slice().reverse()); }
       emit(sp, true);
@@ -22872,6 +23744,7 @@ export default {
   key: "hatch",
     name: "Hatch Fill", cat: "mod", group: "fillstyle", ins: [Pin("paths")], outs: [Pin("paths")],
     params: [
+    { key: "connect", label: "Join adjacent rows", type: "check", def: false },
       { key: "region", label: "Region", type: "select", options: ["Inside shapes", "Outside (invert)"], def: "Inside shapes" },
       { key: "invMargin", label: "Invert margin mm", type: "slider", min: 0, max: 60, step: 1, def: 8 },
       { key: "angle", label: "Angle °", type: "slider", min: 0, max: 180, step: 1, def: 45 },
@@ -22883,6 +23756,7 @@ export default {
       { key: "layer", label: "Hatch pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.spacing) && p.spacing >= 0.3)) p = { ...p, spacing: 0.3 };
       const src = ins[0] || EMPTY;
       const paths = [];
       let closedPaths = src.paths.filter((pa) => pa.closed && pa.pts.length > 2);
@@ -22933,7 +23807,26 @@ export default {
       const cx = ctx.W / 2, cy = ctx.H / 2;
       const angles = p.cross ? [p.angle, p.angle + 90] : [p.angle];
       for (const angDeg of angles) {
+        let previous, comparisons=0;
+        // A link may touch the boundary at its ends. Reject crossings and tangencies
+        // inside the link, then check midpoint parity for concave shapes and holes.
+        const safeLink = (a,b) => {
+          const dx=b[0]-a[0],dy=b[1]-a[1],x=a[0]+dx/2,y=a[1]+dy/2;
+          if (Math.hypot(dx,dy)>p.spacing*2) return false;
+          let inside=false;
+          for (const {pts} of closedPaths) for (let i=0,j=pts.length-1;i<pts.length;j=i++) {
+            if (++comparisons > 30000000) throw new Error("Join adjacent rows exceeds 30M edge checks. Simplify the outline.");
+            const [u,v]=pts[j],ex=pts[i][0]-u,ey=pts[i][1]-v;
+            if ((v>y)!==(v+ey>y) && x<u+(y-v)*ex/ey) inside=!inside;
+            const det=dx*ey-dy*ex;
+            if (Math.abs(det)<1e-10) continue;
+            const t=((u-a[0])*ey-(v-a[1])*ex)/det, r=((u-a[0])*dy-(v-a[1])*dx)/det;
+            if (t>1e-7 && t<1-1e-7 && r>=-1e-7 && r<=1+1e-7) return false;
+          }
+          return inside;
+        };
         const a = (angDeg * Math.PI) / 180;
+        if (p.cross) ctx.guide?.([-1,1].map(s=>[cx+s*15*Math.cos(a),cy+s*15*Math.sin(a)]));
         const ca = Math.cos(-a), sa = Math.sin(-a);
         const caB = Math.cos(a), saB = Math.sin(a);
         /* kierrä muodot viivoituskulman avaruuteen */
@@ -22950,6 +23843,10 @@ export default {
           if (x < minX) minX = x; if (x > maxX) maxX = x;
         }
         if (minY === Infinity) continue;
+        const rows=Math.ceil((maxY-minY)/p.spacing);
+        const edges=rot.reduce((sum,pa)=>sum+pa.pts.length,0);
+        if (rows>1000000 || rows*edges>100000000 || minY+p.spacing<=minY)
+          throw new Error(rows+" hatch rows × "+edges+" edges. Increase spacing or simplify outlines.");
         let row = 0;
         for (let y = minY + p.spacing / 2; y < maxY; y += p.spacing, row++) {
           /* leikkauspisteet per muoto, even-odd */
@@ -22974,11 +23871,14 @@ export default {
               const dx = x - cx, dy = yy - cy;
               return [cx + dx * caB - dy * saB, cy + dx * saB + dy * caB];
             };
-            paths.push({
-              pts: [back([xA, y]), back([xB, y])],
-              closed: false,
-              layer: p.keepCol ? xLayer[order[k]] : Math.round(p.layer),
-            });
+            const pts=[back([xA,y]),back([xB,y])];
+            const layer=p.keepCol ? xLayer[order[k]] : Math.round(p.layer);
+            if (p.connect && previous?.layer===layer && safeLink(previous.pts.at(-1),pts[0])) {
+              previous.pts.push(...pts);
+            } else {
+              previous={pts,closed:false,layer};
+              paths.push(previous);
+            }
           }
         }
       }
@@ -23058,6 +23958,7 @@ export default {
 ## himmeli.js
 
 ```js
+import { radians, marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -23065,7 +23966,7 @@ export default {
     name: "Himmeli",
     cat: "gen",
     group: "structural",
-    desc: "Traditional Finnish straw mobile in 3D: octahedral straw units built into classic forms - Single crystal, Column (units tip to tip on threads), Chandelier (center with hanging side units), or Cluster (a two-layer cloud with pendants swinging on threads at seeded lengths and angles). Rotate with View yaw and pitch; wire Frame into Yaw and the mobile spins through the animation.",
+    desc: "Traditional Finnish straw mobile in 3D: octahedral straw units built into classic forms - Single crystal, Column (units tip to tip on threads), Chandelier (center with hanging side units), or Cluster (a two-layer cloud with pendants swinging on threads at seeded lengths and angles). Rotate with View yaw and pitch; wire Frame into Yaw and the mobile spins through the animation. Swing the hanging assembly about its suspension point with a fixed camera. Show knots marks the ends of the strings.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -23080,7 +23981,10 @@ export default {
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 8 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "swing", label: "Swing amplitude (°)", type: "slider", def: 0, min: 0, max: 45, step: 1 },
+      { key: "phase", label: "Pendulum (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.swing>0 },
+      { key: "check", label: "Show knots", type: "check", def: false, showIf: p => p.threads },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -23199,7 +24103,14 @@ export default {
       let ext = S;
       for (const s of segs) ext = Math.max(ext, Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2]), Math.abs(s[3]), Math.abs(s[4]), Math.abs(s[5]));
       const FOC = ext * 2 * (0.8 + 6 * (1 - p.persp));
-      const proj = (x, y, z) => {
+      const pivot=threads.length ? threads[0][1] : segs.reduce((v,s)=>Math.max(v,s[1],s[4]),-Infinity);
+    const swing=radians(p.swing)*Math.sin(radians(p.phase));
+    const proj = (x, y, z, angle=swing) => {
+      if (angle) {
+        const d=y-pivot;
+        y=pivot+x*Math.sin(angle)+d*Math.cos(angle);
+        x=x*Math.cos(angle)-d*Math.sin(angle);
+      }
         const X = x * cy2 + z * sy2;
         let Z = -x * sy2 + z * cy2;
         const Y = y * cp2 - Z * sp2;
@@ -23229,7 +24140,15 @@ export default {
           if (P[1] < fy0) fy0 = P[1]; if (P[1] > fy1) fy1 = P[1];
         }
       }
-      const sc = Math.min(bw / ((fx1 - fx0) || 1), bh / ((fy1 - fy0) || 1));
+      if (p.swing>0) {
+      // Fit both extremes and the arc between them once for every phase.
+      fx0=fy0=Infinity; fx1=fy1=-Infinity;
+      for (let i=-8;i<=8;i++) for (const s of [...segs,...threads]) for (const j of [0,3]) {
+        const [x,y]=proj(s[j],s[j+1],s[j+2],i*radians(p.swing)/8);
+        fx0=Math.min(fx0,x); fx1=Math.max(fx1,x); fy0=Math.min(fy0,y); fy1=Math.max(fy1,y);
+      }
+    }
+    const sc = Math.min(bw / ((fx1 - fx0) || 1), bh / ((fy1 - fy0) || 1));
       const ox = m + (bw - (fx1 - fx0) * sc) / 2 - fx0 * sc;
       const oy = m + (bh - (fy1 - fy0) * sc) / 2 - fy0 * sc;
       const L = Math.round(p.layer);
@@ -23238,7 +24157,10 @@ export default {
         pts: [[cl(o.A[0] * sc + ox, W), cl(o.A[1] * sc + oy, H)], [cl(o.B[0] * sc + ox, W), cl(o.B[1] * sc + oy, H)]],
         closed: false, layer: L
       }));
-      return applyStyle({ paths }, ins[0]);
+      if (p.check && p.threads) {
+      for (const [i,q] of out2.entries()) if (q.isThread) for (const pt of paths[i].pts) marker(ctx,pt);
+    }
+    return applyStyle({ paths }, ins[0]);
     }
   
 };
@@ -23427,6 +24349,7 @@ export default {
 ## image.js
 
 ```js
+import { traceContours } from "../image-contours.js";
 import { centerline } from "../centerline.js";
 import { Pin, EMPTY, PENS, mulberry32, noise2, pathLength, applyStyle } from "../helpers.js";
 
@@ -23620,7 +24543,7 @@ export default {
       const n=this._artNumber, {sample,rgb}=this._artSampler(img,fit);
       const seed=Math.round(n(p.seed,139,-2147483648,2147483647));
       const rng=mulberry32(seed*5479+101);
-      const cell=n(p.cell,2.4,0.4,30), strength=n(p.strength,0.8,0.1,1);
+      const cell=n(p.cell,2.4,0.8,30), strength=n(p.strength,0.8,0.1,1);
       const gamma=n(p.gamma,1,0.3,3), cutoff=n(p.cutoff,0.06,0,0.98);
       const jitter=n(p.jitter,0.25,0,0.45), pitch=n(p.pitch,0.3,0.15,2);
       const colours=Math.round(n(p.colours,1,1,6));
@@ -23738,13 +24661,14 @@ export default {
         if(cost<=budget){chosen.push({index:m.index,paths});budget-=cost;}
         if(budget<2)break;
       }
+      if (chosen.length<marks.length) ctx.report?.(chosen.length+"/"+marks.length+" marks selected · "+(112000-budget)+"/112000 points");
       chosen.sort((a,b)=>a.index-b.index);
       return applyStyle({paths:chosen.flatMap(m=>m.paths)},ins[0]);
     },
     _ramsCompute(ins, p, ctx, img) {
       const fit=this._artFit(p,ctx,img); if(!fit)return EMPTY;
       const n=this._artNumber, {sample}=this._artSampler(img,fit);
-      const cell=n(p.cell,2.4,0.4,30), strength=n(p.strength,0.8,0,1);
+      const cell=n(p.cell,2.4,0.8,30), strength=n(p.strength,0.8,0,1);
       const gamma=n(p.gamma,1,0.3,3), cutoff=n(p.cutoff,0.06,0,0.98);
       const smoothing=n(p.ramsSmooth,1.2,0,12), angle=n(p.ramsAngle,0,-180,180)*Math.PI/180;
       const minLength=n(p.ramsMin,1,0,30), layer=Math.round(n(p.layer,0,0,11));
@@ -23904,8 +24828,10 @@ export default {
       return applyStyle({paths},ins[0]);
     },
     compute(ins, p, ctx, node) {
+      if (!(Number.isFinite(p.cell) && p.cell >= 0.8)) p = { ...p, cell: 0.8 };
       const img = this._usesDrawing(p,ins) ? this._drawingImage(p,ctx,ins?.[1]) : node?.data?.img;
       if (!img) return EMPTY;
+      ctx.report?.((this._usesDrawing(p,ins) ? "Drawing" : "Photo") + " · " + img.w + " × " + img.h + " px · " + p.mode);
       if (p.mode === "Centerline") {
         const fit=this._artFit(p,ctx,img);if(!fit)return EMPTY;
         return applyStyle(centerline(img,fit,{threshold:p.traceThreshold,resolution:p.traceResolution,minLength:p.traceMinLength,invert:p.invert,layer:Math.round(p.layer||0)}),ins[0]);
@@ -23914,102 +24840,7 @@ export default {
       if (p.mode === "Rams contour") return this._ramsCompute(ins, p, ctx, img);
       if (["Organic dots", "Short strokes", "Cross stitches", "Square weave"].includes(p.mode)) return this._artCompute(ins, p, ctx, img);
       if (p.mode === "Contours (trace)") {
-        /* verbatim traceimg body — merged 2.51; traceimg is a hidden alias */
-      const { W, H } = ctx;
-      const m = Math.max(0, p.margin);
-      const boxW = W - 2 * m, boxH = H - 2 * m;
-      if (boxW < 10 || boxH < 10) return applyStyle({ paths: [] }, ins[0]);
-      const sc = Math.min(boxW / img.w, boxH / img.h);
-      const iw = img.w * sc, ih = img.h * sc;
-      const ox = (W - iw) / 2, oy = (H - ih) / 2;
-      const darkAt = (x, y) => {
-        const u = (x - ox) / sc - 0.5, v = (y - oy) / sc - 0.5;
-        const iu = Math.floor(u), iv = Math.floor(v);
-        const s = (a, b) => (a < 0 || b < 0 || a >= img.w || b >= img.h) ? 0 : img.g[b * img.w + a];
-        const fu = u - iu, fv = v - iv;
-        let d = s(iu, iv) * (1 - fu) * (1 - fv) + s(iu + 1, iv) * fu * (1 - fv) +
-                s(iu, iv + 1) * (1 - fu) * fv + s(iu + 1, iv + 1) * fu * fv;
-        return p.invert ? 1 - d : d;
-      };
-      const cell = Math.max(0.5, p.cell);
-      const cols = Math.max(2, Math.round(iw / cell) + 1);
-      const rows = Math.max(2, Math.round(ih / cell) + 1);
-      const gx = (c) => ox + (c / (cols - 1)) * iw;
-      const gy = (r) => oy + (r / (rows - 1)) * ih;
-      const F = new Float64Array(cols * rows);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) F[r * cols + c] = darkAt(gx(c), gy(r));
-      const NL = Math.max(1, Math.min(8, Math.round(p.levels)));
-      const lo = Math.min(p.low, p.high), hi = Math.max(p.low, p.high);
-      const segs = [];
-      const interp = (a, b, lvl) => Math.abs(b - a) < 1e-12 ? 0.5 : (lvl - a) / (b - a);
-      for (let li = 0; li < NL; li++) {
-        const lvl = NL === 1 ? (lo + hi) / 2 : lo + (li / (NL - 1)) * (hi - lo);
-        for (let r = 0; r < rows - 1; r++) {
-          for (let c = 0; c < cols - 1; c++) {
-            const tl = F[r * cols + c], tr = F[r * cols + c + 1];
-            const bl = F[(r + 1) * cols + c], br = F[(r + 1) * cols + c + 1];
-            let idx = 0;
-            if (tl > lvl) idx |= 8; if (tr > lvl) idx |= 4;
-            if (br > lvl) idx |= 2; if (bl > lvl) idx |= 1;
-            if (idx === 0 || idx === 15) continue;
-            const xL = gx(c), xR = gx(c + 1), yT = gy(r), yB = gy(r + 1);
-            const eT = () => [xL + interp(tl, tr, lvl) * (xR - xL), yT];
-            const eB = () => [xL + interp(bl, br, lvl) * (xR - xL), yB];
-            const eL = () => [xL, yT + interp(tl, bl, lvl) * (yB - yT)];
-            const eR = () => [xR, yT + interp(tr, br, lvl) * (yB - yT)];
-            const S = (A, B) => segs.push([A, B]);
-            switch (idx) {
-              case 1: S(eL(), eB()); break; case 2: S(eB(), eR()); break;
-              case 3: S(eL(), eR()); break; case 4: S(eT(), eR()); break;
-              case 5: S(eL(), eT()); S(eB(), eR()); break;
-              case 6: S(eT(), eB()); break; case 7: S(eL(), eT()); break;
-              case 8: S(eL(), eT()); break; case 9: S(eT(), eB()); break;
-              case 10: S(eL(), eB()); S(eT(), eR()); break;
-              case 11: S(eT(), eR()); break; case 12: S(eL(), eR()); break;
-              case 13: S(eB(), eR()); break; case 14: S(eL(), eB()); break;
-            }
-          }
-        }
-      }
-      const q = (v) => Math.round(v * 100) / 100;
-      const kk = (pt) => q(pt[0]) + "," + q(pt[1]);
-      const map = new Map();
-      const items = segs.map((s) => ({ a: s[0], b: s[1], used: false }));
-      const push = (k, ref) => { let a = map.get(k); if (!a) { a = []; map.set(k, a); } a.push(ref); };
-      items.forEach((s, i) => { push(kk(s.a), { i, end: "a" }); push(kk(s.b), { i, end: "b" }); });
-      const paths = [];
-      const L = Math.round(p.layer);
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].used) continue;
-        items[i].used = true;
-        const chain = [items[i].a, items[i].b];
-        let grow = true;
-        while (grow) {
-          grow = false;
-          for (const ref of (map.get(kk(chain[chain.length - 1])) || [])) {
-            const s = items[ref.i];
-            if (s.used) continue;
-            chain.push(ref.end === "a" ? s.b : s.a);
-            s.used = true; grow = true; break;
-          }
-        }
-        grow = true;
-        while (grow) {
-          grow = false;
-          for (const ref of (map.get(kk(chain[0])) || [])) {
-            const s = items[ref.i];
-            if (s.used) continue;
-            chain.unshift(ref.end === "a" ? s.b : s.a);
-            s.used = true; grow = true; break;
-          }
-        }
-        if (chain.length < 3) continue;
-        if (p.minlen > 0 && pathLength(chain, false) < p.minlen) continue;
-        const closed = Math.hypot(chain[0][0] - chain[chain.length - 1][0], chain[0][1] - chain[chain.length - 1][1]) < cell * 1.5;
-        if (closed) chain.pop();
-        if (chain.length > 2) paths.push({ pts: chain, closed, layer: L });
-      }
-      return applyStyle({ paths }, ins[0]);
+        return traceContours(img, ins, p, ctx, .8);
       }
       const { W, H } = ctx;
       const m = p.margin;
@@ -24088,7 +24919,8 @@ export default {
         const rng = mulberry32(p.seed * 5479 + 101);
         const attempts = Math.round((iw * ih) / (p.cell * p.cell) * 1.6);
         let budget = 60000;
-        for (let i = 0; i < attempts && budget > 0; i++) {
+        let i=0;
+        for (; i < attempts && budget > 0; i++) {
           const sx = x0 + rng() * iw, sy = y0 + rng() * ih;
           const d0 = darkAt(sx, sy);
           if (d0 < p.cutoff || rng() > d0) continue;
@@ -24105,6 +24937,7 @@ export default {
           budget -= pts.length;
           paths.push({ pts, closed: false, layer: L });
         }
+        if (i<attempts) ctx.report?.(i+"/"+attempts+" flow samples · 60,000 point limit");
       }
       return applyStyle({ paths }, ins[0]);
     },
@@ -24734,7 +25567,12 @@ export default {
     };
     // Sanitized source in original millimetres. Open strokes are meaningful
     // for tubes and ink; never mutate the caller's points or frozen image.
-    const strokes=()=>surfaceSource(ins?.[0]);
+    const strokes=()=>{
+      const paths=ins?.[0]?.paths || [];
+      const points=paths.reduce((sum,pa)=>sum+pa.pts.length,0);
+      if (paths.length>30000 || points>120000) ctx.report?.("Surface rejected · "+paths.length+"/30000 paths · "+points+"/120000 points");
+      return surfaceSource(ins?.[0]);
+    };
     // Arc-length lookup makes both tube and ink density independent of the
     // source's point spacing. Include the closing segment exactly once.
     const track=q=>{
@@ -24984,7 +25822,7 @@ export default {
   name: "Ink Burst",
   cat: "gen",
   group: "organic",
-  desc: "A decalcomania squash print - the radial ink burst you get pressing paint between two surfaces and pulling them apart. A dense striated core radiates fine wavy filaments around a blank center void; a coherent noise field bends neighboring filaments together into the classic suction channels, and Breakup tears them into lens-shaped gaps. Beyond the body, Tendrils launch outward with a long-tail length distribution (Reach), curling as they go (Curl), and every one ends in an ink droplet drawn as the SAME continuous stroke - the stem flows straight into an inward spiral fill, one pen-down per tendril. Beads sprinkles small droplets along the stems, and stray blobs spatter the mid ring. Aspect squeezes the burst into an oval, Edge roughens the outline. Everything is seeded and every filament, tendril and droplet is unique. Tip: this loves a thick pen; run two seeds on the same sheet with Transparent-style layering for a double-pull monotype look.",
+  desc: "A decalcomania squash print - the radial ink burst you get pressing paint between two surfaces and pulling them apart. A dense striated core radiates fine wavy filaments around a blank center void; a coherent noise field bends neighboring filaments together into the classic suction channels, and Breakup tears them into lens-shaped gaps. Beyond the body, Tendrils launch outward with a long-tail length distribution (Reach), curling as they go (Curl), and every one ends in an ink droplet drawn as the SAME continuous stroke - the stem flows straight into an inward spiral fill, one pen-down per tendril. Beads sprinkles small droplets along the stems, and stray blobs spatter the mid ring. Aspect squeezes the burst into an oval, Edge roughens the outline. Everything is seeded and every filament, tendril and droplet is unique. Tip: this loves a thick pen; run two seeds on the same sheet with Transparent-style layering for a double-pull monotype look. Set Direction bias to concentrate tendrils, droplets and filaments in a chosen direction. Zero degrees points right, positive angles turn clockwise.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -25004,6 +25842,8 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 1 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
+    { key: "bias", label: "Direction bias %", type: "slider", min: 0, max: 95, step: 1, def: 0 },
+    { key: "direction", label: "Direction °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.bias > 0 },
   ],
   _geom(p, ctx) {
     const { W, H } = ctx;
@@ -25063,6 +25903,9 @@ export default {
     };
     const P = (th, r) => [cx + Math.cos(th) * r * ax, cy + Math.sin(th) * r * ay];
     /* seamless outline roughness sampled on a circle */
+    const direction = (p.direction % 360) * Math.PI/180;
+    // A monotonic angular warp preserves the order of the body filaments.
+    const aim = a => p.bias > 0 ? a - p.bias/100*Math.sin(a-direction) : a;
     const eAt = (th) => 1 + edge * 0.3 * (noise2(Math.cos(th) * 1.8 + 7, Math.sin(th) * 1.8 + 7, seed + 13) - 0.5) * 2;
     /* inward spiral droplet: continues an existing stroke from entry point pE toward center C */
     const spiral = (out, C, rb, dirx, diry) => {
@@ -25082,7 +25925,7 @@ export default {
     /* ---- 1. striated body: radial filaments through a coherent bend field ---- */
     const nS = Math.round(Math.max(0, Math.min(1, p.striae)) * 440);
     for (let i = 0; i < nS; i++) {
-      const th = (i / nS) * Math.PI * 2 + (hash2(i, 7, seed + 3) - 0.5) * ((Math.PI * 2) / nS) * 0.8;
+      const th = aim((i / nS) * Math.PI * 2 + (hash2(i, 7, seed + 3) - 0.5) * ((Math.PI * 2) / nS) * 0.8);
       const e = eAt(th);
       const rC = core * R * (0.85 + 0.3 * hash2(i, 11, seed + 5));
       const rB = body * R * e * (0.9 + 0.2 * hash2(i, 17, seed + 9));
@@ -25108,7 +25951,7 @@ export default {
     /* ---- 2. tendrils: curling stems that flow into an inward-spiral droplet ---- */
     for (let t = 0; t < nT; t++) {
       const rng = mulberry32(seed * 7919 + t * 613 + 101);
-      const th = rng() * Math.PI * 2;
+      const th = aim(rng() * Math.PI * 2);
       const rS = body * R * eAt(th) * (0.85 + 0.25 * rng());
       const len = R * (0.08 + Math.pow(rng(), 1.6) * reach * 0.9);
       let [x, y] = P(th, rS);
@@ -25143,7 +25986,7 @@ export default {
     const nSp = Math.round(12 + nT * 0.18);
     for (let q = 0; q < nSp; q++) {
       const rng = mulberry32(seed * 7919 + q * 271 + 907);
-      const th = rng() * Math.PI * 2;
+      const th = aim(rng() * Math.PI * 2);
       const r = R * (core * 1.4 + rng() * body);
       const rb = blob * (0.15 + Math.pow(rng(), 1.5) * 0.45);
       const [x, y] = P(th, r);
@@ -25626,7 +26469,13 @@ export default {
         } else for (const q of pts) points.push({ x: q[0], y: q[1], ...(image ? {} : { density: 1 }) });
       }
     }
-    return buildInkDecayJob({ image, points, params: p, ctx, profile: node?.data?.inkProfile });
+    const job=buildInkDecayJob({ image, points, params: p, ctx, profile: node?.data?.inkProfile });
+    const plan=job.inkDecay?.optimization;
+    if (plan) {
+      ctx.report?.(plan.requestedMode+" → "+plan.mode+" · "+plan.objective);
+      for (const note of plan.notes || []) ctx.report?.(note);
+    }
+    return job;
   },
 };
 ```
@@ -26142,7 +26991,8 @@ export default {
       { key: "angTol", label: "Angle tolerance °", type: "slider", min: 5, max: 180, step: 1, def: 60 },
       { key: "samePen", label: "Same pen only", type: "check", def: true },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx) {
+      let changed = 0, joinsMade = 0, comparisons = 0;
       const src = ins[0] || EMPTY;
       const out = src.paths.filter((pa) => pa.closed || pa.pts.length < 2);
       let items = src.paths.filter((pa) => !pa.closed && pa.pts.length >= 2)
@@ -26167,6 +27017,7 @@ export default {
           pts.push([
             u * u * u * A[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * B[0],
             u * u * u * A[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * B[1],
+            ...(A[2] == null || B[2] == null ? [] : [A[2] + t * (B[2]-A[2])]),
           ]);
         }
         return pts;
@@ -26181,9 +27032,17 @@ export default {
           }
         });
         const cands = [];
+        const grid = new Map();
+        const size = Math.max(.1, p.gap);
         for (let a = 0; a < ends.length; a++) {
-          for (let b = a + 1; b < ends.length; b++) {
-            const A = ends[a], B = ends[b];
+          const x = Math.floor(ends[a].pt[0]/size), y = Math.floor(ends[a].pt[1]/size);
+          const key = x + "," + y;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(a);
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+          for (const b of grid.get((x+dx) + "," + (y+dy)) || []) {
+            if (++comparisons>30000000) throw new Error("Too many nearby ends. Reduce the gap.");
+            const A = ends[b], B = ends[a];
             if (A.ii === B.ii) continue;
             if (p.samePen && A.layer !== B.layer) continue;
             const dx = B.pt[0] - A.pt[0], dy = B.pt[1] - A.pt[1];
@@ -26194,11 +27053,12 @@ export default {
             const angB = angBetween(B.dir[0], B.dir[1], -dx / L, -dy / L);
             if (angA > tol || angB > tol) continue;
             /* pisteytys: etäisyys + kulmien sileyssakko */
-            cands.push({ a, b, d, score: d * (1 + (angA + angB) / Math.max(0.15, tol)) });
+            if (cands.length >= 500000) throw new Error("Too many nearby ends. Reduce the gap.");
+            cands.push({ a:b, b:a, d, score: d * (1 + (angA + angB) / Math.max(0.15, tol)) });
           }
         }
         if (!cands.length) break;
-        cands.sort((x, y) => x.score - y.score);
+        cands.sort((x, y) => x.score - y.score || x.a-y.a || x.b-y.b);
         const usedItem = new Set();
         const joins = [];
         for (const c of cands) {
@@ -26217,6 +27077,9 @@ export default {
           if (B.e === 1) pj = [...pj].reverse();
           const Ap = pi[pi.length - 1], Bp = pj[0];
           const conn = bezier(Ap, outDir(pi, 1), Bp, outDir(pj, 0), c.d);
+          if (A.layer !== B.layer) changed++;
+          joinsMade++;
+          ctx?.guide?.([Ap,...conn,Bp]);
           added.push({ pts: [...pi, ...conn, ...pj], layer: items[A.ii].layer });
           remove.add(A.ii); remove.add(B.ii);
         }
@@ -26232,12 +27095,16 @@ export default {
           const L = d || 1;
           if (angBetween(dA[0], dA[1], dx / L, dy / L) <= tol &&
               angBetween(dB[0], dB[1], -dx / L, -dy / L) <= tol) {
-            it.pts = [...it.pts, ...bezier(A, dA, B, dB, d)];
+            const curve = bezier(A, dA, B, dB, d);
+            ctx?.guide?.([A,...curve,B]);
+            joinsMade++;
+            it.pts = [...it.pts, ...curve];
             it.closed = true;
           }
         }
         out.push({ pts: it.pts, closed: !!it.closed, layer: it.layer });
       }
+      ctx?.report?.(joinsMade + " joins · first pen replaces second on " + changed + " joins");
       return { paths: out };
     },
   
@@ -26389,6 +27256,7 @@ export default {
 ## kaisla.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
@@ -26399,7 +27267,7 @@ export default {
   name: "Kaisla",
   cat: "gen",
   group: "nature",
-  desc: "Long reeds for narrow receipt rolls. Stalk length % follows the canvas length; Length variation scatters the tips. Sway and Lean bend across the available paper width without shortening the stalks. Sway repeat, Joint spacing and Leaf spacing are physical millimetres, so the detail repeats along metre-long stems. Stem width tapers into a fine tip using real parallel strokes at Pen pitch. Leaves are pointed outlines with optional veins; Seed head adds Feathery reeds or Cattail clubs. Orientation turns the whole growth horizontally. Every mark stays inside Margin. Dense requests coarsen sampling and feature spacing evenly across all stalks rather than dropping their tips. Pens change colour only; no solid preview-only fills. Search: reed, reeds, rush, kaisla, ruoko, receipt, roll.",
+  desc: "Long reeds for narrow receipt rolls. Stalk length % follows the canvas length; Length variation scatters the tips. Sway and Lean bend across the available paper width without shortening the stalks. Sway repeat, Joint spacing and Leaf spacing are physical millimetres, so the detail repeats along metre-long stems. Stem width tapers into a fine tip using real parallel strokes at Pen pitch. Leaves are pointed outlines with optional veins; Seed head adds Feathery reeds or Cattail clubs. Orientation turns the whole growth horizontally. Every mark stays inside Margin. Dense requests coarsen sampling and feature spacing evenly across all stalks rather than dropping their tips. Pens change colour only; no solid preview-only fills. Search: reed, reeds, rush, kaisla, ruoko, receipt, roll. A common gust reaches taller tips later. Inspect joints crossed by multiple passes.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -26428,6 +27296,10 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 17 },
     { key: "layer", label: "Stem pen", type: "pen", def: 0 },
     { key: "detailPen", label: "Leaf / head pen", type: "pen", def: 0, showIf: p => p.leaves || p.head !== "None" },
+    { key: "wind", label: "Wind (mm)", type: "slider", def: 0, min: 0, max: 50, step: 0.5 },
+    { key: "phase", label: "Wind phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.wind > 0 },
+    { key: "lag", label: "Height lag (°)", type: "slider", def: 90, min: 0, max: 360, step: 1, showIf: p => p.wind > 0 },
+    { key: "check", label: "Multi-pass joints", type: "check", def: false, showIf: p => p.joints },
   ],
   overlay(p, ctx) {
     const m = num(p.margin, 5, 0, Math.min(ctx.W, ctx.H) / 2);
@@ -26464,9 +27336,10 @@ export default {
       const phase = rng() * Math.PI * 2, lean = num(p.lean, 5, -200, 200) * (0.5 + rng() * 0.5);
       const sway = num(p.sway, 6, 0, 200) * (0.7 + rng() * 0.3);
       const stalkWidth = width * (0.7 + rng() * 0.3);
+      const gust = (p.wind || 0) * Math.sin(radians(p.phase) - (p.lag || 0)*Math.PI/180 * len/maxLength);
       const centre = s => {
         const t = s / len;
-        const raw = lean * smooth(t) + sway * Math.sin(s / swayPeriod * Math.PI * 2 + phase) * smooth(t * 4)
+        const raw = (lean + gust) * smooth(t) + sway * Math.sin(s / swayPeriod * Math.PI * 2 + phase) * smooth(t * 4)
           + roughness * 0.7 * (noise2(s / Math.max(12, step * 12), stalk * 3.1, seed) - 0.5) * smooth(t * 8);
         const room = raw >= 0 ? across - reserve - base : base - reserve;
         // A soft lateral limit preserves the full height instead of shortening
@@ -26487,6 +27360,7 @@ export default {
       if (p.joints) {
         for (let s = jointSpacing * (0.6 + rng() * 0.35); s < len * 0.92; s += jointSpacing) {
           const [u, y] = centre(s), half = Math.min(reserve * 0.9, widthAt(s) * 0.9 + 0.35);
+          if (p.check && passes > 1) mark(ctx, toXY(u,y));
           emit([[u - half, y], [u, y + Math.min(0.5, len - s)], [u + half, y]]);
         }
       }
@@ -26624,13 +27498,13 @@ export default {
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
       const rot = (pts, cx, cy, rad) =>
-        pts.map(([x, y]) => {
+        pts.map(([x, y, ...tail]) => {
           const dx = x - cx, dy = y - cy;
-          return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + dx * Math.sin(rad) + dy * Math.cos(rad)];
+          return [cx + dx * Math.cos(rad) - dy * Math.sin(rad), cy + dx * Math.sin(rad) + dy * Math.cos(rad), ...tail];
         });
       const n = src.paths.length || 1;
       const paths = src.paths.map((path, i) => {
-        const f = p.grad ? i / n : 1;
+        const f = p._includeEnd ? (n===1 ? 1 : i/(n-1)) : p.grad ? i / n : 1;
         const rad = ((p.deg * Math.PI) / 180) * f;
         let cx = ctx.W / 2, cy = ctx.H / 2;
         if (p.per) {
@@ -27475,7 +28349,8 @@ export default {
 
     const paths = [];
     let total = 0;
-    const push = (pts, closed, layer) => { if (pts.length >= 2 && total < BUDGET) { paths.push({ pts, closed, layer }); total += pts.length; } };
+    let requested=0;
+    const push = (pts, closed, layer) => { requested+=pts.length; if (pts.length >= 2 && total + pts.length <= BUDGET) { paths.push({ pts, closed, layer }); total += pts.length; } };
     const strandPen = (k) => p.penPer ? (PL + k) % 12 : PL;
 
     /* ---- centerline output (with optional under gaps) ---- */
@@ -27650,6 +28525,7 @@ export default {
         }
       }
     }
+    if (requested>total) ctx.report?.(total+"/"+requested+" points fit · budget "+BUDGET);
     return applyStyle({ paths }, ins[1]);
   },
 
@@ -27679,16 +28555,21 @@ export default {
     group: "organic",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
+    desc: "Draw a doily, edging, mesh or braided ring. Braid alternates the upper strand at each crossing. Set the gap in millimetres and choose a separate second pen.",
     params: [
-      { key: "mode", label: "Pattern", type: "select", options: ["Doily", "Edging", "Mesh ground"], def: "Doily" },
+      { key: "mode", label: "Pattern", type: "select", options: ["Doily", "Edging", "Mesh ground", "Braid"], def: "Doily" },
       { key: "rings", label: "Rings (doily)", type: "slider", min: 1, max: 10, step: 1, def: 5 },
       { key: "sectors", label: "Sectors / scallops", type: "slider", min: 4, max: 40, step: 1, def: 16 },
       { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.05, def: 0.6 },
-      { key: "picots", label: "Picots", type: "check", def: true },
+      { key: "picots", label: "Picots", type: "check", def: true, showIf: p => p.mode !== "Braid" },
       { key: "depth", label: "Depth mm (edging)", type: "slider", min: 10, max: 80, step: 1, def: 30 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 7 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "width", label: "Braid width mm", type: "slider", min: 1, max: 40, step: 0.5, def: 15, showIf: p => p.mode === "Braid" },
+      { key: "gap", label: "Crossing gap mm", type: "slider", min: 0, max: 6, step: 0.1, def: 1.4, showIf: p => p.mode === "Braid" },
+      { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.mode === "Braid" },
+      { key: "second", label: "Second pen", type: "pen", def: 1, showIf: p => p.mode === "Braid" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -27698,6 +28579,30 @@ export default {
       const det = Math.max(0, Math.min(1, p.detail));
       const TWO = Math.PI * 2;
       const paths = [];
+      if (p.mode === "Braid") {
+        const outer = Math.min(W,H)/2-m;
+        if (outer < 3) return applyStyle({paths},ins[0]);
+        const amplitude = Math.min(outer*0.42,p.width/2);
+        const mid = outer-amplitude;
+        const samples = Math.ceil(12+det*36);
+        // From one underpass to the next. Each stroke crosses the other
+        // strand at its midpoint, so no connecting line crosses the gap.
+        const halfGap = Math.min(0.2,p.gap/(2*TWO*Math.hypot(mid/S,amplitude)));
+        for (let side=0; side<2; side++) {
+          const layer = side ? Math.round(p.second) : L;
+          for (let i=0; i<S; i++) {
+            const pts=[];
+            for (let j=0; j<=samples; j++) {
+              const t=halfGap + (1-2*halfGap)*j/samples;
+              const a=TWO*((i+t+side*0.5)/S+(p.phase%360)/360);
+              const r=mid+amplitude*Math.sin(TWO*t);
+              pts.push([W/2+r*Math.cos(a),H/2+r*Math.sin(a)]);
+            }
+            paths.push({pts,closed:false,layer});
+          }
+        }
+        return applyStyle({paths},ins[0]);
+      }
       const circleAt = (cx, cy, r, n) => {
         const pts = [];
         for (let i = 0; i < n; i++) {
@@ -27968,6 +28873,7 @@ export default {
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, px: ctx.W / 2, py: ctx.H / 2 };
       const L = Math.round(p.layer);
       const paths = [];
       /* pyorahdysprofiili r(t), t = 0 ylhaalla .. 1 alhaalla */
@@ -28018,11 +28924,12 @@ export default {
 ## lattice_type.js
 
 ```js
+import { cycle, marker, writeStrokes } from "../letterforms.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
   key: "lattice_type", name: "Lattice Type", cat: "gen", group: "textimg",
-  desc: "Grid-built lettering with rounded stems, projecting crossbars and round junction dots. The authored alphabet includes capitals, lowercase, digits, basic punctuation and Ä/Ö/Å; unsupported characters become ?. Text keeps its case and | starts a new line, up to 128 characters. Letter height sets the six-cell cap height; Width stretches the letter skeleton. Round corners, Crossbar reach and Dot radius change the structure. Dots can be outlined or filled with real plotter hatch lines at Dot hatch gap. The complete composition shrinks uniformly to Margin, including accents and projecting marks. Tight Letter gap deliberately connects neighbouring letters. Separate pens assigns stems, crossbars and dots to different pens. Purple Style is applied last; exceptionally dense styles coarsen their dash pitch to retain the complete text within the point budget. Numeric controls accept Frame wires for animation.",
+  desc: "Grid-built lettering with rounded stems, projecting crossbars and round junction dots. The authored alphabet includes capitals, lowercase, digits, basic punctuation and Ä/Ö/Å; unsupported characters become ?. Text keeps its case and | starts a new line, up to 128 characters. Letter height sets the six-cell cap height; Width stretches the letter skeleton. Round corners, Crossbar reach and Dot radius change the structure. Dots can be outlined or filled with real plotter hatch lines at Dot hatch gap. The complete composition shrinks uniformly to Margin, including accents and projecting marks. Tight Letter gap deliberately connects neighbouring letters. Separate pens assigns stems, crossbars and dots to different pens. Purple Style is applied last; exceptionally dense styles coarsen their dash pitch to retain the complete text within the point budget. Numeric controls accept Frame wires for animation. Sample stems on a shared grid across the whole text. Slide the crossbars independently of the dots. Inspect tight opposing bars before plotting.",
   ins: [Pin("style", "Style")], outs: [Pin("paths")],
   params: [
     { key: "text", label: "Text (| = new line; max 128)", type: "text", def: "TRANSIT|GOTHIC" },
@@ -28042,6 +28949,11 @@ export default {
     { key: "layer", label: "Stem pen", type: "pen", def: 0 },
     { key: "barPen", label: "Crossbar pen", type: "pen", def: 1, showIf: p => p.separate },
     { key: "dotPen", label: "Dot pen", type: "pen", def: 2, showIf: p => p.separate },
+    { key: "shared", label: "Shared grid", type: "check", def: false },
+    { key: "pitch", label: "Bar pitch (cells)", type: "slider", def: 1, min: 0.5, max: 4, step: 0.05, showIf: p => p.shared },
+    { key: "phase", label: "Grid phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.shared },
+    { key: "clearance", label: "Check openings (mm)", type: "slider", def: 0, min: 0, max: 4, step: 0.1 },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
   _glyphs() {
     // Six-cell cap height, four-cell x-height. ! keeps a joining corner square.
@@ -28156,7 +29068,7 @@ export default {
     const accents={"Ä":"A","Ö":"O","Å":"A","ä":"a","ö":"o","å":"a"};
     let letter=0;
     for(let row=0;row<lines.length;row++) {
-      const core=[],nodes=[];let x=0;
+      const core=[],nodes=[],letters=[];let x=0;
       for(const ch of lines[row]) {
         const g=F[accents[ch] || ch] || F["?"],local=g.s.map(s=>this._round(s,p.round)), anchors=new Map();
         const edges=local.flatMap(q=>q.pts.length<2?[]:(q.closed?[...q.pts,q.pts[0]]:q.pts).slice(1).map((b,i)=>[q.pts[i],b]));
@@ -28171,16 +29083,16 @@ export default {
           if(ch==='Å'||ch==='å')anchors.set(`2,${ay}`,[2,ay]);
           else {anchors.set(`1,${ay}`,[1,ay]);anchors.set(`3,${ay}`,[3,ay]);}
         }
-        for(const q of local)if(q.pts.length>1)core.push({...q,pts:q.pts.map(([a,b])=>[(x+a)*p.width,b+row*(6+p.linegap)])});
+        for(const q of local)if(q.pts.length>1) { letters.push(letter); core.push({...q,pts:q.pts.map(([a,b])=>[(x+a)*p.width,b+row*(6+p.linegap)])}); }
         for(const a of anchors.values())nodes.push({point:[(x+a[0])*p.width,a[1]+row*(6+p.linegap)],edges:edges.map(([b,c])=>[[b[0]*p.width,b[1]],[c[0]*p.width,c[1]]]),local:[a[0]*p.width,a[1]],letter});
         x+=g.w+p.tracking;letter++;
       }
-      rows.push({core,nodes,width:Math.max(0,x-p.tracking)});
+      rows.push({core,nodes,letters,width:Math.max(0,x-p.tracking)});
     }
     const width=Math.max(0,...rows.map(r=>r.width));
     const core=[],nodes=[];
     for(const row of rows){const shift=(width-row.width)*(p.align==='Left'?0:p.align==='Right'?1:.5)*p.width;core.push(...row.core.map(q=>({...q,pts:q.pts.map(([x,y])=>[x+shift,y])})));nodes.push(...row.nodes.map(n=>({...n,point:[n.point[0]+shift,n.point[1]]})));}
-    return {core,nodes};
+    return {core,nodes,letters:rows.flatMap(r=>r.letters)};
   },
   _layout(p,ctx) {
     const W=Number(ctx?.W),H=Number(ctx?.H);if(!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0)return null;
@@ -28198,7 +29110,37 @@ export default {
     const map=([x,y])=>[L.x+(x-L.x0)*L.cell,L.y+(y-L.y0)*L.cell];
     const paths=L.core.map(q=>({...q,pts:q.pts.map(map),layer:p.layer})),bars=new Map();
     const barLayer=p.separate?p.barPen:p.layer,dotLayer=p.separate?p.dotPen:p.layer;
-    for(const n of L.nodes)for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    // Keep a separate list of bar centres for each glyph. A gap across two
+    // different letters is tracking, not a counter inside a character.
+    const probes=new Map();
+    const probe=(letter,axis,fixed,t)=>{
+      if (!p.clearance) return;
+      const key=letter+":"+axis+":"+fixed.toFixed(6);
+      if (!probes.has(key)) probes.set(key,{axis,fixed,positions:new Set()});
+      probes.get(key).positions.add(t);
+    };
+    if (p.shared && p.bars>0) {
+      const start=cycle(p.phase)*p.pitch;
+      for (const [j,path] of L.core.entries()) {
+        for (let i=path.closed ? 0 : 1; i<path.pts.length; i++) {
+          const a=path.pts.at(i-1), b=path.pts[i];
+          // Each edge receives transverse marks, never an extra line along the stem.
+          const k=Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1]) ? 0 : 1;
+          const lo=Math.min(a[k],b[k]), hi=Math.max(a[k],b[k]);
+          if (hi-lo<1e-8) continue;
+          for (let n=Math.ceil((lo-start)/p.pitch-1e-8); n*p.pitch+start<=hi+1e-8; n++) {
+            const axis=k ? "h" : "v", fixed=n*p.pitch+start;
+            const t=a[1-k]+(b[1-k]-a[1-k])*(fixed-a[k])/(b[k]-a[k]);
+            const key=axis+":"+fixed;
+            if (!bars.has(key)) bars.set(key,{axis,fixed,spans:[]});
+            const min=k ? L.x0 : L.y0, max=min+(k ? L.w : L.h);
+            bars.get(key).spans.push([Math.max(min,t-p.bars),Math.min(max,t+p.bars)]);
+            probe(L.letters[j],axis,fixed,t);
+          }
+        }
+      }
+    }
+    if (!p.shared) for(const n of L.nodes)for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]) {
       let cover=0;
       for(const [a,b]of n.edges){const cross=q=>(q[0]-n.local[0])*dy-(q[1]-n.local[1])*dx;
         if(Math.abs(cross(a))>1e-8||Math.abs(cross(b))>1e-8)continue;
@@ -28207,7 +29149,22 @@ export default {
       }
       if(p.bars<=cover+1e-8)continue;
       const axis=dx?'h':'v',fixed=dx?n.point[1]:n.point[0],a=(dx?n.point[0]:n.point[1])+(dx||dy)*cover,b=(dx?n.point[0]:n.point[1])+(dx||dy)*p.bars,key=axis+':'+fixed;
+      probe(n.letter,axis,fixed,dx?n.point[0]:n.point[1]);
       if(!bars.has(key))bars.set(key,{axis,fixed,spans:[]});bars.get(key).spans.push([Math.min(a,b),Math.max(a,b)]);
+    }
+    if (p.clearance>0) {
+      let count=0;
+      for(const {axis,fixed,positions} of probes.values()) {
+        const centres=[...positions].sort((a,b)=>a-b);
+        for(let i=1;i<centres.length;i++) {
+          const d=centres[i]-centres[i-1];
+          if (d<1e-6 || (d-2*p.bars)*L.cell>=p.clearance) continue;
+          const mid=(centres[i]+centres[i-1])/2;
+          marker(ctx,map(axis==="h"?[mid,fixed]:[fixed,mid]));
+          count++;
+        }
+      }
+      ctx.report?.(count+" close crossbar pairs · "+p.clearance+" mm");
     }
     for(const {axis,fixed,spans}of bars.values()){
       spans.sort((a,b)=>a[0]-b[0]);const merged=[];for(const s of spans){const last=merged.at(-1);if(last&&s[0]<=last[1]+1e-8)last[1]=Math.max(last[1],s[1]);else merged.push(s.slice());}
@@ -28219,9 +29176,10 @@ export default {
         if(p.dots==='Hatched'&&maxHatches){const gap=Math.max(p.hatch,2*r/(maxHatches+1)),count=Math.min(maxHatches,Math.max(1,Math.ceil(2*r/gap)-1));for(let i=1;i<=count;i++){const yy=-r+2*r*i/(count+1),xx=Math.sqrt(Math.max(0,r*r-yy*yy));paths.push({pts:[[cx-xx,cy+yy],[cx+xx,cy+yy]],closed:false,layer:dotLayer});}}
       }
     }
-    let result=applyStyle({paths},ins?.[0]);
+    const visible=writeStrokes(paths,p.write);
+    let result=applyStyle({paths:visible},ins?.[0]);
     // Preserve all letters: coarsen an unusually dense dash style uniformly.
-    for(let i=0;i<4;i++){const count=result.paths.reduce((n,q)=>n+q.pts.length,0);if(count<=115000)break;const st=ins?.[0];if(!st||st.mode==='Solid')break;const factor=count/100000*Math.pow(2,i);result=applyStyle({paths},{...st,dash:Math.max(.1,st.dash||.1)*factor,gap:Math.max(.1,st.gap||.1)*factor});}
+    for(let i=0;i<4;i++){const count=result.paths.reduce((n,q)=>n+q.pts.length,0);if(count<=115000)break;const st=ins?.[0];if(!st||st.mode==='Solid')break;const factor=count/100000*Math.pow(2,i);result=applyStyle({paths:visible},{...st,dash:Math.max(.1,st.dash||.1)*factor,gap:Math.max(.1,st.gap||.1)*factor});}
     return result;
   },
   overlay(input,ctx){try{const p=this._parameters(input||{}),L=this._layout(p,ctx);return L?[{kind:'rect',x:L.margin,y:L.margin,w:ctx.W-2*L.margin,h:ctx.H-2*L.margin},{kind:'rect',x:L.x,y:L.y,w:L.w*L.cell,h:L.h*L.cell}]:[];}catch{return[];}},
@@ -28807,9 +29765,9 @@ export default {
     name: "Lichen",
     cat: "gen",
     group: "textimg",
-    desc: "Map-lichen and crustose growth after the real thing: Map builds polygon patches split by continuous wandering cracks, each patch grain clipped to its own cell; Rosettes grows ringed circular thalli with dark centers and pale rims (target-lichen); Colony scatters mixed-age patches across bare rock. Pens splits species across the palette; fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural small-to-large distribution.",
+    desc: "Map-lichen and crustose growth after the real thing: Map builds polygon patches split by continuous wandering cracks, each patch grain clipped to its own cell; Rosettes grows ringed circular thalli with dark centers and pale rims (target-lichen); Colony scatters mixed-age patches across bare rock. Pens splits species across the palette; fill style (mosaic / rings / stipple) is seed-mixed; sizes follow a natural small-to-large distribution. In Map, join neighbouring patches by distance. Merged patches share ink and lose their internal seams. Cracks isolates the remaining boundaries.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Cracks")],
     params: [
       { key: "style", label: "Style", type: "select", options: ["Map", "Rosettes", "Colony"], def: "Map" },
       { key: "density", label: "Density", type: "slider", min: 0.2, max: 1, step: 0.05, def: 0.6 },
@@ -28819,13 +29777,15 @@ export default {
       { key: "pens", label: "Pens (species split)", type: "slider", min: 1, max: 6, step: 1, def: 3 },
       { key: "crackPen", label: "Crack / center pen", type: "pen", def: 0 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
-      { key: "seed", label: "Seed", type: "seed", def: 12 }
+      { key: "seed", label: "Seed", type: "seed", def: 12 },
+      { key: "merge", label: "Join patches (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.style === "Map" },
+      { key: "check", label: "Count patches", type: "check", def: false, showIf: p => p.style === "Map" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
-      if (x1 - x0 < 15 || y1 - y0 < 15) return applyStyle({ paths: [] }, ins[0]);
+      if (x1 - x0 < 15 || y1 - y0 < 15) return [{paths:[]},{paths:[]}];
       const rng = mulberry32(p.seed * 2749 + 13);
       const S = Math.max(2, p.scale);
       const NPENS = Math.max(1, Math.min(6, Math.round(p.pens)));
@@ -28944,7 +29904,7 @@ export default {
           }
           if (total > BUDGET) break;
         }
-        return applyStyle({ paths }, ins[0]);
+        return [applyStyle({ paths }, ins[0]),{paths:[]}];
       }
 
       /* ---------- Map lichen ---------- */
@@ -28976,8 +29936,37 @@ export default {
         }
         return bi;
       };
-      const owner = new Int16Array(cols * rows);
+      const owner = new Int32Array(cols * rows);
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) owner[r * cols + c] = idAt(gx(c), gy(r));
+
+      // Merge only actual neighbours. The original owner grid still clips the
+      // grain, keeping all texture samples stable when a seam disappears.
+      const group = sites.map((_,i)=>i);
+      if (p.merge>0 || p.check) {
+        const pairs=new Map(), active=new Set(owner);
+        const neighbour=(a,b)=>{
+          if (a===b) return;
+          const key=Math.min(a,b)*nSites+Math.max(a,b);
+          if (!pairs.has(key)) pairs.set(key,{a,b,d:Math.hypot(sites[a][0]-sites[b][0],sites[a][1]-sites[b][1])});
+        };
+        for (let i=0;i<owner.length;i++) {
+          if (i%cols) neighbour(owner[i-1],owner[i]);
+          if (i>=cols) neighbour(owner[i-cols],owner[i]);
+        }
+        const root = i => {
+          while (group[i]!==i) { group[i]=group[group[i]]; i=group[i]; }
+          return i;
+        };
+        const target=Math.max(1,active.size-Math.floor((active.size-1)*(p.merge||0)/100));
+        let remaining=active.size;
+        for (const edge of [...pairs.values()].sort((a,b)=>a.d-b.d)) {
+          if (remaining<=target) break;
+          const a=root(edge.a), b=root(edge.b);
+          if (a!==b) { group[Math.max(a,b)]=Math.min(a,b); remaining--; }
+        }
+        for (const i of active) group[i]=root(i);
+        if (p.check) ctx.report?.(remaining+(remaining===1 ? " patch from " : " patches from ")+active.size+" sites");
+      }
 
       /* borders as a set of edge segments, then chained into continuous cracks */
       const segKey = new Map(); /* "x,y" -> list of {to:"x,y"} adjacency for border edges */
@@ -28994,12 +29983,12 @@ export default {
       /* a border runs between two cells that differ: emit the shared edge (a grid crossing) */
       for (let r = 0; r < rows - 1; r++) {
         for (let c = 0; c < cols - 1; c++) {
-          const id = owner[r * cols + c];
-          if (owner[r * cols + c + 1] !== id) {
+          const id = group[owner[r * cols + c]];
+          if (group[owner[r * cols + c + 1]] !== id) {
             const x = (gx(c) + gx(c + 1)) / 2;
             addEdge(x, gy(r), x, gy(r + 1));
           }
-          if (owner[(r + 1) * cols + c] !== id) {
+          if (group[owner[(r + 1) * cols + c]] !== id) {
             const y = (gy(r) + gy(r + 1)) / 2;
             addEdge(gx(c), y, gx(c + 1), y);
           }
@@ -29037,6 +30026,7 @@ export default {
         }
       }
 
+      const cracks=paths.slice();
       /* fills: each site clipped to its OWN cell via the owner grid */
       const insideCell = (i) => (px, py) => {
         if (px < x0 || px > x1 || py < y0 || py > y1) return false;
@@ -29047,10 +30037,10 @@ export default {
       };
       for (let i = 0; i < sites.length; i++) {
         if (sites[i][3] > p.density) continue; /* bare rock */
-        fillRegion(sites[i][0], sites[i][1], S * 0.85, sites[i][2], sites[i][4], insideCell(i));
+        fillRegion(sites[i][0], sites[i][1], S * 0.85, sites[group[i]][2], sites[i][4], insideCell(i));
         if (total > BUDGET) break;
       }
-      return applyStyle({ paths }, ins[0]);
+      return [applyStyle({paths},ins[0]),applyStyle({paths:cracks},ins[0])];
     }
   
 };
@@ -29059,6 +30049,7 @@ export default {
 ## line_drape.js
 
 ```js
+import { checkSource, incomplete, workStatus } from "../work-limits.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
@@ -29089,9 +30080,13 @@ export default {
     const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&isFinite(W)&&isFinite(H)))return EMPTY;
     const num=(k,d,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+p[k])?+p[k]:d));
     const m=num("margin",12,0,Math.min(W,H)/2),fw=W-2*m,fh=H-2*m;if(fw<1||fh<1)return EMPTY;
-    const paths=ins?.[0]?.paths||[];if(paths.length>30000||paths.reduce((n,q)=>n+(q.pts?.length||0),0)>120000)return EMPTY;
+    const paths=ins?.[0]?.paths||[];
+    const error = checkSource(ctx,paths,30000);
+    if (error) return error;
+    if (!paths.length) ctx?.report?.("No source paths · drawing the unmodified field.");
     // Uniformly bounded raster; every source component contributes to the mask.
     const cell=Math.max(num("cell",.8,.4,3),Math.sqrt(fw*fh/100000));
+    if (cell > num("cell",.8,.4,3)) workStatus(ctx,"reduced","grid cell (mm)",p.cell,"100000 target cells",cell.toFixed(3));
     const nx=Math.max(2,Math.ceil(fw/cell)),ny=Math.max(2,Math.ceil(fh/cell)),sx=fw/nx,sy=fh/ny,stride=nx+1;
     let mask=new Float64Array(stride*(ny+1));
     const stroke=num("stroke",6,.5,30)/2,segments=[],polys=new Map();
@@ -29132,6 +30127,7 @@ export default {
     for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){const X=m+x*sx-W/2,Y=m+y*sy-H/2,u=X*ca+Y*sa,v=-X*sa+Y*ca,w=mask[y*stride+x]*strength;field[y*stride+x]=v+w*(v*cb-u*sb+shift-v);}
     const basePen=Math.round(num("layer",0,0,11)),pens=Math.round(num("pens",1,1,6));
     // March all intersecting levels in each cell, not the whole page per level.
+    let excess;
     for(let attempt=0;attempt<10;attempt++){
       const pitch=num("pitch",1.8,.5,12)*Math.pow(1.6,attempt),phase=((num("phase",0,-1e6,1e6)%pitch)+pitch)%pitch,levels=new Map();let count=0,over=false;
       scan:for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
@@ -29145,7 +30141,7 @@ export default {
           if(!levels.has(k))levels.set(k,[]);for(const [i,j] of pairs){const A=edge(i),B=edge(j);if(Math.hypot(A[0]-B[0],A[1]-B[1])<1e-9)continue;levels.get(k).push([A,B]);if(++count>85000){over=true;break scan;}}
         }
       }
-      if(over)continue;
+      if(over){excess=["contour segments","at least "+count,85000];continue;}
       const result=[];
       for(const [k,segs] of [...levels].sort((a,b)=>a[0]-b[0])){
         const key=q=>q.map(v=>Math.round(v*1e6)).join(','),adj=new Map(),used=new Uint8Array(segs.length),layer=(basePen+((k%pens)+pens)%pens)%12;
@@ -29154,9 +30150,15 @@ export default {
           const compact=[];for(const q of pts){while(compact.length>=2){const a=compact[compact.length-2],b=compact[compact.length-1],dx=q[0]-a[0],dy=q[1]-a[1];if(Math.abs((b[0]-a[0])*dy-(b[1]-a[1])*dx)>1e-9*Math.max(1,Math.hypot(dx,dy))||(b[0]-a[0])*(q[0]-b[0])+(b[1]-a[1])*(q[1]-b[1])<0)break;compact.pop();}compact.push(q);}result.push({pts:compact,closed,layer});}};
         for(const [id,ids] of adj)if(ids.length!==2)for(const i of ids)if(!used[i])walk(i,segs[i].find(q=>key(q)===id));for(let i=0;i<segs.length;i++)if(!used[i])walk(i,segs[i][0]);
       }
-      const styled=applyStyle({paths:result},ins?.[1]);if(styled.paths.reduce((n,q)=>n+q.pts.length,0)<=118000)return styled;
+      const styled=applyStyle({paths:result},ins?.[1]);
+      const points=styled.paths.reduce((n,q)=>n+q.pts.length,0);
+      if(points<=118000){
+        if(attempt) workStatus(ctx,"reduced","line pitch (mm)",p.pitch,excess[2]+" "+excess[0],pitch.toFixed(3));
+        return styled;
+      }
+      excess=["styled points",points,118000];
     }
-    return EMPTY;
+    return incomplete(ctx,...excess,"Increase pitch or simplify the style.");
   }
 };
 ```
@@ -29264,7 +30266,7 @@ export default {
   name: "Line Zones",
   cat: "gen",
   group: "geometric",
-  desc: "Op-art line compositions in the Vera Molnár tradition: the canvas is split into rectangular zones (seeded BSP — always splitting the largest zone along its long axis), and every zone is filled with a strict vertical or horizontal grating at a shared pitch. Balance sets the vertical/horizontal mix; a share of zones go Solid (lines at 0.45 mm — pen-width black) and a share go Dither (dashed lines with half-cell offsets forming a checkerboard, plus seeded dropouts for the noisy data-column look). Diagonal cuts truncate a random corner of some zones at 45°, so the line ends form the classic staircase edge. Phase jitter de-syncs the grating between neighbouring zones for the subtle seam, Zone gap leaves a white gutter, and Frame draws a solid border band. Every line stays strictly axis-aligned.",
+  desc: "Op-art line compositions in the Vera Molnár tradition: the canvas is split into rectangular zones (seeded BSP — always splitting the largest zone along its long axis), and every zone is filled with a strict vertical or horizontal grating at a shared pitch. Balance sets the vertical/horizontal mix; a share of zones go Solid (lines at 0.45 mm — pen-width black) and a share go Dither (dashed lines with half-cell offsets forming a checkerboard, plus seeded dropouts for the noisy data-column look). Diagonal cuts truncate a random corner of some zones at 45°, so the line ends form the classic staircase edge. Phase jitter de-syncs the grating between neighbouring zones for the subtle seam, Zone gap leaves a white gutter, and Frame draws a solid border band. Every line stays strictly axis-aligned. Paper phase aligns the stripe and dash lattices across zones. The legend reports pitch and fill counts.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -29276,11 +30278,14 @@ export default {
     { key: "cell", label: "Dither cell mm", type: "slider", min: 0.6, max: 4, step: 0.05, def: 1.3 },
     { key: "diag", label: "Diagonal cuts", type: "slider", min: 0, max: 1, step: 0.01, def: 0.35 },
     { key: "gap", label: "Zone gap mm", type: "slider", min: 0, max: 4, step: 0.1, def: 0.8 },
-    { key: "phase", label: "Phase jitter", type: "slider", min: 0, max: 1, step: 0.01, def: 1 },
+    { key: "phase", label: "Phase jitter", type: "slider", min: 0, max: 1, step: 0.01, def: 1, showIf: p => !p.anchor },
     { key: "frame", label: "Frame mm", type: "slider", min: 0, max: 15, step: 0.5, def: 5 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 314 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "anchor", label: "Paper phase", type: "check", def: false },
+    { key: "offset", label: "Paper offset °", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.anchor },
+    { key: "legend", label: "Density legend", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -29337,6 +30342,7 @@ export default {
 
     /* ---- viivat per vyohyke ---- */
     const g2 = Math.max(0, p.gap) / 2;
+    let solid=0,dashed=0,plain=0;
     for (const [rx0, ry0, rx1, ry1] of rects) {
       const x0 = rx0 + g2, y0 = ry0 + g2, x1 = rx1 - g2, y1 = ry1 - g2;
       if (x1 - x0 < 2 || y1 - y0 < 2) continue;
@@ -29346,6 +30352,7 @@ export default {
       const vert = zr() < p.balance;
       const pitch = isSolid ? SOLID_PITCH : Math.max(0.4, p.pitch);
       const ph = zr() * pitch * p.phase;
+      if (isSolid) solid++; else if (isDither) dashed++; else plain++;
 
       /* viistoleikkaus: poista kolmio satunnaisesta nurkasta 45-asteessa */
       let cutFn = null;
@@ -29388,17 +30395,23 @@ export default {
         }
         /* dither: shakkiruutu puolisolun offsetilla + kylvetyt pudotukset */
         const dr = mulberry32(Math.floor(c * 53) + i * 7 + (Math.round(p.seed) || 1));
-        let t = lo - (i % 2) * cell;
-        let on = true;
+        const delta=(p.offset%360)/180;
+        const first=p.anchor ? Math.floor(lo/cell-delta) : 0;
+        let t = p.anchor ? (first+delta)*cell : lo - (i % 2) * cell;
+        let on = !p.anchor || (first+i)%2===0;
         while (t < hi) {
           const a = Math.max(lo, t), b = Math.min(hi, t + cell);
-          if (on && b - a > 0.15 && dr() > 0.25) push(mk(a, b));
+          if (on && b - a > 0.15 && (p.anchor || dr() > 0.25)) push(mk(a, b));
           t += cell;
           on = !on;
         }
       };
 
-      if (vert) {
+      if (p.anchor) {
+        const low=vert?x0:y0, high=vert?x1:y1, offset=(p.offset%360)/180;
+        for(let i=Math.ceil(low/pitch-offset); (i+offset)*pitch<high; i++)
+          emitLine((i+offset)*pitch,i,vert);
+      } else if (vert) {
         let i = 0;
         for (let x = x0 + ph; x <= x1 + 1e-9; x += pitch) emitLine(Math.min(x, x1), i++, true);
       } else {
@@ -29406,6 +30419,7 @@ export default {
         for (let y = y0 + ph; y <= y1 + 1e-9; y += pitch) emitLine(Math.min(y, y1), i++, false);
       }
     }
+    if (p.legend) ctx.report?.(solid+" solid at "+SOLID_PITCH+" mm · "+plain+" ruled and "+dashed+" dashed at "+p.pitch+" mm");
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -29448,6 +30462,7 @@ export default {
 ## loom.js
 
 ```js
+import { clipPaths } from "../../preview-crop.js";
 import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -29459,6 +30474,9 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "weftShift", label: "Weft drift mm", type: "slider", min: -100, max: 100, step: 0.5, def: 0 },
+    { key: "warpShift", label: "Warp drift mm", type: "slider", min: -100, max: 100, step: 0.5, def: 0 },
+    { key: "clip", label: "Clip threads to paper", type: "check", def: false },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "density", label: "Density (mm)", type: "slider", min: 1, max: 8, step: 0.1, def: 2.2 },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
@@ -29542,6 +30560,7 @@ export default {
       for (let j = 0; j < ny; j++) {
         const pts = new Array(nx);
         for (let i = 0; i < nx; i++) pts[i] = P[j * nx + i].slice();
+        for (const pt of pts) pt[0] += (p.warpShift || 0)*j/(ny-1);
         paths.push({ pts, closed: false, layer });
       }
     }
@@ -29549,10 +30568,17 @@ export default {
       for (let i = 0; i < nx; i++) {
         const pts = new Array(ny);
         for (let j = 0; j < ny; j++) pts[j] = P[j * nx + i].slice();
+        for (const pt of pts) pt[1] += (p.weftShift || 0)*i/(nx-1);
         paths.push({ pts, closed: false, layer });
       }
     }
-    return applyStyle({ paths }, ins[0]);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for (const pa of paths) for (const [x,y] of pa.pts) {
+      x0=Math.min(x,x0); x1=Math.max(x,x1); y0=Math.min(y,y0); y1=Math.max(y,y1);
+    }
+    if (paths.length) ctx.report?.("Before clipping · " + (x1-x0).toFixed(1) + " × " + (y1-y0).toFixed(1) + " mm · " + nx + " × " + ny + " lattice");
+    const styled = applyStyle({ paths }, ins[0]);
+    return p.clip ? clipPaths(styled,{x:0,y:0,w:W,h:H}) : styled;
   },
 };
 ```
@@ -29560,6 +30586,7 @@ export default {
 ## lsystem.js
 
 ```js
+import { workStatus, incomplete } from "../work-limits.js";
 import { Pin, EMPTY, mulberry32, applyStyle, pathLength } from "../helpers.js";
 
 // Original paths remain byte-for-byte identical while new controls are neutral.
@@ -29645,7 +30672,10 @@ function legacy(ins, p, ctx) {
           next += ruleMap[ch] !== undefined ? ruleMap[ch] : ch;
           if (next.length > 200000) break;
         }
-        if (next.length > 200000) break;
+        if (next.length > 200000) {
+          ctx.onLimit(i,200000);
+          break;
+        }
         s = next;
       }
       const rad0 = (cfg.angle * Math.PI) / 180;
@@ -29718,7 +30748,7 @@ const PRESETS={
  Bush:{axiom:'X',rules:'X=F[+X][-X][++X][--X];F=FF',fork:'F[+X][-X][++X][--X]'},
  Fern:{axiom:'X',rules:'X=F[+X]F[-X]+X;F=FF',fork:'F[+X]F[-X]+X'}
 };
-function generate(p,rng,limit) {
+function generate(p,rng,limit,onLimit) {
   const cfg=p.preset==='Custom'?{axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000),angle:num(p,'angle',60,1,120)}:(PRESETS[p.preset]||PRESETS.Plant);
   const stochastic=!!p.stochastic&&advanced(p),map={};
   for(const rule of cfg.rules.split(';')){const i=rule.indexOf('='),key=rule.slice(0,i).trim(),value=rule.slice(i+1).trim();if(i<0||key.length!==1)continue;
@@ -29732,13 +30762,13 @@ function generate(p,rng,limit) {
     {weight:num(p,'endWeight',15,0,100),text:'F'}
   ];
   let text=cfg.axiom;
-  for(let it=0;it<Math.round(num(p,'iter',4,1,8));it++){
+  for(let it=0;it<Math.round(num(p,'iter',4,p.browse?0:1,8));it++){
     let next='',overflow=false;
     for(const c of text){const choices=map[c];let part=c;
       if(choices){let selected=choices[0];if(stochastic&&choices.length>1){const total=choices.reduce((n,q)=>n+q.weight,0);if(total<=0)selected={text:'F'};else{let t=rng()*total;for(const q of choices){if(t<q.weight){selected=q;break;}t-=q.weight;}}}part=selected.text;}
       if(next.length+part.length>limit){overflow=true;break;}next+=part;
     }
-    if(overflow)break;text=next;
+    if(overflow){onLimit(it,limit);break;}text=next;
   }
   const angle=(organic(p)?num(p,'branchAngle',25,1,120):cfg.angle)*Math.PI/180,scale=advanced(p)?num(p,'branchScale',100,20,100)/100:1;
   const av=advanced(p)?num(p,'angleVariation',0,0,100)/100:0,lv=advanced(p)?num(p,'lengthVariation',0,0,90)/100:0,jitter=num(p,'jitter',0,0,1);
@@ -29760,6 +30790,7 @@ export default {
   {key:'mode',label:'Composition',type:'select',options:['Single','Forest'],def:'Single',showIf:nonLightning},
   {key:'axiom',label:'Axiom (custom)',type:'text',def:'F',showIf:p=>p.preset==='Custom'},
   {key:'rules',label:'Rules (custom)',type:'text',def:'F=F+F--F+F',showIf:p=>p.preset==='Custom'},
+  {key:'browse',label:'Generation per frame',type:'check',def:false},
   {key:'iter',label:'Iterations / detail',type:'slider',min:1,max:8,step:1,def:4},
   {key:'angle',label:'Angle ° (custom/branch)',type:'slider',min:1,max:120,step:.5,def:60,showIf:p=>p.preset==='Custom'||p.preset==='Lightning'},
   {key:'branchAngle',label:'Branch angle °',type:'slider',min:1,max:120,step:.5,def:25,showIf:organic},
@@ -29783,32 +30814,51 @@ export default {
  ],
  overlay(p,ctx){if(!(ctx?.W>0&&ctx?.H>0))return [];const f=layout(p,ctx);if(f.w<=0||f.h<=0)return [];const guides=[{kind:'rect',x:f.m,y:f.m,w:ctx.W-2*f.m,h:ctx.H-2*f.m}];if(f.forest)for(let i=0;i<f.count;i++)guides.push({kind:'rect',x:f.m+i%f.cols*(f.w+f.gap),y:f.m+Math.floor(i/f.cols)*(f.h+f.gap),w:f.w,h:f.h});return guides;},
  compute(ins,p,ctx){
+  const last=Math.round(num(p,'iter',4,1,8));
+  if (p.browse) p={...p,iter:(ctx.frameIdx||0)%(last+1)};
+  let completed=p.iter, charLimit, stopped=0;
+  const onLimit=(generation,limit)=>{
+    completed=Math.min(completed,generation);
+    charLimit=limit;
+    stopped++;
+  };
+  const reportGeneration=()=>{
+    if (stopped) workStatus(ctx,"reduced","Generation "+completed+"/"+last,p.iter,
+      charLimit+" characters",completed,stopped+" expansion(s) stopped at a complete generation.");
+    else if (p.browse) ctx.report?.("Generation "+p.iter+"/"+last);
+  };
   const W=Number(ctx?.W),H=Number(ctx?.H);if(!(W>0&&H>0&&Number.isFinite(W)&&Number.isFinite(H)))return EMPTY;
   const growth=num(p,'growth',100,0,100),f=layout(p,ctx);if(f.w<=0||f.h<=0)return EMPTY;
   const plain=Object.hasOwn(PRESETS,p.preset)&&!['Sparse tree','Bush','Fern'].includes(p.preset)||p.preset==='Custom'||p.preset==='Lightning';
   const weightedCustom=p.preset==='Custom'&&/(?:^|[=|])\s*\d+(?:\.\d+)?\s*:/.test(String(p.rules||''));
   const enhanced=weightedCustom||p.stochastic&&advanced(p)||num(p,'branchScale',100,20,100)!==100&&advanced(p)||num(p,'angleVariation',0,0,100)>0&&advanced(p)||num(p,'lengthVariation',0,0,90)>0&&advanced(p)||organic(p)&&num(p,'branchAngle',25,1,120)!==25;
   if(p.preset==='Lightning'||plain&&!f.forest&&!enhanced){
-    const safe={...p,iter:Math.round(num(p,'iter',4,1,8)),angle:num(p,'angle',60,1,120),
+    const safe={...p,iter:Math.round(num(p,'iter',4,p.browse?0:1,8)),angle:num(p,'angle',60,1,120),
       jitter:num(p,'jitter',0,0,1),branches:Math.round(num(p,'branches',6,0,15)),
       margin:f.m,seed:Math.round(num(p,'seed',37,-2147483648,2147483647)),layer:Math.round(num(p,'layer',3,0,11)),
       axiom:String(p.axiom||'F').slice(0,2000),rules:String(p.rules||'').slice(0,64000)};
-    return reveal(legacy(ins,safe,{W,H}),growth);
+    const result=reveal(legacy(ins,safe,{W,H,onLimit}),growth);
+    reportGeneration();
+    return result;
   }
   const all=[],layer=Math.round(num(p,'layer',3,0,11)),seed=Math.round(num(p,'seed',37,-2147483648,2147483647)),limit=Math.max(512,Math.floor(50000/f.count));
   for(let i=0;i<f.count;i++){
-    const raw=generate(p,mulberry32(seed*1889+7+i*104729),limit);if(!raw.length)continue;
+    const raw=generate(p,mulberry32(seed*1889+7+i*104729),limit,onLimit);if(!raw.length)continue;
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const path of raw)for(const [x,y] of path){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
     const scale=Math.min(f.w/Math.max(.01,x1-x0),f.h/Math.max(.01,y1-y0))*(f.forest?1-num(p,'heightVariation',35,0,80)/100*mulberry32(seed*529+41+i*313)():1);
     const ox=f.m+i%f.cols*(f.w+f.gap)+f.w/2-(x0+x1)/2*scale;
     const oy=f.forest?f.m+Math.floor(i/f.cols)*(f.h+f.gap)+f.h-y1*scale:H/2-(y0+y1)/2*scale;
     const placed={paths:raw.map(pts=>({pts:pts.map(([x,y])=>[ox+x*scale,oy+y*scale]),closed:false,layer}))};all.push(...reveal(placed,growth).paths);
   }
+  reportGeneration();
   const ps={paths:all};let style=ins?.[0],result=applyStyle(ps,style);
   for(let n=0;n<12&&result.paths.reduce((n,p)=>n+p.pts.length,0)>118000;n++){
     style={...style,dash:Math.max(.1,+style?.dash||4)*1.8,gap:Math.max(.1,+style?.gap||3)*1.8};result=applyStyle(ps,style);
   }
-  return result.paths.reduce((n,p)=>n+p.pts.length,0)<=118000?result:EMPTY;
+  const points=result.paths.reduce((n,p)=>n+p.pts.length,0);
+  if(points>118000)return incomplete(ctx,"styled points",points,118000,"Simplify the style.");
+  if(style!==ins?.[0])workStatus(ctx,"reduced","style pitch",null,118000,points+" points");
+  return result;
  }
 };
 ```
@@ -29820,31 +30870,59 @@ import { Pin, EMPTY } from "../helpers.js";
 
 export default {
   key: "magnet",
-    name: "Magnet", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
-    params: [
+    name: "Magnet", cat: "mod", group: "deform", ins: [Pin("paths"), Pin("paths","Pole 2")], outs: [Pin("paths")],
+    desc: "Push points away with positive strength or attract them with negative values. Enable the second pole or wire a drawing to Pole 2 to set it at the first point. Neutral guides show near-cancellation inside the shared field.",
+  params: [
       { key: "px", label: "Point X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
       { key: "py", label: "Point Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
       { key: "radius", label: "Radius mm", type: "slider", min: 5, max: 250, step: 1, def: 70 },
       { key: "strength", label: "Strength mm (− attract)", type: "slider", min: -40, max: 40, step: 0.5, def: 12 },
       { key: "falloff", label: "Falloff", type: "select", options: ["Linear", "Smooth"], def: "Smooth" },
+      { key: "second", label: "Second pole", type: "check", def: false },
+      { key: "x2", label: "Pole 2 X mm", type: "slider", min: 0, max: 400, step: 1, def: 190, showIf: p => p.second },
+      { key: "y2", label: "Pole 2 Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.second },
+      { key: "power", label: "Pole 2 strength mm", type: "slider", min: -40, max: 40, step: 0.5, def: 12 },
+      { key: "neutral", label: "Show neutral samples", type: "check", def: false },
     ],
     overlay(p) {
       return [{ kind: "circle", cx: p.px, cy: p.py, r: p.radius }, { kind: "point", x: p.px, y: p.py }];
     },
-    compute(ins, p) {
+    compute(ins, p, ctx = {}) {
       const src = ins[0] || EMPTY;
-      const paths = src.paths.map((path) => ({
-        ...path,
-        pts: path.pts.map(([x, y]) => {
-          const dx = x - p.px, dy = y - p.py;
-          const d = Math.hypot(dx, dy);
-          if (d >= p.radius || d < 0.001) return [x, y];
-          let t = 1 - d / p.radius;
-          if (p.falloff === "Smooth") t = t * t * (3 - 2 * t);
-          const f = p.strength * t;
-          return [x + (dx / d) * f, y + (dy / d) * f];
-        }),
-      }));
+      const anchor=ins[1]?.paths?.find(line=>line.pts.length)?.pts[0];
+      const other=anchor || (p.second ? [p.x2,p.y2] : null);
+      const force=(x,y,cx,cy,power)=>{
+        const dx=x-cx, dy=y-cy, d=Math.hypot(dx,dy);
+        if (d>=p.radius || d<0.001) return [0,0];
+        let t=1-d/p.radius;
+        if(p.falloff==="Smooth") t=t*t*(3-2*t);
+        const f=power*t;
+        return [dx/d*f,dy/d*f];
+      };
+      if (other) {
+        const [u,v]=other;
+        ctx.guide?.([[u-2,v],[u+2,v]]);
+        ctx.guide?.([[u,v-2],[u,v+2]]);
+        if (p.neutral) {
+          const step=p.radius/20;
+          for(let i=-20;i<=20;i++) for(let j=-20;j<=20;j++) {
+            const x=(p.px+u)/2+i*step, y=(p.py+v)/2+j*step;
+            const a=force(x,y,p.px,p.py,p.strength), b=force(x,y,u,v,p.power);
+            const size=Math.hypot(...a)+Math.hypot(...b);
+            if(size>0.1 && Math.hypot(a[0]+b[0],a[1]+b[1]) < size*0.12)
+              ctx.guide?.([[x-step/3,y],[x+step/3,y]]);
+          }
+        }
+      }
+      let nearest=Infinity;
+      const paths=src.paths.map(path=>({...path,pts:path.pts.map(([x,y,...rest])=>{
+        const a=force(x,y,p.px,p.py,p.strength);
+        const b=other ? force(x,y,other[0],other[1],p.power) : [0,0];
+        const X=x+a[0]+b[0], Y=y+a[1]+b[1];
+        if (other) nearest=Math.min(nearest,Math.hypot(X-p.px,Y-p.py),Math.hypot(X-other[0],Y-other[1]));
+        return [X,Y,...rest];
+      })}));
+      if (Number.isFinite(nearest)) ctx.report?.("Closest point to either pole · "+nearest.toFixed(2)+" mm");
       return { paths };
     },
   
@@ -30086,6 +31164,7 @@ export default {
 ## marbling.js
 
 ```js
+import { checkSource, sampleStep, workStatus } from "../work-limits.js";
 import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -30107,12 +31186,15 @@ export default {
  ],
  overlay(p,c){const x=c.W*(+p.cx||0)/100,y=c.H*(+p.cy||0)/100,r=Math.max(1,+p.radius||50),a=(+p.angle||0)*Math.PI/180;return [{kind:'circle',cx:x,cy:y,r},{kind:'arrow',x1:x,y1:y,x2:x+Math.cos(a)*r,y2:y+Math.sin(a)*r}];},
  compute(ins,p,ctx){
-  const src=ins[0]||EMPTY,paths=src.paths||[];if(paths.length>20000||paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+  const src=ins[0]||EMPTY,paths=src.paths||[];
+  const error = checkSource(ctx,paths,20000);
+  if (error) return error;
+  if (!paths.length) workStatus(ctx,"empty","no source paths",0,null,0);
   const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d));
   const s=n('strength',65,-100,100)/100;if(s===0)return src;
   const x0=ctx.W*n('cx',50,-100,200)/100,y0=ctx.H*n('cy',50,-100,200)/100,r=n('radius',50,1,500),a=n('angle',0,-3600,3600)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
   const phase=n('phase',0,-1e6,1e6)*Math.PI/180,force=s*Math.cos(phase),count=p.mode==='Comb'?Math.round(n('tines',9,2,30)):1,gap=n('spacing',10,1,100),travel=n('travel',35,0,200);
-  const total=paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=Math.max(n('step',1,.3,20),total/Math.max(1,110000-paths.length*2));
+  const total=paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=sampleStep(ctx,n('step',1,.3,20),total,paths.length);
   const warp=([x,y])=>{const dx=x-x0,dy=y-y0,d=Math.hypot(dx,dy),w=Math.exp(-d*d/(r*r));
    if(p.mode==='Swirl'){const t=force*2*Math.PI*w,c=Math.cos(t),sn=Math.sin(t);return [x0+dx*c-dy*sn,y0+dx*sn+dy*c];}
    if(p.mode==='Drop'){if(d<1e-9)return [x0,y0];const dd=Math.sqrt(Math.max(.001,d*d+force*r*r*w));return [x0+dx*dd/d,y0+dy*dd/d];}
@@ -30120,7 +31202,7 @@ export default {
    for(let i=0;i<count;i++){const q=v-(i-(count-1)/2)*gap;pull+=Math.exp(-q*q/(wr*wr));}
    pull*=travel*force*Math.exp(-u*u/(4*r*r));return [x+ca*pull,y+sa*pull];
   };
-  return {paths:paths.map(q=>({...q,pts:resample(q.pts,q.closed,step).map(warp)}))};
+  return {paths:paths.map(q=>({...q,pts:resample(q.pts,q.closed,step).map(pt=>[...warp(pt), ...pt.slice(2)])}))};
  }
 };
 ```
@@ -30182,7 +31264,7 @@ export default {
   key: "matem",
     name: "Math", cat: "math", ins: [Pin("value", "A"), Pin("value", "B")], outs: [Pin("value")],
     params: [
-      { key: "op", label: "Operation", type: "select", options: ["A + B", "A − B", "A × B", "A ÷ B", "min", "max", "A ^ B", "A mod B"], def: "A + B" },
+      { key: "op", label: "Operation", type: "select", options: ["A + B", "A − B", "A × B", "A ÷ B", "min", "max", "A ^ B", "A mod B", "Clamp 0…B"], def: "A + B" },
       { key: "a", label: "A (if unwired)", type: "slider", min: -100, max: 100, step: 0.5, def: 1 },
       { key: "b", label: "B (if unwired)", type: "slider", min: -100, max: 100, step: 0.5, def: 1 },
     ],
@@ -30193,11 +31275,16 @@ export default {
         case "A + B": return A + B;
         case "A − B": return A - B;
         case "A × B": return A * B;
-        case "A ÷ B": return B === 0 ? 0 : A / B;
+        case "A ÷ B": if (!B) throw new Error("Division by zero"); return A / B;
         case "min": return Math.min(A, B);
         case "max": return Math.max(A, B);
-        case "A ^ B": return Math.pow(A, B);
-        case "A mod B": return B === 0 ? 0 : A % B;
+        case "A ^ B": {
+          const result = Math.pow(A, B);
+          if (!Number.isFinite(result)) throw new Error("Power is undefined or too large");
+          return result;
+        }
+        case "Clamp 0…B": return Math.max(0, Math.min(A, Math.max(0, B)));
+        case "A mod B": if (!B) throw new Error("Modulo by zero"); return A % B;
         default: return A;
       }
     },
@@ -30378,22 +31465,29 @@ import { Pin, EMPTY, PENS } from "../helpers.js";
 export default {
   key: "merge",
     name: "Merge", cat: "duo",
-    ins: (node) => Array.from({ length: (node && node.params && Math.round(node.params.count)) || 2 }, (_, i) => Pin("paths", String(i + 1))),
+    ins: (node) => Array.from({ length: Math.max(2, Math.min(6, Math.round(node?.params?.count ?? 2) || 2)) }, (_, i) => Pin("paths", String(i + 1))),
     outs: [Pin("paths")],
     params: [
+    { key: "weave", label: "Interleave paths", type: "check", def: false },
       { key: "count", label: "Inputs", type: "slider", min: 2, max: 6, step: 1, def: 2 },
       { key: "penPer", label: "Pen change per input", type: "check", def: false },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx) {
       const paths = [];
       const receiptLayers = [], thermalText = [];
-      for (let i = 0; i < Math.round(p.count); i++) {
+      const branches = Array.from({length: Math.max(2, Math.min(6, Math.round(p.count) || 2))}, (_, i) => {
         const src = ins[i] || EMPTY;
-        if (!src.paths) continue;
-        for (const path of src.paths) paths.push(p.penPer ? { ...path, layer: i % PENS.length } : path);
         if (src.receiptText) receiptLayers.push(...(src.receiptText.layers || [src.receiptText]));
         if (Array.isArray(src.thermalText)) thermalText.push(...src.thermalText);
-      }
+        const branch = src.paths || [];
+        const pens = [...new Set(branch.map(pa => (p.penPer ? i : pa.layer) + 1))];
+        ctx?.report?.((i+1) + " → " + (branch.length ? "pens " + pens.join(", ") : "empty"));
+        return p.penPer ? branch.map(pa => ({ ...pa, layer:i % PENS.length })) : branch;
+      });
+      if (p.weave) {
+        const max = Math.max(...branches.map(b => b.length));
+        for (let i = 0; i < max; i++) for (const b of branches) if (b[i]) paths.push(b[i]);
+      } else for (const b of branches) for (const path of b) paths.push(path);
       return { paths, ...(receiptLayers.length ? { receiptText: receiptLayers.length === 1 ? receiptLayers[0] : { layers: receiptLayers } } : {}),
         ...(thermalText.length ? { thermalText } : {}) };
     },
@@ -30459,6 +31553,7 @@ export default {
 ## mesh_render.js
 
 ```js
+import { meshIssue, readSTL } from "../mesh-contract.js";
 import { Pin, EMPTY, applyStyle } from "../helpers.js";
 
 export default {
@@ -30492,66 +31587,13 @@ export default {
   {key:'layer',label:'Object pen',type:'pen',def:0}
  ],
  overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
-  onFile(dataUrl) {
-    const s = String(dataUrl);
-    if (!s.startsWith("data:")) throw new Error("binary intake missing - update the app");
-    const b64 = s.slice(s.indexOf(",") + 1);
-    const bin = atob(b64);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const CAP = 120000;
-    let tris = null;
-    if (u8.length >= 84) {
-      const dv = new DataView(u8.buffer);
-      const nT = dv.getUint32(80, true);
-      if (nT > 0 && 84 + 50 * nT === u8.length) {
-        if (nT > CAP) throw new Error("STL has " + nT + " triangles - decimate below " + CAP + " (Blender: Decimate modifier) and re-export");
-        tris = new Array(nT * 9);
-        for (let t = 0; t < nT; t++) {
-          const o = 84 + t * 50 + 12;
-          for (let k = 0; k < 9; k++) tris[t * 9 + k] = dv.getFloat32(o + k * 4, true);
-        }
-      }
-    }
-    if (!tris) {
-      /* ASCII STL: bin already is the text */
-      if (!/^\s*solid/.test(bin)) throw new Error("not an STL file (no binary header match, no 'solid' keyword)");
-      const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
-      tris = [];
-      let m;
-      while ((m = re.exec(bin))) {
-        tris.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
-        if (tris.length > CAP * 9) throw new Error("STL exceeds " + CAP + " triangles - decimate and re-export");
-      }
-      if (tris.length < 9 || tris.length % 9 !== 0) throw new Error("ASCII STL parse failed (" + tris.length / 3 + " vertices, not a multiple of 3)");
-    }
-    const n = tris.length / 9;
-    /* normalize: center at origin, longest dimension = 1, round for compact patches */
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < tris.length; i += 3) {
-      const x = tris[i], y = tris[i + 1], z = tris[i + 2];
-      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) throw new Error("STL contains non-finite coordinates");
-      if (x < x0) x0 = x; if (x > x1) x1 = x;
-      if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (z < z0) z0 = z; if (z > z1) z1 = z;
-    }
-    const dim = Math.max(x1 - x0, y1 - y0, z1 - z0);
-    if (!(dim > 0)) throw new Error("STL is degenerate (zero size)");
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const v = new Array(tris.length);
-    for (let i = 0; i < tris.length; i += 3) {
-      v[i] = Math.round(((tris[i] - cx) / dim) * 10000) / 10000;
-      v[i + 1] = Math.round(((tris[i + 1] - cy) / dim) * 10000) / 10000;
-      v[i + 2] = Math.round(((tris[i + 2] - cz) / dim) * 10000) / 10000;
-    }
-    return { kind: "mesh", tri: n, v, dims: [Math.round(((x1 - x0) / dim) * 10000) / 10000, Math.round(((y1 - y0) / dim) * 10000) / 10000, Math.round(((z1 - z0) / dim) * 10000) / 10000] };
-  },
-
+  onFile:readSTL,
  compute(ins,p,c,node){
   const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),m=n('margin',12,0,Math.min(c.W,c.H)/2),W=c.W-2*m,H=c.H-2*m;if(!(W>0&&H>0))return [EMPTY,null];
   let mesh=ins[0]?.kind==='mesh'?ins[0]:node?.data?.svg?.kind==='mesh'?node.data.svg:null;
   if(!mesh){const v=[],tri=(a,b,d)=>v.push(...a,...b,...d);if(p.source==='Cube'){const vs=Array.from({length:8},(_,i)=>[(i&1)?.5:-.5,(i&2)?.5:-.5,(i&4)?.5:-.5]);for(const [a,b,d,e]of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]){tri(vs[a],vs[b],vs[d]);tri(vs[a],vs[d],vs[e]);}}else{const at=(i,j)=>{const a=i/32*Math.PI*2,b=j/20*Math.PI;return [.5*Math.sin(b)*Math.cos(a),.5*Math.sin(b)*Math.sin(a),.5*Math.cos(b)];};for(let j=0;j<20;j++)for(let i=0;i<32;i++){if(j>0)tri(at(i,j),at(i+1,j),at(i,j+1));if(j<19)tri(at(i+1,j),at(i+1,j+1),at(i,j+1));}}mesh={kind:'mesh',v,tri:v.length/9,dims:[1,1,1]};}
-  if(!mesh.v?.length||mesh.v.length%9||mesh.v.length>1080000||mesh.v.some(v=>!Number.isFinite(v)))return [EMPTY,null];
+  const issue=meshIssue(mesh);
+  if(issue){c.report?.(issue);return [EMPTY,null];}
   const vs=mesh.v,triangles=[];let R=0,zmin=Infinity,zmax=-Infinity;for(let i=0;i<vs.length;i+=3){R=Math.max(R,Math.hypot(vs[i],vs[i+1],vs[i+2]));zmin=Math.min(zmin,vs[i+2]);zmax=Math.max(zmax,vs[i+2]);}if(!(R>0))return [EMPTY,mesh];
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const L=Math.hypot(...a)||1;return a.map(v=>v/L);},rad=Math.PI/180,az=n('yaw',25,-3600,3600)*rad,el=n('elevation',30,5,90)*rad,eye=[Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)],right=[-Math.sin(az),Math.cos(az),0],up=cross(eye,right),persp=n('persp',0,0,.8),radius=R/Math.max(.2,1-persp*.8*R),scale=Math.min(n('size',155,10,1000),W/(2*radius*1.05),H/(2*radius*1.05));
   const camera=q=>{const z=dot(q,eye),f=1/Math.max(.2,1-persp*.8*z);return [c.W/2+dot(q,right)*f*scale,c.H/2-dot(q,up)*f*scale,z,f];};
@@ -30586,6 +31628,7 @@ export default {
 ## meshslice.js
 
 ```js
+import { readSTL, meshIssue } from "../mesh-contract.js";
 import { Pin, resample, pathLength, applyStyle, fontStrokes } from "../helpers.js";
 
 export default {
@@ -30662,60 +31705,7 @@ export default {
     { key: "markPen", label: "Number / label pen", type: "pen", def: 1, showIf: (p) => p.mode !== "Single slice" && p.mode !== "Frames (ANIMATE)" && p.mode !== "All contours" },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
-  onFile(dataUrl) {
-    const s = String(dataUrl);
-    if (!s.startsWith("data:")) throw new Error("binary intake missing - update the app");
-    const b64 = s.slice(s.indexOf(",") + 1);
-    const bin = atob(b64);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const CAP = 120000;
-    let tris = null;
-    if (u8.length >= 84) {
-      const dv = new DataView(u8.buffer);
-      const nT = dv.getUint32(80, true);
-      if (nT > 0 && 84 + 50 * nT === u8.length) {
-        if (nT > CAP) throw new Error("STL has " + nT + " triangles - decimate below " + CAP + " (Blender: Decimate modifier) and re-export");
-        tris = new Array(nT * 9);
-        for (let t = 0; t < nT; t++) {
-          const o = 84 + t * 50 + 12;
-          for (let k = 0; k < 9; k++) tris[t * 9 + k] = dv.getFloat32(o + k * 4, true);
-        }
-      }
-    }
-    if (!tris) {
-      /* ASCII STL: bin already is the text */
-      if (!/^\s*solid/.test(bin)) throw new Error("not an STL file (no binary header match, no 'solid' keyword)");
-      const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
-      tris = [];
-      let m;
-      while ((m = re.exec(bin))) {
-        tris.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
-        if (tris.length > CAP * 9) throw new Error("STL exceeds " + CAP + " triangles - decimate and re-export");
-      }
-      if (tris.length < 9 || tris.length % 9 !== 0) throw new Error("ASCII STL parse failed (" + tris.length / 3 + " vertices, not a multiple of 3)");
-    }
-    const n = tris.length / 9;
-    /* normalize: center at origin, longest dimension = 1, round for compact patches */
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < tris.length; i += 3) {
-      const x = tris[i], y = tris[i + 1], z = tris[i + 2];
-      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) throw new Error("STL contains non-finite coordinates");
-      if (x < x0) x0 = x; if (x > x1) x1 = x;
-      if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (z < z0) z0 = z; if (z > z1) z1 = z;
-    }
-    const dim = Math.max(x1 - x0, y1 - y0, z1 - z0);
-    if (!(dim > 0)) throw new Error("STL is degenerate (zero size)");
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const v = new Array(tris.length);
-    for (let i = 0; i < tris.length; i += 3) {
-      v[i] = Math.round(((tris[i] - cx) / dim) * 10000) / 10000;
-      v[i + 1] = Math.round(((tris[i + 1] - cy) / dim) * 10000) / 10000;
-      v[i + 2] = Math.round(((tris[i + 2] - cz) / dim) * 10000) / 10000;
-    }
-    return { kind: "mesh", tri: n, v, dims: [Math.round(((x1 - x0) / dim) * 10000) / 10000, Math.round(((y1 - y0) / dim) * 10000) / 10000, Math.round(((z1 - z0) / dim) * 10000) / 10000] };
-  },
+  onFile:readSTL,
   overlay(p, ctx, ins, node) {
     try {
       const g = [];
@@ -30799,7 +31789,10 @@ export default {
   },
   compute(ins, p, ctx, node) {
     const mesh = ins && ins[1] && ins[1].kind === "mesh" ? ins[1] : (node && node.data && node.data.svg && node.data.svg.kind === "mesh" ? node.data.svg : null);
-    if (!mesh || !mesh.v || mesh.v.length < 9 || mesh.v.length % 9 !== 0) return applyStyle({ paths: [] }, ins[0]);
+    if (ins?.[1] && ins[1].kind !== "mesh") ctx?.report?.("Ignored non-mesh input. Using the loaded STL if available.");
+    const problem = meshIssue(mesh);
+    if (problem) { ctx?.report?.(problem); return applyStyle({paths:[]}, ins[0]); }
+    if (!mesh) return applyStyle({paths:[]}, ins[0]);
     const W = (ctx && ctx.W) || 297, H = (ctx && ctx.H) || 210;
     const size = Math.max(5, Math.min(2000, +p.size || 160));
     let step = Math.max(0.15, Math.min(5, +p.step || 0.6));
@@ -31322,6 +32315,10 @@ export default {
           r: blobSize * (0.55 + rng() * 0.9)
         });
       }
+      if (p._orbit) blobs.forEach((b,i)=>{
+        const angle=p._phase+i*2.399963;
+        b.x+=p._orbit*Math.cos(angle);b.y+=p._orbit*Math.sin(angle);
+      });
       const field = (x, y) => {
         let v = 0;
         for (const b of blobs) {
@@ -31415,6 +32412,7 @@ export default {
 ## microbes.js
 
 ```js
+import { mark } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -31422,7 +32420,7 @@ export default {
   name: "Microbes",
   cat: "gen",
   group: "creatures",
-  desc: "Individual cells and bacteria drawn with real pen outlines: Cell, Coccus, Rod, Spiral, Amoeba and Ciliate, or a mixed microscope field. Count 1 centres a single specimen. Size mm is the longest body dimension before fitting; crowded fields shrink specimens to keep their membranes and filaments apart and inside Margin throughout the loop. Scattered uses seeded, spaced positions; Grid makes a specimen collection. Double membrane adds an inset contour; Interior adds nuclei or coiled material and granules. Filaments controls cilia and bacterial tails. These are stylised forms, not anatomical models. Colours 1–6 assigns selectable pens to whole organisms without changing geometry. Still freezes the field; Drift moves specimens, Breathe changes their bodies, and Swimming combines drift, turning and moving filaments. Time source Timeline follows ANIMATE directly: use 24–48 frames with a fixed Seed for a seamless loop. Manual Time 0–1 accepts value wires. All marks are paths, never bitmap fills. Style is applied last.",
+  desc: "Individual cells and bacteria drawn with real pen outlines: Cell, Coccus, Rod, Spiral, Amoeba and Ciliate, or a mixed microscope field. Count 1 centres a single specimen. Size mm is the longest body dimension before fitting; crowded fields shrink specimens to keep their membranes and filaments apart and inside Margin throughout the loop. Scattered uses seeded, spaced positions; Grid makes a specimen collection. Double membrane adds an inset contour; Interior adds nuclei or coiled material and granules. Filaments controls cilia and bacterial tails. These are stylised forms, not anatomical models. Colours 1–6 assigns selectable pens to whole organisms without changing geometry. Still freezes the field; Drift moves specimens, Breathe changes their bodies, and Swimming combines drift, turning and moving filaments. Time source Timeline follows ANIMATE directly: use 24–48 frames with a fixed Seed for a seamless loop. Manual Time 0–1 accepts value wires. All marks are paths, never bitmap fills. Style is applied last. Split each parent into a pair with identical details. Inspect the nearest sampled interior and membrane points.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -31447,6 +32445,8 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 5, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 7, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    { key: "divide", label: "Division (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Inspect membrane", type: "check", def: false },
   ],
   _num(v, fallback, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback)); },
   _region(p, ctx) {
@@ -31503,6 +32503,7 @@ export default {
     const pens=["layer","pen2","pen3","pen4","pen5","pen6"].map((k,i)=>Math.round(num(k,[0,6,4,5,7,10][i],0,11)));
     const kinds=["Cell","Coccus","Rod","Spiral","Amoeba","Ciliate"];
     const centres=this._centres(p,ctx,n,seed), paths=[];
+    let nearest=Infinity, pair;
     for (let i=0; i<n; i++) {
       const rng=mulberry32(seed^Math.imul(i+1,73856093));
       const kind=kinds.includes(p.organism)?p.organism:kinds[i%kinds.length];
@@ -31516,6 +32517,7 @@ export default {
       const breathe=1+0.055*living*Math.sin(phase+phi);
       const cx=q.x+drift*r*0.32*Math.cos(phase+phi), cy=q.y+drift*r*0.32*Math.sin(phase*2+phi);
       const world=([x,y])=>[cx+r*breathe*(x*co-y*si),cy+r*breathe*(x*si+y*co)];
+      const first = paths.length;
       const push=(pts,closed=false)=>paths.push({pts:pts.map(world),closed,layer});
       const ring=(x,y,rx,ry=rx,segments=20)=>Array.from({length:segments},(_,j)=>{
         const a=TAU*j/segments;return [x+rx*Math.cos(a),y+ry*Math.sin(a)];
@@ -31542,6 +32544,7 @@ export default {
       }
       push(body,true);
       if(p.membrane!=="Single")push(inset||body.map(([x,y])=>[x*0.87,y*0.87]),true);
+      const interior = paths.length;
 
       if (detail>0) {
         if(kind==="Rod"||kind==="Spiral") {
@@ -31566,6 +32569,7 @@ export default {
           push(ring(x,y,gr,gr,10),true);
         }
       }
+      const end = paths.length;
       if(kind==="Ciliate"&&hair>0) {
         const cilia=Math.round(18+hair*34);
         for(let k=0;k<cilia;k++) {
@@ -31583,6 +32587,30 @@ export default {
           });push(pts);
         }
       }
+      const scale = 1-.56*(p.divide || 0)/100;
+      const offset = (1-scale)*r*extent;
+      if (p.divide > 0) {
+        const parent = paths.splice(first);
+        for (const sign of [-1,1]) for (const path of parent) {
+          paths.push({...path,pts:path.pts.map(([x,y])=>[
+            cx+(x-cx)*scale+sign*co*offset,cy+(y-cy)*scale+sign*si*offset
+          ])});
+        }
+      }
+      if (p.check && end>interior) {
+        const shell = paths[interior-1].pts;
+        for (let j=interior; j<end; j++) for (const [x,y] of paths[j].pts) {
+          for (const [u,v] of shell) {
+            const d = (x-u)**2+(y-v)**2;
+            if (d<nearest) { nearest=d; pair=[[x,y],[u,v]]; }
+          }
+        }
+      }
+    }
+    if (pair) {
+      mark(ctx,pair[0]);
+      ctx.guide?.(pair);
+      ctx.report?.("Sampled membrane gap · "+Math.sqrt(nearest).toFixed(2)+" mm");
     }
     return applyStyle({paths},ins[0]);
   },
@@ -31599,7 +32627,7 @@ export default {
   name: "Mini Squares",
   cat: "gen",
   group: "geometric",
-  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth.",
+  desc: "A field of axis-aligned squares packed on a hidden grid: larger multi-cell squares are placed first, then single cells fill in around them, so neighbours share edges like a mosaic. Density comes from patchy noise multiplied by a Spread falloff (Corner / Center / Linear) so the field crumbles away at its edge. Nest depth tucks smaller squares inside squares - concentric insets or corner-anchored knots (Mixed picks per square). Gap shrinks every top-level square so shared edges separate. Rectangles packs variable-width and height cells into a gap-separated mosaic with optional rounded corners; Max width/height replace square nesting in this mode. Chain into Container or Wind Tunnel as an obstacle field, or drive Density with a value wire for animated growth. In Squares mode reveal one nested generation at a time. Stop before a new inset falls below the pen clearance. Coverage measures occupied grid cells.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -31620,6 +32648,9 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "generation", label: "Generations", type: "slider", def: 3, min: 0, max: 3, step: 0.01, showIf: p => p.packing==="Squares" },
+    { key: "clearance", label: "Pen clearance mm", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.packing==="Squares" },
+    { key: "coverage", label: "Check coverage", type: "check", def: false, showIf: p => p.packing==="Squares" },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -31686,7 +32717,13 @@ export default {
     };
     const nestDepth = Math.max(0, Math.min(4, Math.round(p.nest)));
     const nestP = Math.max(0, Math.min(1, p.nestp));
+    let stopped=0;
     const addNest = (x, y, side, depth, r) => {
+      // A separate hash reveals a fraction of each generation without
+      // consuming the random stream that decides packing and nest shape.
+      const level=nestDepth-depth;
+      const reveal=(p.generation??3)-level;
+      if(reveal<=0 || (reveal<1 && mulberry32(Math.floor(17*x+311*y)+seed)()>=reveal)) return;
       if (depth <= 0 || side < 2.0) return;
       if (r() >= nestP) return;
       let style = p.neststyle;
@@ -31695,12 +32732,14 @@ export default {
         const in0 = Math.max(0.35, side * 0.16);
         const s2 = side - 2 * in0;
         if (s2 < 0.6) return;
+        if(in0<p.clearance){stopped++;return;}
         rect(x + in0, y + in0, s2);
         addNest(x + in0, y + in0, s2, depth - 1, r);
       } else {
         const s2 = side * 0.42;
         const in0 = Math.max(0.3, side * 0.09);
         if (s2 < 0.6 || s2 + 2 * in0 > side) return;
+        if(in0<p.clearance){stopped++;return;}
         const c = Math.floor(r() * 4);
         const nx = (c === 1 || c === 2) ? x + side - in0 - s2 : x + in0;
         const ny = c >= 2 ? y + side - in0 - s2 : y + in0;
@@ -31733,6 +32772,7 @@ export default {
         }
       }
     }
+    if(p.coverage) ctx.report?.((100*occ.reduce((a,b)=>a+b,0)/Math.max(occ.length,1)).toFixed(1)+"% cells occupied · "+stopped+" nests stopped");
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -32302,7 +33342,7 @@ import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "mold", name: "Mold", cat: "gen", group: "organic",
-  desc: "Seeded growing colonies for plotter animation. Mold expands lobed patches, merges their fronts and matures a stippled spore surface. Mycelium grows persistent, branching hyphae into free space; older branches stay in place as new tips extend. Motion Timeline reads ANIMATE directly: the first frame is the germ, the last is mature, and playback restarts at the loop boundary (growth is not a seamless cycle). Manual ignores the timeline; wire Frame t 0→1 to Growth % through Multiply ×100, or scrub Growth % by hand. Outside animation, Timeline shows the mature drawing. Keep Seed, Colonies, Spread and structure settings fixed during playback. Spread is the maximum colony radius, capped to fit the paper; the dashed circles show its extent. Margin clips growth without rescaling between frames. Mold's rings are fixed age bands behind the moving front; Spores adds small closed plotter loops. Mycelium's Hypha spacing limits crowding, Branching sets fork probability, and Meander bends the tips. All geometry is ordinary 2D pen paths, with bounded detail; this is a visual growth model, not a biological simulation.",
+  desc: "Seeded growing colonies for plotter animation. Mold expands lobed patches, merges their fronts and matures a stippled spore surface. Mycelium grows persistent, branching hyphae into free space; older branches stay in place as new tips extend. Motion Timeline reads ANIMATE directly: the first frame is the germ, the last is mature, and playback restarts at the loop boundary (growth is not a seamless cycle). Manual ignores the timeline; wire Frame t 0→1 to Growth % through Multiply ×100, or scrub Growth % by hand. Outside animation, Timeline shows the mature drawing. Keep Seed, Colonies, Spread and structure settings fixed during playback. Spread is the maximum colony radius, capped to fit the paper; the dashed circles show its extent. Margin clips growth without rescaling between frames. Mold's rings are fixed age bands behind the moving front; Spores adds small closed plotter loops. Mycelium's Hypha spacing limits crowding, Branching sets fork probability, and Meander bends the tips. All geometry is ordinary 2D pen paths, with bounded detail; this is a visual growth model, not a biological simulation. Stagger delays each successive colony. The last frame still shows the full drawing in both modes.",
   ins: [Pin("style", "Style")], outs: [Pin("paths")],
   params: [
     { key: "mode", label: "Mode", type: "select", options: ["Mold", "Mycelium"], def: "Mold" },
@@ -32323,6 +33363,7 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "seed", label: "Seed", type: "seed", def: 73 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "stagger", label: "Stagger %", type: "slider", min: 0, max: 90, step: 1, def: 0, showIf: p => p.colonies > 1 },
   ],
   overlay(p, ctx) {
     const num = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
@@ -32361,7 +33402,7 @@ export default {
       const u = rng(), v = rng(), r = radius * (0.8 + rng() * 0.2);
       const x = p.placement === "Center" ? W / 2 + (u - 0.5) * radius * (n > 1 ? 0.65 : 0) : margin + r + u * (w - 2 * r);
       const y = p.placement === "Center" ? H / 2 + (v - 0.5) * radius * (n > 1 ? 0.65 : 0) : margin + r + v * (h - 2 * r);
-      sites.push({ x, y, r, a: rng() * Math.PI * 2, b: rng() * Math.PI * 2, c: rng() * Math.PI * 2 });
+      sites.push({ x, y, r, delay:(p.stagger || 0)*i/(100*Math.max(1,n-1)), a: rng() * Math.PI * 2, b: rng() * Math.PI * 2, c: rng() * Math.PI * 2 });
     }
     const paths = [], layer = Math.round(num(p.layer, 0, 0, 11));
     let budget = 95000;
@@ -32377,11 +33418,12 @@ export default {
         for (const s of sites) {
           const dx = x - s.x, dy = y - s.y, a = Math.atan2(dy, dx);
           const lobes = 1 - rough * (0.22 + 0.10 * Math.sin(a * 3 + s.a) + 0.07 * Math.sin(a * 7 + s.b) + 0.035 * Math.cos(a * 13 + s.c));
-          best = Math.min(best, Math.hypot(dx, dy) / (s.r * lobes));
+          best = Math.min(best, Math.hypot(dx, dy) / (s.r * lobes) + s.delay * (1-growth)/(1-s.delay));
         }
         return best;
       };
-      // March a fixed field; no frame-dependent fitting or randomized redraws.
+      // Each colony starts at its delay and reaches full size at 1.
+      // Keep the grid and sampling coordinates fixed throughout the animation.
       const nx = Math.max(8, Math.min(220, Math.ceil(w / 1.7))), ny = Math.max(8, Math.min(220, Math.ceil(h / 1.7)));
       const dx = w / nx, dy = h / ny, stride = nx + 1;
       const field = new Float64Array(stride * (ny + 1));
@@ -32452,7 +33494,7 @@ export default {
         return false;
       };
       const spawn = (x, y, angle, time, site, parent = -1) => {
-        const id = strokes.length; strokes.push({ pts: [[x, y]], times: [time] });
+        const id = strokes.length; strokes.push({ pts: [[x, y]], times: [time], site });
         tips.push({ id, angle, site, parent, start: [x, y] });
       };
       sites.forEach((s, site) => { for (let j = 0; j < 5; j++) spawn(s.x, s.y, s.a + j * Math.PI * 2 / 5, 0, site); });
@@ -32483,12 +33525,14 @@ export default {
       }
       // Reveal the same fully grown tree in birth order, including partial tips.
       for (const st of strokes) {
+        const delay = sites[st.site].delay;
+        const age = (growth-delay)/(1-delay);
         const pts = [];
         for (let i = 0; i < st.pts.length; i++) {
-          if (st.times[i] <= growth) pts.push(st.pts[i].slice());
+          if (st.times[i] <= age) pts.push(st.pts[i].slice());
           else {
-            if (i && st.times[i - 1] < growth) {
-              const f = (growth - st.times[i - 1]) / (st.times[i] - st.times[i - 1]), a = st.pts[i - 1], b = st.pts[i];
+            if (i && st.times[i - 1] < age) {
+              const f = (age - st.times[i - 1]) / (st.times[i] - st.times[i - 1]), a = st.pts[i - 1], b = st.pts[i];
               pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
             }
             break;
@@ -32505,6 +33549,7 @@ export default {
 ## mooncraters.js
 
 ```js
+import { radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -32512,7 +33557,7 @@ export default {
     name: "Moon Craters",
     cat: "gen",
     group: "nature",
-    desc: "Cratered lunar terrain from a heightfield of bowl-and-rim craters (natural size mix). Top view draws rim and floor outlines or a relief-displaced mesh; 3D view looks across the plain to a horizon (not a sphere) - rotate with Yaw, raise the camera with Pitch. 3D Mesh uses classic silhouette occlusion (near ridges hide far ones); 3D Outlines drapes the crater rings over the terrain.",
+    desc: "Cratered lunar terrain from a heightfield of bowl-and-rim craters (natural size mix). Top view draws rim and floor outlines or a relief-displaced mesh; 3D view looks across the plain to a horizon (not a sphere) - rotate with Yaw, raise the camera with Pitch. 3D Mesh uses classic silhouette occlusion (near ridges hide far ones); 3D Outlines drapes the crater rings over the terrain. Rotate shadow arcs inside outlined craters. Inspect rims clipped by the oblique view.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -32526,7 +33571,10 @@ export default {
       { key: "pitch", label: "Pitch deg (3D)", type: "slider", min: 8, max: 55, step: 1, def: 20 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 11 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "shadows", label: "Shadow arcs", type: "slider", def: 0, min: 0, max: 6, step: 1, showIf: p => p.style === "Outlines" },
+      { key: "phase", label: "Light (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.shadows > 0 && p.style === "Outlines" },
+      { key: "check", label: "Check rim bounds", type: "check", def: false, showIf: p => p.view === "3D" && p.style === "Outlines" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -32577,12 +33625,20 @@ export default {
         return c;
       };
 
+      const arcAngle = t => radians(p.phase) + Math.PI + (t-.5)*2.5;
       if (p.view === "Top") {
         const fit = ([x, y]) => [m + ((x / S) + 0.5) * bw, m + ((y / S) + 0.5) * bh];
         if (p.style === "Outlines") {
           for (const c of craters) {
             const nn = Math.max(12, Math.round(c.R * 1.6));
             push(circle3(c.x, c.y, c.R, nn).map(fit), true);            /* rim crest */
+            for (let j=0; j<p.shadows; j++) {
+              const r = c.R*(.92-.054*j);
+              push(Array.from({length:nn+1},(_,k) => {
+                const a = arcAngle(k/nn);
+                return fit([c.x+r*Math.cos(a),c.y+r*Math.sin(a)]);
+              }),false);
+            }
             push(circle3(c.x, c.y, c.R * 0.55, nn).map(fit), true);     /* floor */
             if (c.R > p.size * 0.28) push(circle3(c.x, c.y, c.R * 0.8, nn).map(fit), true); /* terrace */
           }
@@ -32676,26 +33732,35 @@ export default {
         }
       } else {
         /* Outlines: crater rim + floor rings draped over the terrain, plus the horizon line */
-        const drape = (cx0, cy0, r) => {
+        const drape = (cx0, cy0, r, shadow = false) => {
           const nn = Math.max(16, Math.round(r * 2));
           const ring = [];
+          let cut = false;
+          const visible = [];
           for (let k = 0; k <= nn; k++) {
-            const a = (k / nn) * Math.PI * 2;
+            const a = shadow ? arcAngle(k/nn) : (k / nn) * Math.PI * 2;
             const wx = cx0 + Math.cos(a) * r, wy = cy0 + Math.sin(a) * r;
             /* world -> view rotated coords */
             const vx = wx * cy2 + wy * sy2;
             const vy = -wx * sy2 + wy * cy2;
-            if (vy < -S / 2 || vy > S / 2 || vx < -S / 2 || vx > S / 2) { if (ring.length > 1) { push(ring.map(toScreen), false); ring.length = 0; } continue; }
+            if (vy < -S / 2 || vy > S / 2 || vx < -S / 2 || vx > S / 2) { cut = true; if (ring.length > 1) { push(ring.map(toScreen), false); ring.length = 0; } continue; }
             const t = (vy / S + 0.5);
             const persp = 1 / (0.55 + t * 1.6 * (0.35 / Math.max(0.15, Math.tan(pa2))));
             const h = heightAt(wx, wy);
             ring.push([vx * persp, -t * rowSpread - h * persp * hMul]);
+            if (p.check && !shadow) visible.push(toScreen(ring.at(-1)));
           }
           if (ring.length > 1) push(ring.map(toScreen), false);
+          if (visible.length>1) {
+            const xs=visible.map(q=>q[0]), ys=visible.map(q=>q[1]);
+            const l=Math.min(...xs), u=Math.max(...xs), t=Math.min(...ys), b=Math.max(...ys);
+            if (cut || b-t < .25*(u-l)) ctx.guide?.([[l,t],[u,t],[u,b],[l,b],[l,t]]);
+          }
         };
         for (const c of craters) {
           drape(c.x, c.y, c.R);
           drape(c.x, c.y, c.R * 0.55);
+          for (let j=0; j<p.shadows; j++) drape(c.x,c.y,c.R*(.92-.054*j),true);
         }
         /* horizon = far edge row */
         push(rowsP[rowsP.length - 1].map(toScreen), false);
@@ -32747,6 +33812,7 @@ export default {
    * seed. A pair is closed only when both sources are closed.
    */
   key: "morphlayers",
+  desc: "Interpolate matched paths between two drawings. Use Sheets to step through layers on the timeline, or Pens to draw all layers together.",
   name: "Morph Layers", cat: "duo",
   ins: [Pin("paths", "first"), Pin("paths", "last")],
   outs: [Pin("paths")],
@@ -33518,6 +34584,7 @@ export default {
     ins: [Pin("paths")],
     outs: [Pin("paths")],
     params: [
+    { key: "envelope", label: "Show full motion bounds", type: "check", def: false },
       { key: "dx", label: "Move X mm", type: "slider", min: -400, max: 400, step: 0.5, def: 0 },
       { key: "dy", label: "Move Y mm", type: "slider", min: -400, max: 400, step: 0.5, def: 0 },
       { key: "scale", label: "Scale %", type: "slider", min: 5, max: 400, step: 1, def: 100 },
@@ -33543,6 +34610,18 @@ export default {
       guides.push({ kind: "point", x: q.ox + q.dx, y: q.oy + q.dy });
       if (p.motion === "Orbit" && q.ax > 0 && q.ay > 0) guides.push({ kind: "poly", pts: Array.from({ length: 65 }, (_, i) => [x + q.ax * Math.cos(i / 64 * 2 * Math.PI), y + q.ay * Math.sin(i / 64 * 2 * Math.PI)]) });
       else if (q.ax || q.ay) guides.push({ kind: "poly", pts: [[x - q.ax, y - q.ay], [x + q.ax, y + q.ay]] });
+      if (p.envelope && ins?.[0]?.paths?.length) {
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+        for (const path of ins[0].paths) for (const [px,py] of path.pts) {
+          const u=(px-q.ox)*p.scale/100, v=(py-q.oy)*(p.scaleY || p.scale)/100;
+          const sx=u*(p.scaleSwing??1)/100, sy=v*(p.scaleSwing??1)/100;
+          const rx=p.motion==="Orbit" ? Math.hypot(sx,q.ax) : Math.abs(sx+q.ax);
+          const ry=Math.abs(sy+q.ay);
+          x0=Math.min(x0,x+u-rx); x1=Math.max(x1,x+u+rx);
+          y0=Math.min(y0,y+v-ry); y1=Math.max(y1,y+v+ry);
+        }
+        if (Number.isFinite(x0)) guides.push({kind:"rect",x:x0,y:y0,w:x1-x0,h:y1-y0});
+      }
       return guides;
     },
     compute(ins, p, ctx) {
@@ -33551,9 +34630,9 @@ export default {
       const { ox, oy, sx, sy, dx, dy } = placement(src, p, ctx);
       const paths = src.paths.map((path) => ({
         ...path,
-        pts: path.pts.map(([x, y]) => [
+        pts: path.pts.map(([x, y, ...tail]) => [
           ox + (x - ox) * sx + dx,
-          oy + (y - oy) * sy + dy,
+          oy + (y - oy) * sy + dy, ...tail,
         ]),
       }));
       return { paths };
@@ -33993,6 +35072,7 @@ export default {
 ## mushroom.js
 
 ```js
+import { radians } from "../nature.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -34006,7 +35086,7 @@ export default {
   name: "Mushroom",
   cat: "gen",
   group: "nature",
-  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths.",
+  desc: "Forest mushrooms as true 3D models seen from any angle: Yaw spins them, Pitch tilts the camera from side profile (0) to straight overhead (90). Species: Chanterelle (wavy funnel, forking false gills), Funnel chanterelle (small cap, long slender stem), Black trumpet (deep ragged horn, sparse wrinkles), Gomphidius (slick cone cap, thick sparse decurrent gills), Bolete (barrel stem with net reticulation, bun cap with contour arcs, no gills), Fly agaric (dome cap with white warts, ring on the stem, bulbous base) and Sheep polypore (lumpy asymmetric bracket with wobbly contours). Mix picks a species per copy. Count scatters seeded copies in the margin with per-copy size, spin and lean - instant shirt-print sheets. Gill spacing sets the fork density at the rim, Waviness ruffles the edges, Stem curve bends the stalks. Cap texture Stipple dusts the cap top with dots (the classic top-view print look). Outlines toggles the silhouette and rim so gills and textures can be plotted alone. The Mesh output carries the FIRST mushroom as a watertight normalized mesh for Mesh Slice; the Style input touches only the paths. Follow rim spaces gills by distance along the sculpted 3D cap rather than by equal angles. The mesh remains unchanged. Rotate a meridian through the stem and cap without changing the pose or Mesh output.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Out"), Pin("mesh", "Mesh")],
   params: [
@@ -34027,6 +35107,9 @@ export default {
     { key: "outlines", label: "Outlines", type: "check", def: true },
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
+    { key: "arc", label: "Follow rim %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => !["Bolete","Sheep polypore"].includes(p.species) },
+    { key: "section", label: "Profile section", type: "check", def: false },
+    { key: "phase", label: "Section (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.section },
   ],
 
   /* Placement + per-copy pose, shared by compute and overlay. */
@@ -34223,283 +35306,294 @@ export default {
       };
       const depthN = (alpha, nr, nz) => Math.sin(alpha + c.yaw) * nr * cph + nz * sph;
 
-      /* --- silhouette profiles at screen-extreme angles --- */
-      if (p.outlines !== false) {
-        /* profile curves are silhouettes only where the surface normal is
-           near-perpendicular to the view: |nz|*sin(pitch) small; without
-           this the profile draws a chord across the cap from above */
-        for (const aScr of [0, Math.PI]) {
-          const alpha = aScr - c.yaw;
-          let seg = [];
-          for (const q of dprof) {
-            if (Math.abs(q[5]) * sph < 0.42) seg.push(proj(surf(q, alpha)));
-            else if (seg.length) { if (seg.length > 1) push(seg, false); seg = []; }
-          }
-          if (seg.length > 1) push(seg, false);
-        }
-        /* rim sweep: a funnel rim is an open bowl edge - nothing ever
-           occludes it, so draw the full closed loop; a domed cap hides
-           its far rim behind the dome, so cull by the edge normal */
-        const rimQ = dprof.filter((q) => Math.abs(q[3] - M.rim) < 0.02);
-        const rq = rimQ.length ? rimQ[0] : dprof[dprof.length - 1];
-        const NA = Math.max(48, Math.ceil((rq[0] * S * TAU) / 1));
-        if (M.funnel) {
-          const loop = [];
-          for (let k = 0; k < NA; k++) loop.push(proj(surf(rq, (k / NA) * TAU)));
-          push(loop, true);
-        } else {
-          let seg = [];
-          for (let k = 0; k <= NA; k++) {
-            const alpha = (k / NA) * TAU;
-            if (depthN(alpha, 0.88, 0.48) > -0.06) seg.push(proj(surf(rq, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-        }
-        /* inner cavity of funnels: 1-2 throat rings when looking in */
-        if (M.inner && sph > 0.3) {
-          for (let ri = 0; ri < Math.min(2, M.inner.length); ri++) {
-            const q = M.inner[ri];
-            if (q[0] < 0.03) continue;
-            const iq = [q[0], q[1], 0.25, 0, -0.8, 0.6];
-            let seg2 = [];
-            const NA2 = Math.max(24, Math.ceil((q[0] * S * TAU) / 1.2));
-            for (let k = 0; k <= NA2; k++) {
-              const alpha = (k / NA2) * TAU;
-              if (depthN(alpha, -0.8, 0.6) > 0.03) seg2.push(proj(surf(iq, alpha)));
-              else if (seg2.length) { if (seg2.length > 1) push(seg2, false); seg2 = []; }
+      if (p.section) {
+        // A funnel returns down the inner cap before the two sides meet on
+        // the stem axis. A domed profile already ends on that axis.
+        const section = M.inner
+          ? densify([...M.prof,...M.inner.map(([r,z])=>[r,z,r ? .25 : 0])])
+          : dprof;
+        const meridian = angle => section.map(q=>proj(surf(q,angle)));
+        const angle = radians(p.phase);
+        const left = meridian(angle), right = meridian(angle+Math.PI);
+        // Share the apex even when the surface has angle-dependent noise.
+        push(left.concat(right.slice(0,-1).reverse()),true);
+      } else {
+        /* --- silhouette profiles at screen-extreme angles --- */
+        if (p.outlines !== false) {
+          /* profile curves are silhouettes only where the surface normal is
+             near-perpendicular to the view: |nz|*sin(pitch) small; without
+             this the profile draws a chord across the cap from above */
+          for (const aScr of [0, Math.PI]) {
+            const alpha = aScr - c.yaw;
+            let seg = [];
+            for (const q of dprof) {
+              if (Math.abs(q[5]) * sph < 0.42) seg.push(proj(surf(q, alpha)));
+              else if (seg.length) { if (seg.length > 1) push(seg, false); seg = []; }
             }
-            if (seg2.length > 1) push(seg2, false);
+            if (seg.length > 1) push(seg, false);
           }
-        }
-      }
-
-      /* --- gills on the actual wall, arc-length forking --- */
-      if (M.gillT) {
-        const [g0i, g1i] = M.gillT;
-        const gspan = dprof.filter((q) => q[3] >= g0i && q[3] <= g1i);
-        if (gspan.length > 3) {
-          const rq = gspan[gspan.length - 1];
-          const edgeR = rq[0] * S;
-          const NG = Math.max(6, Math.round((TAU * edgeR) / (gillsp * M.gillMul)));
-          const baseA = rng() * TAU;
-          const gillBias = M.funnel ? -0.04 - Math.min(0.4, sph * 0.55) : -0.04;
-          const gillsOn = M.funnel || cph > 0.45;
-          for (let g = 0; g < NG && gillsOn; g++) {
-            const alpha0 = baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU;
-            /* fork level: how deep toward the stem this gill reaches */
-            let lvl = 0, gg = g;
-            while (M.gillFork && gg % 2 === 1 && lvl < 4) { lvl++; gg = (gg - 1) / 2; }
-            let reach = M.gillFork ? Math.min(1, 0.26 + lvl * 0.26) : 1;
-            reach *= 1 - chaos * 0.3 * hash2(g, 5, kSeed + 61);
-            const i0 = Math.round((gspan.length - 1) * (1 - reach));
-            const pts = [];
-            let gapUntil = -1;
-            for (let i = i0; i < gspan.length; i++) {
-              const q = gspan[i];
-              const tt = (i - i0) / Math.max(1, gspan.length - 1 - i0);
-              const dsc = M.gillFork ? 1 : 0.35;
-              const drift = ((noise2(tt * 2.2 + g * 0.7, g * 1.3, kSeed + 29) - 0.5) * 0.12 * (1 + chaos * 1.5) * (1 - tt * 0.4)
-                + chaos * (noise2(tt * 7.5 + g * 1.9, g * 0.4, kSeed + 31) - 0.5) * 0.045) * dsc;
-              const alpha = alpha0 + drift;
-              /* stochastic breaks: worn hand-drawn gill texture */
-              if (i > gapUntil && chaos > 0 && hash2(g, i, kSeed + 67) < chaos * 0.02) {
-                gapUntil = i + 2 + Math.floor(hash2(g, i, kSeed + 71) * 4);
+          /* rim sweep: a funnel rim is an open bowl edge - nothing ever
+             occludes it, so draw the full closed loop; a domed cap hides
+             its far rim behind the dome, so cull by the edge normal */
+          const rimQ = dprof.filter((q) => Math.abs(q[3] - M.rim) < 0.02);
+          const rq = rimQ.length ? rimQ[0] : dprof[dprof.length - 1];
+          const NA = Math.max(48, Math.ceil((rq[0] * S * TAU) / 1));
+          if (M.funnel) {
+            const loop = [];
+            for (let k = 0; k < NA; k++) loop.push(proj(surf(rq, (k / NA) * TAU)));
+            push(loop, true);
+          } else {
+            let seg = [];
+            for (let k = 0; k <= NA; k++) {
+              const alpha = (k / NA) * TAU;
+              if (depthN(alpha, 0.88, 0.48) > -0.06) seg.push(proj(surf(rq, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
+            }
+            if (seg.length) push(seg, false);
+          }
+          /* inner cavity of funnels: 1-2 throat rings when looking in */
+          if (M.inner && sph > 0.3) {
+            for (let ri = 0; ri < Math.min(2, M.inner.length); ri++) {
+              const q = M.inner[ri];
+              if (q[0] < 0.03) continue;
+              const iq = [q[0], q[1], 0.25, 0, -0.8, 0.6];
+              let seg2 = [];
+              const NA2 = Math.max(24, Math.ceil((q[0] * S * TAU) / 1.2));
+              for (let k = 0; k <= NA2; k++) {
+                const alpha = (k / NA2) * TAU;
+                if (depthN(alpha, -0.8, 0.6) > 0.03) seg2.push(proj(surf(iq, alpha)));
+                else if (seg2.length) { if (seg2.length > 1) push(seg2, false); seg2 = []; }
               }
-              const d = depthN(alpha, q[4], q[5]);
-              if (d > gillBias && i > gapUntil) pts.push(proj(surf(q, alpha)));
-              else { if (pts.length > 1) push(pts.splice(0), false); else pts.length = 0; }
-              if (used > BUDGET) break;
+              if (seg2.length > 1) push(seg2, false);
             }
-            if (pts.length > 1) push(pts, false);
-            if (used > BUDGET) break;
           }
-          /* interstitial dashes between gills - the loose tick marks of a
-             hand-drawn hymenium */
-          if (gillsOn && chaos > 0.05) {
-            const ND = Math.round(NG * chaos * 0.55);
-            for (let k2 = 0; k2 < ND; k2++) {
-              const alpha0 = rng() * TAU;
-              const t0 = 0.25 + rng() * 0.65;
-              const i0 = Math.round((gspan.length - 1) * t0);
-              const len = 2 + Math.floor(rng() * Math.min(8, gspan.length - i0 - 1));
+        }
+
+        /* --- gills on the actual wall, arc-length forking --- */
+        if (M.gillT) {
+          const [g0i, g1i] = M.gillT;
+          const gspan = dprof.filter((q) => q[3] >= g0i && q[3] <= g1i);
+          if (gspan.length > 3) {
+            const rq = gspan[gspan.length - 1];
+            const edgeR = rq[0] * S;
+            // Arc-length table measured on the same surface as the drawn gills.
+            const arc = [0], follow = Math.min(1,(p.arc || 0)/100);
+            if (follow > 0) {
+              let prev = surf(rq,0);
+              for (let i=1; i<=256; i++) {
+                const point = surf(rq,TAU*i/256);
+                arc.push(arc[i-1]+S*Math.hypot(...point.map((v,k)=>v-prev[k])));
+                prev = point;
+              }
+            }
+            const perimeter = TAU*edgeR + (follow ? (arc[256]-TAU*edgeR)*follow : 0);
+            const NG = Math.min(2400,Math.max(6, Math.round(perimeter / (gillsp * M.gillMul))));
+            const along = a => {
+              if (!follow) return a;
+              const u = (a/TAU%1+1)%1, target = u*arc[256];
+              let lo=0, hi=256;
+              while (hi-lo>1) {
+                const mid=(hi+lo)>>1;
+                if (arc[mid] < target) lo=mid;
+                else hi=mid;
+              }
+              const f = (target-arc[lo])/Math.max(1e-10,arc[hi]-arc[lo]);
+              return a + ((lo+f)/256-u)*TAU*follow;
+            };
+            const baseA = rng() * TAU;
+            const gillBias = M.funnel ? -0.04 - Math.min(0.4, sph * 0.55) : -0.04;
+            const gillsOn = M.funnel || cph > 0.45;
+            for (let g = 0; g < NG && gillsOn; g++) {
+              const alpha0 = along(baseA + (g / NG) * TAU + (rng() - 0.5) * ((0.35 + chaos * 1.3) / NG) * TAU);
+              /* fork level: how deep toward the stem this gill reaches */
+              let lvl = 0, gg = g;
+              while (M.gillFork && gg % 2 === 1 && lvl < 4) { lvl++; gg = (gg - 1) / 2; }
+              let reach = M.gillFork ? Math.min(1, 0.26 + lvl * 0.26) : 1;
+              reach *= 1 - chaos * 0.3 * hash2(g, 5, kSeed + 61);
+              const i0 = Math.round((gspan.length - 1) * (1 - reach));
               const pts = [];
-              for (let i = i0; i < Math.min(gspan.length, i0 + len); i++) {
+              let gapUntil = -1;
+              for (let i = i0; i < gspan.length; i++) {
                 const q = gspan[i];
-                if (depthN(alpha0, q[4], q[5]) > gillBias) pts.push(proj(surf(q, alpha0)));
+                const tt = (i - i0) / Math.max(1, gspan.length - 1 - i0);
+                const dsc = M.gillFork ? 1 : 0.35;
+                const drift = ((noise2(tt * 2.2 + g * 0.7, g * 1.3, kSeed + 29) - 0.5) * 0.12 * (1 + chaos * 1.5) * (1 - tt * 0.4)
+                  + chaos * (noise2(tt * 7.5 + g * 1.9, g * 0.4, kSeed + 31) - 0.5) * 0.045) * dsc;
+                const alpha = alpha0 + drift;
+                /* stochastic breaks: worn hand-drawn gill texture */
+                if (i > gapUntil && chaos > 0 && hash2(g, i, kSeed + 67) < chaos * 0.02) {
+                  gapUntil = i + 2 + Math.floor(hash2(g, i, kSeed + 71) * 4);
+                }
+                const d = depthN(alpha, q[4], q[5]);
+                if (d > gillBias && i > gapUntil) pts.push(proj(surf(q, alpha)));
+                else { if (pts.length > 1) push(pts.splice(0), false); else pts.length = 0; }
+                if (used > BUDGET) break;
               }
               if (pts.length > 1) push(pts, false);
               if (used > BUDGET) break;
             }
+            /* interstitial dashes between gills - the loose tick marks of a
+               hand-drawn hymenium */
+            if (gillsOn && chaos > 0.05) {
+              const ND = Math.round(NG * chaos * 0.55);
+              for (let k2 = 0; k2 < ND; k2++) {
+                const alpha0 = rng() * TAU;
+                const t0 = 0.25 + rng() * 0.65;
+                const i0 = Math.round((gspan.length - 1) * t0);
+                const len = 2 + Math.floor(rng() * Math.min(8, gspan.length - i0 - 1));
+                const pts = [];
+                for (let i = i0; i < Math.min(gspan.length, i0 + len); i++) {
+                  const q = gspan[i];
+                  if (depthN(alpha0, q[4], q[5]) > gillBias) pts.push(proj(surf(q, alpha0)));
+                }
+                if (pts.length > 1) push(pts, false);
+                if (used > BUDGET) break;
+              }
+            }
           }
         }
-      }
 
-      /* --- funnel inner wall: ridge lines from the rim down the throat,
-         culled by the inner-surface normal so the back side reads when
-         looking into the funnel --- */
-      if (M.funnel && M.inner && sph > 0.28 && M.gillT) {
-        /* densified inner polyline from rim to throat with 2d normals */
-        const rimP = M.prof[M.rim];
-        const chainI = [[rimP[0], rimP[1], rimP[2]]].concat(M.inner.map((q) => [q[0], q[1], 0.25]));
-        const di = [];
-        for (let i = 0; i < chainI.length - 1; i++) {
-          const a = chainI[i], b = chainI[i + 1];
-          const nseg = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03));
-          for (let k = (i === 0 ? 0 : 1); k <= nseg; k++) {
-            const t = k / nseg;
-            di.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+        /* --- funnel inner wall: ridge lines from the rim down the throat,
+           culled by the inner-surface normal so the back side reads when
+           looking into the funnel --- */
+        if (M.funnel && M.inner && sph > 0.28 && M.gillT) {
+          /* densified inner polyline from rim to throat with 2d normals */
+          const rimP = M.prof[M.rim];
+          const chainI = [[rimP[0], rimP[1], rimP[2]]].concat(M.inner.map((q) => [q[0], q[1], 0.25]));
+          const di = [];
+          for (let i = 0; i < chainI.length - 1; i++) {
+            const a = chainI[i], b = chainI[i + 1];
+            const nseg = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03));
+            for (let k = (i === 0 ? 0 : 1); k <= nseg; k++) {
+              const t = k / nseg;
+              di.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+            }
           }
-        }
-        for (let i = 0; i < di.length; i++) {
-          const a = di[Math.max(0, i - 1)], b = di[Math.min(di.length - 1, i + 1)];
-          const dr = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dr, dz) || 1;
-          let nr = dz / l, nz = -dr / l;
-          if (nr > 0) { nr = -nr; nz = -nz; } /* inner surface faces the axis */
-          di[i].push(0, nr, nz);
-        }
-        const rimR = rimP[0] * S;
-        const NI = Math.max(7, Math.round((TAU * rimR) / (gillsp * M.gillMul * 3.4)));
-        const baseA2 = mulberry32(kSeed + 57)() * TAU;
-        for (let g = 0; g < NI; g++) {
-          const alpha0 = baseA2 + (g / NI) * TAU;
-          const pts = [];
-          const skip = Math.floor(di.length * 0.14);
-          let gapU = -1;
-          for (let i = skip; i < di.length; i++) {
-            const q = di[i];
-            if (q[0] < 0.06) break;
-            const drift = (noise2(i * 0.08 + g * 0.9, g * 0.6, kSeed + 43) - 0.5) * 0.1 * (1 + chaos * 1.5);
-            const alpha = alpha0 + drift;
-            if (i > gapU && hash2(g, i, kSeed + 83) < chaos * 0.015) gapU = i + 2 + Math.floor(hash2(g, i, kSeed + 87) * 5);
-            if (depthN(alpha, q[4], q[5]) > 0.18 && i > gapU) pts.push(proj(surf(q, alpha)));
-            else { if (pts.length > 3) push(pts.splice(0), false); else pts.length = 0; }
+          for (let i = 0; i < di.length; i++) {
+            const a = di[Math.max(0, i - 1)], b = di[Math.min(di.length - 1, i + 1)];
+            const dr = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dr, dz) || 1;
+            let nr = dz / l, nz = -dr / l;
+            if (nr > 0) { nr = -nr; nz = -nz; } /* inner surface faces the axis */
+            di[i].push(0, nr, nz);
+          }
+          const rimR = rimP[0] * S;
+          const NI = Math.max(7, Math.round((TAU * rimR) / (gillsp * M.gillMul * 3.4)));
+          const baseA2 = mulberry32(kSeed + 57)() * TAU;
+          for (let g = 0; g < NI; g++) {
+            const alpha0 = baseA2 + (g / NI) * TAU;
+            const pts = [];
+            const skip = Math.floor(di.length * 0.14);
+            let gapU = -1;
+            for (let i = skip; i < di.length; i++) {
+              const q = di[i];
+              if (q[0] < 0.06) break;
+              const drift = (noise2(i * 0.08 + g * 0.9, g * 0.6, kSeed + 43) - 0.5) * 0.1 * (1 + chaos * 1.5);
+              const alpha = alpha0 + drift;
+              if (i > gapU && hash2(g, i, kSeed + 83) < chaos * 0.015) gapU = i + 2 + Math.floor(hash2(g, i, kSeed + 87) * 5);
+              if (depthN(alpha, q[4], q[5]) > 0.18 && i > gapU) pts.push(proj(surf(q, alpha)));
+              else { if (pts.length > 3) push(pts.splice(0), false); else pts.length = 0; }
+              if (used > BUDGET) break;
+            }
+            if (pts.length > 3) push(pts, false);
             if (used > BUDGET) break;
           }
-          if (pts.length > 3) push(pts, false);
-          if (used > BUDGET) break;
         }
-      }
 
-      /* --- cap contours (bolete, polypore) --- */
-      if (M.contours) {
-        for (const zc of M.contours) {
-          /* find profile sample nearest this z on the cap top side */
-          let best = dprof[M.rim ? Math.min(dprof.length - 1, 0) : 0], bd = Infinity;
-          for (const q of dprof) {
-            if (q[3] < M.rim) continue;
-            const d = Math.abs(q[1] - zc);
-            if (d < bd) { bd = d; best = q; }
-          }
-          let seg = [];
-          const NA = Math.max(40, Math.ceil((best[0] * S * TAU) / 1.2));
-          for (let k = 0; k <= NA; k++) {
-            const alpha = (k / NA) * TAU;
-            if (depthN(alpha, best[4], best[5]) > 0.03) seg.push(proj(surf(best, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-          if (used > BUDGET) break;
-        }
-      }
-
-      /* --- fly agaric: warts + ring + bulb --- */
-      if (M.warts) {
-        const NW = 26;
-        for (let w = 0; w < NW; w++) {
-          const ti = M.rim + 0.15 + rng() * (dprof[dprof.length - 1][3] - M.rim - 0.35);
-          let best = dprof[dprof.length - 2], bd = Infinity;
-          for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
-          const alpha = rng() * TAU;
-          if (depthN(alpha, best[4], best[5]) < 0.08) continue;
-          const cw = surf(best, alpha);
-          const pw = proj(cw);
-          const wr = S * (0.012 + rng() * 0.014);
-          const dots = [];
-          for (let k = 0; k < 7; k++) {
-            const a = (k / 7) * TAU;
-            dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr * (0.55 + 0.45 * sph)]);
-          }
-          push(dots, true);
-        }
-      }
-      if (M.ring > 0 && p.outlines !== false && cph > 0.45) {
-        const zr = M.ring;
-        let best = dprof[0], bd = Infinity;
-        for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - zr); if (d < bd) { bd = d; best = q; } }
-        for (const [mul, dz] of [[2.6, 0], [2.1, -0.045]]) {
-          const ringQ = [best[0] * mul, best[1] + dz, 0.05, best[3], 0.5, -0.85];
-          let seg = [];
-          for (let k = 0; k <= 48; k++) {
-            const alpha = (k / 48) * TAU;
-            if (depthN(alpha, 0.5, -0.55) > -0.05) seg.push(proj(surf(ringQ, alpha)));
-            else if (seg.length) { push(seg, false); seg = []; }
-          }
-          if (seg.length) push(seg, false);
-        }
-      }
-
-      /* --- bolete stem reticulation --- */
-      if (M.net && cph > 0.45) {
-        const [z0, z1] = M.net;
-        for (let fam = -1; fam <= 1; fam += 2) {
-          for (let k = 0; k < 8; k++) {
-            const pts = [];
-            let a0 = (k / 8) * TAU;
-            for (let t = 0; t <= 12; t++) {
-              const z = z0 + ((z1 - z0) * t) / 12;
-              let best = dprof[0], bd = Infinity;
-              for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - z); if (d < bd) { bd = d; best = q; } }
-              const alpha = a0 + fam * (t / 12) * 1.6;
-              if (depthN(alpha, 1, 0) > 0.05) pts.push(proj(surf(best, alpha)));
-              else if (pts.length > 1) { push(pts.splice(0), false); }
-              else pts.length = 0;
+        /* --- cap contours (bolete, polypore) --- */
+        if (M.contours) {
+          for (const zc of M.contours) {
+            /* find profile sample nearest this z on the cap top side */
+            let best = dprof[M.rim ? Math.min(dprof.length - 1, 0) : 0], bd = Infinity;
+            for (const q of dprof) {
+              if (q[3] < M.rim) continue;
+              const d = Math.abs(q[1] - zc);
+              if (d < bd) { bd = d; best = q; }
             }
-            if (pts.length > 1) push(pts, false);
+            let seg = [];
+            const NA = Math.max(40, Math.ceil((best[0] * S * TAU) / 1.2));
+            for (let k = 0; k <= NA; k++) {
+              const alpha = (k / NA) * TAU;
+              if (depthN(alpha, best[4], best[5]) > 0.03) seg.push(proj(surf(best, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
+            }
+            if (seg.length) push(seg, false);
+            if (used > BUDGET) break;
           }
         }
-      }
 
-      /* --- stipple cap texture --- */
-      if (p.captex === "Stipple") {
-        const NP = Math.min(900, Math.round((S * S) / 14));
-        const tEnd = dprof[dprof.length - 1][3];
-        const tLo = M.funnel ? Math.max(0, M.rim - 1.6) : M.rim;
-        const tHi = M.funnel ? M.rim : tEnd;
-        for (let k = 0; k < NP; k++) {
-          const ti = tLo + rng() * Math.max(0.01, tHi - tLo);
-          let best = dprof[dprof.length - 2], bd = Infinity;
-          for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
-          const alpha = rng() * TAU;
-          const bias = M.funnel ? -0.05 - sph * 0.5 : 0.05;
-          if (depthN(alpha, best[4], best[5]) < bias) continue;
-          if (rng() > 0.35 + best[0]) continue; /* area weighting */
-          const pw = proj(surf(best, alpha));
-          const wr = S * 0.004 * (0.6 + rng());
-          const dots = [];
-          for (let d2 = 0; d2 < 5; d2++) {
-            const a = (d2 / 5) * TAU;
-            dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr]);
-          }
-          push(dots, true);
-          if (used > BUDGET) break;
-        }
-        /* funnels: stipple the inner cap too - the dense center ring of
-           the classic top-view print */
-        if (M.funnel && M.inner && sph > 0.25) {
-          const NI = Math.min(700, Math.round((S * S) / 16));
-          for (let k = 0; k < NI; k++) {
-            const seg = Math.min(M.inner.length - 2, Math.floor(rng() * (M.inner.length - 1)));
-            const t = rng();
-            const a2 = M.inner[seg], b2 = M.inner[seg + 1];
-            const rr = a2[0] + (b2[0] - a2[0]) * t;
-            const zz = a2[1] + (b2[1] - a2[1]) * t;
-            if (rr < 0.02) continue;
-            if (rng() > 0.25 + rr * 2) continue;
+        /* --- fly agaric: warts + ring + bulb --- */
+        if (M.warts) {
+          const NW = 26;
+          for (let w = 0; w < NW; w++) {
+            const ti = M.rim + 0.15 + rng() * (dprof[dprof.length - 1][3] - M.rim - 0.35);
+            let best = dprof[dprof.length - 2], bd = Infinity;
+            for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
             const alpha = rng() * TAU;
-            if (depthN(alpha, -0.5, 0.85) < 0.05) continue;
-            const pw = proj(surf([rr, zz, 0.15], alpha));
-            const wr = S * 0.0038 * (0.6 + rng());
+            if (depthN(alpha, best[4], best[5]) < 0.08) continue;
+            const cw = surf(best, alpha);
+            const pw = proj(cw);
+            const wr = S * (0.012 + rng() * 0.014);
+            const dots = [];
+            for (let k = 0; k < 7; k++) {
+              const a = (k / 7) * TAU;
+              dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr * (0.55 + 0.45 * sph)]);
+            }
+            push(dots, true);
+          }
+        }
+        if (M.ring > 0 && p.outlines !== false && cph > 0.45) {
+          const zr = M.ring;
+          let best = dprof[0], bd = Infinity;
+          for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - zr); if (d < bd) { bd = d; best = q; } }
+          for (const [mul, dz] of [[2.6, 0], [2.1, -0.045]]) {
+            const ringQ = [best[0] * mul, best[1] + dz, 0.05, best[3], 0.5, -0.85];
+            let seg = [];
+            for (let k = 0; k <= 48; k++) {
+              const alpha = (k / 48) * TAU;
+              if (depthN(alpha, 0.5, -0.55) > -0.05) seg.push(proj(surf(ringQ, alpha)));
+              else if (seg.length) { push(seg, false); seg = []; }
+            }
+            if (seg.length) push(seg, false);
+          }
+        }
+
+        /* --- bolete stem reticulation --- */
+        if (M.net && cph > 0.45) {
+          const [z0, z1] = M.net;
+          for (let fam = -1; fam <= 1; fam += 2) {
+            for (let k = 0; k < 8; k++) {
+              const pts = [];
+              let a0 = (k / 8) * TAU;
+              for (let t = 0; t <= 12; t++) {
+                const z = z0 + ((z1 - z0) * t) / 12;
+                let best = dprof[0], bd = Infinity;
+                for (const q of dprof) { if (q[3] > M.rim) continue; const d = Math.abs(q[1] - z); if (d < bd) { bd = d; best = q; } }
+                const alpha = a0 + fam * (t / 12) * 1.6;
+                if (depthN(alpha, 1, 0) > 0.05) pts.push(proj(surf(best, alpha)));
+                else if (pts.length > 1) { push(pts.splice(0), false); }
+                else pts.length = 0;
+              }
+              if (pts.length > 1) push(pts, false);
+            }
+          }
+        }
+
+        /* --- stipple cap texture --- */
+        if (p.captex === "Stipple") {
+          const NP = Math.min(900, Math.round((S * S) / 14));
+          const tEnd = dprof[dprof.length - 1][3];
+          const tLo = M.funnel ? Math.max(0, M.rim - 1.6) : M.rim;
+          const tHi = M.funnel ? M.rim : tEnd;
+          for (let k = 0; k < NP; k++) {
+            const ti = tLo + rng() * Math.max(0.01, tHi - tLo);
+            let best = dprof[dprof.length - 2], bd = Infinity;
+            for (const q of dprof) { const d = Math.abs(q[3] - ti); if (d < bd) { bd = d; best = q; } }
+            const alpha = rng() * TAU;
+            const bias = M.funnel ? -0.05 - sph * 0.5 : 0.05;
+            if (depthN(alpha, best[4], best[5]) < bias) continue;
+            if (rng() > 0.35 + best[0]) continue; /* area weighting */
+            const pw = proj(surf(best, alpha));
+            const wr = S * 0.004 * (0.6 + rng());
             const dots = [];
             for (let d2 = 0; d2 < 5; d2++) {
               const a = (d2 / 5) * TAU;
@@ -34507,6 +35601,31 @@ export default {
             }
             push(dots, true);
             if (used > BUDGET) break;
+          }
+          /* funnels: stipple the inner cap too - the dense center ring of
+             the classic top-view print */
+          if (M.funnel && M.inner && sph > 0.25) {
+            const NI = Math.min(700, Math.round((S * S) / 16));
+            for (let k = 0; k < NI; k++) {
+              const seg = Math.min(M.inner.length - 2, Math.floor(rng() * (M.inner.length - 1)));
+              const t = rng();
+              const a2 = M.inner[seg], b2 = M.inner[seg + 1];
+              const rr = a2[0] + (b2[0] - a2[0]) * t;
+              const zz = a2[1] + (b2[1] - a2[1]) * t;
+              if (rr < 0.02) continue;
+              if (rng() > 0.25 + rr * 2) continue;
+              const alpha = rng() * TAU;
+              if (depthN(alpha, -0.5, 0.85) < 0.05) continue;
+              const pw = proj(surf([rr, zz, 0.15], alpha));
+              const wr = S * 0.0038 * (0.6 + rng());
+              const dots = [];
+              for (let d2 = 0; d2 < 5; d2++) {
+                const a = (d2 / 5) * TAU;
+                dots.push([pw[0] + Math.cos(a) * wr, pw[1] + Math.sin(a) * wr]);
+              }
+              push(dots, true);
+              if (used > BUDGET) break;
+            }
           }
         }
       }
@@ -34568,6 +35687,7 @@ export default {
 ## myceliumfill.js
 
 ```js
+import { readField, fieldMix } from "../organic-field.js";
 import { Pin, EMPTY, noise2, resample } from "../helpers.js";
 
 export default {
@@ -34575,8 +35695,8 @@ export default {
   name: "Mycelium Fill",
   cat: "mod",
   group: "fillstyle",
-  desc: "Grows organic flesh along a line network: parallel strands follow each input line, and the width swells near junctions (places where 3+ path ends meet, or where different paths cross) so joints read thicker - a slime-mould / mycelium look on a Voronoi or Network input. Strands that would invade a neighbouring strut's territory are cut, except near junctions where they merge. Waviness adds hyphal wobble; Taper thins the open ends.",
-  ins: [Pin("paths", "Network")],
+  desc: "Grows organic flesh along a line network: parallel strands follow each input line, and the width swells near junctions (places where 3+ path ends meet, or where different paths cross) so joints read thicker - a slime-mould / mycelium look on a Voronoi or Network input. Strands that would invade a neighbouring strut's territory are cut, except near junctions where they merge. Waviness adds hyphal wobble; Taper thins the open ends. Field pulls strands in the guide direction without moving the centre line. Connect a drawing to Nutrients to swell strands near its strokes. Growth reveals the network from the start of each path, keeping its final shape.",
+  ins: [Pin("paths", "Network"), Pin("paths", "Nutrients"), Pin("paths", "Field")],
   outs: [Pin("paths")],
   params: [
     { key: "strands", label: "Strands per side", type: "slider", min: 1, max: 8, step: 1, def: 2 },
@@ -34587,12 +35707,18 @@ export default {
     { key: "keep", label: "Keep source", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 21 },
     { key: "layer", label: "Strand pen", type: "pen", def: 0 },
+    fieldMix(),
+    { key: "feed", label: "Nutrient boost %", type: "slider", min: 0, max: 200, step: 1, def: 80 },
+    { key: "radius", label: "Feed radius mm", type: "slider", min: 2, max: 80, step: 1, def: 20, showIf: p => p.feed > 0 },
+    { key: "growth", label: "Growth %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
   ],
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
     if (!src.paths.length) return EMPTY;
     const L = Math.round(p.layer);
     const out = p.keep ? src.paths.map((pa) => ({ ...pa, pts: pa.pts.map((q) => q.slice()) })) : [];
+    const field = p.fieldMix > 0 && readField(ins[2],ctx);
+    const map = p.feed > 0 && readField(ins[1],ctx,p.radius);
     const BUDGET = 120000;
     let total = out.reduce((s, pa) => s + pa.pts.length, 0);
 
@@ -34611,7 +35737,7 @@ export default {
         segs.push([a[0], a[1], b[0], b[1], id]);
       }
     });
-    if (!spines.length) return { paths: out };
+    if (!spines.length && p.growth >= 100) return { paths: out };
     const CELL = 6;
     const grid = new Map();
     const gk = (x, y) => x + "," + y;
@@ -34631,18 +35757,17 @@ export default {
       t = Math.max(0, Math.min(1, t));
       return Math.hypot(x - (s[0] + dx * t), y - (s[1] + dy * t));
     };
-    const nearestOther = (x, y, owner, maxR) => {
+    const overlapsOther = (x, y, owner, maxR) => {
+      if (spines.length === 1) return false;
       const r = Math.max(1, Math.ceil(maxR / CELL));
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      let best = Infinity;
       for (let gx = cx - r; gx <= cx + r; gx++) for (let gy = cy - r; gy <= cy + r; gy++) {
         for (const i of grid.get(gk(gx, gy)) || []) {
           if (segs[i][4] === owner) continue;
-          const d = segDist(x, y, segs[i]);
-          if (d < best) best = d;
+          if (segDist(x, y, segs[i]) < maxR) return true;
         }
       }
-      return best;
+      return false;
     };
 
     /* ---- junctions: endpoint clusters (deg >= 3) + cross-owner intersections ---- */
@@ -34711,6 +35836,14 @@ export default {
         return [-ty / tl, tx / tl];
       });
       const Jcache = pts.map((q) => Jat(q[0], q[1]));
+      // Project the wind onto the local normal. The outer strands
+      // bend further without reversing which side of the spine they occupy.
+      const drift = field && pts.map(([x,y],i) => {
+        const { angle, strength } = field(x,y);
+        const [nx,ny] = normals[i];
+        return (nx*Math.cos(angle)+ny*Math.sin(angle))*strength*Math.min(1,p.fieldMix/100);
+      });
+      const nutrient = map && pts.map(([x,y])=>map(x,y).density*p.feed/100);
       for (const side of [-1, 1]) {
         for (let k = 1; k <= K; k++) {
           if (total > BUDGET) break;
@@ -34721,6 +35854,7 @@ export default {
           for (let i = 0; i < N; i++) {
             const J = Jcache[i];
             let w = p.width * (1 + p.boost * J);
+            if (nutrient) w *= 1 + nutrient[i];
             if (!sp.closed && p.taper > 0.5) {
               const edge = Math.min(dArr[i], totalLen - dArr[i]);
               let tE = Math.min(1, edge / p.taper);
@@ -34728,12 +35862,13 @@ export default {
               w *= tE;
             }
             const wob = (noise2(dArr[i] * 0.08, k * 3.1, sd) - 0.5) * p.wav * p.width * 0.8 * frac;
-            const off = side * frac * (w / 2) + wob;
+            const shift = drift ? drift[i]*frac*frac*w*0.36 : 0;
+            const off = side * frac * (w / 2) + wob + shift;
             const q = [pts[i][0] + normals[i][0] * off, pts[i][1] + normals[i][1] * off];
             qpts[i] = q;
             const oAbs = Math.abs(off);
             if (J >= 0.15 || oAbs < 0.3) vis[i] = true;
-            else vis[i] = !(nearestOther(q[0], q[1], sp.id, oAbs + 1.5) < oAbs * 0.95);
+            else vis[i] = !overlapsOther(q[0], q[1], sp.id, oAbs * 0.95);
           }
           /* emit runs, wrap-aware for closed spines */
           const cutIdx = vis.findIndex((v) => !v);
@@ -34757,6 +35892,19 @@ export default {
         }
       }
     }
+    if (p.growth < 100) {
+      const growing = [];
+      for (const path of out) {
+        const points = path.closed ? [...path.pts,path.pts[0]] : path.pts;
+        const u = (points.length-1)*p.growth/100;
+        if (!(u>0)) continue;
+        const i = Math.floor(u), f = u-i;
+        const pts = points.slice(0,i+1);
+        if (f>0) pts.push(points[i].map((v,k)=>v+f*((points[i+1][k]??v)-v)));
+        growing.push({...path,pts,closed:false});
+      }
+      return { paths:growing };
+    }
     return { paths: out };
   },
 };
@@ -34765,6 +35913,7 @@ export default {
 ## myco_net.js
 
 ```js
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -34772,8 +35921,9 @@ export default {
     name: "Root Web",
     cat: "gen",
     group: "organic",
-    ins: [Pin("style", "Style")],
+    ins: [Pin("style", "Style"), Pin("paths", "Field")],
     outs: [Pin("paths")],
+    desc: "Grow branching roots. Field guides each advancing tip. Join radius lets a tip fuse to a nearby older branch. Use a second pen for young branches.",
     params: [
       { key: "seed", label: "Seed", type: "seed", def: 9999 },
       { key: "hyphae", label: "Initial Spores", type: "slider", min: 1, max: 30, step: 1, def: 6 },
@@ -34783,15 +35933,40 @@ export default {
       { key: "step", label: "Internode (mm)", type: "slider", min: 0.5, max: 6, step: 0.1, def: 2.0 },
       { key: "spawn", label: "Spawn Radius (mm)", type: "slider", min: 0, max: 80, step: 1, def: 8 },
       { key: "margin", label: "Margin (mm)", type: "slider", min: 0, max: 60, step: 1, def: 6 },
-      { key: "layer", label: "Pen Index", type: "pen", def: 0 }
+      { key: "layer", label: "Pen Index", type: "pen", def: 0 },
+      fieldMix(),
+      { key: "join", label: "Join radius mm", type: "slider", min: 0, max: 6, step: 0.1, def: 0 },
+      { key: "agePens", label: "Colour new branches", type: "check", def: false },
+      { key: "youngPen", label: "New branch pen", type: "pen", def: 1, showIf: p => p.agePens },
     ],
     compute(ins, p, ctx) {
+      const steer = comb(ins[1], p, ctx);
       const { W, H } = ctx;
       const m = Math.max(0, p.margin);
       if (W - 2 * m < 10 || H - 2 * m < 10) return applyStyle({ paths: [] }, ins[0]);
       const rng = mulberry32(p.seed * 19 + 7);
       const paths = [];
       const queue = [];
+      const cell = Math.max(p.join || 0, p.step), occupied = new Map();
+      let joins = 0;
+      // Record each segment by midpoint. Since cell >= step, a two-cell
+      // search also finds candidates whose endpoints cross a bin edge.
+      const key = (x,y) => Math.floor(x/cell)+","+Math.floor(y/cell);
+      const nearest = (tip,x,y) => {
+        let best = p.join, hit;
+        const gx = Math.floor(x/cell), gy = Math.floor(y/cell);
+        for (let i=gx-2; i<=gx+2; i++) for (let j=gy-2; j<=gy+2; j++) {
+          for (const s of occupied.get(i+","+j) || []) {
+            if (s.owner === tip.pts || s.time >= steps) continue;
+            const t = Math.max(0, Math.min(1, ((x-s.x)*s.dx+(y-s.y)*s.dy)/s.d2));
+            const px=s.x+t*s.dx, py=s.y+t*s.dy, d=Math.hypot(x-px,y-py);
+            if (d < best && Math.hypot(px-tip.x,py-tip.y) > 0.1) {
+              best = d; hit = [px,py];
+            }
+          }
+        }
+        return hit;
+      };
       const L = Math.round(p.layer);
       const stepLen = Math.max(0.2, p.step);
 
@@ -34805,6 +35980,10 @@ export default {
       }
       let steps = 0;
       const maxSteps = Math.round(p.length);
+      const emit = tip => {
+        if (tip.pts.length > 1) paths.push({ pts:tip.pts, closed:false,
+          layer: p.agePens && tip.born >= maxSteps/2 ? Math.round(p.youngPen) : L });
+      };
       const pointBudget = 60000;
       let generatedPoints = 0;
       /* incremental steering: turn by a noise-driven delta each step.
@@ -34819,29 +35998,44 @@ export default {
           const tip = queue.shift();
           if (!tip) continue;
           const drift = (noise2(tip.x * 0.012, tip.y * 0.012, p.seed) - 0.5) * 2;
-          const nextAngle = tip.angle + drift * turnRate;
+          let nextAngle = tip.angle + drift * turnRate;
+          if (steer) nextAngle = steer(tip.x,tip.y,nextAngle);
           const nx = tip.x + Math.cos(nextAngle) * stepLen;
           const ny = tip.y + Math.sin(nextAngle) * stepLen;
           if (nx < m || nx > W - m || ny < m || ny > H - m) {
-            if (tip.pts.length > 1) paths.push({ pts: tip.pts, closed: false, layer: L });
+            emit(tip);
             continue;
+          }
+          if (p.join > 0) {
+            const hit = tip.pts.length * stepLen > 2*p.join + 2*stepLen && nearest(tip,nx,ny);
+            if (hit) {
+              tip.pts.push(hit);
+              generatedPoints++;
+              joins++;
+              emit(tip);
+              continue;
+            }
+            const k = key((tip.x+nx)/2,(tip.y+ny)/2);
+            if (!occupied.has(k)) occupied.set(k,[]);
+            occupied.get(k).push({x:tip.x,y:tip.y,dx:nx-tip.x,dy:ny-tip.y,d2:stepLen**2,owner:tip.pts,time:steps});
           }
           tip.pts.push([nx, ny]);
           generatedPoints++;
           if (rng() < p.branching && queue.length < 75) {
             const splitLeft = nextAngle + (rng() * 0.4 + 0.15);
             const splitRight = nextAngle - (rng() * 0.4 + 0.15);
-            queue.push({ x: nx, y: ny, angle: splitLeft, pts: [[nx, ny]] });
-            queue.push({ x: nx, y: ny, angle: splitRight, pts: [[nx, ny]] });
-            paths.push({ pts: tip.pts, closed: false, layer: L });
+            queue.push({ x: nx, y: ny, born:steps, angle: splitLeft, pts: [[nx, ny]] });
+            queue.push({ x: nx, y: ny, born:steps, angle: splitRight, pts: [[nx, ny]] });
+            emit(tip);
           } else {
-            queue.push({ x: nx, y: ny, angle: nextAngle, pts: tip.pts });
+            queue.push({ x: nx, y: ny, born:tip.born, angle: nextAngle, pts: tip.pts });
           }
         }
       }
       queue.forEach(tip => {
-        if (tip.pts.length > 1) paths.push({ pts: tip.pts, closed: false, layer: L });
+        emit(tip);
       });
+      if (p.join > 0) ctx.report?.(joins+" tips joined");
       return applyStyle({ paths }, ins[0]);
     }
   
@@ -34851,6 +36045,7 @@ export default {
 ## nanotubes.js
 
 ```js
+import { closestPair, marker } from "../science.js";
 import { Pin, applyStyle } from "../helpers.js";
 
 export default {
@@ -34858,7 +36053,7 @@ export default {
   name: "Nanotubes",
   cat: "gen",
   group: "scientific",
-  desc: "3D carbon structures as wireframe bond networks: Fullerene C60 (exact truncated-icosahedron coordinates - 60 atoms, 90 bonds, 12 pentagons among the hexagons), Nanotube armchair (n,n) and zigzag (n,0) built by rolling a real honeycomb lattice into a cylinder (n sets the diameter, Tube length the rows), Graphene sheet, Nanotorus (the lattice closed in both directions) and Onion (nested C60 shells). Yaw and Pitch rotate the model - wire Frame into Yaw for a spinning molecule - and Perspective runs from isometric to wide-angle. Render Front half culls bonds facing away by surface normal for a solid look; Atom dots marks the carbons (front side only in Front half).",
+  desc: "3D carbon structures as wireframe bond networks: Fullerene C60 (exact truncated-icosahedron coordinates - 60 atoms, 90 bonds, 12 pentagons among the hexagons), Nanotube armchair (n,n) and zigzag (n,0) built by rolling a real honeycomb lattice into a cylinder (n sets the diameter, Tube length the rows), Graphene sheet, Nanotorus (the lattice closed in both directions) and Onion (nested C60 shells). Yaw and Pitch rotate the model - wire Frame into Yaw for a spinning molecule - and Perspective runs from isometric to wide-angle. Render Front half culls bonds facing away by surface normal for a solid look; Atom dots marks the carbons (front side only in Front half). Trace lattice bonds across the roll seam. Separate concentric shells by pen and rotate each by an extra angle. Inspect atoms measures the closest projected pair.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -34875,6 +36070,11 @@ export default {
     { key: "atomR", label: "Dot radius mm", type: "slider", min: 0.2, max: 2.5, step: 0.05, def: 0.7 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "seam", label: "Mark seam", type: "check", def: false, showIf: p => /^Nanot/.test(p.type) },
+    { key: "seamPen", label: "Seam pen", type: "pen", def: 7, showIf: p => p.seam && /^Nanot/.test(p.type) },
+    { key: "separate", label: "Pen per shell", type: "check", def: false, showIf: p => p.type==="Onion C60" },
+    { key: "twist", label: "Shell twist (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.type==="Onion C60" },
+    { key: "check", label: "Inspect atoms", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -34964,6 +36164,7 @@ export default {
       wrapU ? ((q[0] % wrapU) + wrapU) % wrapU : q[0],
       wrapV ? ((q[1] % wrapV) + wrapV) % wrapV : q[1],
     ];
+    const seam=new Set(), shell=[];
     const buildTube = (armchair, torus, atoms, normals) => {
       const circ = armchair ? 3 * nIdx : S3 * nIdx;
       const R = circ / (2 * Math.PI);
@@ -34973,6 +36174,9 @@ export default {
       const flat = dedupe(raw, (q) => q[0] >= -1e-4 && q[0] < circ - 1e-4 &&
         (torus ? q[1] >= -1e-4 && q[1] < per - 1e-4 : q[1] >= -1e-4 && q[1] <= rows * 1.5 + 1e-4));
       const g = latticeGraph(flat, circ, per);
+      if (p.seam) for (const [i,j] of g.edges) {
+        if (Math.abs(g.pts[i][0]-g.pts[j][0])>circ/2 || (torus && Math.abs(g.pts[i][1]-g.pts[j][1])>per/2)) seam.add(i+","+j);
+      }
       if (torus) {
         const R0 = per / (2 * Math.PI) + R * 1.2;
         for (const [u, v] of g.pts) {
@@ -35030,6 +36234,14 @@ export default {
         const off = atoms.length;
         buildC60(1 + s * 0.62, atoms, normals);
         edges = edges.concat(fullerEdges(atoms, off));
+        const angle=s*((p.twist||0)%360)*Math.PI/180;
+        for (let i=off;i<atoms.length;i++) {
+          shell[i]=s;
+          if (angle) for (const set of [atoms,normals]) {
+            const [x,y,z]=set[i];
+            set[i]=[x*Math.cos(angle)-z*Math.sin(angle),y,x*Math.sin(angle)+z*Math.cos(angle)];
+          }
+        }
       }
     } else if (p.type === "Nanotube armchair") edges = buildTube(true, false, atoms, normals);
     else if (p.type === "Nanotube zigzag") edges = buildTube(false, false, atoms, normals);
@@ -35070,10 +36282,13 @@ export default {
       return (rnorm[i][2] + rnorm[j][2]) / 2 > -0.05;
     };
     const L = Math.round(p.layer);
+    const pen=i=>(L+(p.separate ? shell[i]||0 : 0))%12;
+    const shown=new Set();
     const paths = [];
     for (const [i, j] of edges) {
       if (!visible(i, j)) continue;
-      paths.push({ pts: [P2(i), P2(j)], closed: false, layer: L });
+      if (p.check) { shown.add(i); shown.add(j); }
+      paths.push({ pts: [P2(i), P2(j)], closed: false, layer: seam.has(i+","+j)?Math.round(p.seamPen):pen(i) });
     }
     if (p.atoms) {
       const r = Math.max(0.15, p.atomR);
@@ -35085,8 +36300,14 @@ export default {
           const a = (k / 8) * Math.PI * 2;
           cpts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
         }
-        paths.push({ pts: cpts, closed: true, layer: L });
+        if (p.check) shown.add(i);
+        paths.push({ pts: cpts, closed: true, layer: pen(i) });
       }
+    }
+    if (p.check && shown.size>1) {
+      const {distance,pair}=closestPair([...shown].map(P2));
+      pair.forEach(pt=>marker(ctx,pt,2));
+      ctx.report?.("Closest projected atoms "+distance.toFixed(3)+" mm");
     }
     return applyStyle({ paths }, ins[0]);
   },
@@ -35096,6 +36317,7 @@ export default {
 ## needlepunch.js
 
 ```js
+import { NEEDLE_MAX_DEPTH } from "../../machine.js";
 import { Pin, EMPTY, mulberry32, noise2 } from "../helpers.js";
 
 export default {
@@ -35103,7 +36325,7 @@ export default {
   name: "Needle Punch",
   cat: "mod",
   group: "penout",
-  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Use the Needle Z machine profile for a maximum 2 mm plunge and a full lift between punches. Start with Depth 0.5 mm. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: any modifier after it strips the z component.",
+  desc: "Converts lines into needle piercings for a needle mounted in the pen carriage (paper raised on foam). Each punch is emitted as a zero-length path whose points carry z = Depth, the plunge in mm BELOW the machine profile's pen-down contact — set Pen down to the paper surface and Pen up / Z-hop in the machine profile for the lift heights. Interval walks every path and punches each Interval mm starting at Offset (Punch ends adds the endpoints of open paths); Intersections punches every line crossing, including self-crossings; Both combines them; Centers punches once at each path's centroid — chain the Braille or Single Marker node into it. Spacing mod varies the interval along the arc: Wave (sine of Mod length wavelength), Noise (smooth seeded drift), Ramp (spacing grows from tight to loose along each path), Jitter (seeded per-step randomness) — Mod amount sets the swing, up to ±100% of Interval, floored at 0.1 mm. Min gap merges punches closer than the given distance so the needle never stabs the same hole twice. Punches preview as round dots. Use the Needle Z machine profile for a maximum 2 mm plunge (3 mm only with the upgraded profile) and a full lift between punches. Start with Depth 0.5 mm. Bed-Z machines only (servo mode ignores z) and place this node LAST in the chain: the node outputs a physical sequence with a fixed order.",
   ins: [Pin("paths", "Lines")],
   outs: [Pin("paths")],
   params: [
@@ -35115,7 +36337,7 @@ export default {
     { key: "modAmt", label: "Mod amount", type: "slider", min: 0, max: 1, step: 0.05, def: 0.5 },
     { key: "modLen", label: "Mod length (mm)", type: "slider", min: 2, max: 100, step: 1, def: 25 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
-    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: 6, step: 0.1, def: 0.5 },
+    { key: "depth", label: "Depth (mm)", type: "slider", min: 0.2, max: NEEDLE_MAX_DEPTH, step: 0.1, def: 0.5 },
     { key: "gap", label: "Min gap (mm)", type: "slider", min: 0, max: 5, step: 0.1, def: 0.5 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
   ],
@@ -35123,7 +36345,9 @@ export default {
     const src = ins[0] || EMPTY;
     if (!src.paths || !src.paths.length) return EMPTY;
     const mode = p.mode || "Interval";
-    const depth = Math.max(0.05, Math.min(6, +p.depth || 0));
+    const depth = p.depth;
+    if (!Number.isFinite(depth) || depth <= 0 || depth > NEEDLE_MAX_DEPTH)
+      throw new Error("Needle depth must be positive and at most " + NEEDLE_MAX_DEPTH + " mm.");
     const interval = Math.max(0.1, +p.interval || 0.1);
     const offset = Math.max(0, +p.offset || 0);
     const layer = Math.round(+p.layer) || 0;
@@ -35187,6 +36411,7 @@ export default {
           punches.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
           s += Math.max(0.1, interval * (1 + amt * f(s)));
         }
+        if (s<=L+EPS) throw new Error("Needle Punch exceeds 200,000 punches on path "+(pi+1)+". Increase interval.");
         if (p.ends && !path.closed) {
           const e = pts[pts.length - 1];
           punches.push([e[0], e[1]]);
@@ -35212,9 +36437,13 @@ export default {
          and insertion is deterministic, so punch order is deterministic too */
       const CELL = 8;
       const grid = new Map();
+      let cells=0;
       segs.forEach((s, idx) => {
         const ax = Math.floor(Math.min(s.x0, s.x1) / CELL), bx = Math.floor(Math.max(s.x0, s.x1) / CELL);
         const ay = Math.floor(Math.min(s.y0, s.y1) / CELL), by = Math.floor(Math.max(s.y0, s.y1) / CELL);
+        cells += (bx-ax+1)*(by-ay+1);
+        if (cells>2000000 || ![ax,ay,bx,by].every(Number.isSafeInteger))
+          throw new Error("Needle intersection grid exceeds two million cells. Split the drawing.");
         for (let cx = ax; cx <= bx; cx++) for (let cy = ay; cy <= by; cy++) {
           const k = cx + ":" + cy;
           let arr = grid.get(k);
@@ -35275,6 +36504,7 @@ export default {
 
     /* degenerate 2-pt paths: pts.length >= 2 survives every export/preview
        filter, and the round linecap renders each as a visible dot */
+    ctx?.report?.(`Punches: ${kept.length} · merged: ${punches.length - kept.length}`);
     return {
       paths: kept.map(([x, y]) => ({
         pts: [[x, y, depth], [x, y, depth]],
@@ -35289,6 +36519,7 @@ export default {
 ## needletest.js
 
 ```js
+import { NEEDLE_MAX_DEPTH } from "../../machine.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 const number = (v, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : fallback));
@@ -35297,7 +36528,7 @@ const mm = v => `${+v.toFixed(3)} mm`;
 function layout(p, ctx) {
   // Invalid depth must never turn into an unintended plunge.
   if (!Number.isFinite(+p.maxDepth) || +p.maxDepth < .1) return null;
-  const maxDepth = Math.min(3, +p.maxDepth);
+  const maxDepth = Math.min(NEEDLE_MAX_DEPTH, +p.maxDepth);
   const rows = Math.round(number(p.depthSteps, 5, 1, 10));
   const cols = Math.round(number(p.spacingSteps, 5, 1, 10));
   const dots = Math.round(number(p.dots, 20, 20, 200));
@@ -35321,11 +36552,11 @@ export default {
   name: "Needle Test",
   cat: "gen",
   group: "structural",
-  desc: "Needle puncture calibration in horizontal rows. Each row has one fixed depth and one fixed point spacing, with at least 20 punches at those settings. All combinations of Depth steps and Spacing steps are tested: spacing increases between rows, then the next depth begins. Depth ranges from Max depth / Depth steps to Max depth; one depth step uses Max depth. One spacing step uses Max spacing. Max depth defaults to 0.5 mm and is capped at 3 mm, including wired values. Reversed spacing limits are sorted. Punches per row is at least 20 even for old projects or wired values. Row gap separates rows vertically. Preview labels show each row's depth and spacing, and never export. If the complete sheet does not fit, no punches are emitted: enlarge the canvas or reduce steps, punches, spacing or margin. Distances are never rescaled. Connect directly to output, use the Needle Z profile and export G-code. No Needle Punch or downstream modifiers are needed. SVG/DXF do not preserve depth.",
+  desc: "Needle puncture calibration in horizontal rows. Each row has one fixed depth and one fixed point spacing, with at least 20 punches at those settings. All combinations of Depth steps and Spacing steps are tested: spacing increases between rows, then the next depth begins. Depth ranges from Max depth / Depth steps to Max depth; one depth step uses Max depth. One spacing step uses Max spacing. Max depth defaults to 0.5 mm and is capped at 3 mm (export beyond 2 mm requires the upgraded profile), including wired values. Reversed spacing limits are sorted. Punches per row is at least 20 even for old projects or wired values. Row gap separates rows vertically. Preview labels show each row's depth and spacing, and never export. If the complete sheet does not fit, no punches are emitted: enlarge the canvas or reduce steps, punches, spacing or margin. Distances are never rescaled. Connect directly to output, use the Needle Z profile and export G-code. No Needle Punch or downstream modifiers are needed. SVG/DXF do not preserve depth.",
   ins: [],
   outs: [Pin("paths")],
   params: [
-    { key: "maxDepth", label: "Max depth (mm)", type: "slider", min: .1, max: 3, step: .1, def: .5 },
+    { key: "maxDepth", label: "Max depth (mm)", type: "slider", min: .1, max: NEEDLE_MAX_DEPTH, step: 0.1, def: .5 },
     { key: "depthSteps", label: "Depth steps", type: "slider", min: 1, max: 10, step: 1, def: 5 },
     { key: "minSpacing", label: "Min spacing (mm)", type: "slider", min: .1, max: 20, step: .1, def: .5 },
     { key: "maxSpacing", label: "Max spacing (mm)", type: "slider", min: .1, max: 20, step: .1, def: 3 },
@@ -35341,13 +36572,13 @@ export default {
     const guides = [];
     for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
       const y = g.y + (r * g.cols + c) * g.gap;
-      guides.push({ kind: "text", x: g.x - 41, y: y + .7, text: `D ${mm(g.depth(r))} / S ${mm(g.spacing(c))}`, size: 2.2 });
+      guides.push({ kind: "text", x: g.x - 41, y: y + .7, text: `#${r+1}.${c+1} D ${mm(g.depth(r))} / S ${mm(g.spacing(c))}`, size: 2.2 });
     }
     return guides;
   },
   compute(ins, p, ctx) {
     const g = layout(p, ctx);
-    if (!g) return EMPTY;
+    if (!g) { ctx.report?.("Test grid does not fit. Reduce steps, spacing or punch count."); return EMPTY; }
     const paths = [], layer = Math.round(number(p.layer, 0, 0, 11));
     for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
       const spacing = g.spacing(c), depth = g.depth(r);
@@ -35494,7 +36725,7 @@ export default {
   name: "Nested Circles",
   cat: "gen",
   group: "geometric",
-  desc: "Overlapping discs filled with concentric rings or radial rays, woven into an over/under illusion. Count discs sit on a ring around the group center (Spread = distance, Rotate turns the arrangement). Weave order: Weave interlocks them \u2014 two discs split their overlap along the center line so each is on top on one side (the classic yin-yang interlock), three or more form a cyclic pinwheel where every disc tucks under its neighbour; Stack is a simple painter order. Background: Opaque gives every disc a solid backing — it hides whatever lies beneath it, even between its own rings; Transparent skips occlusion so complete discs overprint like stacked pen layers (moiré). Weave fill decides the top disc by angular sector from the group center — a globally consistent order, so the central multi-overlap fills with rings meeting at sector seams instead of leaving a void. The disc underneath is cut with a clean white halo (Gap) around the covering disc's edge. Fill picks Rings at Spacing pitch or Rays (count set by Rays), Hole leaves a donut center. Discs alternate between Pen A and Pen B. Tip: two discs, Rings, red and black pens reproduces the classic poster.",
+  desc: "Overlapping discs filled with concentric rings or radial rays, woven into an over/under illusion. Count discs sit on a ring around the group center (Spread = distance, Rotate turns the arrangement). Weave order: Weave interlocks them \u2014 two discs split their overlap along the center line so each is on top on one side (the classic yin-yang interlock), three or more form a cyclic pinwheel where every disc tucks under its neighbour; Stack is a simple painter order. Background: Opaque gives every disc a solid backing — it hides whatever lies beneath it, even between its own rings; Transparent skips occlusion so complete discs overprint like stacked pen layers (moiré). Weave fill decides the top disc by angular sector from the group center — a globally consistent order, so the central multi-overlap fills with rings meeting at sector seams instead of leaving a void. The disc underneath is cut with a clean white halo (Gap) around the covering disc's edge. Fill picks Rings at Spacing pitch or Rays (count set by Rays), Hole leaves a donut center. Discs alternate between Pen A and Pen B. Tip: two discs, Rings, red and black pens reproduces the classic poster. Inner spacing scales the ring pitch towards the centre. Check spacing reports the tightest radial step after fitting, including the inner outline.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -35514,6 +36745,8 @@ export default {
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "penA", label: "Pen A", type: "pen", def: 0 },
     { key: "penB", label: "Pen B", type: "pen", def: 2 },
+    { key: "inner", label: "Inner spacing %", type: "slider", def: 100, min: 20, max: 300, step: 1, showIf: p => p.fill==="Rings" },
+    { key: "measure", label: "Check spacing", type: "check", def: false, showIf: p => p.fill==="Rings" },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -35622,13 +36855,21 @@ export default {
       return pts;
     };
 
+    let nearest=Infinity;
     for (let i = 0; i < n && budget > 0; i++) {
       const layer = i % 2 === 0 ? penA : penB;
       const keep = keepFor(i);
       const [cx0, cy0] = C[i];
       if (p.fill === "Rings") {
-        for (let r = R; r > Math.max(hole, spacing * 0.4); r -= spacing)
+        let last=Infinity;
+        for (let r=R; r>Math.max(hole,spacing*0.4) && budget>0;){
+          nearest=Math.min(nearest,last-r);
+          last=r;
           emitClipped(circlePts(cx0, cy0, r), true, keep, layer);
+          const f=(R-r)/Math.max(1e-6,R-hole);
+          r-=spacing*Math.max(.2,1+((p.inner??100)/100-1)*f);
+        }
+        if(hole>0.5) nearest=Math.min(nearest,last-hole);
         if (hole > 0.5) emitClipped(circlePts(cx0, cy0, hole), true, keep, layer);
       } else {
         // rim + hole outlines, then radial rays between them
@@ -35648,7 +36889,12 @@ export default {
         }
       }
     }
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const fitted=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.measure && p.fill==="Rings" && Number.isFinite(nearest) && paths.length){
+      const size=q=>Math.hypot(q.pts[0][0]-q.pts[1][0],q.pts[0][1]-q.pts[1][1]);
+      ctx.report?.("Minimum ring step · "+(nearest*size(fitted[0])/Math.max(1e-9,size(paths[0]))).toFixed(2)+" mm");
+    }
+    return applyStyle({paths:fitted},ins[0]);
   },
 };
 ```
@@ -35656,13 +36902,16 @@ export default {
 ## net.js
 
 ```js
+import { clipPolylineToRect } from "../clip-rectangle.js";
+import { series, marker } from "../science.js";
 import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "net",
       name: "Net",
+    desc: "Suspend a net between specified percentages of the top edge, or take support positions from the first point of each incoming path. Check mesh flags local reversals of the displacement field.",
     cat: "gen", group: "structural",
-    ins: [Pin("style", "Style")],
+    ins: [Pin("style", "Style"),Pin("paths","Pins")],
     outs: [Pin("paths")],
     params: [
       { key: "pattern", label: "Mesh type", type: "select", options: ["Diamond", "Square", "Triangle", "Hexagon"], def: "Diamond" },
@@ -35672,6 +36921,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 109 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "suspend", label: "Pin top edge", type: "check", def: false },
+      { key: "pins", label: "Pins (%)", type: "text", def: "0 25 75 100", showIf: p => p.suspend },
+      { key: "check", label: "Check mesh", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -35681,11 +36933,32 @@ export default {
       if (w < 5 || h < 5) return EMPTY;
       /* verkon roikkuminen + epasaannollisyys yhtenaisena kenttana:
          koko verkko painuu keskelta, solmut varisevat kohinalla */
+      const pins=new Set([0,1]);
+      if (p.suspend) {
+        const supplied=ins[1]?.paths?.filter(q=>q.pts.length);
+        const values=supplied?.length ? supplied.slice(0,128).map(q=>(q.pts[0][0]-m)/w)
+          : series(p.pins,"Pins",0,100).map(v=>v/100);
+        for (const u of values) if (u>0 && u<1) pins.add(u);
+      }
+      const stops=[...pins].sort((a,b)=>a-b);
+      const topPins=stops.map(u=>m+u*w);
       const disp = (x, y) => {
         const u = (x - m) / w;
         const dy = p.sag * Math.sin(Math.PI * Math.max(0, Math.min(1, u))) * (0.25 + 0.75 * (y - m) / h);
         const jx = (noise2(x * 0.05, y * 0.05, p.seed) - 0.5) * p.jit * p.cell * 0.9;
         const jy = (noise2(x * 0.05 + 40, y * 0.05 + 40, p.seed + 3) - 0.5) * p.jit * p.cell * 0.9;
+        if (p.suspend) {
+          let lo=0, i=stops.length-1;
+          while (i-lo>1) {
+            const mid=(lo+i)>>1;
+            if (stops[mid]<u) lo=mid; else i=mid;
+          }
+          const span=stops[i]-stops[i-1];
+          const t=Math.max(0,Math.min(1,(u-stops[i-1])/span));
+          const bow=4*t*(1-t)*Math.sqrt(span);
+          const v=(y-m)/h;
+          return [x+jx*v,y+p.sag*bow*(1-v)+jy*v];
+        }
         return [x + jx, y + dy + jy];
       };
       const paths = [];
@@ -35704,15 +36977,27 @@ export default {
         const pts = [];
         for (let i = 0; i < raw.length - 1; i++) {
           const a = raw[i], b = raw[i + 1];
-          const n = 4;
-          for (let k = i === 0 ? 0 : 1; k <= n; k++) {
-            const t = k / n;
-            pts.push(disp(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t));
+          const n = p.suspend ? Math.max(4,Math.min(512,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/c)*4)) : 4;
+          const sample=t=>disp(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
+          if (p.suspend && b[0]!==a[0]) {
+            // Include the exact bounds of each span, even between mesh samples.
+            const times=Array.from({length:n+1},(_,k)=>k/n);
+            for (const x of topPins) {
+              const t=(x-a[0])/(b[0]-a[0]);
+              if (t>0 && t<1) times.push(t);
+            }
+            times.sort((u,v)=>u-v);
+            for (let k=i===0?0:1;k<times.length;k++) {
+              if (k && times[k]-times[k-1]<1e-8) continue;
+              pts.push(sample(times[k]));
+            }
+          } else {
+            for (let k=i===0?0:1;k<=n;k++) pts.push(sample(k/n));
           }
         }
         if (pts.length > 1) paths.push({ pts, closed: false, layer: L });
       };
-      const c = p.cell;
+      const c = Math.max(2,p.cell);
       if (p.pattern === "Square") {
         for (let y = m; y <= m + h + 0.01; y += c) poly([[m, y], [m + w, y]]);
         for (let x = m; x <= m + w + 0.01; x += c) poly([[x, m], [x, m + h]]);
@@ -35753,6 +37038,21 @@ export default {
         }
       }
       /* rajaa marginaaliin: sag voi tyontaa alle — kevyt leikkaus */
+      if (p.check) {
+        let folds=0;
+        for (const u of stops) marker(ctx,[m+u*w,m],1.6);
+        for (let y=m;y<m+h;y+=c/2) for (let x=m;x<m+w;x+=c/2) {
+          const a=disp(x,y), b=disp(x+c/2,y), d=disp(x,y+c/2);
+          if ((b[0]-a[0])*(d[1]-a[1])<=(b[1]-a[1])*(d[0]-a[0])) {
+            if (folds++<200) marker(ctx,a);
+          }
+        }
+        ctx.report?.(folds+" local mesh reversals");
+      }
+      if (p.suspend) {
+        const clipped=paths.flatMap(q=>clipPolylineToRect(q.pts,false,m,m,W-m,H-m).map(run=>({...run,layer:L})));
+        return applyStyle({paths:clipped},ins[0]);
+      }
       const paths2 = paths.map((path) => ({
         ...path,
         pts: path.pts.map(([x, y]) => [Math.max(m - 1, Math.min(m + w + 1, x)), Math.min(H - 2, y)]),
@@ -36321,16 +37621,17 @@ export default {
 ## occlude.js
 
 ```js
-import { Pin, EMPTY, resample } from "../helpers.js";
+import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
   key: "occlude",
     name: "Occlude",
     cat: "mod",
-    group: "occlusion",
+    group: "cutsplit",
     ins: [Pin("paths", "Lines"), Pin("paths", "Occluders (closed)")],
     outs: [Pin("paths")],
     params: [
+    { key: "byPen", label: "Higher pens in front", type: "check", def: false },
       { key: "gap", label: "Gap mm (+grow / -shrink)", type: "slider", min: -5, max: 8, step: 0.25, def: 0.8 },
       { key: "res", label: "Sample step mm", type: "slider", min: 0.3, max: 4, step: 0.1, def: 0.8 },
       { key: "drawOcc", label: "Draw occluders", type: "check", def: true }
@@ -36396,6 +37697,7 @@ export default {
         const runs = [];
         let run = [];
         for (let i = 0; i < pts.length; i++) {
+          if (i && vis[i] !== vis[i-1]) ctx?.guide?.([[pts[i][0]-1,pts[i][1]-1],[pts[i][0]+1,pts[i][1]+1]]);
           if (vis[i]) run.push(pts[i]);
           else { if (run.length > 1) runs.push(run); run = []; }
         }
@@ -36420,11 +37722,15 @@ export default {
         }
       } else {
         /* painter mode: within the set, LATER closed shapes occlude EARLIER paths */
-        const all = src.paths;
-        const occAfter = all.map((pa, i) =>
-          all.slice(i + 1).filter((o) => o.closed && o.pts.length >= 3).map(prepOcc));
-        all.forEach((path, i) => emitVisible(path, occAfter[i]));
+        const all = p.byPen ? src.paths.slice().sort((a,b)=>a.layer-b.layer) : src.paths;
+        const occs = all.map(pa => pa.closed && pa.pts.length >= 3 ? prepOcc(pa) : null).filter(Boolean);
+        for (const path of all) {
+          if (path.closed && path.pts.length >= 3) occs.shift();
+          emitVisible(path, occs);
+        }
       }
+      const length = list => list.reduce((sum,pa)=>sum+pathLength(pa.pts,pa.closed),0);
+      ctx?.report?.("Hidden ≈ " + Math.max(0,length(src.paths)-length(paths)+(twoInput && p.drawOcc ? length(ins[1].paths) : 0)).toFixed(1) + " mm");
       return { paths };
     }
   
@@ -36505,7 +37811,7 @@ export default {
   name: "Op Tunnel",
   cat: "gen",
   group: "geometric",
-  desc: "Op-art perspective tunnel: an (optionally irregular) polygon is split into wedge sectors from a vanishing point, and each sector is striped parallel to its outer edge with geometrically shrinking spacing - the stripes rush toward the center. Edge gap sets the stripe period at the rim in mm, Depth % the size of the center hole, VP X/Y % place the vanishing point (off-center = asymmetric pull). Fill step > 0 hatches every second band solid for the full painted op-art look (0 = boundary lines only). Glitches punch rectangular patches where the stripes shift half a period inward, flipping the apparent color - count and size are seeded. Irregular jitters the polygon vertices. Tip: pen 1 (blue) on cream paper nails the classic look; wire Rotate to the frame clock for a spinning tunnel.",
+  desc: "Op-art perspective tunnel: an (optionally irregular) polygon is split into wedge sectors from a vanishing point, and each sector is striped parallel to its outer edge with geometrically shrinking spacing - the stripes rush toward the center. Edge gap sets the stripe period at the rim in mm, Depth % the size of the center hole, VP X/Y % place the vanishing point (off-center = asymmetric pull). Fill step > 0 hatches every second band solid for the full painted op-art look (0 = boundary lines only). Glitches punch rectangular patches where the stripes shift half a period inward, flipping the apparent color - count and size are seeded. Irregular jitters the polygon vertices. Tip: pen 1 (blue) on cream paper nails the classic look; wire Rotate to the frame clock for a spinning tunnel. Layer limit reveals the tunnel from its outer rim. Zero draws the full depth. Pen clearance limits extra hatch strokes by the projected band width.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -36522,6 +37828,8 @@ export default {
     { key: "glitches", label: "Glitches", type: "slider", min: 0, max: 40, step: 1, def: 14 },
     { key: "glitchSize", label: "Glitch size %", type: "slider", min: 2, max: 25, step: 1, def: 8 },
     { key: "layer", label: "Pen", type: "pen", def: 1 },
+    { key: "layers", label: "Layer limit (0 = all)", type: "slider", def: 0, min: 0, max: 150, step: 1 },
+    { key: "clearance", label: "Pen clearance mm", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.fillStep>0 },
   ],
   overlay(p, ctx) {
     /* same vertex/vp math as compute, inlined (this-binding pitfall, v2.51) */
@@ -36630,11 +37938,12 @@ export default {
       if (1 - s > 1e-4) paths.push({ pts: [pt(sec, t, s), pt(sec, t, 1)], closed: false, layer });
     };
 
+    let skipped=0;
     for (const sec of sect) {
       const ts = [];
       let t = 1;
       let guard = 0;
-      while (t >= tmin && guard++ < 600) { ts.push(t); t *= sec.q; }
+      while (t >= tmin && guard++ < (p.layers>0 ? Math.min(600,Math.round(p.layers)) : 600)) { ts.push(t); t *= sec.q; }
       for (const tk of ts) stripe(sec, tk);
       if (fillStep > 0) {
         // hatch every second band with evenly spaced sub-stripes
@@ -36642,11 +37951,14 @@ export default {
         const h = Math.abs((C[0] - sec.A[0]) * ((sec.B[1] - sec.A[1]) / AB) - (C[1] - sec.A[1]) * ((sec.B[0] - sec.A[0]) / AB));
         for (let k = 0; k + 1 < ts.length; k += 2) {
           const gapMM = h * (ts[k] - ts[k + 1]);
-          const m = Math.min(60, Math.floor(gapMM / fillStep));
+          const target=Math.min(60,Math.floor(gapMM/fillStep));
+          const m=p.clearance>0 ? Math.max(0,Math.min(target,Math.floor(gapMM/p.clearance)-1)) : target;
+          skipped+=target-m;
           for (let u = 1; u <= m; u++) stripe(sec, ts[k] - (ts[k] - ts[k + 1]) * (u / (m + 1)));
         }
       }
     }
+    if(p.clearance>0 && fillStep>0) ctx.report?.(skipped+" fill stripes omitted for clearance");
     // budget guard: thin out fills if a pathological combo explodes (deterministic)
     let total = 0;
     for (const q of paths) total += q.pts.length;
@@ -36973,23 +38285,31 @@ export default {
 ## origami.js
 
 ```js
+import { marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "origami",
-    name: "Origami", cat: "gen", group: "structural", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Origami", desc: "Fold order draws each new crease once. Alternate mountain and valley pen assignments in construction order. Inspect pieces highlights the smallest remaining polygon. Decorative diagram, no foldability guarantee.",
+    cat: "gen", group: "structural", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "splits", label: "Splits", type: "slider", min: 1, max: 80, step: 1, def: 16 },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 23 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "folds", label: "Fold order", type: "check", def: false },
+      { key: "valley", label: "Valley pen", type: "pen", def: 7, showIf: p => p.folds },
+      { key: "progress", label: "Construction (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+      { key: "check", label: "Inspect pieces", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const rng = mulberry32(p.seed * 941 + 5);
       const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       let polys = [[[p.margin, p.margin], [W - p.margin, p.margin], [W - p.margin, H - p.margin], [p.margin, H - p.margin]]];
-      for (let s = 0; s < Math.round(p.splits); s++) {
+      const folds=[{pts:polys[0],closed:true,layer:Math.round(p.layer)}];
+      const count=Math.floor(Math.round(p.splits)*(p.progress??100)/100);
+      for (let s = 0; s < count; s++) {
         const idx = Math.floor(rng() * polys.length);
         const poly = polys[idx];
         const n = poly.length;
@@ -37006,8 +38326,16 @@ export default {
         polyB.push(Pa);
         polys[idx] = polyA;
         polys.push(polyB);
+        folds.push({pts:[Pa,Pb],closed:false,layer:Math.round(s%2?p.valley:p.layer)});
       }
-      const paths = polys.map((poly) => ({ pts: poly.map((q) => q.slice()), closed: true, layer: Math.round(p.layer) }));
+      if (p.check) {
+        const area=poly=>Math.abs(poly.reduce((sum,[x,y],i)=>sum+x*poly.at(i-1)[1]-y*poly.at(i-1)[0],0))/2;
+        const smallest=polys.reduce((a,b)=>area(a)<area(b)?a:b);
+        ctx.guide?.([...smallest,smallest[0]]);
+        if (count) marker(ctx,folds.at(-1).pts[1]);
+        ctx.report?.(count+" folds · smallest piece "+area(smallest).toFixed(2)+" mm²");
+      }
+      const paths = p.folds ? folds : polys.map((poly) => ({ pts: poly.map((q) => q.slice()), closed: true, layer: Math.round(p.layer) }));
       return applyStyle({ paths }, ins[0]);
     },
   
@@ -37019,6 +38347,18 @@ export default {
 ```js
 import { Pin, EMPTY, resample } from "../helpers.js";
 
+function stages(p) {
+  const count=Math.max(1,Math.min(8,Math.round(p.passes||1)));
+  return Array.from({length:count},(_,i)=>{
+    const reverse=p.alternate && i%2===1;
+    return {
+      ...p, passes:1, keep:false,
+      angle:p.angle+i*p.turn+(reverse?180:0),
+      offset:reverse?-p.offset:p.offset,
+    };
+  });
+}
+
 export default {
   key: "origami_glitch_fold",
   name: "Origami Glitch Fold",
@@ -37026,6 +38366,7 @@ export default {
   group: "deform",
   ins: [Pin("paths", "Source")],
   outs: [Pin("paths")],
+  desc: "Repeat a fold around the pivot. Turn changes the angle between folds. Reverse every other side alternates the moving half. History keeps each stage as a drawing. Arrows point toward the moving side.",
   params: [
     { key: "angle", label: "Fold Angle (deg)", type: "slider", min: 0, max: 360, step: 1, def: 45 },
     { key: "useCenter", label: "Pivot at center", type: "check", def: true },
@@ -37033,9 +38374,14 @@ export default {
     { key: "py", label: "Pivot Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
     { key: "offset", label: "Axis Position", type: "slider", min: -100, max: 100, step: 1, def: 0 },
     { key: "distortion", label: "Crease Warp", type: "slider", min: -0.5, max: 0.5, step: 0.01, def: 0.15 },
-    { key: "keep", label: "Keep Original", type: "check", def: false }
+    { key: "keep", label: "Keep Original", type: "check", def: false },
+    { key: "passes", label: "Fold count", type: "slider", min: 1, max: 8, step: 1, def: 1 },
+    { key: "turn", label: "Turn per fold °", type: "slider", min: -180, max: 180, step: 1, def: 60, showIf: p => p.passes>1 },
+    { key: "alternate", label: "Reverse every other side", type: "check", def: false, showIf: p => p.passes>1 },
+    { key: "history", label: "Print intermediate folds", type: "check", def: false, showIf: p => p.passes>1 },
   ],
   overlay(p, ctx) {
+    if (p.passes>1) return stages(p).flatMap(stage=>this.overlay(stage,ctx));
     /* fold line + pivot + mirrored-side arrow; same math as compute */
     const { W, H } = ctx;
     const rad = (p.angle * Math.PI) / 180;
@@ -37071,6 +38417,22 @@ export default {
   },
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
+    if (p.passes>1) {
+      const plan=stages(p);
+      const paths=p.keep ? [...src.paths] : [];
+      let current=src, used=paths.reduce((sum,line)=>sum+line.pts.length,0);
+      for (const [i,stage] of plan.entries()) {
+        current=this.compute([current],stage,ctx);
+        const size=current.paths.reduce((sum,line)=>sum+line.pts.length,0);
+        if (used+size>160000) throw Error("Fold sequence exceeds 160,000 points. Disable intermediate folds or simplify the source.");
+        if (p.history || i===plan.length-1) {
+          used+=size;
+          for(const line of current.paths) paths.push(line);
+        }
+      }
+      ctx.report?.("Moving side normals · "+plan.map(stage=>((stage.angle%360+360)%360).toFixed(1)+"°").join(" → "));
+      return {paths};
+    }
     const { W, H } = ctx;
     const rad = (p.angle * Math.PI) / 180;
     const nx = Math.cos(rad);
@@ -37400,6 +38762,7 @@ export default {
 ## path_bend.js
 
 ```js
+import { checkSource, sampleStep, workStatus } from "../work-limits.js";
 import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -37418,16 +38781,22 @@ export default {
   {key:'step',label:'Sample mm',type:'slider',min:.3,max:4,step:.1,def:1}
  ],
  overlay(p,c,ins){const ps=ins?.[1]?.paths||[],q=ps[Math.max(0,Math.min(ps.length-1,Math.round(+p.index||1)-1))];return q?.pts?.length>1?[{kind:'poly',pts:q.closed?[...q.pts,q.pts[0]]:q.pts}]:[];},
- compute(ins,p){
-  const src=ins[0]||EMPTY,sp=ins[1]?.paths||[];if(!src.paths.length||!sp.length||src.paths.length>20000||src.paths.reduce((n,q)=>n+q.pts.length,0)>120000)return EMPTY;
+ compute(ins,p,ctx){
+  const src=ins[0]||EMPTY,sp=ins[1]?.paths||[];
+  const error = checkSource(ctx,src.paths,20000);
+  if (error) return error;
+  if (!src.paths.length || !sp.length) {
+    workStatus(ctx,"empty",!src.paths.length ? "no source paths" : "no spine",0,null,0);
+    return EMPTY;
+  }
   const n=(k,d,l,h)=>Math.max(l,Math.min(h,Number.isFinite(+p[k])?+p[k]:d)),q=sp[Math.min(sp.length-1,Math.round(n('index',1,1,1e5))-1)];if(!q||q.pts.length<2)return EMPTY;
   const base=[];for(const v of q.pts){if(!Number.isFinite(v[0]+v[1]))return EMPTY;if(!base.length||Math.hypot(v[0]-base.at(-1)[0],v[1]-base.at(-1)[1])>1e-9)base.push(v);}if(q.closed&&base.length>1&&Math.hypot(base[0][0]-base.at(-1)[0],base[0][1]-base.at(-1)[1])<1e-9)base.pop();if(base.length<2)return EMPTY;const line=q.closed?[...base,base[0]]:base,cum=[0];for(let i=1;i<line.length;i++)cum.push(cum[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));const L=cum.at(-1);if(!(L>1e-8))return EMPTY;
   const axis=p.axis==='Vertical'?1:0;let lo=Infinity,hi=-Infinity,v0=Infinity,v1=-Infinity;for(const path of src.paths)for(const pt of path.pts){lo=Math.min(lo,pt[axis]);hi=Math.max(hi,pt[axis]);v0=Math.min(v0,pt[1-axis]);v1=Math.max(v1,pt[1-axis]);}
   const scale=p.mode==='Actual length'?1:L/Math.max(.001,hi-lo),width=n('width',100,1,500)/100,off=n('offset',0,-1000,1000),start=n('start',0,-1000,1000)/100*L;
   const directions=line.slice(1).map((q,i)=>{const L=Math.hypot(q[0]-line[i][0],q[1]-line[i][1]);return [(q[0]-line[i][0])/L,(q[1]-line[i][1])/L];}),tangents=line.map((point,i)=>{const a=i===0?(q.closed?directions.at(-1):directions[0]):directions[i-1],b=i===line.length-1?(q.closed?directions[0]:directions.at(-1)):directions[i],x=a[0]+b[0],y=a[1]+b[1],L=Math.hypot(x,y);return L>1e-8?[x/L,y/L]:b;});
   const at=(d,v)=>{if(q.closed&&p.wrap)d=((d%L)+L)%L;let i=0,j=cum.length-1;while(i+1<j){const m=(i+j)>>1;if(cum[m]<=d)i=m;else j=m;}i=Math.min(line.length-2,i);const a=line[i],b=line[i+1],len=Math.max(1e-10,cum[i+1]-cum[i]),t=(d-cum[i])/len,s=Math.max(0,Math.min(1,t)),ta=tangents[i],tb=tangents[i+1],xx=ta[0]*(1-s)+tb[0]*s,yy=ta[1]*(1-s)+tb[1]*s,norm=Math.hypot(xx,yy)||1,dx=xx/norm,dy=yy/norm;return [a[0]+(b[0]-a[0])*t-dy*v,a[1]+(b[1]-a[1])*t+dx*v];};
-  const total=src.paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=Math.max(n('step',1,.3,20),total/Math.max(1,110000-src.paths.length*2));
-  return {paths:src.paths.map(path=>({...path,pts:resample(path.pts,path.closed,step).map(pt=>{let d=(pt[axis]-lo)*scale;if(p.reverse)d=L-d;return at(d+start,(pt[1-axis]-(v0+v1)/2)*width+off);})}))};
+  const total=src.paths.reduce((v,q)=>v+pathLength(q.pts,q.closed),0),step=sampleStep(ctx,n('step',1,.3,20),total,src.paths.length);
+  return {paths:src.paths.map(path=>({...path,pts:resample(path.pts,path.closed,step).map(pt=>{let d=(pt[axis]-lo)*scale;if(p.reverse)d=L-d;return [...at(d+start,(pt[1-axis]-(v0+v1)/2)*width+off), ...pt.slice(2)];})}))};
  }
 };
 ```
@@ -37991,8 +39360,24 @@ export default {
   },
   compute(ins, p, ctx, node) {
     const pdf = node?.data?.svg;
-    const page = pdf?.pages?.[Math.max(0, Math.min(pdf.pages.length - 1, Math.round(Number(p.page) || 1) - 1))];
-    return page ? placeImportedPaths(page, p, ctx, ins[0]) : EMPTY;
+    if (!pdf?.pages?.length) {
+      ctx.report?.("Choose a PDF with drawn paths. Images and text are skipped.");
+      return EMPTY;
+    }
+    const requested = Math.round(Number(p.page) || 1);
+    const number = Math.max(1, Math.min(pdf.pages.length,requested));
+    const page = pdf.pages[number-1];
+    const size = [page.width,page.height].every(Number.isFinite)
+      ? " · "+page.width.toFixed(1)+" × "+page.height.toFixed(1)+" mm" : "";
+    ctx.report?.("Page "+number+"/"+pdf.pages.length+size+
+      (requested!==number ? " · requested "+requested+" outside document" : ""));
+    if (!page.paths?.length) {
+      ctx.report?.("No vector paths on this page. Images and text are skipped.");
+      return EMPTY;
+    }
+    const drawing = placeImportedPaths(page, p, ctx, ins[0]);
+    if (!drawing.paths.length) ctx.report?.("No paths after placement. Check the margin and style.");
+    return drawing;
   },
 };
 ```
@@ -38000,6 +39385,7 @@ export default {
 ## pebble.js
 
 ```js
+import { mark } from "../nature.js";
 import { Pin, EMPTY, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -38007,7 +39393,7 @@ export default {
   name: "Pebble",
   cat: "gen",
   group: "nature",
-  desc: "A rock two ways. Spiral shells fills a pebble outline with continuous spirals that wind from the edge into 1–3 eye points — shells pack tight at the boundary (Edge packing) and Weave rotates each turn so the shells cross into a moiré net, like a woven stone; Rot Y spins the drawing and Rot X tilts it flat. Mesh renders the same rock as a 3D wireframe (quad mesh; Surface picks Solid with hidden faces removed, or Transparent to see the back through, Rot X/Y to spin). Round–Angular morphs the form from a smooth pebble to a faceted chunk: in 2D a blurred blob sharpens into a polygon, in 3D a noise boulder blends into a convex plane-cut rock. Facets sets the corner/plane count, Irregular the radius variance, Detail adds fine surface noise. Distinct from Stone (flat facet illustration): Pebble is about the shell/mesh line systems.",
+  desc: "A rock two ways. Spiral shells fills a pebble outline with continuous spirals that wind from the edge into 1–3 eye points — shells pack tight at the boundary (Edge packing) and Weave rotates each turn so the shells cross into a moiré net, like a woven stone; Rot Y spins the drawing and Rot X tilts it flat. Mesh renders the same rock as a 3D wireframe (quad mesh; Surface picks Solid with hidden faces removed, or Transparent to see the back through, Rot X/Y to spin). Round–Angular morphs the form from a smooth pebble to a faceted chunk: in 2D a blurred blob sharpens into a polygon, in 3D a noise boulder blends into a convex plane-cut rock. Facets sets the corner/plane count, Irregular the radius variance, Detail adds fine surface noise. Distinct from Stone (flat facet illustration): Pebble is about the shell/mesh line systems. Place spiral eyes in the point editor. Points are limited to the shell. Check sampled turn spacing.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -38017,7 +39403,7 @@ export default {
     { key: "irregular", label: "Irregular", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5 },
     { key: "facets", label: "Facets", type: "slider", min: 5, max: 24, step: 1, def: 9 },
     { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.01, def: 0.15 },
-    { key: "eyes", label: "Eyes", type: "slider", min: 1, max: 3, step: 1, def: 2 },
+    { key: "eyes", label: "Eyes", showIf: p=>!p.manual, type: "slider", min: 1, max: 3, step: 1, def: 2 },
     { key: "turns", label: "Shell turns", type: "slider", min: 10, max: 120, step: 1, def: 45 },
     { key: "pack", label: "Edge packing", type: "slider", min: 0.5, max: 3, step: 0.05, def: 1.5 },
     { key: "weave", label: "Weave", type: "slider", min: 0, max: 1, step: 0.01, def: 0.4 },
@@ -38028,6 +39414,9 @@ export default {
     { key: "outline", label: "Outline", type: "check", def: true },
     { key: "seed", label: "Seed", type: "seed", def: 4 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "manual", label: "Place eyes", type: "check", def: false, showIf: p => p.mode === "Spiral shells" },
+    { key: "points", label: "Eye layout", type: "drawpath", pointsOnly: true, maxPoints: 3, def: [[.3,.42],[.7,.58]], showIf:p=>p.manual && p.mode === "Spiral shells" },
+    { key: "gap", label: "Check gap (mm)", type: "slider", def: 0, min: 0, max: 3, step: 0.05, showIf: p => p.mode === "Spiral shells" },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -38112,6 +39501,16 @@ export default {
         const a = rng() * TAU, f = 0.15 + rng() * 0.4;
         eyes.push([cx + Math.cos(a) * B(a) * S * f, cy + Math.sin(a) * B(a) * S * f, rng() * TAU]);
       }
+      if (p.manual && Array.isArray(p.points)) {
+        eyes.length = 0;
+        for (const pt of p.points.slice(0,3)) {
+          if (!Array.isArray(pt) || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) continue;
+          const [x,y] = pt;
+          const a = Math.atan2(y-.5,x-.5);
+          const r = Math.min(B(a)*.95,2*Math.hypot(x-.5,y-.5))*S;
+          eyes.push([cx+r*Math.cos(a),cy+r*Math.sin(a),rng()*TAU]);
+        }
+      }
       const turns = Math.max(3, Math.round(p.turns));
       const pack = Math.max(0.3, p.pack);
       const weave = Math.max(0, Math.min(1.5, p.weave));
@@ -38124,6 +39523,16 @@ export default {
           const t = Math.pow(u, pack) * 0.995;
           const th = u * turns * TAU + ph + weave * t * 2.6;
           pts.push(pt(th, t, ex, ey));
+        }
+        if (p.gap > 0) {
+          let min = Infinity, near;
+          for (let k=perTurn; k<pts.length; k++) {
+            const [x,y] = pts[k-perTurn];
+            const d = Math.hypot(pts[k][0]-x,pts[k][1]-y);
+            if (d < min) { min = d; near = pts[k]; }
+          }
+          if (min < p.gap) mark(ctx, near);
+          ctx.report?.("Sampled turn gap · "+min.toFixed(2)+" mm");
         }
         paths.push({ pts, closed: false, layer });
       }
@@ -39084,6 +40493,7 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "corners", label:"Lock TL TR BR BL (x,y px)", type:"text", def:"" },
     { key: "file", label: "Photo (PNG/JPG)", type: "file", def: "" },
     { key: "sheet", label: "Marker sheet", type: "select", options: ["A4", "A3"], def: "A4" },
     { key: "rot", label: "Rotate", type: "select", options: ["0\u00b0", "90\u00b0 CW", "180\u00b0", "90\u00b0 CCW"], def: "0\u00b0" },
@@ -39156,7 +40566,16 @@ export default {
       }
       blobs.push(b);
     }
-    if (blobs.length < 5) return applyStyle({ paths: [] }, st);
+    const missing = reason => { ctx.report?.(reason); return applyStyle({ paths: [] }, st); };
+    const manual = (p.corners || "").trim();
+    const used = new Set();
+    let cyc;
+    if (manual) {
+      const coords = manual.split(/[, ]+/).map(Number);
+      if (coords.length !== 8 || coords.some((v,i)=>!Number.isFinite(v) || v<0 || v>=(i%2?h:w)))
+        throw new Error("Enter four x,y pairs in raster pixels, starting at the holed marker.");
+      cyc = [0,2,4,6].map(i=>({cx:coords[i],cy:coords[i+1]}));
+    } else {
 
     /* ---- 3. marker pick: per image corner the nearest compact non-border blob ---- */
     const cand = [];
@@ -39170,10 +40589,12 @@ export default {
       if (b.area / (bw * bh) < 0.3) continue;
       cand.push({ bi, cx: b.sx / b.area, cy: b.sy / b.area });
     }
-    if (cand.length < 4) return applyStyle({ paths: [] }, st);
+    if (cand.length < 4) {
+      const absent = ["TL","TR","BR","BL"].filter((_,i)=>!cand.some(q=>(q.cx<w/2)===(i===0||i===3) && (q.cy<h/2)===(i<2)));
+      return missing("Check marker quadrants " + absent.join(", ") + " · " + cand.length + "/4 candidates");
+    }
     const imgCorners = [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]];
     const mk = [];
-    const used = new Set();
     for (const c of imgCorners) {
       let best = null, bd = Infinity;
       for (const q of cand) {
@@ -39200,7 +40621,7 @@ export default {
       const f = n > 0 ? light / n : 0;
       if (f > bestHole) { bestHole = f; anchor = k; }
     }
-    if (bestHole < 0.15) return applyStyle({ paths: [] }, st);
+    if (bestHole < 0.15) return missing("TL marker hole missing");
 
     /* ---- 5. cyclic order (clockwise on screen = ascending atan2 in y-down coords),
             rotated so anchor first; corresponds to sheet TL,TR,BR,BL ---- */
@@ -39209,7 +40630,9 @@ export default {
     const order = [0, 1, 2, 3].sort((a, b2) =>
       Math.atan2(mk[a].cy - gy, mk[a].cx - gx) - Math.atan2(mk[b2].cy - gy, mk[b2].cx - gx));
     const ai = order.indexOf(anchor);
-    const cyc = [0, 1, 2, 3].map((k) => mk[order[(ai + k) % 4]]);
+    cyc = [0, 1, 2, 3].map((k) => mk[order[(ai + k) % 4]]);
+    }
+    ctx.report?.((manual ? "Locked" : "Auto") + " · TL TR BR BL px · " + cyc.map(q => q.cx.toFixed(2)+","+q.cy.toFixed(2)).join(" "));
     const sheetPts = [[M, M], [S[0] - M, M], [S[0] - M, S[1] - M], [M, S[1] - M]];
 
     /* ---- 6. homography px -> mm (4-point DLT, h33 = 1, Gaussian elimination) ---- */
@@ -39223,7 +40646,7 @@ export default {
     for (let col = 0; col < 8; col++) {
       let piv = col;
       for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
-      if (Math.abs(A[piv][col]) < 1e-12) return applyStyle({ paths: [] }, st);
+      if (Math.abs(A[piv][col]) < 1e-12) return missing("Degenerate marker positions");
       const t = A[piv]; A[piv] = A[col]; A[col] = t;
       for (let r = 0; r < 8; r++) {
         if (r === col) continue;
@@ -39261,7 +40684,7 @@ export default {
       if (areaMm < p.minarea) continue;
       if (areaMm > objArea) { objArea = areaMm; obj = bi; }
     }
-    if (obj < 0) return applyStyle({ paths: [] }, st);
+    if (obj < 0) return missing("No object inside marker rectangle");
     const objId = obj + 1;
 
     /* ---- 8. Moore-neighbour boundary trace of the object blob ---- */
@@ -39425,7 +40848,7 @@ export default {
   name: "Pins",
   cat: "gen",
   group: "geometric",
-  desc: "Sewing pins: straight shafts with a ball head at the tip. Chaos runs from a neat grid where every pin points at Angle (0) to a fully scattered jumble of random positions and directions (1). The shaft stops at the ball's edge; Head fill draws the ball as an outline, concentric rings, or one continuous spiral. Head pens cycles the balls across several pens from Head pen onward, like a real pin assortment, while shafts stay on Shaft pen. Bend curves the needles slightly. Every pin is shifted whole to fit inside the margin. Unlike Comets, whose few tails all point away from a shared sun direction, Pins is an order-to-chaos field of up to 200 needles with filled multi-pen heads.",
+  desc: "Sewing pins: straight shafts with a ball head at the tip. Chaos runs from a neat grid where every pin points at Angle (0) to a fully scattered jumble of random positions and directions (1). The shaft stops at the ball's edge; Head fill draws the ball as an outline, concentric rings, or one continuous spiral. Head pens cycles the balls across several pens from Head pen onward, like a real pin assortment, while shafts stay on Shaft pen. Bend curves the needles slightly. Every pin is shifted whole to fit inside the margin. Unlike Comets, whose few tails all point away from a shared sun direction, Pins is an order-to-chaos field of up to 200 needles with filled multi-pen heads. Order head pens by fitted length from short to long. Show overlaps flags touching head discs before plotting.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -39443,6 +40866,8 @@ export default {
     { key: "shaftPen", label: "Shaft pen", type: "pen", def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 42 },
+    { key: "order", label: "Order pens by length", type: "check", def: false, showIf: p => p.headPens>1 },
+    { key: "overlaps", label: "Show overlaps", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -39466,7 +40891,7 @@ export default {
     const cols = Math.max(1, Math.round(Math.sqrt((NPINS * bw) / bh)));
     const rows = Math.max(1, Math.ceil(NPINS / cols));
 
-    const paths = [];
+    const paths = [], heads=[];
     for (let i = 0; i < NPINS; i++) {
       const rng = mulberry32(p.seed * 7919 + i * 613 + 11);
       /* --- pose: lerp grid -> random by chaos --- */
@@ -39515,6 +40940,8 @@ export default {
 
       /* --- head --- */
       const HL = (HP0 + (NHP > 1 ? Math.floor(rng() * NHP) : 0)) % nPens;
+      const head={hx,hy,hr,len,from:paths.length};
+      heads.push(head);
       const circle = (r) => {
         const n = Math.max(8, Math.ceil((Math.PI * 2 * r) / 0.6));
         const pts = [];
@@ -39542,6 +40969,24 @@ export default {
         }
         paths.push({ pts, closed: false, layer: HL });
       }
+      head.to=paths.length;
+    }
+    if(p.order && NHP>1){
+      const sorted=heads.slice().sort((a,b)=>a.len-b.len);
+      for(const [rank,h] of sorted.entries()){
+        const pen=(HP0+Math.floor(rank*NHP/sorted.length))%nPens;
+        for(let i=h.from;i<h.to;i++) paths[i].layer=pen;
+      }
+    }
+    if(p.overlaps){
+      let count=0;
+      for(let i=0;i<heads.length;i++) for(let j=0;j<i;j++){
+        const a=heads[i], b=heads[j];
+        if(Math.hypot(a.hx-b.hx,a.hy-b.hy)>=a.hr+b.hr) continue;
+        count++;
+        ctx.guide?.([[a.hx,a.hy],[b.hx,b.hy]]);
+      }
+      ctx.report?.(count+" overlapping pairs of heads");
     }
     /* safety clamp: a no-op at sane parameters, guarantees the margin at extremes */
     for (const pa of paths) {
@@ -39765,6 +41210,7 @@ export default {
 ## plaid.js
 
 ```js
+import { cutThread, weavePlane } from "../pattern-geometry.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -39777,7 +41223,7 @@ export default {
   name: "Plaid Grids 3D",
   cat: "gen",
   group: "geometric",
-  desc: "Overlapping hand-drawn grids as planes in a fully rotatable 3D world. Each grid gets a seeded character: cell size, band structure (every line is a bundle of 1..Bands parallel strokes - the tartan look), extent, wobble and dropout. Arrangement Stack floats parallel panes in depth like sheets of glass (orbiting makes them slide past each other in parallax), Box aligns planes to the three axis orientations, Random tumbles them freely; Depth spread scatters the panes. Yaw and Pitch orbit the camera by hand and Perspective bends the view from flat orthographic to a deep pinhole lens. Phase adds a full 360-degree orbit turn from 0 to 1 - wire ANIMATE Steps into it and the loop closes seamlessly, with Bob adding a pitch sway that also loops. Dropout and wobble are hashed per line, never from phase, so frames never flicker. Pen per grid cycles pens by plane for instant multicolour plaid.",
+  desc: "Overlapping hand-drawn grids as planes in a fully rotatable 3D world. Each grid gets a seeded character: cell size, band structure (every line is a bundle of 1..Bands parallel strokes - the tartan look), extent, wobble and dropout. Arrangement Stack floats parallel panes in depth like sheets of glass (orbiting makes them slide past each other in parallax), Box aligns planes to the three axis orientations, Random tumbles them freely; Depth spread scatters the panes. Yaw and Pitch orbit the camera by hand and Perspective bends the view from flat orthographic to a deep pinhole lens. Phase adds a full 360-degree orbit turn from 0 to 1 - wire ANIMATE Steps into it and the loop closes seamlessly, with Bob adding a pitch sway that also loops. Dropout and wobble are hashed per line, never from phase, so frames never flicker. Pen per grid cycles pens by plane for instant multicolour plaid. Weave alternates over and under on each projected plane. Set warp and weft gaps in paper millimetres. Check density locates the nearest consecutive underpasses.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -39800,6 +41246,10 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "pen", label: "Pen", type: "pen", def: 0 },
     { key: "penper", label: "Pen per grid", type: "check", def: false },
+    { key: "weave", label: "Weave", type: "check", def: false },
+    { key: "warpGap", label: "Warp gap mm", type: "slider", def: 1, min: 0, max: 6, step: 0.1, showIf: p => p.weave },
+    { key: "weftGap", label: "Weft gap mm", type: "slider", def: 1.8, min: 0, max: 6, step: 0.1, showIf: p => p.weave },
+    { key: "densityGuide", label: "Check density", type: "check", def: false, showIf: p => p.weave },
   ],
 
   /* per-grid planes, shared by compute and overlay */
@@ -39920,8 +41370,11 @@ export default {
       const q = projAt(P, cy0, sy0, cph, sph);
       return [W / 2 + q[0] * S, H / 2 + q[1] * S];
     };
+    let closest=Infinity;
     const bg = Math.max(0.2, p.bandgap) / S;
     for (const pl of L.planes) {
+      const threads=[];
+      let samples=0;
       const layer = p.penper ? (Math.round(p.pen) + pl.gi) % 12 : Math.max(0, Math.min(11, Math.round(p.pen)));
       const kSeed = (p.seed >>> 0) * 101 + pl.gi * 37 + 11;
       /* two families of band lines on the plane */
@@ -39938,7 +41391,7 @@ export default {
             if (pl.nb > 1 && hash2(li * 11 + bi, pl.gi * 5 + fam, kSeed + 3) < drop * 0.6) continue;
             const boff = off + (bi - (pl.nb - 1) / 2) * bg;
             if (boff < -half - 1e-9 || boff > half + 1e-9) continue;
-            const P0 = [], seg = [];
+            const seg = [];
             const wobAmp = (wob * 0.8) / S;
             const nS = wob > 0.01 ? Math.max(2, Math.ceil((2 * lineHalf * S) / 2.5)) : 1;
             for (let si = 0; si <= nS; si++) {
@@ -39953,15 +41406,29 @@ export default {
                 pl.center[2] + pl.u[2] * (fam === 0 ? o : t) + pl.v[2] * (fam === 0 ? t : o),
               ]);
             }
-            push(seg.map(proj), layer);
+            if(p.weave){
+              samples+=seg.length;
+              if(samples>110000) throw Error("Too many weave samples. Increase Cell min.");
+              // Quantise below plotter precision before testing shared endpoints.
+              const pts=seg.map(P=>proj(P).map(v=>Math.round(v*1e8)/1e8));
+              threads.push({pts,fam,li});
+            } else push(seg.map(proj), layer);
             if (used > BUDGET) break;
           }
           if (used > BUDGET) break;
         }
         if (used > BUDGET) break;
       }
+      if (p.weave) {
+        closest=Math.min(closest,weavePlane(threads,p,ctx));
+        for(const t of threads) for(const pts of cutThread(t.pts,t.cuts)) {
+          if(used+pts.length>BUDGET) throw Error("Weave exceeds 110,000 points. Reduce Bands or Grids.");
+          push(pts,layer);
+        }
+      }
       if (used > BUDGET) break;
     }
+    if(p.weave && p.densityGuide) ctx.report?.(Number.isFinite(closest) ? "Closest underpasses · "+closest.toFixed(2)+" mm" : "No adjacent underpasses");
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -40132,7 +41599,8 @@ import _sort from './travelsort.js';
 import _join from './joinends.js';
 import _simplify from './simplify.js';
 import _cull from './cull.js';
-import { Pin, EMPTY, hash2, pathLength } from "../helpers.js";
+import { Pin } from "../helpers.js";
+import { travelDistance } from "../../travel-plan.js";
 
 export default {
  key:'plot_prepare',name:'Plot Prepare',cat:'mod',group:'penout',
@@ -40147,7 +41615,50 @@ export default {
  {key:'rotate',label:'Rotate closed starts',type:'check',def:false,showIf:p=>p.sort&&!p.preserve}
  ],
 
- compute(ins,p,c){const paths=ins[0]?.paths||[],travel=ps=>{let d=0,a=[0,0];for(const q of ps){if(!q.pts?.length)continue;d+=Math.hypot(q.pts[0][0]-a[0],q.pts[0][1]-a[1]);a=q.closed?q.pts[0]:q.pts.at(-1);}return d;};const buckets=new Map();paths.forEach((q,i)=>{if(!q.pts?.length)return;const group=q.group===undefined?'ungrouped':typeof q.group+':'+String(q.group),k=q.layer+'|'+group;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(q);});let prepared=[];for(const group of buckets.values()){let out={paths:group};if(p.short>0)out=_cull.compute([out],{mode:'Shorter than',len:Math.max(0,Math.min(10,+p.short)),invert:false});if(p.tol>0)out={paths:out.paths.map(q=>q.closed?q:_simplify.compute([{paths:[q]}],{tol:Math.max(0,Math.min(1,+p.tol))}).paths[0])};if(!p.preserve&&p.join>0&&out.paths.length<=600)out=_join.compute([out],{gap:Math.max(0,Math.min(5,+p.join)),arc:0,angTol:180,samePen:true});const metadata=group[0].group;out.paths=out.paths.map(q=>metadata===undefined?q:{...q,group:metadata});if(p.sort&&p.scope==='Within explicit group')out=_sort.compute([out],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true});prepared.push(...out.paths);}if(p.sort&&p.scope!=='Within explicit group')prepared=_sort.compute([{paths:prepared}],{reverse:!p.preserve,rotate:!p.preserve&&p.rotate,bypen:true}).paths;return [{paths:prepared},Math.max(0,paths.length-1),Math.max(0,prepared.length-1),travel(paths)-travel(prepared)];}
+ compute(ins, p, ctx) {
+   const paths = ins[0]?.paths || [];
+   const locked = paths.some(q => q.__locked || q.__stop);
+   const report = message => ctx?.report?.(message);
+   const sort = p.sort && !locked;
+   const join = !p.preserve && p.join > 0 && !locked;
+   if (locked) report("Order locked · keeping pen order within each layer. Joining and sorting disabled.");
+   // A global bucket map would move paths across locked boundaries.
+   const buckets = new Map();
+   paths.forEach((q,i) => {
+     if (!q.pts?.length) return;
+     const key = locked ? i : q.layer + "|" + typeof q.group + ":" + String(q.group);
+     if (!buckets.has(key)) buckets.set(key,[]);
+     buckets.get(key).push(q);
+   });
+   const route = drawing => _sort.compute([drawing], {
+     reverse:!p.preserve, rotate:!p.preserve && p.rotate, bypen:true
+   }, ctx);
+   let prepared = [];
+   for (const group of buckets.values()) {
+     let out = {paths:group};
+     if (p.short > 0) out = _cull.compute([out],{
+       mode:"Shorter than",len:Math.min(10,p.short),invert:false
+     });
+     if (p.tol > 0) out = {paths:out.paths.map(q=>q.closed ? q :
+       {...q,pts:_simplify.compute([{paths:[q]}],{tol:Math.min(1,p.tol)}).paths[0].pts})};
+     if (join && out.paths.length > 600)
+       report("Join skipped · "+out.paths.length+" paths exceed 600 in a pen group.");
+     else if (join && out.paths.some(q=>q.__service))
+       report("Join skipped · keep Travel Stop after joins.");
+     else if (join) out = _join.compute([out],{
+       gap:Math.min(5,p.join),arc:0,angTol:180,samePen:true
+     });
+     const metadata = group[0].group;
+     if (metadata !== undefined) out.paths = out.paths.map(q=>({...q,group:metadata}));
+     if (sort && p.scope === "Within explicit group") out = route(out);
+     for (const path of out.paths) prepared.push(path);
+   }
+   if (sort && p.scope !== "Within explicit group") prepared = route({paths:prepared}).paths;
+   const before = travelDistance(paths), after = travelDistance(prepared);
+   report("Pen-up in pen order · "+before.toFixed(1)+" → "+after.toFixed(1)+" mm");
+   return [{paths:prepared, routed:!!(sort || locked)}, Math.max(0,paths.length-1),
+     Math.max(0,prepared.length-1), before-after];
+ }
 };
 ```
 
@@ -40461,6 +41972,7 @@ export default {
           eseen.add(ek);
           if (total + 2 > BUDGET) break;
           const A = scr[i], B = scr[j];
+          if(p._window && (A[2]<p._window[0]||A[2]>p._window[1]||B[2]<p._window[0]||B[2]>p._window[1]))continue;
           paths.push({ pts: [[A[0], A[1]], [B[0], B[1]]], closed: false, layer: penOf(Math.min(A[2], B[2])) });
           total += 2;
         }
@@ -40470,6 +41982,7 @@ export default {
       const r = Math.max(0.15, p.dot / 2);
       const segs = p.dot >= 1 ? 8 : 5;
       for (const [x, y, dn] of scr) {
+        if(p._window && (dn<p._window[0]||dn>p._window[1]))continue;
         if (total + segs > BUDGET) break;
         const ring = [];
         for (let k2 = 0; k2 < segs; k2++) {
@@ -41137,7 +42650,7 @@ export default {
 ```js
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
-import { fitStringArt } from "../portrait-string-art.js";
+import { fitStringArt, threadSession } from "../portrait-string-art.js";
 
 // Shared by the guide and the drawing: every turn lands on an exact nail.
 function stringArtFrame(p, { W, H }) {
@@ -41159,15 +42672,16 @@ export default {
   fileImage: true,
   faceAnalysis: true,
   fileAccept: ".jpg,.jpeg,.png",
-  desc: "Draws a photo the way a portraitist works. String art winds one continuous thread between adjustable Nails on a circle. Thin anti-aliased coverage builds tones gradually; the fitter refines short route sections and can bridge a locally unhelpful move without lifting. Thread width mm controls simulated ink coverage and the actual preview/SVG stroke width. A fine physical pen is needed to reproduce a thin thread. Ink strength calibrates coverage; Detail sets fitting resolution and Quality improves local route search. Thread lines (100-20000, default 6000) is an upper limit and reveals a fixed route prefix. The photo is centre-cropped to the circle; no face analysis is needed. Gamma, White cutoff, Focus and Seed apply. White areas can be crossed by chords; nail markers are guides only. Scribble builds a likeness from one continuous wandering line: irregular loops pile into shadows and thin out across highlights. No Analyze face step is needed. Scribble density controls ink coverage; Loop size sets gesture size; Wander loosens the handwriting; Feature contrast favours dark details over flat skin tone. Gamma and White cutoff tune the source. A plain background works best. Cutoff suppresses loops, but connecting strokes may still cross white areas to keep the line unbroken. One Pen is used; a wired Style with dashes can split the line. The 118k point budget bounds very dense work. Modes Features+tonal and Features only read the frozen face analysis (Analyze face button): landmark chains become smoothed splines pruned in importance order by Line economy (max = all contours, min = just the eyes), the face oval splits into a high-importance jaw arc and an early-dropping upper arc, glasses come from the parsed region behind their own checkbox, and hair is drawn as FLOW, not outline - streamlines seeded in the hair mask along the frozen flow field, density from image darkness. Feature lines take the node's Pen; tonal rounds continue on the next pens with the feature ink already deposited, so shading automatically avoids the lines. Without a valid analysis the feature modes degrade to pure Tonal. Tonal works with no ML at all: several ROUNDS over the same sheet, each hatching only where the image is still darker than the ink already placed (a digital residual), the 'squint' blur narrowing round by round - big masses first, detail last. Round = pen: with Pen assignment Cycle the G-code pauses at every round and you decide at the machine whether to continue. Hatch mode Flow follows tonal contours, Cross-hatch rotates 45/135/90 degrees per round, Mix alternates. Ink strength calibrates the simulated pen darkness (plot a small hatch swatch first). The Focus ellipse multiplies detail weight inside it. Strokes hard-stop at the White cutoff boundary so eye whites and catchlights stay clean. Mode One line is the Picasso portrait: the pruned feature chains are ordered by a small endpoint tour and linked with light arcs bulging over the cheeks and forehead - one unbroken line, requiring an analysis (empty without one). Sketch nerve brings the Tresset look: contours re-stated by nervous slightly-offset passes and shading strokes that wobble - 0 is the clean drawing, bit-identical to before. Modes Spiral and TSP draw the whole image as ONE unbroken line from tone alone. Travel Sort can improve multi-path G-code travel; it does not affect SVG or DXF. Single-line modes already have one route.",
+  desc: "Draws a photo the way a portraitist works. Fine thread resumes completed preview blocks after cancellation or an increase in Thread lines. Changing the source or fitting settings restarts the fit. String art winds one continuous thread between adjustable Nails on a circle. Thin anti-aliased coverage builds tones gradually; the fitter refines short route sections and can bridge a locally unhelpful move without lifting. Thread width mm controls simulated ink coverage and the actual preview/SVG stroke width. A fine physical pen is needed to reproduce a thin thread. Ink strength calibrates coverage; Detail sets fitting resolution and Quality improves local route search. Thread lines (100-20000, default 6000) is an upper limit and reveals a fixed route prefix. The photo is centre-cropped to the circle; no face analysis is needed. Gamma, White cutoff, Focus and Seed apply. White areas can be crossed by chords; nail markers are guides only. Scribble builds a likeness from one continuous wandering line: irregular loops pile into shadows and thin out across highlights. No Analyze face step is needed. Scribble density controls ink coverage; Loop size sets gesture size; Wander loosens the handwriting; Feature contrast favours dark details over flat skin tone. Gamma and White cutoff tune the source. A plain background works best. Cutoff suppresses loops, but connecting strokes may still cross white areas to keep the line unbroken. One Pen is used; a wired Style with dashes can split the line. The 118k point budget bounds very dense work. Modes Features+tonal and Features only read the frozen face analysis (Analyze face button): landmark chains become smoothed splines pruned in importance order by Line economy (max = all contours, min = just the eyes), the face oval splits into a high-importance jaw arc and an early-dropping upper arc, glasses come from the parsed region behind their own checkbox, and hair is drawn as FLOW, not outline - streamlines seeded in the hair mask along the frozen flow field, density from image darkness. Feature lines take the node's Pen; tonal rounds continue on the next pens with the feature ink already deposited, so shading automatically avoids the lines. Without a valid analysis the feature modes degrade to pure Tonal. Tonal works with no ML at all: several ROUNDS over the same sheet, each hatching only where the image is still darker than the ink already placed (a digital residual), the 'squint' blur narrowing round by round - big masses first, detail last. Round = pen: with Pen assignment Cycle the G-code pauses at every round and you decide at the machine whether to continue. Hatch mode Flow follows tonal contours, Cross-hatch rotates 45/135/90 degrees per round, Mix alternates. Ink strength calibrates the simulated pen darkness (plot a small hatch swatch first). The Focus ellipse multiplies detail weight inside it. Strokes hard-stop at the White cutoff boundary so eye whites and catchlights stay clean. Mode One line is the Picasso portrait: the pruned feature chains are ordered by a small endpoint tour and linked with light arcs bulging over the cheeks and forehead - one unbroken line, requiring an analysis (empty without one). Sketch nerve brings the Tresset look: contours re-stated by nervous slightly-offset passes and shading strokes that wobble - 0 is the clean drawing, bit-identical to before. Modes Spiral and TSP draw the whole image as ONE unbroken line from tone alone. Travel Sort can improve multi-path G-code travel; it does not affect SVG or DXF. Single-line modes already have one route.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
     { key: "file", label: "Image (PNG/JPG)", type: "file", def: "" },
     { key: "mode", label: "Mode", type: "select", options: ["Tonal", "Features+tonal", "Features only", "One line", "Scribble", "String art", "Spiral", "TSP"], def: "Tonal" },
+    { key: "stringFit", label: "Thread fitting", type: "select", options: ["Fine thread", "Classic"], def: "Fine thread", showIf: p => p.mode === "String art" },
     { key: "stringNails", label: "Nails", type: "slider", min: 24, max: 400, step: 1, def: 250, showIf: p => p.mode === "String art" },
     { key: "stringLines", label: "Thread lines", type: "slider", min: 100, max: 20000, step: 100, def: 6000, showIf: p => p.mode === "String art" },
-    { key: "stringWidth", label: "Thread width mm", type: "slider", min: 0.01, max: 0.5, step: 0.005, def: 0.035, showIf: p => p.mode === "String art" },
+    { key: "stringWidth", label: "Thread width mm", type: "slider", min: 0.01, max: 0.5, step: 0.005, def: 0.035, showIf: p => p.mode === "String art" && p.stringFit !== "Classic" },
     { key: "scribbleDensity", label: "Scribble density", type: "slider", min: 0.2, max: 3, step: 0.05, def: 1, showIf: p => p.mode === "Scribble" },
     { key: "scribbleSize", label: "Loop size mm", type: "slider", min: 0.6, max: 18, step: 0.1, def: 5, showIf: p => p.mode === "Scribble" },
     { key: "scribbleWander", label: "Wander", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35, showIf: p => p.mode === "Scribble" },
@@ -41177,7 +42691,7 @@ export default {
     { key: "nerve", label: "Sketch nerve", type: "slider", min: 0, max: 1, step: 0.01, def: 0, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "rounds", label: "Rounds", type: "slider", min: 1, max: 8, step: 1, def: 4, showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "detail", label: "Detail", type: "slider", min: 0, max: 1, step: 0.01, def: 0.5 },
-    { key: "penW", label: "Pen width mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "String art" },
+    { key: "penW", label: "Pen width mm", type: "slider", min: 0.2, max: 2, step: 0.05, def: 0.5, showIf: p => p.mode !== "String art" || p.stringFit === "Classic" },
     { key: "ink", label: "Ink strength", type: "slider", min: 0.2, max: 3, step: 0.05, def: 1 },
     { key: "hatch", label: "Hatch mode", type: "select", options: ["Flow", "Cross-hatch", "Mix"], def: "Flow", showIf: p => p.mode !== "Scribble" && p.mode !== "String art" },
     { key: "gamma", label: "Gamma", type: "slider", min: 0.3, max: 3, step: 0.05, def: 1 },
@@ -41288,12 +42802,97 @@ export default {
       return Math.pow(Math.max(0, Math.min(1, d)), gamma);
     };
 
+    /* ================= single-line mode: STRING ART =================
+       Greedy residual fitting with a continuous route. Cached chord rasters
+       bound the work to 400 nails / 6000 lines / a 192-square tone field.
+       Every deposited mark is an actual straight nail-to-nail segment. */
+    if (p.mode === "String art" && p.stringFit === "Classic") {
+      const { r, nails } = stringArtFrame(p, ctx);
+      const count = nails.length;
+      const limit = Math.max(100, Math.min(6000, Math.round(p.stringLines ?? 2400)));
+      const size = 96 + Math.round(Math.max(0, Math.min(1, p.detail ?? 0.5)) * 96);
+      const cell = 2 * r / size, left = W / 2 - r, top = H / 2 - r;
+      const residual = new Float32Array(size * size), weight = new Float32Array(size * size);
+      const fx = W * p.focusX / 100, fy = H * p.focusY / 100;
+      const rx = Math.max(1, W * p.focusRX / 100), ry = Math.max(1, H * p.focusRY / 100);
+      let mass = 0;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const xx = left + (x + 0.5) * cell, yy = top + (y + 0.5) * cell;
+        const i = y * size + x;
+        if (Math.hypot(xx - W / 2, yy - H / 2) > r) continue;
+        const d = darkAt(xx, yy);
+        residual[i] = Math.max(0, (d - cut) / (1 - cut));
+        const q = ((xx - fx) / rx) ** 2 + ((yy - fy) / ry) ** 2;
+        weight[i] = 1 + Math.max(0, p.focusBoost) * Math.max(0, 1 - q);
+        mass += residual[i];
+      }
+      if (mass < 0.01) return applyStyle({ paths: [] }, ins[0]);
+      // Coarse cells model fractional thread coverage, rather than opaque
+      // strokes filling an entire cell. A wider/stronger pen needs fewer lines.
+      const strength = Math.max(0.003, Math.min(0.5, penW * inkK / cell * 0.35));
+      const cache = new Array(count * count);
+      const chord = (a, b) => {
+        const key = Math.min(a, b) * count + Math.max(a, b);
+        if (cache[key]) return cache[key];
+        const A = nails[Math.min(a, b)], B = nails[Math.max(a, b)];
+        const dx = (B[0] - A[0]) / cell, dy = (B[1] - A[1]) / cell;
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+        const indices = new Uint16Array(steps);
+        let n = 0, prev = -1;
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps;
+          const x = Math.max(0, Math.min(size - 1, Math.floor((A[0] - left) / cell + dx * t)));
+          const y = Math.max(0, Math.min(size - 1, Math.floor((A[1] - top) / cell + dy * t)));
+          const i = y * size + x;
+          if (i !== prev && weight[i] > 0) { indices[n++] = i; prev = i; }
+        }
+        const entry = { indices: indices.subarray(0, n), deposit: strength * Math.hypot(dx, dy) / Math.max(1, n) };
+        cache[key] = entry;
+        return entry;
+      };
+      const rng = mulberry32((p.seed | 0) * 7919 + 933);
+      let current = Math.floor(rng() * count), previous = -1;
+      const pts = [nails[current].slice()];
+      // Near-neighbour chords mostly shade the rim instead of the portrait.
+      const skip = Math.max(2, Math.round(count * 0.025));
+      for (let line = 0; line < limit; line++) {
+        let best = -1, bestScore = 0;
+        for (let next = 0; next < count; next++) {
+          const gap = Math.abs(next - current);
+          if (Math.min(gap, count - gap) < skip || next === previous) continue;
+          const candidate = chord(current, next);
+          if (candidate.used) continue;
+          const { indices, deposit } = candidate;
+          let gain = 0;
+          // Exact squared-error reduction of the simulated ink. Negative
+          // residuals penalise crossing highlights or already saturated areas.
+          for (let k = 0; k < indices.length; k++) {
+            const i = indices[k];
+            gain += weight[i] * (2 * residual[i] - deposit);
+          }
+          const score = deposit * gain / Math.max(1, indices.length);
+          if (score > bestScore) { bestScore = score; best = next; }
+        }
+        if (best < 0) break;
+        const chosen = chord(current, best);
+        chosen.used = true; // Retracing the same opaque ink adds no visible thread.
+        const { indices, deposit } = chosen;
+        for (let k = 0; k < indices.length; k++) residual[indices[k]] -= deposit;
+        previous = current; current = best;
+        pts.push(nails[current].slice());
+      }
+      const layer = ((Math.round(p.layer) % PENS.length) + PENS.length) % PENS.length;
+      return applyStyle({ paths: pts.length > 1 ? [{ pts, closed: false, layer }] : [] }, ins[0]);
+    }
+
     /* ================= single-line mode: STRING ART ================= */
     if (p.mode === "String art") {
       const { r, nails } = stringArtFrame(p, ctx);
       const width = Math.max(.01, Math.min(.5, p.stringWidth ?? .035));
       const pts = fitStringArt({
         nails, radius: r, W, H, width, ink: inkK,
+        report: ctx.report,
+        session: ctx[threadSession]?.(node, [img.w,img.h,gamma,cut]),
         darkness: (x, y) => Math.max(0, (darkAt(x, y) - cut) / (1 - cut)),
         detail: p.detail ?? .5, quality: Math.max(1, Math.min(8, Math.round(p.quality ?? 3))),
         limit: Math.max(100, Math.min(20000, Math.round(p.stringLines ?? 6000))), seed: p.seed,
@@ -42362,13 +43961,14 @@ export default {
 ## potato.js
 
 ```js
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { mark, unit } from "../nature.js";
+import { pointInMask, Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "potato",
       name: "Potato",
     cat: "gen", group: "nature",
-    desc: "Asymmetric blobs (low-frequency harmonics + random squash) with optional eye texture as dots or curved arcs. Placement: No overlap keeps every potato fully separated using its true extent (fewer may fit on a tight sheet); Loose allows touching and light overlap.",
+    desc: "Asymmetric blobs (low-frequency harmonics + random squash) with optional eye texture as dots or curved arcs. Placement: No overlap keeps every potato fully separated using its true extent (fewer may fit on a tight sheet); Loose allows touching and light overlap. Stagger sprouting from large tubers to small. Inspect eyes extending past the skin.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -42382,6 +43982,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 73 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "growth", label: "Sprouts (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.eyes !== "None" },
+      { key: "stagger", label: "Size delay (%)", type: "slider", def: 55, min: 0, max: 100, step: 1, showIf: p => p.eyes !== "None" && p.growth > 0 },
+      { key: "check", label: "Check eyes", type: "check", def: false, showIf: p => p.eyes !== "None" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -42434,6 +44037,9 @@ export default {
         if (!ok && (noOv || guard < target * 40)) continue;
         placed.push([cx, cy, rMax, R]);
         paths.push({ pts: shape.map(([x, y]) => [cx + x, cy + y]), closed: true, layer: L });
+        const skin = {paths:[paths.at(-1)]};
+        const delay = (p.stagger ?? 55)/100 * (1-2*R/p.size);
+        const sprout = R*0.38*unit(((p.growth || 0)/100-delay)/Math.max(.01,1-delay));
         /* silmat */
         if (p.eyes !== "None") {
           for (let e = 0; e < Math.round(p.eyeCount); e++) {
@@ -42459,6 +44065,11 @@ export default {
                 closed: false, layer: L,
               });
             }
+            if (p.check && paths.at(-1).pts.some(([x,y]) => !pointInMask(skin,x,y))) mark(ctx,[ex,ey]);
+            if (sprout > 0) {
+              const dx = Math.cos(th)*sprout, dy = Math.sin(th)*sprout;
+              paths.push({ pts:[[ex,ey],[ex+dx*.6,ey+dy*.6],[ex+dx-dy*.2,ey+dy+dx*.2]], closed:false, layer:L });
+            }
           }
         }
       }
@@ -42471,6 +44082,7 @@ export default {
 ## powerpole.js
 
 ```js
+import { marker, radians } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -42478,7 +44090,7 @@ export default {
     name: "Power Pole",
     cat: "gen",
     group: "structural",
-    desc: "Wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). The Wires toggle hangs catenary cables from the insulators. Rotate with Yaw and Pitch - wire Frame into Yaw to orbit.",
+    desc: "Wireframe 3D utility poles: Finnish Wood (single pole, crossarm, pin insulators, guy wire), US Utility (double crossarm, cylinder transformer), Japanese Concrete (stacked arms, transformer drums). The Wires toggle hangs catenary cables from the insulators. Rotate with Yaw and Pitch - wire Frame into Yaw to orbit. Draw a row of poles on one rolling height profile. Adjacent spans share attachment points. Mark lows shows each projected wire low point.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -42491,7 +44103,11 @@ export default {
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 4 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "count", label: "Poles", type: "slider", def: 1, min: 1, max: 12, step: 1 },
+      { key: "hill", label: "Height wave (%)", type: "slider", def: 20, min: 0, max: 60, step: 1, showIf: p => p.count>1 },
+      { key: "phase", label: "Terrain phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.count>1 },
+      { key: "check", label: "Mark lows", type: "check", def: false, showIf: p => p.wires },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -42580,7 +44196,25 @@ export default {
 
       /* wires: catenary along +-Z from each attach point */
       const wires3 = [];
-      if (p.wires) {
+      const count=Math.max(1,Math.round(p.count||1));
+      if (count>1) {
+        const posts=segs.splice(0), fittings=rings.splice(0);
+        const span=HT*.85;
+        const height=i=>HT*p.hill/100*Math.sin(radians(p.phase)+i*2*Math.PI/count);
+        for (let i=0;i<count;i++) {
+          const y=height(i), z=(i-(count-1)/2)*span;
+          for (const [x0,y0,z0,x1,y1,z1] of posts) segs.push([x0,y0+y,z0+z,x1,y1+y,z1+z]);
+          for (const r of fittings) rings.push({...r,y:r.y+y,z:r.z+z});
+          if (!p.wires || i+1===count) continue;
+          for (const [ax,ay,az] of attach) {
+            const sag=span*p.sag*(.8+.4*rng());
+            wires3.push(Array.from({length:25},(_,j)=>{
+              const t=j/24;
+              return [ax,ay+y+(height(i+1)-y)*t-4*sag*t*(1-t),az+z+span*t];
+            }));
+          }
+        }
+      } else if (p.wires) {
         const span = HT * 0.95;
         for (const a of attach) {
           for (const dir of [-1, 1]) {
@@ -42600,7 +44234,7 @@ export default {
       const ya = (p.yaw * Math.PI) / 180, pa2 = (p.pitch * Math.PI) / 180;
       const cy2 = Math.cos(ya), sy2 = Math.sin(ya);
       const cp2 = Math.cos(pa2), sp2 = Math.sin(pa2);
-      const FOC = HT * 2 * (0.8 + 6 * (1 - p.persp));
+      const FOC = HT * Math.max(2,count) * (0.8 + 6 * (1 - p.persp));
       const proj = (x, y, z) => {
         const X = x * cy2 + z * sy2;
         let Z = -x * sy2 + z * cy2;
@@ -42636,6 +44270,9 @@ export default {
         ]),
         closed: pl.closed, layer: L
       }));
+      if (p.check && p.wires) for (const wire of paths.slice(paths.length-wires3.length)) {
+        marker(ctx,wire.pts.reduce((a,b)=>a[1]>b[1]?a:b));
+      }
       return applyStyle({ paths }, ins[0]);
     }
   
@@ -42856,6 +44493,9 @@ export default {
 ## radial_burst.js
 
 ```js
+import { drawingBudget, incomplete } from "../work-limits.js";
+import { rhythmAt } from "../deformation.js";
+import { series, closestPair, marker } from "../science.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -42863,7 +44503,7 @@ export default {
   name: "Radial Burst",
   cat: "gen",
   group: "organic",
-  desc: "Lines fleeing a center point: squiggly hairs radiate outward, and new hairs are born mid-flight wherever the gap between neighbours grows too wide, so the coat stays evenly dense from core to rim (ray count doubles every time the radius does). Hair spacing sets that density; Waveform picks the squiggle - Zigzag, Sine, Square, Saw, Seismic (quiet stretches broken by bursts) or Straight bare rays - shaped by Wave length / Wave amp, and Wobble lets each hair drift off its ray; Inner radius opens a hole at the core, Edge variation makes the silhouette an irregular blob and the tips end at slightly ragged lengths. Each hair is ONE continuous stroke drawn from the inside out - the pen travel direction radiates like the drawing does. Center is draggable via Center X/Y. Wire Frame into Seed for a shimmering animation.",
+  desc: "Lines fleeing a center point: squiggly hairs radiate outward, and new hairs are born mid-flight wherever the gap between neighbours grows too wide, so the coat stays evenly dense from core to rim (ray count doubles every time the radius does). Hair spacing sets that density; Waveform picks the squiggle - Zigzag, Sine, Square, Saw, Seismic (quiet stretches broken by bursts) or Straight bare rays - shaped by Wave length / Wave amp, and Wobble lets each hair drift off its ray; Inner radius opens a hole at the core, Edge variation makes the silhouette an irregular blob and the tips end at slightly ragged lengths. Each hair is ONE continuous stroke drawn from the inside out - the pen travel direction radiates like the drawing does. Center is draggable via Center X/Y. Wire Frame into Seed for a shimmering animation. Sectors sets a repeating length profile in percent from the inner rim, starting at the right and moving clockwise. Phase turns the profile while ray seeds stay fixed. Inspect rim measures the closest pair of visible root starts.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -42879,7 +44519,10 @@ export default {
     { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 9 },
-    { key: "layer", label: "Pen", type: "pen", def: 0 }
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "sectors", label: "Sectors (%)", type: "text", def: "100" },
+    { key: "phase", label: "Profile phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => String(p.sectors).trim()!=="100" },
+    { key: "check", label: "Inspect rim", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const { W, H } = ctx;
@@ -42900,6 +44543,8 @@ export default {
     const CX = p.useCenter ? W / 2 : p.cx;
     const CY = p.useCenter ? H / 2 : p.cy;
     const baseR = Math.max(10, Math.min(W - 2 * m, H - 2 * m) / 2);
+    const sectors=series(p.sectors??"100","Sectors",0,100,64);
+    const roots=[];
     const sp = Math.max(0.5, p.spacing);
     const inner = Math.max(0, Math.min(p.innerR, baseR * 0.8));
     const rng = mulberry32(p.seed * 3319 + 41);
@@ -42941,17 +44586,21 @@ export default {
     }
 
     /* ---- one continuous squiggle per ray, inside out ---- */
-    const paths = [];
-    const BUDGET = 118000;
-    let total = 0;
+    if (rSweep < maxR) return incomplete(ctx,"radial sweep",rays.length,5000,"Increase ray spacing.");
+    const drawing = drawingBudget(ctx,118000);
+    const paths = drawing.paths;
     const STEP = 0.45;
     const tri = (x) => { const t = x / TAU - Math.floor(x / TAU); return 4 * Math.abs(t - 0.5) - 1; };
     rays.forEach((ray, ri) => {
       /* silhouette radius from the ray's base angle: shared low-freq noise = coherent blob */
-      const Redge = silhouette(ray.ang) * (0.97 + rng() * 0.06);
+      let Redge = silhouette(ray.ang) * (0.97 + rng() * 0.06);
       if (Redge - ray.birth < minHair) return; /* too short to bother */
       const ph = rng() * TAU;
       const oW = rng() * 70 + 9;
+      // Sample phase and wobble first so clipping never reseeds the next ray.
+      const gain=rhythmAt(sectors,ray.ang/TAU*sectors.length,-((p.phase||0)%360))/100;
+      if (gain!==1) Redge=inner+(Redge-inner)*gain;
+      if (Redge-ray.birth<minHair) return;
       const pts = [];
       for (let r = ray.birth; r <= Redge; r += STEP) {
         /* the hair drifts off its ray a little, then squiggles across it */
@@ -42975,11 +44624,16 @@ export default {
           CY + Math.sin(th) * r + Math.cos(th) * o
         ]);
       }
-      if (pts.length < 2 || total + pts.length > BUDGET) return;
-      total += pts.length;
-      paths.push({ pts: pts.map(clampP), closed: false, layer: L });
+      if (pts.length < 2) return;
+      drawing.add({ pts: pts.map(clampP), closed: false, layer: L });
+      if (p.check && ray.birth===inner) roots.push(paths.at(-1).pts[0]);
     });
-    return applyStyle({ paths }, ins[0]);
+    if (p.check) {
+      const {distance,pair}=closestPair(roots);
+      if (pair) for (const pt of pair) marker(ctx,pt);
+      ctx.report?.(pair ? "Closest rim starts "+distance.toFixed(2)+" mm" : "Fewer than two rim starts");
+    }
+    return applyStyle({ paths:drawing.finish() }, ins[0]);
   }
 };
 ```
@@ -42987,20 +44641,28 @@ export default {
 ## randlines.js
 
 ```js
+import { clipPolylineToRect } from "../clip-rectangle.js";
+import { series, radians } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "randlines",
-    name: "Random Lines", cat: "gen", group: "scientific", ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Random Lines", desc: "Choose Weighted to pair angles and relative weights in order. Fix starts grows each stroke from its original point. Check directions plots a rose of sampled directions.",
+    cat: "gen", group: "scientific", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "count", label: "Lines", type: "slider", min: 2, max: 600, step: 1, def: 80 },
       { key: "mode", label: "Mode", type: "select", options: ["Free (2 random points)", "Fixed length"], def: "Fixed length" },
       { key: "length", label: "Length mm", type: "slider", min: 2, max: 200, step: 1, def: 30 },
       { key: "lenVar", label: "Length variation", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
-      { key: "angles", label: "Angles", type: "select", options: ["Any", "Horizontal + Vertical", "Diagonals", "Quantized 45°"], def: "Any" },
+      { key: "angles", label: "Angles", type: "select", options: ["Any", "Horizontal + Vertical", "Diagonals", "Quantized 45°","Weighted"], showIf: p=>p.mode==="Fixed length", def: "Any" },
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
       { key: "seed", label: "Seed", type: "seed", def: 53 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "directions", label: "Angles (°)", type: "text", def: "0 60 120", showIf: p => p.mode==="Fixed length" && p.angles==="Weighted" },
+      { key: "weights", label: "Weights", type: "text", def: "4 2 1", showIf: p => p.mode==="Fixed length" && p.angles==="Weighted" },
+      { key: "turn", label: "Rotate (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.mode==="Fixed length" },
+      { key: "anchor", label: "Fix starts", type: "check", def: false, showIf: p => p.mode==="Fixed length" },
+      { key: "check", label: "Check directions", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -43008,6 +44670,11 @@ export default {
       const L = Math.round(p.layer);
       const m = p.margin;
       const paths = [];
+      const weighted=p.mode==="Fixed length" && p.angles==="Weighted";
+      const dirs=weighted ? series(p.directions,"Angles",-360,360) : [];
+      const weights=weighted ? series(p.weights,"Weights",0,1000) : [];
+      const total=weights.reduce((a,b)=>a+b,0);
+      if (weighted && (!total || dirs.length!==weights.length)) throw Error("Give each angle a weight and use at least one positive weight.");
       const rx = () => m + rng() * (W - 2 * m);
       const ry = () => m + rng() * (H - 2 * m);
       const clampP = (q) => [Math.max(m, Math.min(W - m, q[0])), Math.max(m, Math.min(H - m, q[1]))];
@@ -43017,14 +44684,37 @@ export default {
         } else {
           const cx = rx(), cy = ry();
           let a;
-          if (p.angles === "Horizontal + Vertical") a = rng() > 0.5 ? 0 : Math.PI / 2;
+          if (weighted) {
+            let value=rng()*total, j=0;
+            while (j<weights.length-1 && value>=weights[j]) value-=weights[j++];
+            a=radians(dirs[j]);
+          } else if (p.angles === "Horizontal + Vertical") a = rng() > 0.5 ? 0 : Math.PI / 2;
           else if (p.angles === "Diagonals") a = rng() > 0.5 ? Math.PI / 4 : -Math.PI / 4;
           else if (p.angles === "Quantized 45°") a = Math.floor(rng() * 4) * (Math.PI / 4);
           else a = rng() * Math.PI;
+          a+=radians(p.turn);
           const len = Math.max(1, p.length * (1 - p.lenVar * rng()));
           const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
-          paths.push({ pts: [clampP([cx - dx, cy - dy]), clampP([cx + dx, cy + dy])], closed: false, layer: L });
+          if (p.anchor || weighted || p.turn) {
+            const start=p.anchor ? [cx,cy] : [cx-dx,cy-dy];
+            for (const q of clipPolylineToRect([start,[start[0]+2*dx,start[1]+2*dy]],false,m,m,W-m,H-m))
+              paths.push({...q,layer:L});
+          } else paths.push({ pts: [clampP([cx - dx, cy - dy]), clampP([cx + dx, cy + dy])], closed: false, layer: L });
         }
+      }
+      if (p.check) {
+        const bins=Array(36).fill(0);
+        for (const {pts:[a,b]} of paths) {
+          const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+          bins[(Math.round(angle*36/Math.PI)+36)%36]++;
+        }
+        const radius=Math.min(W,H)*.25/Math.max(1,...bins);
+        bins.forEach((v,i)=>{
+          if (!v) return;
+          const x=radius*v*Math.cos(i*Math.PI/36), y=radius*v*Math.sin(i*Math.PI/36);
+          ctx.guide?.([[W/2-x,H/2-y],[W/2+x,H/2+y]]);
+        });
+        ctx.report?.("Peak direction "+bins.indexOf(Math.max(...bins))*5+"° · "+Math.max(...bins)+" strokes");
       }
       return applyStyle({ paths }, ins[0]);
     },
@@ -43076,7 +44766,7 @@ export default {
           const qx = s[0] - px, qy = s[1] - py;
           const t = (qx * ey - qy * ex) / den;
           const u = (qx * dy - qy * dx) / den;
-          if (t >= 0 && t <= maxd && u >= 0 && u <= 1 && t < best) best = t;
+          if (t >= 0 && t <= maxd && u >= 0 && u <= 1 && (p._lastHit ? best === Infinity || t > best : t < best)) best = t;
         }
         return best;
       };
@@ -43628,7 +45318,7 @@ export default {
 ## receiptascii.js
 
 ```js
-import { Pin, mulberry32 } from "../helpers.js";
+import { Pin, fontStrokes, SFONT, mulberry32 } from "../helpers.js";
 import { RECEIPT_FONTS } from "../../receipt-ascii.js";
 import { RECEIPT_MAX_HEIGHT_DOTS } from "../../receipt-format.js";
 
@@ -43636,9 +45326,11 @@ const num = (value, fallback, lo, hi) => Math.max(lo, Math.min(hi, Number.isFini
 
 export default {
   key: "receiptascii", name: "Receipt ASCII", cat: "gen", group: "textimg",
-  desc: "Native receipt-printer character art inspired by a beautiful error print. Error weave makes drifting diagonal groups and denser bands; Waves, Stream and Noise explore other rhythms. Characters takes printable ASCII; spaces make gaps. Character size enlarges native glyphs 1–8× in both directions; columns and row count automatically fit the paper. At 1×, Columns is limited to 56 (Font B) or 42 (Font A). Canvas aspect sets the roll length; Row gap adds space between lines. Seed repeats the same print. Select this node and PRINT ASCII RECEIPT, or DOWNLOAD ESCPOS. The preview uses a substitute monospace font; the printer uses its own Epson font. This output is receipt text, so path modifiers and plotter exports do not apply.",
-  ins: [], outs: [Pin("paths", "Receipt text")],
+  desc: "Native receipt-printer character art inspired by a beautiful error print. Error weave makes drifting diagonal groups and denser bands; Waves, Stream and Noise explore other rhythms. Characters takes printable ASCII; spaces make gaps. Character size enlarges native glyphs 1–8× in both directions; columns and row count automatically fit the paper. At 1×, Columns is limited to 56 (Font B) or 42 (Font A). Canvas aspect sets the roll length; Row gap adds space between lines. Seed repeats the same print. Select this node and PRINT ASCII RECEIPT, or DOWNLOAD ESCPOS. The preview uses a substitute monospace font; the printer uses its own Epson font. Enable Convert text to pen paths for modifiers and pen plotting.",
+  ins: [], outs: node => [Pin("paths", node?.params?.vector ? "Pen paths" : "Receipt text")],
   params: [
+    { key: "vector", label: "Convert text to pen paths", type: "check", def: false },
+    { key: "reveal", label: "Rows %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
     { key: "pattern", label: "Pattern", type: "select", options: ["Error weave", "Waves", "Stream", "Noise"], def: "Error weave" },
     { key: "characters", label: "Characters", type: "text", def: "01':;|" },
     { key: "font", label: "Printer font", type: "select", options: ["B", "A"], def: "B" },
@@ -43687,6 +45379,27 @@ export default {
       }
       lines.push(line);
     }
+    lines.length = Math.ceil(lines.length*num(p.reveal,100,0,100)/100);
+    ctx.report?.(lines.length + "/" + rows + " rows · " + (p.vector ? "pen paths" : "native receipt text"));
+    if (p.vector) {
+      const paths=[], unsupported = new Set(), pitch=ctx.W/512;
+      let points=0;
+      lines.forEach((line,r) => [...line].forEach((ch,c) => {
+        if (ch === " ") return;
+        const x=(256+(c-cols/2)*cellWidth)*pitch, y=r*lineSpacing*pitch;
+        if (!SFONT[ch.toUpperCase()]) unsupported.add(ch);
+        const glyph=fontStrokes(ch,metrics.height*size*.8*pitch,1);
+        const sx=cellWidth*.85*pitch/(glyph.width || 1);
+        for (const stroke of glyph.strokes) {
+          points+=stroke.length;
+          if (points>500000) throw new Error("Receipt exceeds 500k vector points. Reduce rows.");
+          paths.push({layer:0, closed:false, pts:stroke.map(([u,v])=>[x+u*sx,y+v])});
+        }
+      }));
+      if (unsupported.size) ctx.report?.("No stroke glyph for " + [...unsupported].join(" "));
+      return {paths};
+    }
+    if (!lines.length) return { paths: [] };
     return { paths: [], receiptText: { font, size, lineSpacing, left: Math.floor((512 - cols * cellWidth) / 2), lines } };
   },
 };
@@ -43695,108 +45408,201 @@ export default {
 ## rectcollage.js
 
 ```js
-import { Pin, EMPTY, mulberry32, resample } from "../helpers.js";
+import { incomplete } from "../work-limits.js";
+import { sideRuns } from "../deformation.js";
+import { noise2, Pin, EMPTY, mulberry32, resample } from "../helpers.js";
+
+// Try every column count. Keep gutters in millimetres even when pieces shrink.
+function align(rects,w,h,m,gap) {
+  let best=0,grid;
+  for (let n=1;n<=rects.length;n++) {
+    const cols=Array(n).fill(0), rows=Array(Math.ceil(rects.length/n)).fill(0);
+    rects.forEach(({tw,th},i)=>{
+      const j=Math.floor(i/n);
+      cols[i%n]=Math.max(cols[i%n],tw);
+      rows[j]=Math.max(rows[j],th);
+    });
+    const fit=(sizes,span)=>(span-(sizes.length-1)*gap)/sizes.reduce((a,b)=>a+b,0);
+    const scale=Math.min(fit(cols,w),fit(rows,h));
+    if (scale>best) { best=scale; grid={cols,rows,n}; }
+  }
+  if (!grid) throw Error("Gutters leave no space. Reduce gutter or margin.");
+  const scale=Math.min(1,best);
+  const starts=(sizes,span)=>{
+    const used=sizes.reduce((a,b)=>a+b*scale,0)+(sizes.length-1)*gap;
+    let pos=m+(span-used)/2;
+    return sizes.map(v=>{ const start=pos; pos+=v*scale+gap; return start; });
+  };
+  const xs=starts(grid.cols,w), ys=starts(grid.rows,h);
+  rects.forEach((r,i)=>{
+    r.scale=scale;
+    r.tx=xs[i%grid.n]; r.ty=ys[Math.floor(i/grid.n)];
+  });
+}
+
+function inspect(ctx,rects,m) {
+  const {W,H}=ctx;
+  const boxes=rects.map(({tx:x,ty:y,tw,th,scale})=>{
+    const a=x+tw*scale,b=y+th*scale;
+    ctx.guide?.([[x,y],[a,y],[a,b],[x,b],[x,y]]);
+    return [x,y,Math.min(W-m,a),Math.min(H-m,b)];
+  }).filter(([x,y,a,b])=>x<a && y<b);
+  const xs=boxes.flatMap(([x,,a])=>[x,a]).sort((a,b)=>a-b);
+  let area=0;
+  for (let i=1;i<xs.length;i++) {
+    let edge=m;
+    const active=boxes.filter(([x,,a])=>x<=xs[i-1] && a>=xs[i]).sort((a,b)=>a[1]-b[1]);
+    for (const [,y,,b] of active) {
+      area+=(xs[i]-xs[i-1])*Math.max(0,b-Math.max(edge,y));
+      edge=Math.max(edge,b);
+    }
+  }
+  ctx.report?.((100*(1-area/((W-2*m)*(H-2*m)))).toFixed(1)+"% outside piece footprints");
+}
 
 export default {
   key: "rectcollage",
-    name: "Rect Collage",
-    cat: "mod",
-    group: "cutsplit",
-    desc: "Cuts random rectangles of different sizes out of the input and rearranges the pieces at random positions (optionally rotated in 90-degree steps). Unlike Tile Shuffle's regular grid, pieces vary in size and land anywhere. Keep rest passes the uncut remainder through underneath.",
-    ins: [Pin("paths", "Source")],
-    outs: [Pin("paths")],
-    params: [
-      { key: "pieces", label: "Pieces", type: "slider", min: 1, max: 24, step: 1, def: 8 },
-      { key: "minSize", label: "Min size mm", type: "slider", min: 5, max: 80, step: 1, def: 15 },
-      { key: "maxSize", label: "Max size mm", type: "slider", min: 10, max: 160, step: 1, def: 60 },
-      { key: "rotate", label: "Rotate 90 steps", type: "check", def: true },
-      { key: "keepRest", label: "Keep rest", type: "check", def: false },
-      { key: "res", label: "Cut step mm", type: "slider", min: 0.3, max: 3, step: 0.1, def: 0.8 },
-      { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 8 },
-      { key: "seed", label: "Seed", type: "seed", def: 6 }
-    ],
-    compute(ins, p, ctx) {
-      const src = ins[0] || EMPTY;
-      if (!src.paths.length) return EMPTY;
-      const { W, H } = ctx;
-      const m = Math.max(0, p.margin);
-      const rng = mulberry32(p.seed * 7213 + 3);
-      const lo = Math.min(p.minSize, p.maxSize), hi2 = Math.max(p.minSize, p.maxSize);
-      const NP = Math.round(p.pieces);
-      /* source rects + target placements */
-      const rects = [];
-      for (let i = 0; i < NP; i++) {
-        const rw = lo + rng() * (hi2 - lo);
-        const rh = lo + rng() * (hi2 - lo);
-        const sx = rng() * Math.max(1, W - rw);
-        const sy = rng() * Math.max(1, H - rh);
-        const rot = p.rotate ? Math.floor(rng() * 4) : 0;
-        const tw = rot % 2 ? rh : rw, th = rot % 2 ? rw : rh;
-        const tx = m + rng() * Math.max(1, W - 2 * m - tw);
-        const ty = m + rng() * Math.max(1, H - 2 * m - th);
-        rects.push({ sx, sy, rw, rh, rot, tx, ty });
-      }
-      const out = [];
-      const BUDGET = 120000;
-      let total = 0;
-      const emit = (pts, closed, layer) => {
-        if (pts.length < 2 || total + pts.length > BUDGET) return;
-        total += pts.length;
-        out.push({
-          pts: pts.map(([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))]),
-          closed, layer
-        });
-      };
-      const step = Math.max(0.2, p.res);
-      /* per piece: clip source runs inside rect, map to target with rotation */
-      for (const R of rects) {
-        const inR = (x, y) => x >= R.sx && x <= R.sx + R.rw && y >= R.sy && y <= R.sy + R.rh;
-        const map = (x, y) => {
-          let u = x - R.sx, v = y - R.sy; /* 0..rw, 0..rh */
-          let a, b2;
-          if (R.rot === 0) { a = u; b2 = v; }
-          else if (R.rot === 1) { a = R.rh - v; b2 = u; }
-          else if (R.rot === 2) { a = R.rw - u; b2 = R.rh - v; }
-          else { a = v; b2 = R.rw - u; }
-          return [R.tx + a, R.ty + b2];
-        };
-        for (const pa of src.paths) {
-          const pts = resample(pa.pts, pa.closed, step);
-          let run = [];
-          let all = true;
-          for (const [x, y] of pts) {
-            if (inR(x, y)) run.push(map(x, y));
-            else {
-              all = false;
-              if (run.length > 1) emit(run, false, pa.layer);
-              run = [];
-            }
-          }
-          if (all && pa.closed && run.length > 2) emit(run, true, pa.layer);
-          else if (run.length > 1) emit(run, false, pa.layer);
-        }
-      }
-      /* keep the uncut remainder */
-      if (p.keepRest) {
-        for (const pa of src.paths) {
-          const pts = resample(pa.pts, pa.closed, step);
-          let run = [];
-          let all = true;
-          for (const [x, y] of pts) {
-            const cut = rects.some((R) => x >= R.sx && x <= R.sx + R.rw && y >= R.sy && y <= R.sy + R.rh);
-            if (!cut) run.push([x, y]);
-            else {
-              all = false;
-              if (run.length > 1) emit(run, false, pa.layer);
-              run = [];
-            }
-          }
-          if (all && pa.closed && run.length > 2) emit(run, true, pa.layer);
-          else if (run.length > 1) emit(run, false, pa.layer);
-        }
-      }
-      return { paths: out };
+  name: "Rect Collage",
+  cat: "mod",
+  group: "cutsplit",
+  desc: "Cuts random rectangles of different sizes out of the input and rearranges the pieces at random positions (optionally rotated in 90-degree steps). Unlike Tile Shuffle's regular grid, pieces vary in size and land anywhere. Keep rest passes the uncut remainder through underneath. Bias sizes towards small or large pieces. Align packs them against shared row and column edges, shrinking uniformly to fit. Paper roughens the cut and Pinking makes regular teeth. Depth controls both. Inspect shows unused area inside the margin using the union of placed rectangular footprints, including uninked pieces.",
+  ins: [Pin("paths", "Source")],
+  outs: [Pin("paths")],
+  params: [
+    { key: "pieces", label: "Pieces", type: "slider", min: 1, max: 24, step: 1, def: 8 },
+    { key: "minSize", label: "Min size mm", type: "slider", min: 5, max: 80, step: 1, def: 15 },
+    { key: "maxSize", label: "Max size mm", type: "slider", min: 10, max: 160, step: 1, def: 60 },
+    { key: "rotate", label: "Rotate 90 steps", type: "check", def: true },
+    { key: "keepRest", label: "Keep rest", type: "check", def: false },
+    { key: "res", label: "Cut step mm", type: "slider", min: 0.3, max: 3, step: 0.1, def: 0.8 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 8 },
+    { key: "seed", label: "Seed", type: "seed", def: 6 },
+    { key: "distribution", label: "Sizes", type: "select", def: "Uniform", options: ["Uniform", "Small", "Large"] },
+    { key: "layout", label: "Placement", type: "select", def: "Free", options: ["Free", "Align"] },
+    { key: "gap", label: "Gutter mm", type: "slider", def: 2, min: 0, max: 12, step: 0.5, showIf: p => p.layout==="Align" },
+    { key: "material", label: "Cut edge", type: "select", def: "Straight", options: ["Straight", "Paper", "Pinking"] },
+    { key: "fray", label: "Depth mm", type: "slider", def: 2, min: 0, max: 8, step: 0.1, showIf: p => p.material && p.material!=="Straight" },
+    { key: "check", label: "Inspect area", type: "check", def: false },
+  ],
+  compute(ins, p, ctx) {
+    const src = ins[0] || EMPTY;
+    if (!src.paths.length) return EMPTY;
+    const { W, H } = ctx;
+    const m = Math.max(0, p.margin);
+    if (2*m>=Math.min(W,H)) return EMPTY;
+    const rng = mulberry32(p.seed * 7213 + 3);
+    const lo = Math.min(p.minSize, p.maxSize), hi2 = Math.max(p.minSize, p.maxSize);
+    const NP = Math.round(p.pieces);
+    /* source rects + target placements */
+    const rects = [];
+    const aligned=p.layout==="Align";
+    const size=()=>{
+      const t=rng();
+      const f=p.distribution==="Small" ? t*t : p.distribution==="Large" ? 1-(1-t)**2 : t;
+      return lo+f*(hi2-lo);
+    };
+    for (let i = 0; i < NP; i++) {
+      const rw = size();
+      const rh = size();
+      const sx = rng() * Math.max(1, W - rw);
+      const sy = rng() * Math.max(1, H - rh);
+      const rot = p.rotate ? Math.floor(rng() * 4) : 0;
+      const tw = rot % 2 ? rh : rw, th = rot % 2 ? rw : rh;
+      const tx = m + rng() * Math.max(1, W - 2 * m - tw);
+      const ty = m + rng() * Math.max(1, H - 2 * m - th);
+      rects.push({ sx, sy, rw, rh, rot, tx, ty, tw, th, scale:1 });
     }
+    if (aligned) align(rects,W-2*m,H-2*m,m,p.gap??2);
+    if (p.check) inspect(ctx,rects,m);
+    const textured=p.material==="Paper" || p.material==="Pinking";
+    function field(r,[x,y]) {
+      const u=x-r.sx, v=y-r.sy;
+      const d=Math.min(u,v,r.rw-u,r.rh-v);
+      if (!textured || d<0) return d;
+      const t=Math.min(u,r.rw-u)<Math.min(v,r.rh-v) ? y : x;
+      const shape=p.material==="Paper" ? noise2(x*0.52,y*0.52,p.seed) : Math.abs((t/5%1)*2-1);
+      return d-Math.min(p.fray,0.4*Math.min(r.rw,r.rh))*shape;
+    }
+    const out = [];
+    const BUDGET = 120000;
+    let total = 0, skipped = 0, requested = 0;
+    const emit = (pts, closed, layer) => {
+      if (pts.length < 2) return;
+      requested += pts.length;
+      if (total + pts.length > BUDGET) { skipped++; return; }
+      total += pts.length;
+      out.push({
+        pts: pts.map(([x, y]) => [Math.max(0.5, Math.min(W - 0.5, x)), Math.max(0.5, Math.min(H - 0.5, y))]),
+        closed, layer
+      });
+    };
+    const step = Math.max(0.2, p.res);
+    let samples=0;
+    const source=src.paths.map(pa=>{
+      const pts=resample(pa.pts,pa.closed,step);
+      samples+=pts.length;
+      if (samples>2000000) throw Error("Too many cut samples. Increase Cut step.");
+      return {...pa,pts};
+    });
+    /* per piece: clip source runs inside rect, map to target with rotation */
+    for (const R of rects) {
+      const inR = (x, y) => x >= R.sx && x <= R.sx + R.rw && y >= R.sy && y <= R.sy + R.rh;
+      const map = (x, y) => {
+        let u = x - R.sx, v = y - R.sy; /* 0..rw, 0..rh */
+        let a, b2;
+        if (R.rot === 0) { a = u; b2 = v; }
+        else if (R.rot === 1) { a = R.rh - v; b2 = u; }
+        else if (R.rot === 2) { a = R.rw - u; b2 = R.rh - v; }
+        else { a = v; b2 = R.rw - u; }
+        return [R.tx + a*R.scale, R.ty + b2*R.scale];
+      };
+      if (textured || aligned) {
+        const [,piece]=sideRuns(source,pt=>field(R,pt));
+        for (const pa of piece.paths) emit(pa.pts.map(([x,y])=>map(x,y)),pa.closed,pa.layer);
+        continue;
+      }
+      for (const pa of source) {
+        const pts = pa.pts;
+        let run = [];
+        let all = true;
+        for (const [x, y] of pts) {
+          if (inR(x, y)) run.push(map(x, y));
+          else {
+            all = false;
+            if (run.length > 1) emit(run, false, pa.layer);
+            run = [];
+          }
+        }
+        if (all && pa.closed && run.length > 2) emit(run, true, pa.layer);
+        else if (run.length > 1) emit(run, false, pa.layer);
+      }
+    }
+    /* keep the uncut remainder */
+    if (p.keepRest && (textured || aligned)) {
+      const [rest]=sideRuns(source,pt=>rects.reduce((d,r)=>Math.max(d,field(r,pt)),-Infinity));
+      for (const pa of rest.paths) emit(pa.pts,pa.closed,pa.layer);
+    } else if (p.keepRest) {
+      for (const pa of source) {
+        const pts = pa.pts;
+        let run = [];
+        let all = true;
+        for (const [x, y] of pts) {
+          const cut = rects.some((R) => x >= R.sx && x <= R.sx + R.rw && y >= R.sy && y <= R.sy + R.rh);
+          if (!cut) run.push([x, y]);
+          else {
+            all = false;
+            if (run.length > 1) emit(run, false, pa.layer);
+            run = [];
+          }
+        }
+        if (all && pa.closed && run.length > 2) emit(run, true, pa.layer);
+        else if (run.length > 1) emit(run, false, pa.layer);
+      }
+    }
+    if (skipped) return incomplete(ctx,"collage points",requested,BUDGET,
+      skipped+" of "+(out.length+skipped)+" paths would be missing. Increase Cut step or reduce Pieces.",total);
+    return { paths: out };
+  }
   
 };
 ```
@@ -43837,6 +45643,7 @@ key:'recursive_structure',name:'Recursive Structure',cat:'gen',group:'structural
 ## reedsnow.js
 
 ```js
+import { mark, unit } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -43850,7 +45657,7 @@ export default {
   name: "Reeds in Snow",
   cat: "gen",
   group: "nature",
-  desc: "Winter reeds drawn like a charcoal sketch on white paper: Stalks rise from a shallow ground band (Ground and Ground depth) to varying heights, bending softly (Bend) and leaning with the wind (Lean, Lean variation) with a hand-drawn wobble (Roughness). Every stalk has its own weight - Weight and Weight variation set how many parallel passes it gets, and Taper makes the passes converge so the stalk thins toward its tip; Broken turns a share of them into dotted lines. Fallen tips a share over as long crossing diagonals. Wind marks are faint horizontal strokes across the snow surface, Tangles small scribbled knots at stalk tips or on the ground, Wisps long faint sweeps of the charcoal - all three on the Light pen. Stalks stay inside Margin.",
+  desc: "Winter reeds drawn like a charcoal sketch on white paper: Stalks rise from a shallow ground band (Ground and Ground depth) to varying heights, bending softly (Bend) and leaning with the wind (Lean, Lean variation) with a hand-drawn wobble (Roughness). Every stalk has its own weight - Weight and Weight variation set how many parallel passes it gets, and Taper makes the passes converge so the stalk thins toward its tip; Broken turns a share of them into dotted lines. Fallen tips a share over as long crossing diagonals. Wind marks are faint horizontal strokes across the snow surface, Tangles small scribbled knots at stalk tips or on the ground, Wisps long faint sweeps of the charcoal - all three on the Light pen. Stalks stay inside Margin. Release the snow load in staggered waves. The hinge is measured from the base.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -43875,6 +45682,10 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 11 },
     { key: "layer", label: "Stalk pen", type: "pen", def: 0 },
     { key: "penLight", label: "Light pen", type: "pen", def: 9 },
+    { key: "load", label: "Snow bend (°)", type: "slider", def: 0, min: -60, max: 60, step: 1 },
+    { key: "thaw", label: "Thaw (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.load !== 0 },
+    { key: "hinge", label: "Hinge (%)", type: "slider", def: 55, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Show hinges", type: "check", def: false },
   ],
   overlay(p, ctx) {
     try {
@@ -43912,8 +45723,11 @@ export default {
       const ph = rng() * 100;
       for (let i = 0; i <= n; i++) {
         const t = i / n;
+        const hinge = (p.hinge ?? 55)/100;
+        const release = unit((p.thaw || 0)/50 - ((id*0.61803399) % 1));
+        const snow = (p.load || 0) * Math.PI/180 * (1-release) * unit((t-hinge)*8);
         /* base direction with a quadratic bend and a slow wobble */
-        const a = ang + bs * bendAmt * 0.9 * t * t + wob * 0.25 * nz(t * 3 + ph, id * 0.37, 1);
+        const a = ang + snow + bs * bendAmt * 0.9 * t * t + wob * 0.25 * nz(t * 3 + ph, id * 0.37, 1);
         const s = len / n;
         const prev = pts.length ? pts[pts.length - 1] : [bx, by];
         pts.push(i === 0 ? [bx, by] : [prev[0] + Math.sin(a) * s, prev[1] - Math.cos(a) * s]);
@@ -43964,6 +45778,7 @@ export default {
       if (sx > 1e-6) len = Math.min(len, (W - m - 2 - bx) / sx); else if (sx < -1e-6) len = Math.min(len, (bx - m - 2) / -sx);
       if (len < 8) continue;
       const cl2 = centreline(bx, by, ang, len, bend, rough, i + 1);
+      if (p.check) mark(ctx, cl2[Math.round((p.hinge ?? 55)/100*(cl2.length-1))]);
       const wmm = Math.max(0.1, wMax * (1 - wVar * Math.pow(rng(), 0.6)));
       const dotted = rng() < brokenF;
       stroke(cl2, dotted ? Math.min(wmm, PASS * 2) : wmm, !!p.taper, pen, dotted);
@@ -44261,6 +46076,8 @@ export default {
 ## retromesh.js
 
 ```js
+import { sideRuns } from "../deformation.js";
+import { pathLength } from "../helpers.js";
 import { Pin, EMPTY, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -44268,7 +46085,7 @@ export default {
   name: "Retro Mesh",
   cat: "gen",
   group: "geometric",
-  desc: "80s diagram wireframes in true perspective. Hourglass is the wormhole double funnel (rings + meridian spokes flaring from a shared throat), Funnel and Horn are its single-ended siblings — Flare bends the profile, Throat sets the neck-to-mouth ratio, Height stretches it. Laser floor is the synthwave grid plane receding to a vanishing point, with Terrain raising noise mountains that leave a flat corridor down the middle and an optional Horizon line. Perspective goes from near-orthographic to wide-angle drama, Rot X tilts, Rot Y spins. Everything is drawn transparent (no hidden-line removal), matching the retro print look — pair with Solids for a planet disc in the throat.",
+  desc: "80s diagram wireframes in true perspective. Hourglass is the wormhole double funnel (rings + meridian spokes flaring from a shared throat), Funnel and Horn are its single-ended siblings — Flare bends the profile, Throat sets the neck-to-mouth ratio, Height stretches it. Laser floor is the synthwave grid plane receding to a vanishing point, with Terrain raising noise mountains that leave a flat corridor down the middle and an optional Horizon line. Perspective goes from near-orthographic to wide-angle drama, Rot X tilts, Rot Y spins. Everything is drawn transparent (no hidden-line removal), matching the retro print look — pair with Solids for a planet disc in the throat. Sweep a horizontal cutting plane down the projected drawing. The percentage hidden measures line length before styling. The fit remains fixed.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -44286,6 +46103,8 @@ export default {
     { key: "ry", label: "Rot Y", type: "slider", min: -180, max: 180, step: 1, def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 6 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "cut", label: "Horizon cut %", type: "slider", def: 0, min: 0, max: 100, step: 0.5 },
+    { key: "measure", label: "Check hidden length", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const { W, H } = ctx;
@@ -44411,6 +46230,17 @@ export default {
       pts: r.pts.map(([x, y]) => [clampP(x * s + ox, W), clampP(y * s + oy, H)]),
       closed: !!r.closed, layer,
     })).filter((pp) => pp.pts.length >= 2);
+    if(p.cut>0 || p.measure){
+      const y=H/2+(y1-y0)*s*(p.cut/100-.5);
+      const visible=p.cut>=100 ? [] : p.cut>0 ? sideRuns(paths,q=>q[1]-y)[1].paths : paths;
+      if(p.measure){
+        const length=items=>items.reduce((sum,q)=>sum+pathLength(q.pts,q.closed),0);
+        const ratio=1-length(visible)/Math.max(1e-8,length(paths));
+        ctx.guide?.([[0,y],[W,y]]);
+        ctx.report?.((100*Math.max(0,ratio)).toFixed(1)+"% of projected line length hidden");
+      }
+      return applyStyle({paths:visible},ins[0]);
+    }
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -44849,6 +46679,7 @@ export default {
 ## ribbontype.js
 
 ```js
+import { marker, writeStrokes } from "../letterforms.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -44866,7 +46697,7 @@ export default {
   name: "Ribbon Type",
   cat: "gen",
   group: "textimg",
-  desc: "Brush lettering as parallel hairlines: every letter is a monoline geometric skeleton (stems, bowls, arches - lowercase only, capitals fold to lowercase, digits and punctuation are skipped) swept by a flat brush of Ribbon width, drawn as Line gap-spaced offset curves. Straight strokes become parallel lines, bowls and arches concentric arcs that collapse into a pinhole at the centre once the ribbon is wider than the curve, and corners mitre so diagonals look like folded tape. Stretch X / Stretch Y and Slant deform the skeleton while the ribbon stays the same width; Ascender and Descender set how far stems run above and below the x-height; Facets samples arcs with few segments for an angular alphabet (1 = folded diamonds, 8 = round). Asymmetry scales each successive stroke of a letter from its own baseline anchor - Grow makes the second arch of an m or the bowl of a b larger than the stem beside it, Shrink the opposite, Alternate flips, Random draws seeded factors - by Asymmetry amount, and the advance follows the wider letter. Spacing, Align and Baseline place the word inside Margin, Fit shrinks an oversized word to the box (never grows it). Pen per letter cycles the palette. Wire Frame into Stretch Y or Slant to animate.",
+  desc: "Brush lettering as parallel hairlines: every letter is a monoline geometric skeleton (stems, bowls, arches - lowercase only, capitals fold to lowercase, digits and punctuation are skipped) swept by a flat brush of Ribbon width, drawn as Line gap-spaced offset curves. Straight strokes become parallel lines, bowls and arches concentric arcs that collapse into a pinhole at the centre once the ribbon is wider than the curve, and corners mitre so diagonals look like folded tape. Stretch X / Stretch Y and Slant deform the skeleton while the ribbon stays the same width; Ascender and Descender set how far stems run above and below the x-height; Facets samples arcs with few segments for an angular alphabet (1 = folded diamonds, 8 = round). Asymmetry scales each successive stroke of a letter from its own baseline anchor - Grow makes the second arch of an m or the bowl of a b larger than the stem beside it, Shrink the opposite, Alternate flips, Random draws seeded factors - by Asymmetry amount, and the advance follows the wider letter. Spacing, Align and Baseline place the word inside Margin, Fit shrinks an oversized word to the box (never grows it). Pen per letter cycles the palette. Wire Frame into Stretch Y or Slant to animate. Link facing edges of neighbouring letters with a curved band. Spaces stop the ribbon. Check folds marks collapsed offsets and tight joins.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -44890,6 +46721,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "penCycle", label: "Pen per letter", type: "check", def: false },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "join", label: "Link letters", type: "check", def: false },
+    { key: "bow", label: "Link bend (%)", type: "slider", def: 0, min: -100, max: 100, step: 1, showIf: p => p.join },
+    { key: "check", label: "Check folds", type: "check", def: false },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
 
   /* ---- glyph skeletons in x-height units, y up; A = ascender, D = descender ----
@@ -44979,9 +46814,10 @@ export default {
     const chars = [];
     let x = 0, yMax = A, yMin = -D;
     /* advance = skeleton width + ribbon + spacing, so Spacing 0 means ribbons just touch */
+    let separated = true;
     for (const ch of text) {
       const g = G[ch];
-      if (!g) { if (ch !== " ") x += (0.6 + wr + sp); continue; }
+      if (!g) { separated = true; if (ch !== " ") x += (0.6 + wr + sp); continue; }
       let strokes = g.s, adv = g.adv;
       if (p.asym !== "None" && strokes.length) {
         strokes = scaleGlyph(strokes);
@@ -44989,7 +46825,8 @@ export default {
         adv = g.adv + (edge(strokes) - edge(g.s));
         for (const st of strokes) for (const pr of st) for (const v of primYs(pr)) { yMax = Math.max(yMax, v); yMin = Math.min(yMin, v); }
       }
-      chars.push({ g: { adv, s: strokes }, x });
+      chars.push({ g: { adv, s: strokes }, x, separated });
+      separated = !strokes.length;
       x += adv + wr + sp;
     }
     if (chars.length) x -= wr + sp;
@@ -45105,13 +46942,41 @@ export default {
     };
 
     /* ---- sweep every stroke of every letter ---- */
-    let ci = 0;
+    // Sample the facing ink edges at horizontal slices of the x-height.
+    // These are actual intersections with the offset paths, including slant.
+    const count = Math.min(N,Math.max(1,Math.floor(.7*L.xh*L.sy/gapmm)));
+    const edges = paths => {
+      const pairs = [];
+      for (let k=0; k<count; k++) {
+        const y=L.base-L.xh*L.sy*.5+(k-(count-1)/2)*gapmm;
+        let left=Infinity, right=-Infinity;
+        for (const path of paths) {
+          const points=path.pts;
+          for (let i=path.closed?0:1; i<points.length; i++) {
+            const [x0,y0]=points.at(i-1), [x1,y1]=points[i];
+            if ((y0>y)===(y1>y)) continue;
+            const x=x0+(x1-x0)*(y-y0)/(y1-y0);
+            left=Math.min(left,x);
+            right=Math.max(right,x);
+          }
+        }
+        pairs.push({left,right,y});
+      }
+      return pairs;
+    };
+    const links=[];
+    let ci = 0, last = null, tight = 0;
     for (const ch of L.chars) {
       const layer = p.penCycle ? (pen + ci) % 12 : pen;
       ci++;
+      const first=paths.length;
       for (const stroke of ch.g.s) {
         const S = sample(stroke, ch.x);
         if (S.pts.length < 2) continue;
+        if (p.check) {
+          const i=S.cc.findIndex((c,j)=>c && Math.hypot(c[0]-S.pts[j][0],c[1]-S.pts[j][1])<=wmm/2);
+          if (i>=0) { marker(ctx,S.cc[i]); tight++; }
+        }
         for (let k = 0; k < N; k++) {
           const d = N === 1 ? 0 : -wmm / 2 + (wmm * k) / (N - 1);
           const O = offset(S, d);
@@ -45121,8 +46986,37 @@ export default {
           paths.push({ pts, closed: O.closed, layer });
         }
       }
+      if (!p.join) continue;
+      const next = edges(paths.slice(first));
+      if (last && !ch.separated) {
+        // Bend the whole band over a common interval so the lines stay
+        // parallel even when the bowls meet them at different x positions.
+        const from=Math.max(...last.map(q=>q.right)), to=Math.min(...next.map(q=>q.left));
+        const bend=from<to ? Math.max(L.m-next[0].y,Math.min(L.H-L.m-next.at(-1).y,(p.bow||0)*L.xh*.005)) : 0;
+        for (let k=0; k<count && budget>=2; k++) {
+          const {left:x1,y}=next[k], x0=last[k].right;
+          if (!Number.isFinite(x0) || !Number.isFinite(x1)) continue;
+          if (x1-x0<gapmm && p.check) { marker(ctx,[(x0+x1)/2,y]); tight++; }
+          if (x1-x0<.01) continue;
+          const pts=[[x0,y]];
+          if (bend) {
+            if (from>x0) pts.push([from,y]);
+            for (let j=1; j<16; j++) {
+              const t=j/16;
+              pts.push([from+(to-from)*t,y+bend*16*t*t*(1-t)*(1-t)]);
+            }
+            if (to<x1) pts.push([to,y]);
+          }
+          pts.push([x1,y]);
+          if (pts.length>budget) break;
+          links.push({pts:k%2 ? pts.reverse() : pts,closed:false,layer});
+          budget-=pts.length;
+        }
+      }
+      last=next;
     }
-    return applyStyle({ paths }, ins[0]);
+    if (p.check) ctx.report?.(tight+" tight offsets or links");
+    return applyStyle({paths:writeStrokes(paths.concat(links),p.write)}, ins[0]);
   },
 };
 ```
@@ -45136,15 +47030,18 @@ export default {
   key: "ripple",
   name: "Ripple",
   cat: "mod",
-  group: "distort",
+  group: "deform",
   desc: "Water reflection with surface disturbance. Everything above the Waterline is mirrored below it, and the reflection is disturbed by horizontal ripple bands whose displacement grows with depth — reed stalks wiggle, a boulder's underside gets the jagged zigzag rim, exactly like a calm-evening lake. Breakup fragments the reflection into dashes the deeper it goes, Stretch lengthens or shortens it, Band scale sets the ripple frequency, and Pen shift moves reflections onto another pen (originals keep theirs and pass through untouched). Ripple originals too also disturbs any input already below the line, for content meant to sit in the water. Area confines the whole effect to an adjustable region under the waterline — Pool is a half-ellipse pond with a wobbly rim, Box a crisp rectangle (both use offset, width, depth; Draw pool edge plots the rim on the Pen shift pen). The region and waterline show as dashed guides when the node is selected. Pairs with Water for the surface itself and Sunset skies above.",
   ins: [Pin("paths", "Paths")],
   outs: [Pin("paths")],
   overlay(p, ctx) {
     const { W, H } = ctx;
     const seed = Math.round(p.seed) || 1;
-    const yw = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const phase = (p.phase || 0)*Math.PI*2;
+    const baseY = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const yw = baseY + (p.tide || 0)*Math.sin(phase);
     const g = [{ kind: "poly", pts: [[0, yw], [W, yw]] }];
+    if (p.tide) g.push({kind:"poly", pts:[[0,baseY],[W,baseY]]});
     if (p.area === "Box") {
       const pcx = W / 2 + p.poolx, prx = Math.max(5, p.poolw) / 2, pry = Math.max(5, p.poold);
       g.push({ kind: "rect", x: pcx - prx, y: yw, w: 2 * prx, h: pry });
@@ -45163,6 +47060,8 @@ export default {
     return g;
   },
   params: [
+    { key: "tide", label: "Tide mm", type: "slider", min: -50, max: 50, step: 0.5, def: 0 },
+    { key: "phase", label: "Wave phase", type: "slider", min: 0, max: 1, step: 0.01, def: 0 },
     { key: "area", label: "Area", type: "select", options: ["Full", "Pool", "Box"], def: "Full" },
     { key: "waterline", label: "Waterline", type: "slider", min: 0.1, max: 0.95, step: 0.01, def: 0.55 },
     { key: "poolx", label: "Pool offset X mm", type: "slider", min: -120, max: 120, step: 1, def: 0 },
@@ -45182,7 +47081,9 @@ export default {
     const src = ins[0] || EMPTY;
     const { W, H } = ctx;
     const seed = Math.round(p.seed) || 1;
-    const yw = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const phase = (p.phase || 0)*Math.PI*2;
+    const baseY = Math.max(0.05, Math.min(0.98, p.waterline)) * H;
+    const yw = baseY + (p.tide || 0)*Math.sin(phase);
     const amp = Math.max(0, p.amp);
     const sc = Math.max(0.02, p.scale);
     const brk = Math.max(0, Math.min(1, p.breakup));
@@ -45215,7 +47116,7 @@ export default {
       const d = Math.max(0, y - yw);
       const A = amp * (0.15 + 0.85 * Math.min(1, d / 35));
       return [
-        x + A * band(x, y),
+        x + A * band(x + 25*Math.sin(phase), y + 10*(Math.cos(phase)-1)),
         y + A * 0.25 * (noise2(x * 0.03 + 51, y * sc * 1.7 + 23, seed * 5 + 2) - 0.5) * 2,
       ];
     };
@@ -45306,6 +47207,8 @@ export default {
 ## ripple_chain.js
 
 ```js
+import { workStatus, incomplete } from "../work-limits.js";
+import { ringClearance } from "../composition.js";
 import { Pin, EMPTY, mulberry32, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -45314,7 +47217,7 @@ export default {
   cat: "dec",
   ins: [Pin("paths", "Path"), Pin("paths", "Amplitude"), Pin("style", "Style")],
   outs: [Pin("paths")],
-  desc: "Chains of concentric ring clusters strung along the input path like beads - the ripple-field look of overlapping circle stamps. The node walks each path by arc length and stamps a cluster every 2 x radius x Spacing (1 = neighbors touch, below 1 they overlap). Cluster size breathes three ways: a slow seeded Wave along the path (big pools alternating with chains of small rings), a long-tail per-cluster Variation, and - if anything is wired into Amplitude - an envelope sampled from that curve's deviation, so Sound Line's waveform (or any curve) drives the ring sizes along the path. Ring gap sets the spacing between concentric rings, Hollow core leaves the middle empty, Drift shifts each ring's center a touch for the hand-stamped feel, Scatter throws clusters off the path and Satellites sprinkles small companion rings beside the chain. Envelope floor keeps quiet passages visible. The point budget is shared between input paths by arc length, and a path that would overrun its share thins its chain evenly along the whole length - large radii never leave loops or tails blank. Tip: wire Sound Line (Envelope mode) into Amplitude and a Spiral or Wave into Path - the music literally beads onto the line.",
+  desc: "Chains of concentric ring clusters strung along the input path like beads - the ripple-field look of overlapping circle stamps. The node walks each path by arc length and stamps a cluster every 2 x radius x Spacing (1 = neighbors touch, below 1 they overlap). Cluster size breathes three ways: a slow seeded Wave along the path (big pools alternating with chains of small rings), a long-tail per-cluster Variation, and - if anything is wired into Amplitude - an envelope sampled from that curve's deviation, so Sound Line's waveform (or any curve) drives the ring sizes along the path. Ring gap sets the spacing between concentric rings, Hollow core leaves the middle empty, Drift shifts each ring's center a touch for the hand-stamped feel, Scatter throws clusters off the path and Satellites sprinkles small companion rings beside the chain. Envelope floor keeps quiet passages visible. Dense chains keep every cluster outline and thin complete inner rings across the drawing. Increase Spacing if the outlines alone exceed the budget. Tip: wire Sound Line (Envelope mode) into Amplitude and a Spiral or Wave into Path - the music literally beads onto the line. Birth grows staggered clusters along each path. Source delay spreads their starting times in input order. All paths finish at 100%. Check gap marks nearly tangent rings before styling, including nested rings.",
   params: [
     { key: "size", label: "Max radius mm", type: "slider", min: 1, max: 30, step: 0.1, def: 6 },
     { key: "minsize", label: "Min size", type: "slider", min: 0, max: 1, step: 0.01, def: 0.15 },
@@ -45329,6 +47232,9 @@ export default {
     { key: "ampmin", label: "Envelope floor", type: "slider", min: 0, max: 1, step: 0.01, def: 0.1 },
     { key: "seed", label: "Seed", type: "seed", def: 1 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "birth", label: "Birth (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "delay", label: "Source delay (%)", type: "slider", def: 40, min: 0, max: 85, step: 1 },
+    { key: "check", label: "Check gap mm", type: "slider", def: 0, min: 0, max: 2, step: 0.05 },
   ],
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
@@ -45394,35 +47300,32 @@ export default {
 
     const out = [];
     const BUDGET = 115000;
-    let total = 0;
-    let EMIT = true, demand = 0;
-    const ring = (cx, cy, r) => {
-      if (r < 0.3) return;
-      /* arc step grows with radius: big rings plot identically but cost far less */
-      const ds = Math.min(1.3, Math.max(0.7, r / 14));
-      const n = Math.max(8, Math.ceil((Math.PI * 2 * r) / ds));
-      if (!EMIT) { demand += n; return; }
-      if (total > BUDGET) return;
-      const pts = [];
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2;
-        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
-      }
-      total += n;
-      out.push({ pts, closed: true, layer: L });
-    };
+    const circles=[];
+    const birth=(p.birth??100)/100;
+    // Plan complete circles before generating points. Reserve the full-grown
+    // radius so the same rings survive in every frame, even during a delay.
+    const samples = r => Math.max(8,Math.ceil(2*Math.PI*r/Math.min(1.3,Math.max(0.7,r/14))));
+    const rings=[];
+    let demand=0, outer=0;
     /* one cluster: concentric rings outer->inner, each with its own tiny drift */
-    const cluster = (cx, cy, r, rng) => {
+    const cluster = (cx, cy, r, rng, age) => {
       const rIn = Math.max(r * fill, 0.32);
+      let first=true;
       for (let rr = r; rr >= rIn; rr -= gap) {
         const dx = (rng() - 0.5) * 2 * drift;
         const dy = (rng() - 0.5) * 2 * drift;
-        ring(cx + dx, cy + dy, rr);
+        const growth=Math.min(1,Math.max(0,(age-0.4*(1-rr/r))/0.6));
+        if (rr<0.3) continue;
+        if (rings.length>=250000) throw Error(workStatus(ctx,"incomplete","ring planning","over 250000",250000,0,"Increase Ring gap."));
+        const n=samples(rr);
+        demand+=n;
+        if (first) outer+=n;
+        rings.push({x:cx+dx,y:cy+dy,r:rr,growth,first,n});
+        first=false;
       }
     };
 
-    /* pre-measure every path so the point budget is shared by arc length -
-       long inputs degrade to sparser chains instead of leaving later paths blank */
+    // Keep source order for staggered births.
     const prepped = [];
     let lenAll = 0;
     for (let pi = 0; pi < src.paths.length; pi++) {
@@ -45439,8 +47342,10 @@ export default {
     }
     if (!lenAll) return applyStyle({ paths: out }, ins[2]);
 
-    for (const { pi, pts, cum, totalLen } of prepped) {
-      const myBudget = Math.max(600, Math.floor((BUDGET * totalLen) / lenAll));
+    const delay=prepped.length>1 ? (p.delay??40)/100 : 0;
+    for (const [index,{ pi, pts, cum, totalLen }] of prepped.entries()) {
+      const start=delay*index/Math.max(1,prepped.length-1);
+      const time=(birth-start)/(1-delay);
       const at = (s) => {
         let lo = 0, hi = cum.length - 1;
         while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid + 1; else hi = mid; }
@@ -45454,36 +47359,55 @@ export default {
         return [x, y, tx, ty];
       };
 
-      /* the walk, shared by the dry run and the emit pass; stretch widens the
-         step so a path whose demand exceeds its budget share thins out EVENLY
-         along its whole length instead of going blank at the tail */
-      const walk = (stretch) => {
-        let s = 0, ci = 0;
-        while (s <= totalLen && total <= BUDGET && ci < 4000) {
-          const rng = mulberry32(seed * 7919 + pi * 613 + ci * 31 + 11);
-          const t = s / totalLen;
-          const nm = (1 - wave) + wave * Math.pow(noise2(s * 0.02, pi * 3.7, seed + 5), 1.6);
-          const baseR = size * (minsize + (1 - minsize) * envAt(t) * nm);
-          const r = Math.max(0.4, baseR * (1 - vary * 0.85 * Math.pow(rng(), 1.5)));
-          const [x, y, tx, ty] = at(Math.min(s, totalLen));
-          const off = (rng() - 0.5) * 2 * scatter;
-          const cx = x - ty * off, cy = y + tx * off;
-          cluster(cx, cy, r, rng);
-          if (rng() < sat * 0.4) {
-            const sr = Math.max(0.35, r * (0.18 + rng() * 0.25));
-            const side = rng() < 0.5 ? 1 : -1;
-            const d = r + sr + 0.4 + rng() * 1.5;
-            cluster(cx - ty * d * side, cy + tx * d * side, sr, rng);
-          }
-          s += Math.max(0.8, 2 * r * spacing * stretch);
-          ci++;
+      let s = 0, ci = 0;
+      while (s <= totalLen && ci < 4000) {
+        const rng = mulberry32(seed * 7919 + pi * 613 + ci * 31 + 11);
+        const t = s / totalLen;
+        const nm = (1 - wave) + wave * Math.pow(noise2(s * 0.02, pi * 3.7, seed + 5), 1.6);
+        const baseR = size * (minsize + (1 - minsize) * envAt(t) * nm);
+        const r = Math.max(0.4, baseR * (1 - vary * 0.85 * Math.pow(rng(), 1.5)));
+        const [x, y, tx, ty] = at(Math.min(s, totalLen));
+        const off = (rng() - 0.5) * 2 * scatter;
+        const cx = x - ty * off, cy = y + tx * off;
+        const age=(time-0.65*t)/0.35;
+        cluster(cx, cy, r, rng,age);
+        if (rng() < sat * 0.4) {
+          const sr = Math.max(0.35, r * (0.18 + rng() * 0.25));
+          const side = rng() < 0.5 ? 1 : -1;
+          const d = r + sr + 0.4 + rng() * 1.5;
+          cluster(cx - ty * d * side, cy + tx * d * side, sr, rng,age);
         }
-      };
-      EMIT = false; demand = 0;
-      walk(1);
-      EMIT = true;
-      walk(Math.max(1, demand / myBudget));
+        s += Math.max(0.8, 2 * r * spacing);
+        ci++;
+      }
+      if (s<=totalLen) return incomplete(ctx,"clusters per path","over 4000",4000,"Increase Spacing.");
     }
+    if (outer>BUDGET) return incomplete(ctx,"outer ring points",outer,BUDGET,"Increase Spacing or reduce sources.");
+    // Reserve every cluster's outline, then distribute the remaining points
+    // across the inner rings without ever emitting a partial circle.
+    const ratio = demand>BUDGET ? (BUDGET-outer)/(demand-outer) : 1;
+    let credit=0, planned=0, kept=0;
+    for (const q of rings) {
+      if (!q.first) {
+        credit+=ratio*q.n;
+        if (credit<q.n) continue;
+        credit-=q.n;
+      }
+      planned+=q.n;
+      kept++;
+      const r=birth<1 ? q.r*q.growth : q.r;
+      if (r<0.3) continue;
+      if (p.check>0) circles.push({x:q.x,y:q.y,r});
+      const n=samples(r),pts=[];
+      for (let k=0;k<n;k++) {
+        const a=(k/n)*Math.PI*2;
+        pts.push([q.x+Math.cos(a)*r,q.y+Math.sin(a)*r]);
+      }
+      out.push({pts,closed:true,layer:L});
+    }
+    if (ratio<1) workStatus(ctx,"reduced","full chain points",demand,BUDGET,planned,
+      kept+"/"+rings.length+" rings · all cluster outlines kept");
+    if (p.check>0) ringClearance(ctx,circles,p.check);
     return applyStyle({ paths: out }, ins[2]);
   },
 };
@@ -45675,6 +47599,7 @@ export default {
 ## roadmap.js
 
 ```js
+import { segmentIndex, marker } from "../science.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, resample, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -45682,7 +47607,7 @@ export default {
   name: "Road Map",
   cat: "gen",
   group: "structural",
-  desc: "Procedural city map. The canvas splits into seeded districts, each drawn in its own street pattern \u2014 rotated grids, organic lanes, ring-and-spoke radials, sparse industrial blocks — built by recursive block subdivision, so streets meet in T-junctions, kink at discrete points and trail off into dead ends (Irregularity drives split jitter, bends and stubs) \u2014 mixed by the four weight sliders, while Empty space leaves whole districts blank for negative space. Roads come in three weights: single-stroke streets (Raggedness breaks them into the worn dashed look), double-stroke arterials linking district centers, and triple-stroke motorways that cross the whole sheet in long straights with wide rounded bends (Motorway bend sets how much they deviate from dead straight); Ramps adds slip-road arcs where motorways meet arterials. River and lakes carve water with shorelines \u2014 streets and arterials keep off the banks, motorways bridge straight over. Fields hatches farm patches into empty districts and Landmarks stamps filled squares at junctions. Three pens: roads, water, fields. Tip: raise Empty space and Fields for a countryside sheet, or zero them for dense downtown.",
+  desc: "Procedural city map. The canvas splits into seeded districts, each drawn in its own street pattern \u2014 rotated grids, organic lanes, ring-and-spoke radials, sparse industrial blocks — built by recursive block subdivision, so streets meet in T-junctions, kink at discrete points and trail off into dead ends (Irregularity drives split jitter, bends and stubs) \u2014 mixed by the four weight sliders, while Empty space leaves whole districts blank for negative space. Roads come in three weights: single-stroke streets (Raggedness breaks them into the worn dashed look), double-stroke arterials linking district centers, and triple-stroke motorways that cross the whole sheet in long straights with wide rounded bends (Motorway bend sets how much they deviate from dead straight); Ramps adds slip-road arcs where motorways meet arterials. River and lakes carve water with shorelines \u2014 streets and arterials keep off the banks, motorways bridge straight over. Fields hatches farm patches into empty districts and Landmarks stamps filled squares at junctions. Three pens: roads, water, fields. Tip: raise Empty space and Fields for a countryside sheet, or zero them for dense downtown. Grow local streets from a selected block while waterways and arterial roads stay in place. Inspect connections marks local runs with neither endpoint near another road.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -45710,6 +47635,10 @@ export default {
     { key: "roadPen", label: "Road pen", type: "pen", def: 0 },
     { key: "waterPen", label: "Water pen", type: "pen", def: 1 },
     { key: "fieldPen", label: "Field pen", type: "pen", def: 3 },
+    { key: "grow", label: "Grow from block", type: "check", def: false },
+    { key: "block", label: "Block number", type: "slider", def: 1, min: 1, max: 1000, step: 1, showIf: p => p.grow },
+    { key: "reach", label: "Growth (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1, showIf: p => p.grow },
+    { key: "tolerance", label: "Inspect connections mm", type: "slider", def: 0, min: 0, max: 4, step: 0.1 },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -45947,6 +47876,7 @@ export default {
       return pts;
     };
 
+    const localStart=paths.length,blocks=[];
     for (let i = 0; i < nD && budget > 0; i++) {
       const s = sites[i];
       if (s.type === "empty" || bb[i][0] === Infinity) continue;
@@ -45954,6 +47884,7 @@ export default {
       const cxd = (bb[i][0] + bb[i][2]) / 2, cyd = (bb[i][1] + bb[i][3]) / 2;
       const ext = Math.hypot(bb[i][2] - bb[i][0], bb[i][3] - bb[i][1]) / 2 + s.sp;
       if (s.type === "radial") {
+        if (p.grow) blocks.push([s.x,s.y]);
         for (let r = s.sp; r <= ext; r += s.sp) {
           const pts = [];
           const nn = Math.max(24, Math.ceil((2 * Math.PI * r) / 1.2));
@@ -45999,6 +47930,10 @@ export default {
         emitStreet(kinkedStreet(cut[2][0], cut[2][1], irr, rngD), keep);
         stack.push(cut[0], cut[1]);
       }
+      if (p.grow) for (const blk of final) {
+        const centre=blk.reduce(([x,y],[a,b])=>[x+a/blk.length,y+b/blk.length],[0,0]);
+        if (keep(centre)) blocks.push(centre);
+      }
       // dead-end stubs into some final blocks
       for (const blk of final) {
         if (rngD() > irr * 0.45) continue;
@@ -46015,6 +47950,7 @@ export default {
       }
     }
 
+    const localEnd=paths.length;
     /* ================= ARTERIALS ================= */
     const rngA = mulberry32(seed * 7919 + 401);
     const arterialRuns = [];
@@ -46169,6 +48105,7 @@ export default {
       }
     }
 
+    const roadsEnd=paths.length;
     /* ================= FIELDS ================= */
     const rngF = mulberry32(seed * 7919 + 503);
     const ruralIdx = sites.map((s, i) => [s, i])
@@ -46223,7 +48160,32 @@ export default {
         push([[x - f, y - f], [x + f, y - f], [x + f, y + f], [x - f, y + f]], true, roadPen);
     }
 
-    return applyStyle({ paths }, ins[0]);
+    if (!p.grow && !p.tolerance) return applyStyle({paths},ins[0]);
+    const local=paths.slice(localStart,localEnd), main=paths.slice(localEnd,roadsEnd);
+    let shown=local;
+    if (p.grow && blocks.length) {
+      const index=Math.min(blocks.length,Math.round(p.block))-1;
+      const [x,y]=blocks[index];
+      marker(ctx,[x,y],2);
+      const offsets=local.map(q=>q.pts.reduce((d,[a,b])=>Math.min(d,Math.hypot(a-x,b-y)),Infinity));
+      const radius=offsets.reduce((a,b)=>Math.max(a,b),0)*p.reach/100;
+      shown=local.filter((_,i)=>p.reach>=100 || offsets[i]<=radius);
+      ctx.report?.("Block "+(index+1)+"/"+blocks.length+" · "+shown.length+" local runs");
+    } else if (p.grow) ctx.report?.("No occupied block for growth");
+    if (p.tolerance>0) {
+      const roads=segmentIndex();
+      for (const q of [...shown,...main]) for (let i=1;i<q.pts.length;i++)
+        roads.add(q.pts[i-1],q.pts[i],0,q);
+      let isolated=0;
+      for (const q of shown) {
+        const a=q.pts[0], b=q.pts.at(-1);
+        if (!roads.touches(a,p.tolerance,q) && !roads.touches(b,p.tolerance,q)) {
+          if (++isolated<=200) ctx.guide?.(q.pts);
+        }
+      }
+      ctx.report?.(isolated+" local runs without nearby end connections");
+    }
+    return applyStyle({paths:paths.slice(0,localStart).concat(shown,paths.slice(localEnd))},ins[0]);
   },
 };
 ```
@@ -46231,6 +48193,7 @@ export default {
 ## rootveg.js
 
 ```js
+import { lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -46245,7 +48208,7 @@ export default {
   name: "Root Vegetables",
   cat: "gen",
   group: "nature",
-  desc: "A root-cellar harvest for the Kosmos Botanika plates: Carrot, Turnip, Swede, Sugar beet, Onion, Garlic, Leek, Cauliflower and Cabbage, or Mix for a seeded medley. Every specimen is drawn as a botanical-plate outline — a kind-specific silhouette (carrot cone with rounded shoulder, flat turnip, necked swede, wedge beet with its two grooves, onion and garlic with a cut neck, leek shaft, curd dome, leaf ball) roughened by Irregularity with different harmonics on each side — with Texture lines that belong to the kind: carrot ring scars, onion skin meridians, garlic clove ridges, beet grooves and wrinkles, leek shaft lines, cauliflower curds, cabbage leaf edges and veins, and the purple shoulder of turnip and swede on Accent pen. Tops adds Leaves (feathery carrot tops, spoon leaves on turnip / swede / beet, hollow onion tubes, flat garlic and leek blades, wrapping cauliflower and cabbage leaves, each with a midrib) or Cut stubs, scaled by Top length; Roots hangs fine wandering root hairs from the right places — an onion, garlic or leek tuft at the base, a carrot taproot tail with lateral hairs, beet rootlets — that never re-enter the body, scaled by Root length (cabbage and cauliflower are cut, no roots). Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random; Placement No overlap keeps whole specimens (tops and roots included) apart by bounding box, Loose lets bodies touch. Pens: body, Accent, Tops, Roots.",
+  desc: "A root-cellar harvest for the Kosmos Botanika plates: Carrot, Turnip, Swede, Sugar beet, Onion, Garlic, Leek, Cauliflower and Cabbage, or Mix for a seeded medley. Every specimen is drawn as a botanical-plate outline — a kind-specific silhouette (carrot cone with rounded shoulder, flat turnip, necked swede, wedge beet with its two grooves, onion and garlic with a cut neck, leek shaft, curd dome, leaf ball) roughened by Irregularity with different harmonics on each side — with Texture lines that belong to the kind: carrot ring scars, onion skin meridians, garlic clove ridges, beet grooves and wrinkles, leek shaft lines, cauliflower curds, cabbage leaf edges and veins, and the purple shoulder of turnip and swede on Accent pen. Tops adds Leaves (feathery carrot tops, spoon leaves on turnip / swede / beet, hollow onion tubes, flat garlic and leek blades, wrapping cauliflower and cabbage leaves, each with a midrib) or Cut stubs, scaled by Top length; Roots hangs fine wandering root hairs from the right places — an onion, garlic or leek tuft at the base, a carrot taproot tail with lateral hairs, beet rootlets — that never re-enter the body, scaled by Root length (cabbage and cauliflower are cut, no roots). Size is the body height, Size variation scatters it; Rotation Upright / Tilt / Random; Placement No overlap keeps whole specimens (tops and roots included) apart by bounding box, Loose lets bodies touch. Pens: body, Accent, Tops, Roots. Grow the root and crown independently inside a fixed planting area. Filter short root hairs in millimetres.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -46268,6 +48231,9 @@ export default {
     { key: "penAccent", label: "Accent pen", type: "pen", def: 7 },
     { key: "penTops", label: "Tops pen", type: "pen", def: 4 },
     { key: "penRoots", label: "Roots pen", type: "pen", def: 9 },
+    { key: "bulb", label: "Body growth (%)", type: "slider", def: 100, min: 5, max: 100, step: 1 },
+    { key: "foliage", label: "Tops growth (%)", type: "slider", def: 100, min: 0, max: 100, step: 1, showIf: p => p.tops !== "None" },
+    { key: "minHair", label: "Min root (mm)", type: "slider", def: 0, min: 0, max: 15, step: 0.1, showIf: p => p.roots > 0 },
   ],
 
   overlay(p, ctx) {
@@ -46422,6 +48388,7 @@ export default {
         }
       }
 
+      const topsAt = out.length;
       /* ---- tops ---- */
       const L = h * topLen;
       if (p.tops === "Cut stubs") {
@@ -46465,6 +48432,7 @@ export default {
         }
       }
 
+      const rootsAt = out.length;
       /* ---- roots ---- */
       if (rootsD > 0 && kind !== "Cabbage" && kind !== "Cauliflower") {
         const RL = h * rootLen;
@@ -46481,7 +48449,7 @@ export default {
           for (let i = 0; i < n; i++) { const t = 0.8 + r() * 0.17; const side = r() < 0.5 ? -1 : 1; const bx = side * hwAt(t, side > 0 ? 0 : 1); hair(out, inside, [bx, yAt(t)], side > 0 ? 0.9 : Math.PI - 0.9, RL * (0.1 + r() * 0.25), 1.2, penR, r); }
         }
       }
-      return { body: bodyOut, parts: out };
+      return { body: bodyOut, parts: out, topsAt, rootsAt, top };
     };
 
     /* ---------------- placement ---------------- */
@@ -46516,7 +48484,15 @@ export default {
       }
       if (!ok) continue;
       placed.push(box);
-      for (const q of [...body, ...parts]) { paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
+      // Reserve the full-grown box before scaling. Part ranges survive even when pens coincide.
+      const [ax,ay] = [spec.top[0]*ca-spec.top[1]*sa, spec.top[0]*sa+spec.top[1]*ca];
+      for (const [i,q] of [...body,...parts].entries()) {
+        const part = i-body.length;
+        const leaves = part >= spec.topsAt && part < spec.rootsAt;
+        const scale = (leaves ? p.foliage ?? 100 : p.bulb ?? 100)/100;
+        if (!scale || (part >= spec.rootsAt && p.minHair > 0 && lengthMM(q.pts)*scale < p.minHair)) continue;
+        if (scale !== 1) q.pts = q.pts.map(([x,y]) => [ax+(x-ax)*scale,ay+(y-ay)*scale]);
+        paths.push({ pts: q.pts.map(([x, y]) => [x + cx, y + cy]), closed: q.closed, layer: q.layer }); pts += q.pts.length; }
       made++;
     }
     /* clamp to sheet (Loose placement measures the body only, tops may poke out) */
@@ -46577,7 +48553,7 @@ export default {
     };
     const inside = (x, y) => {
       const dx = x - cx, dy = y - cy;
-      const keep = Math.hypot(dx, dy) <= rimR(Math.atan2(dy, dx)) - gap;
+      const keep = Math.hypot(dx,dy)>=(p._inner||0) && Math.hypot(dx, dy) <= rimR(Math.atan2(dy, dx)) - gap;
       return p.invert ? !keep : keep;
     };
 
@@ -46586,7 +48562,7 @@ export default {
       const P = pa.closed ? [...pa.pts, pa.pts[0]] : pa.pts;
       if (P.length < 2) continue;
       /* fully-inside closed paths stay closed */
-      if (pa.closed) {
+      if (pa.closed && !p._inner) {
         let all = true;
         for (const [x, y] of pa.pts) if (!inside(x, y)) { all = false; break; }
         if (all) { out.push({ ...pa, pts: pa.pts.map((q) => q.slice()) }); continue; }
@@ -46768,30 +48744,34 @@ export default {
 ## runes.js
 
 ```js
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { writeStrokes } from "../letterforms.js";
+import { fontStrokes, SFONT, Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "runes",
     name: "Runes",
     cat: "gen",
     group: "textimg",
-    desc: "Asemic writing: a seeded alphabet of invented angular glyphs, laid out in words and lines like real text. Because letters repeat from a finite alphabet, it reads as language. Complexity sets strokes per glyph; every seed is a new script.",
+    desc: "Asemic writing: a seeded alphabet of invented angular glyphs, laid out in words and lines like real text. Because letters repeat from a finite alphabet, it reads as language. Complexity sets strokes per glyph; every seed is a new script. Text mode gives each capital a repeatable rune. Key pairs the source letters and symbols in first-use order. Write animates pen distance.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Writing"), Pin("paths","Key")],
     params: [
       { key: "size", label: "Glyph height mm", type: "slider", min: 3, max: 20, step: 0.5, def: 7 },
-      { key: "alphabet", label: "Alphabet size", type: "slider", min: 6, max: 30, step: 1, def: 16 },
+      { key: "alphabet", label: "Alphabet size", showIf: p=>p.mode !== "Text", type: "slider", min: 6, max: 30, step: 1, def: 16 },
       { key: "complexity", label: "Strokes per glyph", type: "slider", min: 2, max: 6, step: 1, def: 3 },
       { key: "linesp", label: "Line spacing", type: "slider", min: 1.2, max: 3, step: 0.1, def: 1.8 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 18 },
       { key: "seed", label: "Seed", type: "seed", def: 77 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "mode", label: "Source", type: "select", def: "Random", options: ["Random", "Text"] },
+      { key: "text", label: "Text (| = new line)", type: "text", def: "MUUSIA|MUISTI", showIf: p => p.mode === "Text" },
+      { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const x0 = m, x1 = W - m, y0 = m, y1 = H - m;
-      if (x1 - x0 < 20 || y1 - y0 < 20) return applyStyle({ paths: [] }, ins[0]);
+      if (x1 - x0 < 20 || y1 - y0 < 20) return [{paths:[]},{paths:[]}];
       const gh = Math.max(2, p.size);
       const gw = gh * 0.62;
       /* build a seeded alphabet: glyphs = strokes on a 3x4 lattice */
@@ -46799,8 +48779,8 @@ export default {
       const CPX = Math.max(1, Math.min(8, Math.round(p.complexity)));
       const rng = mulberry32(p.seed * 3323 + 7);
       const LX = 3, LY = 4;
-      const alphabet = [];
-      for (let g = 0; g < K; g++) {
+      const alphabet = [], legend = [];
+      const makeRune = rng => {
         const strokes = [];
         const nStrokes = 1 + Math.floor(rng() * CPX);
         for (let s = 0; s < nStrokes; s++) {
@@ -46818,7 +48798,10 @@ export default {
         }
         /* every glyph gets a baseline anchor stroke sometimes (stability) */
         if (rng() < 0.35) strokes.push([[0, 1], [1, 1]]);
-        alphabet.push(strokes);
+        return strokes;
+      };
+      if (p.mode !== "Text") {
+        for (let g = 0; g < K; g++) alphabet.push(makeRune(rng));
       }
       /* text stream: seeded glyph sequence with Zipf-ish letter frequency + words */
       const paths = [];
@@ -46831,27 +48814,63 @@ export default {
         const r = rng();
         return Math.min(K - 1, Math.floor(K * r * r));
       };
-      let y = y0;
-      while (y + gh <= y1) {
-        let x = x0;
-        let word = 2 + Math.floor(rng() * 7);
-        while (x + gw <= x1) {
-          if (word <= 0) {
-            x += space;
-            word = 2 + Math.floor(rng() * 7);
-            continue;
+      if (p.mode === "Text") {
+        const used = new Map();
+        const text = String(p.text ?? "").normalize("NFC").toUpperCase().replace(/\r\n?|\n/g,"|");
+        const symbols = Array.from(text).slice(0,4096);
+        let x=x0, y=y0;
+        for (const ch of symbols) {
+          if (ch==="|") { x=x0; y+=lineH; continue; }
+          if (/\s/.test(ch)) { x+=space; continue; }
+          if (x+gw>x1) { x=x0; y+=lineH; }
+          if (y+gh>y1) { ctx.report?.("Text reached the last row"); break; }
+          // Derive the glyph from the character, independent of order and line breaks.
+          if (!used.has(ch)) used.set(ch,makeRune(mulberry32(p.seed*3323+ch.codePointAt(0)*7919+7)));
+          for (const stroke of used.get(ch)) {
+            paths.push({pts:stroke.map(([u,v])=>[x+u*gw,y+v*gh]),closed:false,layer:L});
           }
-          const strokes = alphabet[zipf()];
-          for (const st of strokes) {
-            const pts = st.map(([u, v]) => [x + u * gw, y + v * gh]);
-            paths.push({ pts, closed: false, layer: L });
-          }
-          x += step;
-          word--;
+          x+=step;
         }
-        y += lineH;
+        // Fit a separate printable lookup sheet without shrinking the writing.
+        const cells = Math.max(1,used.size);
+        const cols = Math.max(1,Math.min(cells,Math.ceil(Math.sqrt(cells*(x1-x0)/(2*(y1-y0))))));
+        const rows = Math.ceil(cells/cols);
+        const h = Math.min(gh,(x1-x0)/(cols*2.7),(y1-y0)/(rows*1.6));
+        let i=0;
+        for (const [ch,strokes] of used) {
+          const ox=x0+i%cols*h*2.7, oy=y0+Math.floor(i/cols)*h*1.6;
+          const label=SFONT[ch] ? ch : "?";
+          for (const line of fontStrokes(label,h*.8,1).strokes)
+            legend.push({pts:line.map(([x,y])=>[ox+x,oy+h*.1+y]),closed:false,layer:L});
+          for (const line of strokes)
+            legend.push({pts:line.map(([x,y])=>[ox+(1.15+x*.62)*h,oy+y*h]),closed:false,layer:L});
+          i++;
+          if (label!==ch) ctx.report?.("Key "+i+" · "+ch);
+        }
+        ctx.report?.(used.size+" distinct symbols · see Key");
+      } else {
+        let y = y0;
+        while (y + gh <= y1) {
+          let x = x0;
+          let word = 2 + Math.floor(rng() * 7);
+          while (x + gw <= x1) {
+            if (word <= 0) {
+              x += space;
+              word = 2 + Math.floor(rng() * 7);
+              continue;
+            }
+            const strokes = alphabet[zipf()];
+            for (const st of strokes) {
+              const pts = st.map(([u, v]) => [x + u * gw, y + v * gh]);
+              paths.push({ pts, closed: false, layer: L });
+            }
+            x += step;
+            word--;
+          }
+          y += lineH;
+        }
       }
-      return applyStyle({ paths }, ins[0]);
+      return [applyStyle({paths:writeStrokes(paths,p.write)},ins[0]), {paths:legend}];
     }
   
 };
@@ -46867,6 +48886,7 @@ export default {
     name: "Sand Line Hatch",
     cat: "gen",
     group: "geometric",
+    desc: "Use short pen strokes to build a variable density hatch. Choose a grain length distribution and vary its spread. Check lifts estimates moves between strokes before routing.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -46876,7 +48896,10 @@ export default {
       { key: "freq", label: "Noise Frequency", type: "slider", min: 0.001, max: 0.05, step: 0.001, def: 0.015 },
       { key: "grain_len", label: "Grain Length (mm)", type: "slider", min: 0.5, max: 5.0, step: 0.1, def: 1.5 },
       { key: "margin", label: "Margin (mm)", type: "slider", min: 0, max: 60, step: 1, def: 10 },
-      { key: "layer", label: "Pen Index", type: "pen", def: 0 }
+      { key: "layer", label: "Pen Index", type: "pen", def: 0 },
+    { key: "profile", label: "Grain distribution", type: "select", def: "Fixed", options: ["Fixed", "Uniform", "Short bias", "Long bias"] },
+    { key: "variation", label: "Length variation %", type: "slider", def: 60, min: 0, max: 95, step: 1, showIf: p => p.profile!=="Fixed" },
+    { key: "lifts", label: "Check lifts", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -46884,6 +48907,13 @@ export default {
       if (W - 2 * m < 5 || H - 2 * m < 5) return applyStyle({ paths: [] }, ins[0]);
       const rng = mulberry32(p.seed * 997 + 11);
       const paths = [];
+      const lengths=mulberry32(p.seed*541+41);
+      const sample=()=>{
+        if(!p.profile || p.profile==="Fixed") return grainSize;
+        const u=lengths();
+        const q=p.profile==="Short bias"?u*u:p.profile==="Long bias"?1-(1-u)*(1-u):u;
+        return Math.max(.15,grainSize*(1+(2*q-1)*p.variation/100));
+      };
       const L = Math.round(p.layer);
       const count = Math.round(p.lines);
       const grainSize = Math.max(0.2, p.grain_len);
@@ -46900,7 +48930,7 @@ export default {
              (the old rng()*density threshold was inverted: low density = MORE ink) */
           if (rng() < noiseVal * dens) {
             if (runStart === null) runStart = x;
-            x = Math.min(x + grainSize, W - m);
+            x = Math.min(x + sample(), W - m);
           } else {
             if (runStart !== null && x - runStart > 0.1) {
               lineSegs.push([[runStart, y], [x, y]]); /* runs are collinear: 2 pts suffice */
@@ -46919,7 +48949,9 @@ export default {
         }
         for (const seg of lineSegs) paths.push({ pts: seg, closed: false, layer: L });
       }
-      return applyStyle({ paths }, ins[0]);
+      const result=applyStyle({paths},ins[0]);
+      if(p.lifts) ctx.report?.(Math.max(0,result.paths.length-1)+" lifts between strokes before routing");
+      return result;
     }
   
 };
@@ -47057,6 +49089,7 @@ export default {
 ## scaffolding.js
 
 ```js
+import { projectedRuns } from "../science.js";
 import { Pin, hash2, applyStyle } from "../helpers.js";
 
 export default {
@@ -47064,7 +49097,7 @@ export default {
   name: "Scaffolding",
   cat: "gen",
   group: "structural",
-  desc: "Tube-and-coupler scaffolding as a 3-D wireframe: standards, ledgers, transoms, a kick lift at the base, facade and end braces, deck boards, guardrails, toe boards, base plates and couplers. Bays x Lifts x Rows sets the grid; Shape (Full / Ragged / Stairs / Pyramid) with Vary makes a half-built skyline. Tube = Double draws every tube as two lines with open-end caps, Line keeps a bare wireframe. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit. Decks and rails draw on the Deck pen. Fits inside Margin.",
+  desc: "Tube-and-coupler scaffolding as a 3-D wireframe: standards, ledgers, transoms, a kick lift at the base, facade and end braces, deck boards, guardrails, toe boards, base plates and couplers. Bays x Lifts x Rows sets the grid; Shape (Full / Ragged / Stairs / Pyramid) with Vary makes a half-built skyline. Tube = Double draws every tube as two lines with open-end caps, Line keeps a bare wireframe. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit. Decks and rails draw on the Deck pen. Fits inside Margin. Build the scaffold lift by lift in a fixed frame. Inspect joins highlights segments whose endpoints coincide at the chosen resolution.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -47089,6 +49122,8 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "pen", label: "Tube pen", type: "pen", def: 0 },
     { key: "deckPen", label: "Deck pen", type: "pen", def: 10 },
+    { key: "build", label: "Erection (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "tolerance", label: "Inspect joins mm", type: "slider", def: 0, min: 0, max: 1, step: 0.05 },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -47173,6 +49208,10 @@ export default {
     };
     const Y = (r) => r * D;
     const zBase = 0.12 * L;
+    // Keep the full-height projection while the assembled levels change.
+    const built=Math.floor((p.build??100)*maxH/100);
+    if (!built) return {paths:[]};
+    for (let i=0;i<hs.length;i++) hs[i]=Math.min(hs[i],built);
     const levelsTo = (h) => { const lv = [zBase]; for (let j = 1; j <= h; j++) lv.push(j * L); return lv; };
 
     /* decks: which bay/lift carries boards */
@@ -47305,6 +49344,7 @@ export default {
         }
       }
     }
+    if (p.tolerance>0) projectedRuns(paths,ctx,{show:true,tolerance:p.tolerance});
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -47313,13 +49353,15 @@ export default {
 ## scan.js
 
 ```js
+import { series, marker } from "../science.js";
 import { Pin, mulberry32, noise2, applyStyle, fontStrokes } from "../helpers.js";
-import { fitCanvasPaths } from "../canvas-fit.js";
+import { fitCanvasPathSets } from "../canvas-fit.js";
 
 export default {
   key: "scan",
-    name: "Seismic", cat: "gen", group: "scientific",
-    ins: [Pin("style", "Style")], outs: [Pin("paths")],
+    name: "Seismic", desc: "Sweep through synthetic traces or pasted numeric samples. A connected Series path supplies samples from its Y coordinates in drawing order. The scale stays fixed while the traces grow. Inspect clipping shows saturated samples.",
+    cat: "gen", group: "scientific",
+    ins: [Pin("style", "Style"),Pin("paths","Series")], outs: [Pin("paths","Out"), Pin("paths","Scale")],
     params: [
       { key: "size", label: "Size mm", type: "slider", min: 30, max: 300, step: 1, def: 150 },
       { key: "detail", label: "Detail / density", type: "slider", min: 0, max: 1, step: 0.05, def: 0.6 },
@@ -47328,38 +49370,23 @@ export default {
       { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150, showIf: p => p.fitCanvas === false },
       { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "annPen", label: "Annotation pen", type: "pen", def: 0 },
-      { key: "seed", label: "Seed", type: "seed", def: 157 },
+      { key: "seed", showIf: p => p.source==="Synthetic", label: "Seed", type: "seed", def: 157 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "source", label: "Signal", type: "select", def: "Synthetic", options: ["Synthetic", "Samples", "Path"] },
+      { key: "samples", label: "Samples", type: "text", def: "0 .1 -.2 .8 -.4 0 .1 0", showIf: p => p.source==='Samples' },
+      { key: "gain", label: "Gain", type: "slider", def: 1, min: 0, max: 8, step: 0.05, showIf: p => p.source!=='Synthetic' },
+      { key: "lag", label: "Delay per row (%)", type: "slider", def: 3, min: 0, max: 20, step: 0.5, showIf: p => p.source!=='Synthetic' },
+      { key: "sweep", label: "Sweep (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+      { key: "check", showIf: p => p.source!=="Synthetic", label: "Inspect clipping", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       const L = Math.round(p.layer);
       const AP = Math.round(p.annPen);
-      const rng = mulberry32(p.seed * 7127 + 131);
       const S = p.size;
       const paths = [];
       const line = (a, b, ly) => paths.push({ pts: [a, b], closed: false, layer: ly === undefined ? L : ly });
       const poly = (pts, closed, ly) => paths.push({ pts, closed: !!closed, layer: ly === undefined ? L : ly });
-      const circle = (x, y, r, n, ly) => {
-        const pts = [];
-        for (let k = 0; k < (n || 32); k++) {
-          const a = (k / (n || 32)) * Math.PI * 2;
-          pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
-        }
-        poly(pts, true, ly);
-      };
-      const blob = (x, y, r, wob, sd) => {
-        const rr = mulberry32(sd);
-        const nH = 3, amps = [], phs = [];
-        for (let h = 0; h < nH; h++) { amps.push(wob * r * rr() / (h + 1)); phs.push(rr() * 6.28); }
-        const pts = [];
-        for (let k = 0; k < 40; k++) {
-          const th = (k / 40) * Math.PI * 2;
-          let rad = r;
-          for (let h = 0; h < nH; h++) rad += amps[h] * Math.sin((h + 2) * th + phs[h]);
-          pts.push([x + Math.cos(th) * rad, y + Math.sin(th) * rad]);
-        }
-        return pts;
-      };
       const label = (str, x, y, sz, ly) => {
         const fs = fontStrokes(str, sz, 1);
         for (const st of fs.strokes) {
@@ -47367,49 +49394,80 @@ export default {
         }
         return fs.width;
       };
-              /* EEG / Seismic: kanavarivit, rauhallista pohjaa + purskeet */
-        const nCh = Math.round(5 + p.detail * 9);
-        const w = S * 1.4, h = S;
-        const x0 = p.cx - w / 2, y0 = p.cy - h / 2;
-        const chH = h / nCh;
-        for (let c = 0; c < nCh; c++) {
-          const by = y0 + (c + 0.5) * chH;
-          /* purskeet: 1-3 tapahtumaa satunnaisin kohdin */
-          const rngC = mulberry32(p.seed * 331 + c * 71);
-          const nEv = 1 + Math.floor(rngC() * 3);
-          const evs = [];
-          for (let e = 0; e < nEv; e++) evs.push([rngC() * 0.8 + 0.05, 0.04 + rngC() * 0.12, 0.4 + rngC() * 0.6]);
-          const pts = [];
-          for (let x = 0; x <= w; x += 0.5) {
-            const u = x / w;
-            let amp = 0.06;
-            let fq = 0.8;
-            for (const [eu, ew, ea] of evs) {
-              const d = Math.abs(u - eu) / ew;
-              if (d < 1) {
-                const env = (1 - d) * (1 - d);
-                amp += ea * env;
-                fq += 3 * env;
-              }
+      const values=p.source==="Samples" ? series(p.samples,"Samples",-1e6,1e6,8192) : [];
+      if (p.source==="Path") {
+        for (const q of ins[1]?.paths||[]) for (const pt of q.pts) {
+          if (values.length>=8192) throw Error("Series accepts up to 8192 points.");
+          values.push(1-2*pt[1]/ctx.H);
+        }
+        if (values.length<2) throw Error("Connect a path with at least two points to Series.");
+      }
+      const clipped=[];
+      const nCh = Math.round(5 + p.detail * 9);
+      const w = S * 1.4, h = S;
+      const x0 = p.cx - w / 2, y0 = p.cy - h / 2;
+      const chH = h / nCh;
+      for (let c = 0; c < nCh; c++) {
+        const by = y0 + (c + 0.5) * chH;
+        /* purskeet: 1-3 tapahtumaa satunnaisin kohdin */
+        const rngC = mulberry32(p.seed * 331 + c * 71);
+        const nEv = 1 + Math.floor(rngC() * 3);
+        const evs = [];
+        for (let e = 0; e < nEv; e++) evs.push([rngC() * 0.8 + 0.05, 0.04 + rngC() * 0.12, 0.4 + rngC() * 0.6]);
+        const pts = [];
+        for (let x = 0; x <= w; x += 0.5) {
+          const u = x / w;
+          if (values.length) {
+            const t=Math.max(0,u-c*p.lag/100)*(values.length-1);
+            const i=Math.floor(t);
+            const value=(values[i]+((values[i+1]??values[i])-values[i])*(t-i))*p.gain;
+            const y=by-Math.max(-1,Math.min(1,value))*chH*.45;
+            pts.push([x0+x,y]);
+            if (p.check && Math.abs(value)>1 && u<=(p.sweep??100)/100) clipped.push([x0+x,y]);
+            continue;
+          }
+          let amp = 0.06;
+          let fq = 0.8;
+          for (const [eu, ew, ea] of evs) {
+            const d = Math.abs(u - eu) / ew;
+            if (d < 1) {
+              const env = (1 - d) * (1 - d);
+              amp += ea * env;
+              fq += 3 * env;
             }
-            const y = by
-              + (noise2(x * 0.15 * fq, c * 9.7, p.seed) - 0.5) * chH * amp * 1.6
-              + Math.sin(x * 0.9 * fq + c * 2) * chH * amp * 0.5;
-            pts.push([x0 + x, y]);
           }
-          poly(pts, false);
+          const y = by
+            + (noise2(x * 0.15 * fq, c * 9.7, p.seed) - 0.5) * chH * amp * 1.6
+            + Math.sin(x * 0.9 * fq + c * 2) * chH * amp * 0.5;
+          pts.push([x0 + x, y]);
         }
-        if (p.annotate) {
-          for (let c = 0; c < nCh; c++) {
-            line([x0 - 5, y0 + (c + 0.5) * chH], [x0 - 2, y0 + (c + 0.5) * chH], AP);
-          }
-          for (let t = 0; t <= 10; t++) {
-            line([x0 + (t / 10) * w, y0 + h + 3], [x0 + (t / 10) * w, y0 + h + 6], AP);
-          }
-          label("1 S/DIV", x0, y0 + h + 13, 3.5, AP);
+        poly(pts, false);
+      }
+      const scaleAt=paths.length;
+      if (p.annotate) {
+        for (let c = 0; c < nCh; c++) {
+          line([x0 - 5, y0 + (c + 0.5) * chH], [x0 - 2, y0 + (c + 0.5) * chH], AP);
         }
+        for (let t = 0; t <= 10; t++) {
+          line([x0 + (t / 10) * w, y0 + h + 3], [x0 + (t / 10) * w, y0 + h + 6], AP);
+        }
+        label(values.length?"10 DIV":"1 S/DIV", x0, y0 + h + 13, 3.5, AP);
+      }
 
-      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.55 }) }, ins[0]);
+      const sets=[paths.slice(0,scaleAt),paths.slice(scaleAt),clipped.length?[{pts:clipped}]:[]];
+      const [traces,scale,marks]=p.fitCanvas===false ? sets : fitCanvasPathSets(sets,ctx,{center:true,minFill:.55});
+      if (p.check && values.length) {
+        for (const pt of marks[0]?.pts.slice(0,250)||[]) marker(ctx,pt,.6);
+        ctx.report?.(clipped.length+" saturated samples");
+      }
+      const visible=[];
+      for (const q of traces) {
+        const n=(q.pts.length-1)*(p.sweep??100)/100;
+        const i=Math.floor(n), pts=q.pts.slice(0,i+1);
+        if (i<n && q.pts[i+1]) pts.push(q.pts[i].map((v,j)=>v+(q.pts[i+1][j]-v)*(n-i)));
+        if (pts.length>1) visible.push({...q,pts});
+      }
+      return [applyStyle({paths:visible.concat(scale)},ins[0]),applyStyle({paths:scale},ins[0])];
     },
   
 };
@@ -47418,6 +49476,7 @@ export default {
 ## scanner.js
 
 ```js
+import { checkSource, incomplete, workStatus } from "../work-limits.js";
 import { Pin, mulberry32 } from "../helpers.js";
 
 export default {
@@ -47443,7 +49502,12 @@ export default {
   },
   compute(ins, p, ctx) {
     const empty = { paths: [] }, source = ins[0]?.paths;
-    if (!Array.isArray(source) || !source.length || source.length > 12000) return empty;
+    if (!Array.isArray(source) || !source.length) {
+      workStatus(ctx,"empty","no source paths",0,null,0);
+      return empty;
+    }
+    const error = checkSource(ctx,source,12000);
+    if (error) return error;
     const num = (x, d, a, b) => Math.max(a, Math.min(b, Number.isFinite(+x) ? +x : d));
     const { W, H } = ctx;
     if (![W, H].every(v => Number.isFinite(v) && v > 0 && v <= 1e6)) return empty;
@@ -47454,18 +49518,17 @@ export default {
     const shake = num(p.shake, 2, 0, 15), zoom = num(p.zoom, 0, -50, 50) / 100;
     const speed = num(p.speed, 1.5, .1, 6), phase = num(p.phase, 0, 0, 100) / 100;
     const band = num(p.band, 5, .5, 30), bands = p.mode === "Bands";
-    let count = 0;
     for (const path of source) {
       if (!Array.isArray(path?.pts) || path.pts.length < (path.closed ? 3 : 2)) return empty;
-      count += path.pts.length;
-      if (count > 120000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || q.length > 3 || q.some(v => !Number.isFinite(v)) || Math.abs(q[0]) > 1e6 || Math.abs(q[1]) > 1e6)) return empty;
+      if (path.pts.some(q => !Array.isArray(q) || q.length < 2 || q.length > 3 || q.some(v => !Number.isFinite(v)) || Math.abs(q[0]) > 1e6 || Math.abs(q[1]) > 1e6)) return empty;
     }
     if (!mx && !my && !shake && !zoom) return { paths: source.map(path => ({ ...path, pts: path.pts.map(q => q.slice()) })) };
     const rawMotion = ins[1]?.paths;
     let gesture = null, distances = [], total = 0;
     if (Array.isArray(rawMotion) && rawMotion.length) {
       const path = rawMotion[0];
-      if (!Array.isArray(path?.pts) || path.pts.length > 12000 || path.pts.some(q => !Array.isArray(q) || q.length < 2 || !q.slice(0, 2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6))) return empty;
+      if (path?.pts?.length > 12000) return incomplete(ctx,"gesture points",path.pts.length,12000,"Simplify the motion path.");
+      if (!Array.isArray(path?.pts) || path.pts.some(q => !Array.isArray(q) || q.length < 2 || !q.slice(0, 2).every(v=>Number.isFinite(v)&&Math.abs(v)<=1e6))) return empty;
       gesture = path.pts.map(q => q.slice(0, 2));
       if (path.closed && gesture.length) gesture.push(gesture[0]);
       if (gesture.length < 2) return empty;
@@ -47505,7 +49568,7 @@ export default {
       for (let i=0; i<path.pts.length-(path.closed?0:1); i++) {
         const a=path.pts[i], b=path.pts[(i+1)%path.pts.length];
         planned += bands ? 2+2*Math.ceil(Math.abs(coordinate(b)-coordinate(a))/band) : Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));
-        if (planned>120000) return empty;
+        if (planned>120000) return incomplete(ctx,"planned samples","at least "+planned,120000,"Reduce speed or increase band width.");
       }
     }
     const paths=[];
@@ -47549,49 +49612,79 @@ export default {
 ## scatter.js
 
 ```js
+import { marker, radians } from "../science.js";
 import { Pin, EMPTY, mulberry32 } from "../helpers.js";
 
 export default {
   key: "scatter",
-    name: "Scatter", cat: "mod", group: "cutsplit", ins: [Pin("paths")], outs: [Pin("paths")],
-    params: [
-      { key: "mode", label: "Gradient", type: "select", options: ["Top → Bottom", "Bottom → Top", "Left → Right", "Right → Left", "Radial", "Uniform"], def: "Top → Bottom" },
-      { key: "offset", label: "Max offset mm", type: "slider", min: 0, max: 40, step: 0.5, def: 8 },
-      { key: "rot", label: "Max rotate °", type: "slider", min: 0, max: 90, step: 1, def: 25 },
-      { key: "seed", label: "Seed", type: "seed", def: 33 },
-    ],
-    compute(ins, p, ctx) {
-      const src = ins[0] || EMPTY;
-      const { W, H } = ctx;
-      const paths = src.paths.map((path, i) => {
-        const cx = path.pts.reduce((s, q) => s + q[0], 0) / path.pts.length;
-        const cy = path.pts.reduce((s, q) => s + q[1], 0) / path.pts.length;
-        let f;
-        switch (p.mode) {
-          case "Top → Bottom": f = cy / H; break;
-          case "Bottom → Top": f = 1 - cy / H; break;
-          case "Left → Right": f = cx / W; break;
-          case "Right → Left": f = 1 - cx / W; break;
-          case "Radial": f = Math.hypot(cx - W / 2, cy - H / 2) / (Math.hypot(W, H) / 2); break;
-          default: f = 1;
+  name: "Scatter", desc: "Seeded scatter moves and rotates whole paths. Pull draws each path towards the nearest Centre, negative values repel it. Wire up to 64 paths as centres (one vertex mean per path) or use X and Y. Radius and Falloff shape the field. Swirl turns the displacement around the centre. Inspect shows movement vectors.",
+  cat: "mod", group: "cutsplit", ins: [Pin("paths"), Pin("paths","Centres")], outs: [Pin("paths")],
+  params: [
+    { key: "mode", label: "Gradient", type: "select", options: ["Top → Bottom", "Bottom → Top", "Left → Right", "Right → Left", "Radial", "Uniform"], def: "Top → Bottom" },
+    { key: "offset", label: "Max offset mm", type: "slider", min: 0, max: 40, step: 0.5, def: 8 },
+    { key: "rot", label: "Max rotate °", type: "slider", min: 0, max: 90, step: 1, def: 25 },
+    { key: "seed", label: "Seed", type: "seed", def: 33 },
+    { key: "pull", label: "Pull (%)", type: "slider", def: 0, min: -100, max: 100, step: 1 },
+    { key: "swirl", label: "Swirl (°)", type: "slider", def: 0, min: -180, max: 180, step: 1 },
+    { key: "cx", label: "Centre X %", type: "slider", def: 50, min: 0, max: 100, step: 1 },
+    { key: "cy", label: "Centre Y %", type: "slider", def: 50, min: 0, max: 100, step: 1 },
+    { key: "radius", label: "Radius mm", type: "slider", def: 100, min: 1, max: 600, step: 1 },
+    { key: "falloff", label: "Falloff", type: "select", def: "Smooth", options: ["Linear", "Smooth", "Sharp"] },
+    { key: "check", label: "Inspect vectors", type: "check", def: false },
+  ],
+  compute(ins, p, ctx) {
+    const src = ins[0] || EMPTY;
+    const { W, H } = ctx;
+    const centres = (ins[1]?.paths || []).filter(q=>q.pts.length).slice(0,64)
+      .map(({pts})=>pts.reduce(([x,y],[a,b])=>[x+a/pts.length,y+b/pts.length],[0,0]));
+    if (!centres.length) centres.push([W*(p.cx??50)/100,H*(p.cy??50)/100]);
+    if (p.check) for (const pt of centres) marker(ctx,pt,2);
+    const paths = src.paths.map((path, i) => {
+      if (!path.pts.length) return path;
+      const cx = path.pts.reduce((s, q) => s + q[0], 0) / path.pts.length;
+      const cy = path.pts.reduce((s, q) => s + q[1], 0) / path.pts.length;
+      let f;
+      switch (p.mode) {
+        case "Top → Bottom": f = cy / H; break;
+        case "Bottom → Top": f = 1 - cy / H; break;
+        case "Left → Right": f = cx / W; break;
+        case "Right → Left": f = 1 - cx / W; break;
+        case "Radial": f = Math.hypot(cx - W / 2, cy - H / 2) / (Math.hypot(W, H) / 2); break;
+        default: f = 1;
+      }
+      f = Math.max(0, Math.min(1, f));
+      const rng = mulberry32(p.seed * 613 + i * 89 + 7);
+      const ang = rng() * Math.PI * 2;
+      const dist = rng() * p.offset * f;
+      let tx = Math.cos(ang) * dist, ty = Math.sin(ang) * dist;
+      if (p.pull || p.swirl) {
+        let d=Infinity, dx=0, dy=0;
+        for (const [x,y] of centres) {
+          const length=Math.hypot(cx-x,cy-y);
+          if (length<d) { d=length; dx=cx-x; dy=cy-y; }
         }
-        f = Math.max(0, Math.min(1, f));
-        const rng = mulberry32(p.seed * 613 + i * 89 + 7);
-        const ang = rng() * Math.PI * 2;
-        const dist = rng() * p.offset * f;
-        const tx = Math.cos(ang) * dist, ty = Math.sin(ang) * dist;
-        const rad = ((rng() - 0.5) * 2 * p.rot * f * Math.PI) / 180;
-        const ca = Math.cos(rad), sa = Math.sin(rad);
-        return {
-          ...path,
-          pts: path.pts.map(([x, y]) => {
-            const dx = x - cx, dy = y - cy;
-            return [cx + dx * ca - dy * sa + tx, cy + dx * sa + dy * ca + ty];
-          }),
-        };
-      });
-      return { paths };
-    },
+        const t=Math.max(0,1-d/(p.radius||100));
+        const f2=p.falloff==="Sharp" ? t*t : p.falloff==="Linear" ? t : t*t*(3-2*t);
+        const scale=1-(p.pull||0)*f2/100, spin=radians(p.swirl)*f2;
+        tx+=scale*(dx*Math.cos(spin)-dy*Math.sin(spin))-dx;
+        ty+=scale*(dy*Math.cos(spin)+dx*Math.sin(spin))-dy;
+      }
+      if (p.check && i<200 && Math.hypot(tx,ty)>0.01) {
+        ctx.guide?.([[cx,cy],[cx+tx,cy+ty]]);
+        marker(ctx,[cx+tx,cy+ty],0.7);
+      }
+      const rad = ((rng() - 0.5) * 2 * p.rot * f * Math.PI) / 180;
+      const ca = Math.cos(rad), sa = Math.sin(rad);
+      return {
+        ...path,
+        pts: path.pts.map(([x, y, ...extra]) => {
+          const dx = x - cx, dy = y - cy;
+          return [cx + dx * ca - dy * sa + tx, cy + dx * sa + dy * ca + ty, ...extra];
+        }),
+      };
+    });
+    return { paths };
+  },
   
 };
 ```
@@ -47599,6 +49692,7 @@ export default {
 ## scribbletype.js
 
 ```js
+import { marker, tailContact, writeStrokes } from "../letterforms.js";
 import { Pin, EMPTY, mulberry32, noise2, resample, applyStyle, SFONT } from "../helpers.js";
 
 export default {
@@ -47606,7 +49700,7 @@ export default {
   name: "Scribble Type",
   cat: "gen",
   group: "textimg",
-  desc: "The medical alphabet as real pen strokes: every character collapses into its own seeded scribble tangle — elliptical loops with drifting centers and noisy radii, one continuous pen stroke per character, optional stray tail flicks. Scribble mode None traces the glyph clean (hand tremor only), Sine runs a perpendicular wave along the strokes (Loops = cycles), Seismic lays a calm baseline with seeded quake bursts, Coil advances small dense loops ALONG the strokes like a coiled spring, so the glyph stays readable however messy the ink; Glitch orbit swings character-sized loops that swallow the form into the classic illegible scrawl. Legibility sets the loop radius (1 = near-clean tracing with hand tremor, 0 = full scribble). The Alphabet select swaps the skeleton itself: Latin, Runes (the real 24-rune Elder Futhark with standard Latin transliteration), Hieroglyphs (invented Egyptian-flavored pictograms), Cuneiform (cuneiform-STYLE invented wedge signs - authentic mechanics, not real Sumerian/Akkadian, which is syllabic and has no faithful letter mapping), Alchemy (circles-and-crosses symbols), or Asemic — a procedurally invented script where the Seed generates a whole new coherent alphabet and the same letter always maps to the same glyph, so the text is a substitution cipher you could learn to read. At Legibility 1 and low Messiness the node doubles as a clean ancient-script renderer. Tracking goes negative for piled, overlapping scrawl. Multi-line text with |, auto-fit to the margin box.",
+  desc: "The medical alphabet as real pen strokes: every character collapses into its own seeded scribble tangle — elliptical loops with drifting centers and noisy radii, one continuous pen stroke per character, optional stray tail flicks. Scribble mode None traces the glyph clean (hand tremor only), Sine runs a perpendicular wave along the strokes (Loops = cycles), Seismic lays a calm baseline with seeded quake bursts, Coil advances small dense loops ALONG the strokes like a coiled spring, so the glyph stays readable however messy the ink; Glitch orbit swings character-sized loops that swallow the form into the classic illegible scrawl. Legibility sets the loop radius (1 = near-clean tracing with hand tremor, 0 = full scribble). The Alphabet select swaps the skeleton itself: Latin, Runes (the real 24-rune Elder Futhark with standard Latin transliteration), Hieroglyphs (invented Egyptian-flavored pictograms), Cuneiform (cuneiform-STYLE invented wedge signs - authentic mechanics, not real Sumerian/Akkadian, which is syllabic and has no faithful letter mapping), Alchemy (circles-and-crosses symbols), or Asemic — a procedurally invented script where the Seed generates a whole new coherent alphabet and the same letter always maps to the same glyph, so the text is a substitution cipher you could learn to read. At Legibility 1 and low Messiness the node doubles as a clean ancient-script renderer. Tracking goes negative for piled, overlapping scrawl. Multi-line text with |, auto-fit to the margin box. Repeat a stroke signature by letter, build it by ink length and mark close consecutive tails.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -47624,6 +49718,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 84 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "repeat", label: "Repeat by letter", type: "check", def: false },
+    { key: "character", label: "Letter variation (%)", type: "slider", def: 65, min: 0, max: 100, step: 1, showIf: p => p.repeat },
+    { key: "clearance", label: "Tail clearance (mm)", type: "slider", def: 0, min: 0, max: 8, step: 0.1, showIf: p => p.tails > 0 },
+    { key: "write", label: "Write (%)", type: "slider", def: 100, min: 0, max: 100, step: 0.1 },
   ],
   overlay(p, ctx) {
     /* likimaarainen lohko-guide: leveys arvioidaan Latin-metriikalla (glyyfileveydet 5-9 kaikissa seteissa) */
@@ -47810,7 +49908,7 @@ export default {
     const lineH = size * 1.5;
     const bh = lines.length * size + (lines.length - 1) * size * 0.5;
     const sc0 = size / 10;
-    const mess = Math.max(0, Math.min(1, p.mess));
+    const baseMess = Math.max(0, Math.min(1, p.mess));
     const leg = Math.max(0, Math.min(1, p.legibility));
 
     let charIdx = 0;
@@ -47819,13 +49917,16 @@ export default {
       const ox = cx - fsw / 2;
       const oy = cy - bh / 2 + k * lineH;
       const yMid = oy + size / 2;
-      let xcur = 0;
+      let xcur = 0, previousTail = null;
       for (const ch of String(ln).toUpperCase()) {
         const g = glyphOf(ch);
+        if (!g.s.length) previousTail = null;
         if (g.s.length) {
           const cw = g.w * sc0;
           const ccx = ox + xcur + cw / 2;
-          const sd = seed * 101 + charIdx * 37 + ch.charCodeAt(0);
+          const sd = seed * 101 + (p.repeat ? 0 : charIdx * 37) + ch.charCodeAt(0);
+          const variation = p.repeat ? (p.character ?? 65)/100 : 0;
+          const mess = baseMess*(1-variation*mulberry32(sd+773)());
           const sr = mulberry32(sd);
           const R = Math.max(cw, size * 0.55) * 0.45;
 
@@ -47907,6 +50008,7 @@ export default {
               rp[i][1] + dy0 + hy + (rotate ? exo * Math.sin(rot) + eyo * Math.cos(rot) : eyo),
             ]);
           }
+          const tailAt = pts.length-1;
           if (sr() < p.tails) {
             const last = pts[pts.length - 1];
             let ang = Math.atan2(last[1] - (oy + size / 2), last[0] - ccx) + (sr() - 0.5) * 0.8;
@@ -47922,6 +50024,14 @@ export default {
           }
           const clip = pts.map(([x, y]) => [Math.max(m, Math.min(W - m, x)), Math.max(m, Math.min(H - m, y))]);
           if (clip.length >= 2 && budget > 0) {
+            if (p.clearance > 0) {
+              const tail = clip.slice(tailAt);
+              if (previousTail && tail.length>1) {
+                const hit = tailContact(previousTail,tail,p.clearance);
+                if (hit) marker(ctx,hit);
+              }
+              previousTail = tail.length>1 ? tail : null;
+            }
             budget -= clip.length;
             paths.push({ pts: clip, closed: false, layer: L });
           }
@@ -47930,7 +50040,7 @@ export default {
         charIdx++;
       }
     });
-    return applyStyle({ paths }, ins[0]);
+    return applyStyle({paths:writeStrokes(paths,p.write)}, ins[0]);
   },
 };
 ```
@@ -48340,6 +50450,7 @@ export default {
       if (p.mode === "Random") frac = hash2(k, 9, (p.seed >>> 0) * 17 + 3);
       else if (p.mode === "Fixed step") frac = (((k * p.step) / 360) % 1 + 1) % 1;
       else frac = (k * 0.3819660113) % 1;
+      if(p._avoid) frac=p._avoid/360+(1-p._avoid/360)*frac;
       k++;
       const target = Math.min(L - 1e-9, frac * L);
       let si = 0;
@@ -52426,9 +54537,10 @@ export default {
    */
 
   key: "sheets",
+  desc: "Select a connected sheet by frame or manual number. Empty inputs produce blank sheets, so connect the drawing to the numbered socket you want.",
   name: "Sheets", cat: "duo",
   ins: (node) => Array.from(
-    { length: (node && node.params && Math.round(node.params.count)) || 4 },
+    { length: Math.max(2, Math.min(12, Math.round(node?.params?.count ?? 4) || 2)) },
     (_, i) => Pin("paths", "sheet " + (i + 1))
   ),
   outs: [Pin("paths")],
@@ -52696,40 +54808,74 @@ export default {
 ## simplify.js
 
 ```js
-import { Pin, EMPTY } from "../helpers.js";
+import { Pin, EMPTY, signedArea } from "../helpers.js";
+
+function reducePath(path, tolerance, sharp, stats) {
+  const source = path.pts;
+  if (source.length < 3) return path;
+  const points = source.slice();
+  const first = points[0], last = points.at(-1);
+  const loop = path.closed || (first[0] === last[0] && first[1] === last[1]);
+  if (path.closed && first.every((v, i) => last[i] === v) && first.length === last.length) points.pop();
+  if (points.length < 3) return path;
+  if (path.closed) points.push(first);
+  const end = points.length - 1;
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[end] = 1;
+  let far = 0, split = 1;
+  for (let i = 1; i < end; i++) {
+    const [x,y,z] = points[i], a = points[i-1], b = points[i+1];
+    const d = (x-first[0])**2 + (y-first[1])**2;
+    if (d > far) { far = d; split = i; }
+    // A pressure sample is a tool command even on an exactly straight line.
+    if (z != null || a[2] != null || b[2] != null) keep[i] = 1;
+    if (sharp && (x-a[0])*(b[0]-x) + (y-a[1])*(b[1]-y) <= 0) keep[i] = 1;
+  }
+  if (loop) keep[split] = 1;
+  const stack = [];
+  for (let i = 1, start = 0; i <= end; i++) {
+    if (keep[i]) { stack.push([start,i]); start = i; }
+  }
+  let error = 0;
+  while (stack.length) {
+    const [lo, hi] = stack.pop();
+    const [x,y] = points[lo], dx = points[hi][0]-x, dy = points[hi][1]-y;
+    const length2 = dx*dx + dy*dy;
+    let worst = 0, index = lo;
+    for (let j = lo+1; j < hi; j++) {
+      if (++stats.work > 30000000) throw new Error("Simplify exceeded 30M comparisons. Split the drawing first.");
+      const u = points[j][0]-x, v = points[j][1]-y;
+      const t = length2 ? Math.max(0, Math.min(1, (u*dx+v*dy)/length2)) : 0;
+      const d = (u-dx*t)**2 + (v-dy*t)**2;
+      if (d > worst) { worst = d; index = j; }
+    }
+    if (worst > tolerance*tolerance) {
+      keep[index] = 1;
+      stack.push([lo,index],[index,hi]);
+    } else error = Math.max(error, Math.sqrt(worst));
+  }
+  if (path.closed) { points.pop(); keep[end] = 0; }
+  const pts = points.filter((_,i) => keep[i]);
+  if (loop && (pts.length < (path.closed ? 3 : 4) ||
+      Math.sign(signedArea(pts)) !== Math.sign(signedArea(points)))) return { ...path, pts: points };
+  stats.error = Math.max(stats.error, error);
+  return { ...path, pts };
+}
 
 export default {
-  key: "simplify",
-    name: "Simplify", cat: "mod", group: "pathops", ins: [Pin("paths")], outs: [Pin("paths")],
-    params: [{ key: "tol", label: "Tolerance mm", type: "slider", min: 0.05, max: 3, step: 0.05, def: 0.2 }],
-    compute(ins, p) {
-      const src = ins[0] || EMPTY;
-      const rdp = (pts, tol) => {
-        if (pts.length < 3) return pts;
-        const keep = new Array(pts.length).fill(false);
-        keep[0] = keep[pts.length - 1] = true;
-        const stack = [[0, pts.length - 1]];
-        while (stack.length) {
-          const [a, b] = stack.pop();
-          const [ax, ay] = pts[a], [bx, by] = pts[b];
-          const dx = bx - ax, dy = by - ay;
-          const len = Math.hypot(dx, dy) || 1e-9;
-          let maxD = 0, maxI = -1;
-          for (let i = a + 1; i < b; i++) {
-            const d = Math.abs((pts[i][0] - ax) * dy - (pts[i][1] - ay) * dx) / len;
-            if (d > maxD) { maxD = d; maxI = i; }
-          }
-          if (maxD > tol && maxI > 0) {
-            keep[maxI] = true;
-            stack.push([a, maxI], [maxI, b]);
-          }
-        }
-        return pts.filter((_, i) => keep[i]);
-      };
-      const paths = src.paths.map((path) => ({ ...path, pts: rdp(path.pts, p.tol) }));
-      return { paths };
-    },
-  
+  key: "simplify", name: "Simplify", cat: "mod", group: "pathops",
+  ins: [Pin("paths")], outs: [Pin("paths")],
+  params: [
+    { key: "tol", label: "Tolerance mm", type: "slider", min: 0.05, max: 3, step: 0.05, def: 0.2 },
+    { key: "corners", label: "Lock corners ≤ 90°", type: "check", def: false }
+  ],
+  compute(ins, p, ctx) {
+    const src = ins[0] || EMPTY, stats = { work: 0, error: 0 };
+    const paths = src.paths.map(pa => reducePath(pa, p.tol, p.corners, stats));
+    const count = list => list.reduce((n,pa) => n + pa.pts.length, 0);
+    ctx?.report?.(`Points ${count(src.paths)} → ${count(paths)} · max deviation ${stats.error.toFixed(3)} mm`);
+    return { paths };
+  }
 };
 ```
 
@@ -52880,14 +55026,16 @@ export default {
 ## skyline.js
 
 ```js
+import { radians } from "../nature.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "skyline",
       name: "Skyline",
+    desc: "Layered forest or city. Cycle window lights independently of the buildings. Roofs isolates horizontal roof edges.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Roofs")],
     params: [
       { key: "mode", label: "Mode", type: "select", options: ["Forest", "City"], def: "Forest" },
       { key: "horizon", label: "Horizon Y mm", type: "slider", min: 10, max: 400, step: 1, def: 85 },
@@ -52899,14 +55047,16 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "seed", label: "Seed", type: "seed", def: 97 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "lights", label: "Window cycle (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.mode === "City" && p.texture },
+      { key: "phase", label: "Night (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.lights > 0 && p.mode === "City" && p.texture },
     ],
     compute(ins, p, ctx) {
       const { W } = ctx;
       const L = Math.round(p.layer);
       const m = p.margin;
       const w = W - 2 * m;
-      if (w < 20) return EMPTY;
-      const paths = [];
+      if (w < 20) return [EMPTY,EMPTY];
+      const paths = [], roofs = [];
       const nL = Math.round(p.layers);
       for (let ly = 0; ly < nL; ly++) {
         /* kerros 0 = etummainen (korkein, horisontissa), taaemmat nousevat ylos ja madaltuvat */
@@ -52967,6 +55117,7 @@ export default {
             pts.push([x, yBase - bh]);
             pts.push([x + bw, yBase - bh]);
             pts.push([x + bw, yBase]);
+            roofs.push({pts:[[x,yBase-bh],[x+bw,yBase-bh]],closed:false,layer:L});
             bldgs.push([x, bw, bh]);
             /* antenni satunnaisesti korkeimpiin */
             if (tall > 1.2 && rng() < 0.6) {
@@ -52983,7 +55134,8 @@ export default {
               const rows = Math.max(1, Math.floor(bh / 4.5));
               for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
-                  if (rng() < 0.45) continue;   /* osa ikkunoista pimeana */
+                  const threshold = .45 + (p.lights || 0)*.0045*Math.sin(radians(p.phase)+bx*.056+r*.21);
+                  if (rng() < threshold) continue;   /* osa ikkunoista pimeana */
                   const wx = bx + 1.6 + c * ((bw - 3.2) / Math.max(1, cols - 1 || 1));
                   const wy = yBase - bh + 2.5 + r * ((bh - 5) / Math.max(1, rows - 1 || 1));
                   paths.push({ pts: [[wx - 0.7, wy], [wx + 0.7, wy]], closed: false, layer: L });
@@ -52993,7 +55145,7 @@ export default {
           }
         }
       }
-      return applyStyle({ paths }, ins[0]);
+      return [applyStyle({ paths }, ins[0]), applyStyle({paths:roofs}, ins[0])];
     }
   
 };
@@ -53035,15 +55187,16 @@ export default {
     { key: "advanced", label: "Advanced slice settings", type: "check", def: false },
     ...Array.from({ length: 8 }, (_, i) => {
       const k = i + 1, visible = p => Math.max(1,Math.min(8,Math.round(Number.isFinite(+p.count)?+p.count:4))) >= k;
+      const panel = {key:"advanced",value:true};
       const advanced = p => visible(p) && !!p.advanced;
       const ink = p => advanced(p) && p["raster"+k] !== "Off";
       return [
         { key: "raster"+k, label: "Slice "+k+" raster", type: "select", options: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Off"], def: ["Lines", "Dots", "Crosshatch", "Waves", "Squares", "Diamonds", "Lines", "Dots"][i], showIf: visible },
-        { key: "share"+k, label: "Slice "+k+" size share", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, showIf: advanced },
-        { key: "angle"+k, label: "Slice "+k+" raster angle °", type: "slider", min: 0, max: 180, step: 1, def: [0,15,45,0,0,0,90,45][i], showIf: ink },
-        { key: "pitch"+k, label: "Slice "+k+" raster pitch mm", type: "slider", min: 0.6, max: 8, step: 0.1, def: [1.5,3.2,1.8,2,3.8,2.8,1.5,3][i], showIf: ink },
-        { key: "strength"+k, label: "Slice "+k+" ink strength", type: "slider", min: 0, max: 2, step: 0.05, def: 1, showIf: ink },
-        { key: "pen"+k, label: "Slice "+k+" pen", type: "pen", def: 0, showIf: ink },
+        { key: "share"+k, label: "Slice "+k+" size share", type: "slider", min: 0.2, max: 4, step: 0.1, def: 1, panel, showIf: advanced },
+        { key: "angle"+k, label: "Slice "+k+" raster angle °", type: "slider", min: 0, max: 180, step: 1, def: [0,15,45,0,0,0,90,45][i], panel, showIf: ink },
+        { key: "pitch"+k, label: "Slice "+k+" raster pitch mm", type: "slider", min: 0.6, max: 8, step: 0.1, def: [1.5,3.2,1.8,2,3.8,2.8,1.5,3][i], panel, showIf: ink },
+        { key: "strength"+k, label: "Slice "+k+" ink strength", type: "slider", min: 0, max: 2, step: 0.05, def: 1, panel, showIf: ink },
+        { key: "pen"+k, label: "Slice "+k+" pen", type: "pen", def: 0, panel, showIf: ink },
       ];
     }).flat(),
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
@@ -53526,7 +55679,7 @@ export default {
   name: "Smear",
   cat: "mod",
   group: "deform",
-  desc: "Pixel-stretch for lines inside a rectangular zone. Vertical and Horizontal replace zone content with straight axis-aligned streaks at boundary crossings; Free (bridge) joins each path's entry and exit with one straight chord so the line continues unbroken. From edge picks which zone edge feeds the effect: with e.g. Right selected, only right-edge crossings continue - seamlessly attached to their outside line, straight along their own tangent, through the zone - while crossings on other edges are simply cut at the border. Streak length 0 runs to the far zone edge; Keep zone content overlays the original inside the zone.",
+  desc: "Pixel-stretch for lines inside a rectangular zone. Vertical and Horizontal replace zone content with straight axis-aligned streaks at boundary crossings; Free (bridge) joins each path's entry and exit with one straight chord so the line continues unbroken. From edge picks which zone edge feeds the effect: with e.g. Right selected, only right-edge crossings continue - seamlessly attached to their outside line, straight along their own tangent, through the zone - while crossings on other edges are simply cut at the border. Streak length 0 runs to the far zone edge; Keep zone content overlays the original inside the zone. Edge taper shortens streaks near corners. Bridge limit highlights longer spans in Free mode, without adding them to the drawing.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
@@ -53538,6 +55691,8 @@ export default {
     { key: "zh", label: "Zone H mm", type: "slider", min: 5, max: 400, step: 1, def: 95 },
     { key: "len", label: "Streak length mm (0 = zone edge)", type: "slider", min: 0, max: 400, step: 1, def: 0 },
     { key: "keep", label: "Keep zone content", type: "check", def: false },
+    { key: "taper", label: "Edge taper %", type: "slider", min: 0, max: 100, step: 1, def: 0, showIf: p => p.mode !== "Free (bridge)" || p.edge !== "All" },
+    { key: "warn", label: "Bridge limit mm", type: "slider", min: 0, max: 300, step: 1, def: 0, showIf: p => p.mode === "Free (bridge)" && p.edge === "All" },
   ],
   overlay(p) {
     return [{ kind: "rect", x: p.zx, y: p.zy, w: p.zw, h: p.zh }];
@@ -53551,6 +55706,7 @@ export default {
     const bridge = p.mode === "Free (bridge)";
     const fromEdge = p.edge || "All";
     const out = [];
+    let warnings=0;
     const cross = (a, b) => {
       let lo = a, hi = b;
       if (inZ(a)) { lo = b; hi = a; }
@@ -53577,6 +55733,11 @@ export default {
       if (d[1] < -1e-9) t = Math.min(t, (y0 - c[1]) / d[1]);
       if (!isFinite(t)) t = 0;
       if (p.len > 0.5) t = Math.min(t, p.len);
+      if (p.taper>0) {
+        const side=edgeOf(c);
+        const u=(side==="Left" || side==="Right")?(c[1]-y0)/(y1-y0):(c[0]-x0)/(x1-x0);
+        t*=1-Math.min(1,p.taper/100)*Math.abs(2*u-1);
+      }
       return [c[0] + d[0] * t, c[1] + d[1] * t];
     };
     const streakDir = (tan) => {
@@ -53635,6 +55796,11 @@ export default {
           /* -------- leaving the zone -------- */
           insideRun.push(c.slice());
           if (bridge && fromEdge === "All") {
+            const start=run.at(-1);
+            if (p.warn>0 && start && Math.hypot(c[0]-start[0],c[1]-start[1])>p.warn) {
+              warnings++;
+              ctx.guide?.([start,c]);
+            }
             run.push(c.slice());
             run.push(q.slice());
           } else if (bridge) {
@@ -53661,6 +55827,7 @@ export default {
       flushOut();
       flushIn();
     }
+    if (warnings) ctx.report?.(warnings+" bridges longer than "+p.warn+" mm");
     return { paths: out };
   },
 };
@@ -53669,6 +55836,7 @@ export default {
 ## smoke.js
 
 ```js
+import { comb, fieldMix } from "../organic-field.js";
 import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -53676,8 +55844,8 @@ export default {
     name: "Smoke",
     cat: "gen",
     group: "organic",
-    desc: "Incense smoke in 3D: a laminar stream rises smoothly, then breaks into turbulent curls past the break height. The line is a ribbon of parallel filaments that twist around the stream and fold like real smoke sheets. Wind bends the column; View yaw orbits it; wire Drift to Frame and the smoke flows through an animation. Each filament is one continuous pen stroke.",
-    ins: [Pin("style", "Style")],
+    desc: "Incense smoke in 3D: a laminar stream rises smoothly, then breaks into turbulent curls past the break height. The line is a ribbon of parallel filaments that twist around the stream and fold like real smoke sheets. Wind bends the column; View yaw orbits it; wire Drift to Frame and the smoke flows through an animation. Each filament is one continuous pen stroke. Connect a Vector Field to bend the column before fitting it into the margins. Direction is sampled in the front view, before View yaw.",
+    ins: [Pin("style", "Style"), Pin("paths", "Field")],
     outs: [Pin("paths")],
     params: [
       { key: "streams", label: "Streams", type: "slider", min: 1, max: 4, step: 1, def: 1 },
@@ -53693,9 +55861,11 @@ export default {
       { key: "drift", label: "Drift (wire Frame)", type: "slider", min: 0, max: 10, step: 0.05, def: 0 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 4 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      fieldMix(),
     ],
     compute(ins, p, ctx) {
+      const steer = comb(ins[1], p, ctx);
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const bw = W - 2 * m, bh = H - 2 * m;
@@ -53728,6 +55898,12 @@ export default {
           const ty = (noise2(px * f + D, pz * f + s * 7, sd + 2) - 0.5) * amp * 0.45;
           const tz = (noise2(px * f, py * f + D, sd + 3) - 0.5) * amp;
           let vx = windX * 0.9 + tx, vy = 1 + ty, vz = windZ * 0.9 + tz;
+          if (steer) {
+            const a = steer(W/2+px*bh/p.rise, H-m-py*bh/p.rise, Math.atan2(-vy,vx));
+            const speed = Math.hypot(vx,vy);
+            vx = speed*Math.cos(a);
+            vy = -speed*Math.sin(a);
+          }
           /* inertia: blend previous direction for smooth curls */
           vx = dx * 0.78 + vx * 0.22; vy = dy * 0.78 + vy * 0.22; vz = dz * 0.78 + vz * 0.22;
           const vl = Math.hypot(vx, vy, vz) || 1;
@@ -53766,7 +55942,7 @@ export default {
           const fil = [];
           for (let i = 0; i < st.C.length; i++) {
             const h = st.C[i][1];
-            const env = 0.12 + 0.88 * Math.min(1, h / (p.rise * 0.25 + 1));
+            const env = 0.12 + 0.88 * Math.max(0, Math.min(1, h / (p.rise * 0.25 + 1)));
             const fold = 1 + 0.8 * (noise2(h * 0.025 + k * 0.7, D + 9.3, st.sd + 4) - 0.5);
             const tw = (noise2(h * 0.014 + D * 0.5, k * 0.31, st.sd + 5) - 0.5) * Math.PI * 2.2;
             const off = e * p.width * env * fold;
@@ -53967,6 +56143,7 @@ export default {
 ## smooth.js
 
 ```js
+import { lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, resample } from "../helpers.js";
 
 export default {
@@ -53991,8 +56168,7 @@ export default {
           if (!closed) out.push(pts[0].slice());
           for (let i = 0; i < last; i++) {
             const a = pts[i], b = pts[(i + 1) % N];
-            out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
-            out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+            out.push(lerpPoint(a, b, 0.25), lerpPoint(a, b, 0.75));
           }
           if (!closed) out.push(pts[N - 1].slice());
           return out;
@@ -54024,7 +56200,8 @@ export default {
               else { if (j < 0) j = 0; else if (j > N - 1) j = N - 1; }
               sx += pts[j][0]; sy += pts[j][1]; cnt++;
             }
-            out[i] = [sx / cnt, sy / cnt];
+            // Relax moves each sample laterally, keeping its arc-length pressure.
+            out[i] = [sx / cnt, sy / cnt, ...pts[i].slice(2)];
           }
           pts = out;
         }
@@ -54039,6 +56216,8 @@ export default {
 ## snarl.js
 
 ```js
+import { drawingBudget, incomplete } from "../work-limits.js";
+import { heatMap } from "../composition.js";
 import { Pin, mulberry32, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -54069,7 +56248,7 @@ export default {
   name: "Snarled Line",
   cat: "gen",
   group: "organic",
-  desc: "A tangle of fishing line: long continuous strands with coil memory - curvature relaxes toward the spool loop (Coil mm), Memory sets how firmly, Mess shakes it and flips handedness into figure-eights. Clumping pulls strands into seeded attractor centers (or wire a path into Clump at to place them), Clump size sets the dense zone, Tighten shrinks loops inside it, and Clump pen splits in-zone segments onto their own pen for the yellow-core-in-green-halo look. Strands start from the edges, the clumps or anywhere; soft walls keep the tangle on the sheet.",
+  desc: "A tangle of fishing line: long continuous strands with coil memory - curvature relaxes toward the spool loop (Coil mm), Memory sets how firmly, Mess shakes it and flips handedness into figure-eights. Clumping pulls strands into seeded attractor centers (or wire a path into Clump at to place them), Clump size sets the dense zone, Tighten shrinks loops inside it, and Clump pen splits in-zone segments onto their own pen for the yellow-core-in-green-halo look. Strands start from the edges, the clumps or anywhere; soft walls keep the tangle on the sheet. Cinch pulls each strand towards nearby clumps from the selected end. The opposite end stays anchored. Inspect buildup marks dense 5 mm squares before styling.",
   ins: [Pin("paths", "Clump at"), Pin("style", "Style")],
   outs: [Pin("paths")],
 
@@ -54090,6 +56269,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 30, step: 1, def: 8 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "cinch", label: "Cinch (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "end", label: "Pull from", type: "select", def: "Start", options: ["Start", "Finish"], showIf: p => p.cinch>0 },
+    { key: "check", label: "Inspect buildup", type: "check", def: false },
   ],
 
   /* clump centers: wired path points (vertices when few, resampled when
@@ -54133,14 +56315,37 @@ export default {
     const tight = Math.max(0, Math.min(1, Number(p.tighten) || 0));
     const lv = Math.max(0, Math.min(1, Number(p.loopvary) == null ? 0.5 : Number(p.loopvary)));
     const ds = 0.9;
-    const BUDGET = 110000;
-    let total = 0;
-    const paths = [];
+    const drawing = drawingBudget(ctx,110000);
+    const finish=()=>{
+      const paths=drawing.finish();
+      if (p.check) {
+        const map=heatMap();
+        for (const {pts} of paths) for (let i=1;i<pts.length;i++) {
+          const [x,y]=pts[i], [a,b]=pts[i-1];
+          map.add([(x+a)/2,(y+b)/2],Math.hypot(x-a,y-b));
+        }
+        ctx.report?.("Peak "+map.show(ctx,15).toFixed(1)+" mm of line per 5 mm square");
+      }
+      return applyStyle({paths},ins[1]);
+    };
+    // Blend nearby clumps continuously. Do not feed the pull back into the seeded walk.
+    const cinch=(x,y,t)=>{
+      if (!p.cinch) return [x,y];
+      const strength=0.85*p.cinch/100*(p.end==="Finish" ? t : 1-t);
+      let dx=0, dy=0, sum=0;
+      for (const [cx,cy] of centers) {
+        const w=Math.max(0,1-((x-cx)**2+(y-cy)**2)/(4*R*R))**2;
+        dx+=w*(cx-x); dy+=w*(cy-y); sum+=w;
+      }
+      const k=strength/Math.max(1,sum);
+      return [Math.max(x0,Math.min(x1,x+k*dx)),Math.max(y0,Math.min(y1,y+k*dy))];
+    };
     const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
     const nS = Math.max(1, Math.min(40, Math.round(Number(p.strands) || 10)));
     const steps = Math.round(Math.max(100, Number(p.length) || 900) / ds);
 
+    if (steps*nS>500000) return incomplete(ctx,"walk steps",steps*nS,500000,"Shorten the strands.");
     for (let s = 0; s < nS; s++) {
       /* start pose */
       let px, py, th;
@@ -54174,15 +56379,12 @@ export default {
         ? (0.8 + 1.6 * rng()) * Math.PI * (2 / (kPref * kScale))
         : (18 + 70 * rng());
 
-      let seg = [[px, py]];
+      let seg = [cinch(px,py,0)];
       let segIn = null;
       const flushSeg = () => {
         if (seg.length > 1) {
-          if (total + seg.length > BUDGET) return false;
-          total += seg.length;
-          paths.push({ pts: seg, closed: false, layer: twoPen && segIn ? cpen : pen });
+          drawing.add({ pts: seg, closed: false, layer: twoPen && segIn ? cpen : pen });
         }
-        return true;
       };
 
       for (let i = 0; i < steps; i++) {
@@ -54253,16 +56455,16 @@ export default {
         if (twoPen) {
           if (segIn === null) segIn = inClump;
           if (inClump !== segIn) {
-            if (!flushSeg()) return applyStyle({ paths }, ins[1]);
+            flushSeg();
             seg = [seg.length ? seg[seg.length - 1] : [px, py]];
             segIn = inClump;
           }
         }
-        seg.push([px, py]);
+        seg.push(cinch(px,py,(i+1)/steps));
       }
-      if (!flushSeg()) return applyStyle({ paths }, ins[1]);
+      flushSeg();
     }
-    return applyStyle({ paths }, ins[1]);
+    return finish();
   },
 
   overlay(p, ctx, ins) {
@@ -54278,6 +56480,7 @@ export default {
 ## snowflake.js
 
 ```js
+import { unit, lengthMM } from "../nature.js";
 import { Pin, mulberry32, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -54285,7 +56488,7 @@ export default {
   name: "Snowflake",
   cat: "gen",
   group: "nature",
-  desc: "Snow crystals with true six-fold symmetry: one arm is grown from the seed and copied round the centre, so every flake is perfectly symmetric like the real thing while no two flakes in a sheet match. Styles: Dendrite (a main arm with mirrored side branches and sub-branches), Fern (dense feathery branching), Stellar (few branches, hexagonal plates on every tip, a large core plate), Plate (a big sectored hexagonal plate with short dendrites from its corners) and Paper (a child's cut-paper flake: a jagged mirrored silhouette with cut-out holes, shaken by Wobble). Arms sets the symmetry (6 is snow; 3, 4, 5, 8 and 12 are for art), Branches, Depth, Branch angle and Falloff shape the growth, Tip caps every arm with a needle, a plate, a fan or an arrow, Core sets the centre plate and Width turns centre lines into outlined rods that taper to the tips. Layout Rows fills a grid; Scatter drops a seeded flurry of different sizes and spins.",
+  desc: "Snow crystals with true six-fold symmetry: one arm is grown from the seed and copied round the centre, so every flake is perfectly symmetric like the real thing while no two flakes in a sheet match. Styles: Dendrite (a main arm with mirrored side branches and sub-branches), Fern (dense feathery branching), Stellar (few branches, hexagonal plates on every tip, a large core plate), Plate (a big sectored hexagonal plate with short dendrites from its corners) and Paper (a child's cut-paper flake: a jagged mirrored silhouette with cut-out holes, shaken by Wobble). Arms sets the symmetry (6 is snow; 3, 4, 5, 8 and 12 are for art), Branches, Depth, Branch angle and Falloff shape the growth, Tip caps every arm with a needle, a plate, a fan or an arrow, Core sets the centre plate and Width turns centre lines into outlined rods that taper to the tips. Layout Rows fills a grid; Scatter drops a seeded flurry of different sizes and spins. Grow dendrite branches by generation. Compare the shortest open stroke with the nib width.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths", "Lines")],
   params: [
@@ -54311,6 +56514,8 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 12 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "growth", label: "Branches (%)", type: "slider", def: 100, min: 0, max: 100, step: 1, showIf: p => p.style !== "Paper" },
+    { key: "nib", label: "Check nib (mm)", type: "slider", def: 0, min: 0, max: 2, step: 0.05 },
   ],
 
   compute(ins, p, ctx, node) {
@@ -54390,7 +56595,7 @@ export default {
             for (const sg of [-1, 1]) sub(x + Math.cos(dir) * len * s, y + Math.sin(dir) * len * s, dir + sg * sideAng, bl, level + 1, wk + 7);
           }
         }
-        if (st === "Stellar" && level === 1) shapes.push(hexagon(ex, ey, len * 0.16, dir));
+        if (st === "Stellar" && level === 1 && (p.growth ?? 100)*depth>=100) shapes.push(hexagon(ex, ey, len * 0.16, dir));
       };
       /* main arm */
       strokes.push({ pts: [[armStart, 0], [1, 0]], w: 0 });
@@ -54489,11 +56694,15 @@ export default {
         const a = (k / ARMS) * Math.PI * 2 + Math.PI / 2;
         const R = (q) => rot2(q, a);
         for (const s of A.strokes) {
+          const t = s.w ? unit((p.growth ?? 100)*depth/100+1-s.w) : 1;
+          if (!t) continue;
+          const [a,b] = s.pts;
+          const branch = t===1 ? s.pts : [a,a.map((v,i)=>v+(b[i]-v)*t)];
           if (unitW > 0.0005) {
             const w0 = unitW * (s.w === 0 ? 1 : s.w === 1 ? 0.6 : 0.4);
-            const r = rod(s.pts, w0, 0.3);
+            const r = rod(branch, w0, 0.3);
             if (r) emit(r.map(R), true);
-          } else emit(s.pts.map(R), false);
+          } else emit(branch.map(R), false);
         }
         for (const sh of A.shapes) emit(sh.map(R), true);
         for (const d of A.dots) { const c = R(d); emit(hexagon(c[0], c[1], 0.012, 0), true); }
@@ -54566,6 +56775,18 @@ export default {
       if (k < 0.9999 || Math.abs(ncx - cxm) > 1e-9 || Math.abs(ncy - cym) > 1e-9) items.forEach((q) => { q.pts = q.pts.map(([x, y]) => [ncx + (x - cxm) * k, ncy + (y - cym) * k]); });
       for (const q of items) { if (total > BUDGET) break; if (q.pts.length < 2) continue; paths.push({ pts: q.pts, closed: q.closed, layer: pen }); total += q.pts.length; }
     }
+    if (p.nib > 0) {
+      let min = Infinity, stroke;
+      for (const path of paths) {
+        if (path.closed) continue;
+        const len = lengthMM(path.pts);
+        if (len<min) { min=len; stroke=path; }
+      }
+      if (stroke) {
+        ctx.guide?.(stroke.pts);
+        ctx.report?.("Shortest stroke · "+min.toFixed(2)+" mm · "+(min/p.nib).toFixed(1)+" nib widths");
+      } else ctx.report?.("Select open branches to check stroke length");
+    }
     return applyStyle({ paths }, ins[0]);
   },
 
@@ -54596,9 +56817,9 @@ export default {
     params: [
       { key: "shape", label: "Shape", type: "select", options: ["Sphere", "Cube", "Tetrahedron", "Octahedron", "Icosahedron", "Dodecahedron"], def: "Sphere" },
       { key: "size", label: "Size mm", type: "slider", min: 10, max: 250, step: 1, def: 120 },
-      { key: "rx", label: "Rotate X °", type: "slider", min: -180, max: 180, step: 1, def: -20 },
-      { key: "ry", label: "Rotate Y °", type: "slider", min: -180, max: 180, step: 1, def: 30 },
-      { key: "rz", label: "Rotate Z °", type: "slider", min: -180, max: 180, step: 1, def: 0 },
+      { key: "rx", label: "Rotate X °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: -20 },
+      { key: "ry", label: "Rotate Y °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: 30 },
+      { key: "rz", label: "Rotate Z °", type: "slider", continuousAngle: true, min: -180, max: 180, step: 1, def: 0 },
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.4 },
       { key: "lat", label: "Latitudes (sphere)", type: "slider", min: 3, max: 24, step: 1, def: 9 },
       { key: "lon", label: "Longitudes (sphere)", type: "slider", min: 4, max: 24, step: 1, def: 12 },
@@ -54609,6 +56830,7 @@ export default {
       { key: "layer", label: "Pen", type: "pen", def: 0 },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, px: ctx.W / 2, py: ctx.H / 2 };
       const r = p.size / 2;
       const cx = p.px, cy = p.py;
       /* rotaatio ZYX */
@@ -54973,6 +57195,7 @@ export default {
 ## spikes3d.js
 
 ```js
+import { readSTL, meshIssue } from "../mesh-contract.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle, isStyle } from "../helpers.js";
 
 export default {
@@ -55018,60 +57241,7 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 41, showIf: p => Math.round(p.count) > 0 && p.length > 0 },
     { key: "layer", label: "Spike pen", type: "pen", def: 0, showIf: p => Math.round(p.count) > 0 && p.length > 0 },
   ],
-  onFile(dataUrl) {
-    const s = String(dataUrl);
-    if (!s.startsWith("data:")) throw new Error("binary intake missing - update the app");
-    const b64 = s.slice(s.indexOf(",") + 1);
-    const bin = atob(b64);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const CAP = 120000;
-    let tris = null;
-    if (u8.length >= 84) {
-      const dv = new DataView(u8.buffer);
-      const nT = dv.getUint32(80, true);
-      if (nT > 0 && 84 + 50 * nT === u8.length) {
-        if (nT > CAP) throw new Error("STL has " + nT + " triangles - decimate below " + CAP + " (Blender: Decimate modifier) and re-export");
-        tris = new Array(nT * 9);
-        for (let t = 0; t < nT; t++) {
-          const o = 84 + t * 50 + 12;
-          for (let k = 0; k < 9; k++) tris[t * 9 + k] = dv.getFloat32(o + k * 4, true);
-        }
-      }
-    }
-    if (!tris) {
-      /* ASCII STL: bin already is the text */
-      if (!/^\s*solid/.test(bin)) throw new Error("not an STL file (no binary header match, no 'solid' keyword)");
-      const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
-      tris = [];
-      let m;
-      while ((m = re.exec(bin))) {
-        tris.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
-        if (tris.length > CAP * 9) throw new Error("STL exceeds " + CAP + " triangles - decimate and re-export");
-      }
-      if (tris.length < 9 || tris.length % 9 !== 0) throw new Error("ASCII STL parse failed (" + tris.length / 3 + " vertices, not a multiple of 3)");
-    }
-    const n = tris.length / 9;
-    /* normalize: center at origin, longest dimension = 1, round for compact patches */
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < tris.length; i += 3) {
-      const x = tris[i], y = tris[i + 1], z = tris[i + 2];
-      if (!isFinite(x) || !isFinite(y) || !isFinite(z)) throw new Error("STL contains non-finite coordinates");
-      if (x < x0) x0 = x; if (x > x1) x1 = x;
-      if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (z < z0) z0 = z; if (z > z1) z1 = z;
-    }
-    const dim = Math.max(x1 - x0, y1 - y0, z1 - z0);
-    if (!(dim > 0)) throw new Error("STL is degenerate (zero size)");
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    const v = new Array(tris.length);
-    for (let i = 0; i < tris.length; i += 3) {
-      v[i] = Math.round(((tris[i] - cx) / dim) * 10000) / 10000;
-      v[i + 1] = Math.round(((tris[i + 1] - cy) / dim) * 10000) / 10000;
-      v[i + 2] = Math.round(((tris[i + 2] - cz) / dim) * 10000) / 10000;
-    }
-    return { kind: "mesh", tri: n, v, dims: [Math.round(((x1 - x0) / dim) * 10000) / 10000, Math.round(((y1 - y0) / dim) * 10000) / 10000, Math.round(((z1 - z0) / dim) * 10000) / 10000] };
-  },
+  onFile:readSTL,
   overlay(p,ctx) {
     const W=Number(ctx?.W),H=Number(ctx?.H);
     if (!(W>0&&H>0&&Number.isFinite(W)&&Number.isFinite(H))) return [];
@@ -55114,9 +57284,11 @@ export default {
     const face=(a,b,c)=>faces.push([a,b,c]);
     if(p.body==="Wired mesh"||p.body==="Imported STL") {
       const mesh=p.body==="Imported STL"?node?.data?.svg:ins?.[0];
-      if(!mesh||mesh.kind!=="mesh"||!Number.isInteger(mesh.tri)||mesh.tri<1||mesh.tri>120000||!mesh.v||mesh.v.length!==mesh.tri*9) return EMPTY;
+      const problem = meshIssue(mesh);
+      if (problem) ctx?.report?.(problem);
+      if (!mesh || problem) return EMPTY;
       const weld=new Map();
-      for(let t=0;t<mesh.tri;t++) {
+      for(let t=0;t<mesh.v.length/9;t++) {
         const ids=[];
         for(let c=0;c<3;c++) {
           const a=Array.from(mesh.v.slice(t*9+c*3,t*9+c*3+3));
@@ -55437,8 +57609,9 @@ export default {
   key: "split",
     name: "Split", cat: "duo",
     ins: [Pin("paths")],
-    outs: (node) => Array.from({ length: (node && node.params && Math.round(node.params.count)) || 3 }, (_, i) => Pin("paths", String(i + 1))),
+    outs: (node) => Array.from({ length: Math.max(2, Math.min(6, Math.round(node?.params?.count ?? 3) || 2)) }, (_, i) => Pin("paths", String(i + 1))),
     params: [
+    { key: "copies", label: "Active outputs", type: "slider", min: 0, max: 6, step: 1, def: 6 },
       { key: "count", label: "Outputs", type: "slider", min: 2, max: 6, step: 1, def: 3 },
       { key: "dx", label: "Δ X mm / output", type: "slider", min: -30, max: 30, step: 0.25, def: 2 },
       { key: "dy", label: "Δ Y mm / output", type: "slider", min: -30, max: 30, step: 0.25, def: 0 },
@@ -55449,10 +57622,11 @@ export default {
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      const n = Math.round(p.count);
+      const n = Math.max(2, Math.min(6, Math.round(p.count) || 2));
       const cx = ctx.W / 2, cy = ctx.H / 2;
       const outs = [];
       for (let i = 0; i < n; i++) {
+        if (i >= Math.round(p.copies ?? n)) { outs.push(EMPTY); continue; }
         const rng = mulberry32(p.seed * 77 + i * 991 + 3);
         const jx = p.jit ? (rng() - 0.5) * 2 * p.jit : 0;
         const jy = p.jit ? (rng() - 0.5) * 2 * p.jit : 0;
@@ -55460,12 +57634,13 @@ export default {
         const rad = ((p.drot * i) * Math.PI) / 180;
         const sc = 1 + (p.dscale * i) / 100;
         const ca = Math.cos(rad), sa = Math.sin(rad);
+        ctx.report?.((i+1) + " · " + tx.toFixed(1) + ", " + ty.toFixed(1) + " mm · " + p.drot*i + "° × " + sc.toFixed(2));
         outs.push({
           paths: src.paths.map((path) => ({
             ...path,
-            pts: path.pts.map(([x, y]) => {
+            pts: path.pts.map(([x, y, ...tail]) => {
               const dx0 = (x - cx) * sc, dy0 = (y - cy) * sc;
-              return [cx + dx0 * ca - dy0 * sa + tx, cy + dx0 * sa + dy0 * ca + ty];
+              return [cx + dx0 * ca - dy0 * sa + tx, cy + dx0 * sa + dy0 * ca + ty, ...tail];
             }),
           })),
         });
@@ -55488,11 +57663,12 @@ export default {
   group: "penout",
   desc: "Routes every incoming path to the output of its pen - one output per pen, in PENS order (pins 2 onward). Paths pass through untouched (geometry, closed flags and pen assignments all preserved) and keep their input order within each output; unused pens emit empty. The FIRST output is a preview tap: the Preview pen selector picks which single pen it carries (or All), and since the app's preview window always shows a selected node's first output, flipping the selector steps through the drawing one color at a time without disturbing the routing outputs at all - they never change with the selector, so nothing can be accidentally soloed out of an export. The natural partner of round = pen workflows: run Portrait with Pen assignment Cycle, split, and the feature lines, each shading round, or a background layer become independently routable branches - restyle one with Set Pen, thin one out, or drop it entirely, then bring the survivors back together with Merge. Layer numbers outside 0-11 wrap around modulo the pen count. No randomness: a pure router.",
   ins: [Pin("paths")],
-  outs: [Pin("paths", "Preview")].concat(PENS.map((pen) => Pin("paths", pen.name))),
+  get outs() { return [Pin("paths", "Preview")].concat(PENS.map((pen, i) => Pin("paths", (i+1) + " · " + pen.name))); },
   params: [
-    { key: "preview", label: "Preview pen", type: "select", options: ["All"].concat(PENS.map((pen) => pen.name)), def: "All" },
+    { key: "cycle", label: "Pen per frame", type: "check", def: false },
+    { key: "preview", label: "Preview pen", type: "select", options: ["All"].concat(PENS.map((_, i) => "pen:" + i)), optionLabel: key => key === "All" ? key : (+key.slice(4)+1) + " · " + PENS[+key.slice(4)].name, def: "All" },
   ],
-  compute(ins, p) {
+  compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
     const n = PENS.length;
     const buckets = PENS.map(() => []);
@@ -55500,8 +57676,11 @@ export default {
       const L = ((Math.round(pa.layer || 0) % n) + n) % n;
       buckets[L].push(pa);
     }
-    /* preview tap: unknown/renamed selections fall back to All */
-    const pi = PENS.findIndex((pen) => pen.name === p.preview);
+    /* Saved slots take precedence over names from legacy patches. */
+    if (new Set(PENS.map(pen => pen.name)).size < n) ctx?.report?.("Duplicate pen names. Check slot numbers.");
+    const slot = PENS.findIndex((_,i) => "pen:" + i === p.preview);
+    const pi = p.cycle ? (ctx?.frameIdx || 0) % n : p.preview === "All" ? -1 : slot>=0 ? slot : PENS.findIndex(pen => pen.name === p.preview);
+    if (pi<0 && p.preview!=="All") ctx?.report?.("Unknown legacy pen. Showing all pens.");
     const prev = pi >= 0 ? (buckets[pi].length ? { paths: buckets[pi] } : EMPTY)
       : (src.paths && src.paths.length ? { paths: src.paths } : EMPTY);
     return [prev].concat(buckets.map((b) => (b.length ? { paths: b } : EMPTY)));
@@ -55512,6 +57691,7 @@ export default {
 ## spore_print.js
 
 ```js
+import { mark } from "../nature.js";
 import { Pin, EMPTY, PENS, mulberry32, hash2, noise2, pathLength, applyStyle } from "../helpers.js";
 
 export default {
@@ -55519,9 +57699,9 @@ export default {
   name: "Spore Print",
   cat: "gen",
   group: "nature",
-  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop.",
+  desc: "Mushroom spore prints: the radial gill pattern a cap leaves on paper overnight. Gills follow real lamellula anatomy \u2014 a few primaries run from the blank stem disc to the rim, and shorter tiers spawn in the widening gaps so line spacing stays even (Gap sets it, Primaries the innermost count). Wobble bends the lines hand-dusted, Swirl twists the whole print, Edge makes the cap rim irregular. Fade breaks lines into a dusty falloff that strengthens toward the rim, Dust scatters spore specks between the gills, and Rim band adds a dense tick ring at the very edge. Count drops several caps on one sheet with varied sizes, like a real spore-print collection. Tip: two overlapping prints on different pens with Transparent-style layering reads like a double drop. Set Deposit to reveal dust clockwise from Start angle. The Dust output isolates the settled specks, including when both pens are identical. Check the closest pair of visible gill starts and compare their spacing with a pen stroke.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths", "Print"), Pin("paths", "Dust")],
   params: [
     { key: "count", label: "Prints", type: "slider", min: 1, max: 6, step: 1, def: 1 },
     { key: "size", label: "Cap radius", type: "slider", min: 15, max: 90, step: 1, def: 55 },
@@ -55540,6 +57720,9 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 40, step: 1, def: 12 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "dustPen", label: "Dust pen", type: "pen", def: 0 },
+    { key: "deposit", label: "Deposit %", type: "slider", min: 0, max: 100, step: 0.5, def: 100, showIf: p => p.dust > 0.02 },
+    { key: "start", label: "Start angle °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.dust > 0.02 && p.deposit < 100 },
+    { key: "check", label: "Inspect gill bases", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const { W, H } = ctx;
@@ -55561,10 +57744,10 @@ export default {
     const nP = Math.max(1, Math.round(p.count));
     const m = Math.max(0, p.margin);
     const lox = m, loy = m, hix = W - m, hiy = H - m;
-    if (hix - lox < 10 || hiy - loy < 10) return EMPTY;
+    if (hix - lox < 10 || hiy - loy < 10) return [EMPTY, EMPTY];
     const pen = Math.round(p.layer) % PENS.length;
     const dustPen = Math.round(p.dustPen) % PENS.length;
-    const paths = [];
+    const paths = [], dust = [];
     let budget = 112000;
     const push = (pts, closed, layer) => {
       if (pts.length < 2 || budget <= 0) return;
@@ -55631,6 +57814,7 @@ export default {
         gen++;
       }
 
+      const bases = [];
       const latAmp = p.wobble * 1.3; // lateral waviness in mm
       for (const g of gills) {
         if (budget <= 0) break;
@@ -55639,8 +57823,13 @@ export default {
         if (rEnd - g.r0 < 1.5) continue;
         // walk outward in dropout chunks (fade strengthens toward the rim)
         let run = [];
+        let started = false;
         const flush = () => {
-          if (run.length >= 2 && pathLength(run, false) > 0.9) push(run, false, pen);
+          if (run.length >= 2 && pathLength(run, false) > 0.9) {
+            if (p.check && !started) bases.push(run[0]);
+            started = true;
+            push(run, false, pen);
+          }
           run = [];
         };
         let cPos = 0, cLen = 0, cKeep = true;
@@ -55662,6 +57851,19 @@ export default {
           run.push([P.x + Math.cos(th) * r, P.y + Math.sin(th) * r]);
         }
         flush();
+      }
+      if (bases.length > 1) {
+        bases.sort((a,b)=>a[0]-b[0]);
+        let gap = Infinity, pair;
+        for (let i=0; i<bases.length; i++) {
+          const [x,y] = bases[i];
+          for (let j=i+1; j<bases.length && bases[j][0]-x<gap; j++) {
+            const d = Math.hypot(bases[j][0]-x,bases[j][1]-y);
+            if (d < gap) { gap = d; pair = [bases[i],bases[j]]; }
+          }
+        }
+        for (const pt of pair) mark(ctx,pt);
+        ctx.report?.("Closest gill starts · "+gap.toFixed(2)+" mm");
       }
 
       /* rim band: dense short ticks hugging the irregular edge */
@@ -55690,16 +57892,19 @@ export default {
           if (r < hole + 0.8) continue;
           const dx = P.x + Math.cos(a) * r, dy = P.y + Math.sin(a) * r;
           const dr = 0.12 + rngD() * 0.22;
+          // Consume the same sequence even for unrevealed sectors.
+          if ((a/(2*Math.PI) - p.start/360 + 1) % 1 >= p.deposit/100) continue;
           const pts = [];
           for (let k2 = 0; k2 < 6; k2++) {
             const aa = (k2 / 6) * Math.PI * 2;
             pts.push([dx + Math.cos(aa) * dr, dy + Math.sin(aa) * dr]);
           }
           push(pts, true, dustPen);
+          dust.push(paths.at(-1));
         }
       }
     }
-    return applyStyle({ paths }, ins[0]);
+    return [applyStyle({ paths }, ins[0]), applyStyle({paths:dust}, ins[0])];
   },
 };
 ```
@@ -55707,6 +57912,7 @@ export default {
 ## squiggle.js
 
 ```js
+import { readRhythm, rhythmAt } from "../deformation.js";
 import { Pin, EMPTY, hash2, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -55714,22 +57920,29 @@ export default {
   name: "Squiggle",
   cat: "mod",
   group: "deform",
-  desc: "Replaces each line with a waveform travelling along it in the path's own frame. Loops draws overlapping pen coils (trochoid - loops appear when Amplitude x 2pi exceeds Period); Sine, Triangle and Square are classic waves; Seismic is seeded noise bursts between calm stretches; Glitch holds quantized offset steps that jump every period. On closed paths the period snaps so whole cycles fit and the seam stays continuous. Compare Zigzag's Spine input: that draws wave ROWS around a path, this rewrites the line itself.",
+  desc: "Replaces each line with a waveform travelling along it in the path's own frame. Loops draws overlapping pen coils (trochoid - loops appear when Amplitude x 2pi exceeds Period); Sine, Triangle and Square are classic waves; Seismic is seeded noise bursts between calm stretches; Glitch holds quantized offset steps that jump every period. On closed paths the period snaps so whole cycles fit and the seam stays continuous. Compare Zigzag's Spine input: that draws wave ROWS around a path, this rewrites the line itself. Rhythm repeats signed heights along the stroke. Lock the phase to the paper X or Y coordinate for aligned rows or columns, even when adjacent strokes reverse.",
   ins: [Pin("paths")],
   outs: [Pin("paths")],
   params: [
-    { key: "mode", label: "Waveform", type: "select", options: ["Loops", "Sine", "Triangle", "Square", "Seismic", "Glitch"], def: "Loops" },
+    { key: "mode", label: "Waveform", type: "select", options: ["Loops", "Sine", "Triangle", "Square", "Seismic", "Glitch", "Rhythm"], def: "Loops" },
     { key: "amp", label: "Amplitude mm", type: "slider", min: 0.3, max: 15, step: 0.1, def: 2.5 },
     { key: "period", label: "Period mm", type: "slider", min: 1.5, max: 60, step: 0.5, def: 7 },
     { key: "levels", label: "Levels (Glitch)", type: "slider", min: 2, max: 9, step: 1, def: 4 },
     { key: "seed", label: "Seed (Seismic/Glitch)", type: "seed", def: 17 },
+    { key: "rhythm", label: "Rhythm −1 … 1", type: "text", def: "1 0 -0.5 0 1 -1", showIf: p => p.mode === "Rhythm" },
+    { key: "phase", label: "Rhythm phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.mode === "Rhythm" },
+    { key: "lock", label: "Phase reference", type: "select", options: ["Path","Paper X","Paper Y"], def: "Path", showIf: p => p.mode !== "Seismic" && p.mode !== "Glitch" },
   ],
-  compute(ins, p) {
+  compute(ins, p, ctx = {}) {
     const src = ins[0] || EMPTY;
     if (!src.paths.length) return EMPTY;
     const A = Math.max(0.05, p.amp);
     const lam0 = Math.max(1, p.period);
     const TWO = Math.PI * 2;
+    const beat = p.mode==="Rhythm" && readRhythm(p.rhythm);
+    const axis = ["Paper X","Paper Y"].indexOf(p.lock);
+    const locked = axis>=0 && !["Seismic","Glitch"].includes(p.mode);
+    let shortest = Infinity;
     const out = [];
     const BUDGET = 118000;
     let total = 0;
@@ -55740,7 +57953,8 @@ export default {
         return;
       }
       let lam = lam0;
-      if (pa.closed) lam = L / Math.max(1, Math.round(L / lam0));
+      if (pa.closed && !locked) lam = L / Math.max(1, Math.round(L / lam0));
+      shortest=Math.min(shortest,lam);
       const step = Math.max(0.25, Math.min(1.2, lam / 14));
       const pts = resample(pa.pts, pa.closed, step);
       const N = pts.length;
@@ -55757,11 +57971,14 @@ export default {
         let tx = pts[nI][0] - pts[pI][0], ty = pts[nI][1] - pts[pI][1];
         const tl = Math.hypot(tx, ty) || 1;
         tx /= tl; ty /= tl;
+        if (locked && (axis===0?tx:ty)<0) { tx=-tx; ty=-ty; }
         const nx = -ty, ny = tx;
-        const s = dArr[i];
+        const s = locked ? pts[i][axis] : dArr[i];
         const ph = ((s / lam) % 1 + 1) % 1;
         let along = 0, across = 0;
-        if (p.mode === "Loops") {
+        if (beat) {
+          across=A*rhythmAt(beat,Math.floor(s/lam),p.phase);
+        } else if (p.mode === "Loops") {
           const t = ph * TWO;
           along = A * Math.sin(t);
           across = A * Math.cos(t);
@@ -55788,6 +58005,7 @@ export default {
       out.push({ pts: qpts, closed: pa.closed, layer: pa.layer });
       total += N;
     });
+    if ((beat || locked) && Number.isFinite(shortest)) ctx.report?.("Shortest period · "+shortest.toFixed(2)+" mm");
     return { paths: out };
   },
 };
@@ -55887,6 +58105,7 @@ export default {
 ## starchart.js
 
 ```js
+import { segmentIndex } from "../science.js";
 import { Pin, mulberry32, hash2, noise2, applyStyle, fontStrokes } from "../helpers.js";
 
 export default {
@@ -55898,7 +58117,7 @@ export default {
   name: "Star Chart",
   cat: "gen",
   group: "scientific",
-  desc: "A coordinate chart drowning in observations. System Polar draws concentric ring bundles (every ring is 1..Band close-set lines with seeded spacing jitter), radial spokes, rim ticks and degree labels around the outer edge, with a clean center Hole for a title; Cartesian rules a banded graph grid with axis numbers instead. Wear breaks the graticule lines into worn seeded fragments and Wobble gives them a drafting hand. Hits scatters up to thousands of dots over the chart through a density field: Patchiness clumps them into drifts and voids, Falloff pulls them outward (+) or toward the center (-), and every dot is a tiny filled polygon between Dot min and Dot max (small ones common, big ones rare). Grid pen and Hit pen split the two layers for a two-colour plot. All placement is seeded and deterministic.",
+  desc: "A coordinate chart drowning in observations. System Polar draws concentric ring bundles (every ring is 1..Band close-set lines with seeded spacing jitter), radial spokes, rim ticks and degree labels around the outer edge, with a clean center Hole for a title; Cartesian rules a banded graph grid with axis numbers instead. Wear breaks the graticule lines into worn seeded fragments and Wobble gives them a drafting hand. Hits scatters up to thousands of dots over the chart through a density field: Patchiness clumps them into drifts and voids, Falloff pulls them outward (+) or toward the center (-), and every dot is a tiny filled polygon between Dot min and Dot max (small ones common, big ones rare). Grid pen and Hit pen split the two layers for a two-colour plot. All placement is seeded and deterministic. Accumulate observations on a stationary grid. Grid hits measures which observation discs touch the surviving grid lines, excluding labels.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -55920,6 +58139,8 @@ export default {
     { key: "margin", label: "Margin", type: "slider", min: 0, max: 60, step: 1, def: 15 },
     { key: "gpen", label: "Grid pen", type: "pen", def: 0 },
     { key: "hpen", label: "Hit pen", type: "pen", def: 0 },
+    { key: "exposure", label: "Observations (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Grid hits", type: "check", def: false },
   ],
 
   overlay(p, ctx, ins, node) {
@@ -55967,7 +58188,13 @@ export default {
 
     /* draw a parametric graticule line f(t) -> [x,y], t in 0..1, with
        wobble and seeded wear gaps */
-    const worn = (f, lenMm, wid, layer, closed) => {
+    const grid=p.check ? segmentIndex() : null;
+    let observed=0,hits=0;
+    const stroke=(pts,layer)=>{
+      if (grid) for (let i=1;i<pts.length;i++) grid.add(pts[i-1],pts[i]);
+      push(pts,false,layer);
+    };
+    const worn = (f, lenMm, wid, layer) => {
       const n = Math.max(6, Math.ceil(lenMm / 2.2));
       let seg = [];
       let gapUntil = -1;
@@ -55980,11 +58207,11 @@ export default {
           const q = f(t);
           const wq = wob > 0.01 ? (noise2(t * 9 + wid * 0.7, wid * 1.9, kSeed + 7) - 0.5) * 2 * wob * 0.5 : 0;
           seg.push([q[0] + wq * q[2], q[1] + wq * q[3]]);
-        } else if (seg.length > 1) { push(seg.splice(0), false, layer); }
+        } else if (seg.length > 1) { stroke(seg.splice(0),layer); }
         else seg.length = 0;
         if (used > BUDGET) break;
       }
-      if (seg.length > 1) push(seg, false, closed && seg.length > n * 0.98 ? layer : layer);
+      if (seg.length > 1) stroke(seg,layer);
     };
 
     const nRings = Math.max(2, Math.round(p.rings));
@@ -56006,6 +58233,8 @@ export default {
     const dot = (x, y) => {
       const t = rng();
       const r = p.dotmin + Math.max(0, p.dotmax - p.dotmin) * t * t;
+      observed++;
+      if (grid?.touches([x,y],r)) hits++;
       const nseg = r > 0.7 ? 7 : 5;
       const pts = [];
       const a0 = rng() * TAU;
@@ -56054,7 +58283,7 @@ export default {
         }
       }
       /* hits in the annulus */
-      const nH = Math.max(0, Math.round(p.hits));
+      const nH = Math.max(0, Math.round(p.hits*(p.exposure??100)/100));
       for (let i = 0; i < nH; i++) {
         const rr = Math.sqrt(rng());
         const r = Math.sqrt(holeR * holeR + rr * rr * (R * R - holeR * holeR));
@@ -56095,7 +58324,7 @@ export default {
         wid++;
         if (p.labels && i > 0) text(String(i * 10), x0 + (i / cols) * (x1 - x0), y1 + 4, 2.2, 0, gpen);
       }
-      const nH = Math.max(0, Math.round(p.hits));
+      const nH = Math.max(0, Math.round(p.hits*(p.exposure??100)/100));
       for (let i = 0; i < nH; i++) {
         const x = x0 + rng() * (x1 - x0), y = y0 + rng() * (y1 - y0);
         const rr = Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) / (Math.hypot(x1 - x0, y1 - y0) / 2);
@@ -56106,6 +58335,7 @@ export default {
         if (used > BUDGET) break;
       }
     }
+    if (p.check) ctx.report?.(hits+"/"+observed+" observations on grid · "+(100*hits/Math.max(1,observed)).toFixed(1)+"%");
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -56152,7 +58382,7 @@ export default {
       const paths = [];
       const SP = Math.round(p.starPen), LP = Math.round(p.linePen);
       /* yhdysviivat */
-      const seg = (a, b) => paths.push({ pts: [[stars[a][0], stars[a][1]], [stars[b][0], stars[b][1]]], closed: false, layer: LP });
+      const seg = (a, b) => Math.min(stars[a][2],stars[b][2]) >= (p._brightness??0) && paths.push({ pts: [[stars[a][0], stars[a][1]], [stars[b][0], stars[b][1]]], closed: false, layer: LP });
       const d2 = (a, b) => {
         const dx = stars[a][0] - stars[b][0], dy = stars[a][1] - stars[b][1];
         return dx * dx + dy * dy;
@@ -57035,11 +59265,13 @@ export default {
 ## stone.js
 
 ```js
+import { radians } from "../nature.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "stone",
-    name: "Stone", cat: "gen", group: "nature",
+    name: "Stone", desc: "Merge shallow turns in each stone outline. The check groups hatch lengths by face, clockwise from the first interior spoke.",
+    cat: "gen", group: "nature",
     ins: [Pin("style", "Style")], outs: [Pin("paths")],
     params: [
       { key: "count", label: "Stones", type: "slider", min: 1, max: 40, step: 1, def: 8 },
@@ -57054,6 +59286,8 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 173 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
       { key: "shadePen", label: "Shade pen", type: "pen", def: 0 },
+      { key: "merge", label: "Merge below (°)", type: "slider", def: 0, min: 0, max: 60, step: 1 },
+      { key: "check", label: "Inspect hatching", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -57073,25 +59307,55 @@ export default {
           radii.push(r);
           outline.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82]);
         }
+        if (p.merge > 0) {
+          for (let i=outline.length-1; i>=0 && outline.length>3; i--) {
+            const [a,b] = outline.at(i-1), [x,y] = outline[i], [u,v] = outline[(i+1)%outline.length];
+            const turn = Math.atan2((x-a)*(v-y)-(y-b)*(u-x),(x-a)*(u-x)+(y-b)*(v-y));
+            if (Math.abs(turn) < radians(p.merge)) outline.splice(i,1);
+          }
+        }
         paths.push({ pts: outline, closed: true, layer: L });
         /* sisafasetit: muutama viiva reunapisteista sisaan -> kolmiulotteinen lohkare */
+        const hi = [cx - sz * 0.12, cy - sz * 0.12], spokes = [];
         if (p.shade) {
-          const hi = [cx - sz * 0.12, cy - sz * 0.12];
           const nEdge = Math.min(nF, 3 + Math.floor(rr() * 3));
           for (let k = 0; k < nEdge; k++) {
-            const idx = Math.floor(rr() * nF);
+            const idx = Math.floor(rr() * outline.length);
+            if (p.check && !spokes.includes(outline[idx])) spokes.push(outline[idx]);
             paths.push({ pts: [outline[idx], hi], closed: false, layer: L });
           }
         }
         /* viivoitusvarjo alaoikealla */
         if (p.hatch > 0.05) {
+          const angle = ([x,y])=>Math.atan2(y-hi[1],x-hi[0]);
+          spokes.sort((a,b)=>angle(a)-angle(b));
+          const ink = Array(Math.max(1,spokes.length)).fill(0);
           const nH = Math.round(p.hatch * 10);
           for (let s = 0; s < nH; s++) {
             const t = s / (nH + 1);
             const y = cy + sz * 0.1 + t * sz * 0.32;
             const half = sz * 0.4 * (1 - t) * 0.6;
+            if (p.check) {
+              // Split the stroke at each radial facet boundary before measuring.
+              const x=cx+sz*.05, dx=half, dy=-half*.4;
+              const cuts=[0,1];
+              for (const [u,v] of spokes) {
+                const rx=u-hi[0], ry=v-hi[1], det=dx*ry-dy*rx;
+                if (Math.abs(det)<1e-10) continue;
+                const f=((hi[0]-x)*ry-(hi[1]-y)*rx)/det;
+                const g=((hi[0]-x)*dy-(hi[1]-y)*dx)/det;
+                if (f>0 && f<1 && g>0) cuts.push(f);
+              }
+              cuts.sort((a,b)=>a-b);
+              for (let j=1; j<cuts.length; j++) {
+                const t=(cuts[j-1]+cuts[j])/2, a=angle([x+dx*t,y+dy*t]);
+                const face=spokes.findLastIndex(pt=>angle(pt)<=a);
+                ink[face<0 ? ink.length-1 : face] += (cuts[j]-cuts[j-1])*Math.hypot(dx,dy);
+              }
+            }
             paths.push({ pts: [[cx + sz * 0.05, y], [cx + sz * 0.05 + half, y - half * 0.4]], closed: false, layer: SP });
           }
+          if (p.check) ctx.report?.("Stone "+placed.length+" · "+"faces "+ink.map(v=>v.toFixed(2)).join(" / ")+" mm");
         }
       };
       const n = Math.round(p.count);
@@ -57562,7 +59826,7 @@ export default {
   name: "Stripe Discs",
   cat: "mod",
   group: "deform",
-  desc: "Op-art rotated discs after Bridget Riley: a field of stripes is cut by circles, and inside each circle the field is rotated about the circle's centre while outside it runs on untouched, so the stripes appear to twist through round lenses. With nothing wired the node draws its own stripes (Stripe spacing, Stripe angle); wire any lines into Field to twist those instead. Layout Grid places Columns x Rows discs (Jitter nudges them), Random scatters Count discs without overlap (Radius variation shrinks some). Rotation sets how the disc angles vary: Progressive steps by Angle step disc by disc, Rows and Columns step per row or column, Alternate flips +/- step, Random and Noise are seeded; Angle is the base - wire Frame into it to spin every disc. Gap parts the rotated content from the rim, Rim draws the circle itself, and Disc pen recolours the twisted content. Overlay shows the discs.",
+  desc: "Op-art rotated discs after Bridget Riley: a field of stripes is cut by circles, and inside each circle the field is rotated about the circle's centre while outside it runs on untouched, so the stripes appear to twist through round lenses. With nothing wired the node draws its own stripes (Stripe spacing, Stripe angle); wire any lines into Field to twist those instead. Layout Grid places Columns x Rows discs (Jitter nudges them), Random scatters Count discs without overlap (Radius variation shrinks some). Rotation sets how the disc angles vary: Progressive steps by Angle step disc by disc, Rows and Columns step per row or column, Alternate flips +/- step, Random and Noise are seeded; Angle is the base - wire Frame into it to spin every disc. Gap parts the rotated content from the rim, Rim draws the circle itself, and Disc pen recolours the twisted content. Overlay shows the discs. Phase lock gives the built-in stripes the same offset from every disc centre. Wired fields retain the original clipping rule. Check tips marks short chords in the preview.",
   ins: [Pin("paths", "Field (optional)")],
   outs: [Pin("paths")],
   params: [
@@ -57585,6 +59849,9 @@ export default {
     { key: "layer", label: "Stripe pen", type: "pen", def: 0 },
     { key: "penMode", label: "Disc pen", type: "select", options: ["Same as field", "Disc pen"], def: "Same as field" },
     { key: "penDisc", label: "Disc pen", type: "pen", def: 2, showIf: (p) => p.penMode === "Disc pen" },
+    { key: "sync", label: "Lock disc phase", type: "check", def: false },
+    { key: "phase", label: "Disc phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.sync },
+    { key: "tips", label: "Check tips mm", type: "slider", min: 0, max: 10, step: 0.1, def: 0 },
   ],
 
   /* shared disc placement: [cx, cy, r, angleRad] per disc — same code feeds compute and overlay */
@@ -57766,19 +60033,42 @@ export default {
       for (const r of runs(q.pts, q.closed, outside, circleOf, gap)) emit(r, q.layer);
       if (budget <= 0) break;
     }
+    let short=0;
+    const chord=(pts,layer)=>{
+      if (p.tips>0 && Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<p.tips) {
+        short++;
+        ctx.guide?.(pts);
+      }
+      emit(pts,layer);
+    };
+    if (p.sync && src?.paths.length) ctx.report?.("Phase lock applies to built-in stripes only");
     /* ---- inside each disc: clip the field to the disc (shrunk by gap), rotate about its centre ---- */
     for (let di = 0; di < discs.length && budget > 0; di++) {
       const d = discs[di], ri = d[2] - gap;
       if (ri <= 0.2) continue;
       const ca = Math.cos(d[3]), sa = Math.sin(d[3]);
+      if (p.sync && !src?.paths.length) {
+        const a = p.stripeAngle*Math.PI/180+d[3];
+        const ux=Math.cos(a), uy=Math.sin(a);
+        const step=cl(p.spacing,0.3,200), offset=(p.phase%360)/360;
+        for (let k=Math.ceil(-ri/step-offset); k<=Math.floor(ri/step-offset); k++) {
+          const dist=(k+offset)*step;
+          const half=Math.sqrt(Math.max(0,ri*ri-dist*dist));
+          if (half<1e-5) continue;
+          const x=d[0]-uy*dist,y=d[1]+ux*dist;
+          chord([[x-ux*half,y-uy*half],[x+ux*half,y+uy*half]],recolor?penD:pen);
+        }
+        continue;
+      }
       const inside = (pt) => Math.hypot(pt[0] - d[0], pt[1] - d[1]) < ri;
       for (const q of field) {
         if (q.bb[2] < d[0] - ri || q.bb[0] > d[0] + ri || q.bb[3] < d[1] - ri || q.bb[1] > d[1] + ri) continue;
         for (const r of runs(q.pts, q.closed, inside, () => di, -gap)) {
-          emit(r.map(([x, y]) => { const px = x - d[0], py = y - d[1]; return [d[0] + px * ca - py * sa, d[1] + px * sa + py * ca]; }), recolor ? penD : q.layer);
+          chord(r.map(([x, y]) => { const px = x - d[0], py = y - d[1]; return [d[0] + px * ca - py * sa, d[1] + px * sa + py * ca]; }), recolor ? penD : q.layer);
         }
       }
     }
+    if (p.tips>0) ctx.report?.(short+" short disc chords");
     /* ---- rims ---- */
     if (p.rim) for (const d of discs) {
       const n = Math.max(24, Math.min(160, Math.round(d[2] * 2.2)));
@@ -57794,7 +60084,7 @@ export default {
 ## subway.js
 
 ```js
-import { Pin, mulberry32, applyStyle } from "../helpers.js";
+import { Pin, fontStrokes, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
   key: "subway",
@@ -57805,6 +60095,7 @@ export default {
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
+    { key: "numbers", label: "Number stations", type: "check", def: false, showIf:p=>p.stations },
       { key: "lines", label: "Lines", type: "slider", min: 1, max: 8, step: 1, def: 5 },
       { key: "grid", label: "Grid step mm", type: "slider", min: 6, max: 24, step: 1, def: 12 },
       { key: "gap", label: "Line gap mm", type: "slider", min: 1, max: 4, step: 0.25, def: 2 },
@@ -57817,6 +60108,7 @@ export default {
       { key: "seed", label: "Seed", type: "seed", def: 7 }
     ],
     compute(ins, p, ctx) {
+      if (!(Number.isFinite(p.statEvery) && p.statEvery >= 12)) p = { ...p, statEvery: 12 };
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const x0 = m, y0 = m, x1 = W - m, y1 = H - m;
@@ -57828,8 +60120,9 @@ export default {
       const DIR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
       const paths = [];
       const BUDGET = 120000;
-      let total = 0;
+      let total = 0, requested = 0, stations = 0;
       const push = (pts, closed, layer) => {
+        requested += pts.length;
         if (pts.length < 2 || total + pts.length > BUDGET) return;
         total += pts.length;
         paths.push({
@@ -57985,11 +60278,13 @@ export default {
         };
         for (let li = 0; li < linePolys.length; li++) {
           const P = linePolys[li].poly;
+          let station = 0;
           let acc = p.statEvery * 0.5;
           for (let i = 1; i < P.length; i++) {
             const ds = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
             let s = 0;
             while (acc + (ds - s) >= p.statEvery) {
+              if (stations>=100000) throw new Error("More than 100,000 stations. Increase station spacing.");
               const need = p.statEvery - acc;
               s += need;
               const t = s / ds;
@@ -58003,6 +60298,9 @@ export default {
                   if (segD(sx, sy, sg) < GAP * 1.8) { inter = true; break; }
                 }
               }
+              station++; stations++;
+              if (p.numbers) for (const stroke of fontStrokes(String(station), 2, 1).strokes)
+                push(stroke.map(([x,y])=>[sx+2+x,sy+y]),false,Math.round(p.statPen));
               if (inter) push(circle(sx, sy, GAP * 1.3), true, Math.round(p.statPen));
               else push(circle(sx, sy, 1.0), true, linePolys[li].layer);
               acc = 0;
@@ -58011,6 +60309,7 @@ export default {
           }
         }
       }
+      ctx.report?.(stations + " stations · " + p.statEvery + " mm along route · " + total + "/" + requested + " points");
       return applyStyle({ paths }, ins[0]);
     }
   
@@ -58094,6 +60393,8 @@ export default {
   params: [],
   compute(ins, p, ctx) {
     const s = ctx.surface;
+    ctx.report?.(s ? "Independent content · paper "+s.number+" · print rank "+s.printRank+"/"+s.count
+      : "Canvas fallback · paper 1 of 1. Open Surface Composer for independent paper values.");
     if (!s) return [1, 1, 1, ctx.W / 2, ctx.H / 2, 0, ctx.W, ctx.H, 0, 1, 0];
     return [s.number, s.printRank, s.count, s.centerXmm, s.centerYmm, s.rotationDeg, s.widthMm, s.lengthMm, s.distanceMm, s.seed, s.t];
   }
@@ -58142,7 +60443,7 @@ export default {
 
 ```js
 import { adaptiveSvgText } from "../adaptive-svg.js";
-import { Pin, EMPTY } from "../helpers.js";
+import { Pin, EMPTY, PENS } from "../helpers.js";
 import { placeImportedPaths } from "../import-placement.js";
 import { parseSvgWithLayers } from "../svg-layer-parser.js";
 
@@ -58153,6 +60454,7 @@ export default {
     name: "Import SVG", cat: "gen", group: "textimg", ins: [Pin("style", "Style")], outs: [Pin("paths")],
     desc: "Import SVG with layer and colour controls. Adaptive curves measures subdivision accuracy after SVG transforms and before paper placement, using Curve tolerance mm. Raw curve commands are retained in newly imported projects so the tolerance can be changed later. Earlier frozen-path projects keep their stored geometry until reimported. Uniform legacy uses the original importer. Very fine requests exceeding 100k points are refused; increase the tolerance. Unsupported SVG features retain the existing importer limitations.",
     params: [
+      { key: "progress", label: "Groups %", type: "slider", min: 0, max: 100, step: 1, def: 100 },
       { key: "curveMode", label: "Curve sampling", type: "select", options: ["Adaptive", "Uniform legacy"], def: "Adaptive" },
       { key: "curveTolerance", label: "Curve tolerance mm", type: "slider", min: .005, max: .5, step: .005, def: .05, showIf: p => p.curveMode === "Adaptive" },
       { key: "filename", label: "SVG file", type: "file", def: "" },
@@ -58180,8 +60482,14 @@ export default {
         svg=entries.get(tolerance);
       }
       if (!svg) return EMPTY;
+      const groupKey = sp => sp.group || svg.layers?.[sp.sourceLayer]?.name || sp.sourceLayer || "root";
+      const groups = [...new Set(svg.paths.map(sp => groupKey(sp)))];
+      const shown = new Set(groups.slice(0,Math.ceil(groups.length*(p.progress ?? 100)/100)));
+      ctx.report?.((svg.width || svg.bbox.w) + " × " + (svg.height || svg.bbox.h) + " · " + shown.size + "/" + groups.length + " groups · " + ([...shown].at(-1) || "—"));
+      if (svg.ignored?.length) ctx.report?.("Ignored " + svg.ignored.map(([tag,n])=>tag+" × "+n).join(", "));
+      ctx.report?.((svg.colors || []).slice(0,32).map((c,i)=> c + " → " + (1+(p.colmode === "Single pen" ? Math.round(p.layer) : i%PENS.length))).join(" · "));
       return placeImportedPaths(svg, p, ctx, ins[0], (sp) => {
-        if (sp.shapeVisible === false) return false;
+        if (!shown.has(groupKey(sp)) || sp.shapeVisible === false) return false;
         const id = sp.sourceLayer;
         if (id == null) return true; // legacy frozen patches
         return p.visibleLayers?.[id] ?? svg.layers?.[id]?.visible ?? true;
@@ -58419,13 +60727,15 @@ export default {
     ins: [Pin("value", "Select"), Pin("paths", "A"), Pin("paths", "B"), Pin("paths", "C")],
     outs: [Pin("paths")],
     params: [
+    { key: "fixed", label: "Fixed A/B/C slots", type: "check", def: false },
       { key: "sel", label: "Select (if unwired, wire Steps)", type: "slider", min: 0, max: 2, step: 1, def: 0 }
     ],
     compute(ins, p) {
       const val = typeof ins[0] === "number" ? ins[0] : p.sel;
       const wired = [];
       for (let i = 1; i <= 3; i++) {
-        if (ins[i] && ins[i].paths && ins[i].paths.length) wired.push(ins[i]);
+        if (p.fixed) wired.push(ins[i] || EMPTY);
+        else if (ins[i] && ins[i].paths && ins[i].paths.length) wired.push(ins[i]);
       }
       if (!wired.length) return EMPTY;
       const idx = ((Math.floor(val) % wired.length) + wired.length) % wired.length;
@@ -58485,12 +60795,14 @@ export default {
 ## tangle.js
 
 ```js
+import { crossingCount } from "../deformation.js";
 import { Pin, EMPTY, noise2, resample } from "../helpers.js";
 
 export default {
   key: "tangle",
     name: "Tangle Zone", cat: "mod", group: "deform", ins: [Pin("paths")], outs: [Pin("paths")],
-    params: [
+    desc: "Unwind a noisy tangle from its edges towards its centre. Compare strict line crossings before and after the deformation. Shared endpoints are excluded.",
+  params: [
       { key: "shape", label: "Zone", type: "select", options: ["Rectangle", "Circle"], def: "Rectangle" },
       { key: "cx", label: "Center X mm", type: "slider", min: 0, max: 400, step: 1, def: 150 },
       { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100 },
@@ -58499,14 +60811,24 @@ export default {
       { key: "strength", label: "Strength mm", type: "slider", min: 0, max: 80, step: 0.5, def: 25 },
       { key: "scale", label: "Noise scale", type: "slider", min: 0.01, max: 0.3, step: 0.005, def: 0.05 },
       { key: "seed", label: "Seed", type: "seed", def: 31 },
+      { key: "unwind", label: "Unwind %", type: "slider", min: 0, max: 100, step: 0.5, def: 0 },
+      { key: "countCross", label: "Compare crossings", type: "check", def: false },
     ],
     overlay(p) {
       return p.shape === "Circle"
         ? [{ kind: "circle", cx: p.cx, cy: p.cy, r: p.zw / 2 }]
         : [{ kind: "rect", x: p.cx - p.zw / 2, y: p.cy - p.zh / 2, w: p.zw, h: p.zh }];
     },
-    compute(ins, p) {
+    compute(ins, p, ctx = {}) {
       const src = ins[0] || EMPTY;
+      const compare = result => {
+        if (p.countCross) {
+          const a=crossingCount(src.paths), b=crossingCount(result.paths);
+          ctx.report?.(a==null || b==null ? "Crossing count unavailable · simplify the input" : "Proper crossings · "+a+" → "+b);
+        }
+        return result;
+      };
+      if (p.unwind>=100) return compare(src);
       /* voimakkuus 0 reunalla -> ankkurit pysyvat; kasvaa keskustaa kohti */
       const fall = (x, y) => {
         let t;
@@ -58518,6 +60840,7 @@ export default {
           const fy = 1 - Math.abs(y - p.cy) / (p.zh / 2);
           t = Math.min(fx, fy);
         }
+        if (p.unwind>0) t=(t-p.unwind/100)/(1-p.unwind/100);
         if (t <= 0) return 0;
         t = Math.min(1, t * 1.6);
         return t * t * (3 - 2 * t);
@@ -58532,7 +60855,7 @@ export default {
           return [x + dx * p.strength * f, y + dy * p.strength * f];
         }),
       }));
-      return { paths };
+      return compare({paths});
     },
   
 };
@@ -59567,6 +61890,7 @@ export default {
 ## tiles.js
 
 ```js
+import patternTile from "./pattern_tile.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -59574,7 +61898,7 @@ export default {
   name: "Tiles",
   cat: "gen",
   group: "geometric",
-  desc: "Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input.",
+  desc: "Disarray envelope modulates Field variation from Start to End across Vertical, Horizontal, Radial or a closed even-odd Mask. Off preserves the original field. The mask only affects cell centres; use Clip to own cell to keep motifs within the page. Grid of tiles, each a separate closed path: parametric Superellipse, Circle, Triangle, Hexagon, Star, Reuleaux or Cross, with per-tile rotation and jitter. Layout: Grid, Brick (odd rows offset half a cell) or Hex pack (offset rows at 0.866 pitch - circles and hexagons at Size 100 touch their neighbours). Alternate flip rotates every other tile 180 degrees so triangles tessellate. Field variation shares a coherent noise field across tiles, driving scale, angle and shift; Phase loops the field. Clip to own cell keeps the transformed motif inside its original cell. Arc is an open circular sweep. The natural Explosion input. Paint a repeating matrix to substitute a second shape in selected cells. Slide the matrix horizontally with Map shift. Show overhangs marks tips before clipping.",
   ins: [Pin("style", "Style"),Pin("paths","Mask")],
   outs: [Pin("paths")],
   params: [
@@ -59587,7 +61911,7 @@ export default {
     {key:'fieldRotate',label:'Field rotation °',type:'slider',min:0,max:180,step:1,def:90,showIf:p=>p.field>0},
     {key:'fieldShrink',label:'Field shrink %',type:'slider',min:0,max:100,step:1,def:60,showIf:p=>p.field>0},
     {key:'phase',label:'Field phase °',type:'slider',min:0,max:360,step:1,def:0,showIf:p=>p.field>0},
-    {key:'clipCell',label:'Clip to own cell',type:'check',def:false,showIf:p=>p.field>0},
+    {key:'clipCell',label:'Clip to own cell',type:'check',def:false,showIf:p=>p.field>0 || p.paint},
     {key:'arcSweep',label:'Arc sweep °',type:'slider',min:10,max:350,step:1,def:270,showIf:p=>p.shape==='Arc'},
     { key: "cols", label: "Columns", type: "slider", min: 1, max: 40, step: 1, def: 10 },
     { key: "rows", label: "Rows", type: "slider", min: 1, max: 40, step: 1, def: 7 },
@@ -59604,6 +61928,12 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 101 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "paint", label: "Paint cells", type: "check", def: false },
+    { key: "other", label: "Painted shape", type: "select", def: "Circle", options: ["Circle", "Triangle", "Hexagon", "Reuleaux", "Cross"], showIf: p => p.paint },
+    { key: "grid", label: "Map size", type: "slider", def: 4, min: 3, max: 16, step: 1, showIf: p => p.paint },
+    { key: "cells", label: "Shape map", type: "patterngrid", def: ["1001","0110","0110","1001"], showIf:p=>p.paint },
+    { key: "mapShift", label: "Map shift (cells)", type: "slider", def: 0, min: 0, max: 40, step: 1, showIf: p => p.paint },
+    { key: "overhang", label: "Show overhangs", type: "check", def: false },
   ],
   overlay(p,c){const m=Math.max(0,+p.margin||0);return [{kind:'rect',x:m,y:m,w:c.W-2*m,h:c.H-2*m}];},
   compute(ins, p, ctx) {
@@ -59616,9 +61946,9 @@ export default {
     const a = (cw / 2) * (p.sizeX / 100);
     const b = (ch / 2) * ((p.sizeY > 0 ? p.sizeY : p.sizeX) / 100);
     /* muodon pisteet yksikkokoossa (a,b sisaan skaalattuna) */
-    const shapePts = () => {
+    const shapePts = (shape) => {
       const pts = [];
-      if (p.shape === "Superellipse") {
+      if (shape === "Superellipse") {
         /* |x/a|^n + |y/b|^n = 1 : N 1 = timantti, 2 = ellipsi, iso = suorakulmio, <1 = astroidi */
         const e = 2 / Math.max(0.05, p.superN);
         for (let k = 0; k < 64; k++) {
@@ -59629,31 +61959,31 @@ export default {
             b * Math.sign(s) * Math.pow(Math.abs(s), e),
           ]);
         }
-      } else if (p.shape === "Circle") {
+      } else if (shape === "Circle") {
         for (let k = 0; k < 48; k++) {
           const t = (k / 48) * Math.PI * 2;
           pts.push([a * Math.cos(t), b * Math.sin(t)]);
         }
-      } else if(p.shape==='Arc'){
+      } else if(shape==='Arc'){
         const sweep=Math.max(10,Math.min(350,+p.arcSweep||270))*Math.PI/180;for(let k=0;k<=40;k++){const t=sweep*k/40;pts.push([a*Math.cos(t),b*Math.sin(t)]);}
-      } else if (p.shape === "Triangle") {
+      } else if (shape === "Triangle") {
         for (let k = 0; k < 3; k++) {
           const t = (k / 3) * Math.PI * 2 - Math.PI / 2;
           pts.push([a * Math.cos(t), b * Math.sin(t)]);
         }
-      } else if (p.shape === "Hexagon") {
+      } else if (shape === "Hexagon") {
         for (let k = 0; k < 6; k++) {
           const t = (k / 6) * Math.PI * 2;
           pts.push([a * Math.cos(t), b * Math.sin(t)]);
         }
-      } else if (p.shape === "Star") {
+      } else if (shape === "Star") {
         const n = Math.round(p.starPts);
         for (let k = 0; k < n * 2; k++) {
           const t = (k / (n * 2)) * Math.PI * 2 - Math.PI / 2;
           const rr = k % 2 === 0 ? 1 : p.starIn / 100;
           pts.push([a * rr * Math.cos(t), b * rr * Math.sin(t)]);
         }
-      } else if (p.shape === "Reuleaux") {
+      } else if (shape === "Reuleaux") {
         /* kolme kaarta, keskukset kolmion vastakkaisissa karjissa */
         const V = [0, 1, 2].map((k) => {
           const t = (k / 3) * Math.PI * 2 - Math.PI / 2;
@@ -59682,7 +62012,9 @@ export default {
       }
       return pts;
     };
-    const base = shapePts();
+    const main = shapePts(p.shape), other=p.paint && shapePts(p.other);
+    const map=p.paint && patternTile._grid(p);
+    let flagged=0;
     const hexPack = p.layout === "Hex pack";
     const brick = p.layout === "Brick (offset rows)";
     const pitch = hexPack ? ch * 0.866 : ch;
@@ -59701,17 +62033,28 @@ export default {
         const field=ev*Math.max(0,Math.min(1,+p.field/100||0)),size=Math.max(1,+p.fieldScale||60),phase=(+p.phase||0)*Math.PI/180,f=field*noise2(cx/size+Math.cos(phase),cy/size+Math.sin(phase),p.seed),shrink=1-f*Math.max(0,Math.min(1,+p.fieldShrink/100||0));
         ang+=f*(+p.fieldRotate||0)*Math.PI/180;
         const ca = Math.cos(ang), sa = Math.sin(ang),dx=f*(+p.fieldMove||0)/100*cw*.5,dy=f*(+p.fieldMove||0)/100*ch*.35;
+        const alt=map && map.a[r%map.n][(c+Math.round(p.mapShift))%map.n];
+        const base=alt ? other : main;
         const item={
           pts: base.map(([x, y]) => [cx+dx+shrink*(x*ca-y*sa),cy+dy+shrink*(x*sa+y*ca)]),
-          closed: p.shape!=='Arc',layer:L,
+          closed: (alt?p.other:p.shape)!=='Arc',layer:L,
         };
-        if(field&&p.clipCell){
+        if(p.overhang){
+          const tip=item.pts.find(([x,y])=>Math.abs(x-cx)>cw/2+1e-6 || Math.abs(y-cy)>pitch/2+1e-6);
+          if(tip){
+            flagged++;
+            const [x,y]=tip;
+            ctx.guide?.([[x-1,y-1],[x+1,y+1],[x,y],[x-1,y+1],[x+1,y-1]]);
+          }
+        }
+        if((field||p.paint)&&p.clipCell){
           const box=[cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2];
           if(item.closed){let poly=item.pts;for(let k=0;k<4;k++){const axis=k%2,bound=box[k],greater=k<2,inside=q=>greater?q[axis]>=bound:q[axis]<=bound,out=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length],a=inside(A),b=inside(B);if(a)out.push(A);if(a!==b){const t=(bound-A[axis])/(B[axis]-A[axis]);out.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]);}}poly=out;}if(poly.length>2)paths.push({...item,pts:poly});}
           else{let run=[];const flush=()=>{if(run.length>1)paths.push({...item,pts:run});run=[];};for(let i=1;i<item.pts.length;i++){const A=item.pts[i-1],B=item.pts[i];let lo=0,hi=1;for(let axis=0;axis<2;axis++){const d=B[axis]-A[axis];if(Math.abs(d)<1e-12){if(A[axis]<box[axis]||A[axis]>box[axis+2]){lo=1;hi=0;}}else{const a=(box[axis]-A[axis])/d,b=(box[axis+2]-A[axis])/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}}if(lo<=hi){const a=[A[0]+(B[0]-A[0])*lo,A[1]+(B[1]-A[1])*lo],b=[A[0]+(B[0]-A[0])*hi,A[1]+(B[1]-A[1])*hi];if(run.length&&Math.hypot(run.at(-1)[0]-a[0],run.at(-1)[1]-a[1])>1e-7)flush();if(!run.length)run.push(a);run.push(b);if(hi<1)flush();}else flush();}flush();}
         }else paths.push(item);
       }
     }
+    if(p.overhang) ctx.report?.(flagged+" cells with overhangs before clipping");
     return applyStyle({ paths }, ins[0]);
   },
 };
@@ -60031,6 +62374,7 @@ export default {
 ## torn.js
 
 ```js
+import { sideRuns } from "../deformation.js";
 import { Pin, EMPTY, hash2, noise2, resample, pathLength } from "../helpers.js";
 
 export default {
@@ -60038,9 +62382,9 @@ export default {
   name: "Torn",
   cat: "mod",
   group: "cutsplit",
-  desc: "Rips the input open along a tear band. Every path crossing the band deterministically either BRIDGES the gap as one long straight span, gets FLUNG aside as a coherent burst (Fling = reach in mm, Chaos = angular spread), or SNAPS into two spiky loose ends; Fling % / Snap % set the mix, the rest bridge. Gape pushes intact geometry apart so the wound visibly opens, Ragged makes the edge irregular, Detail resamples the input first (0 = keep original vertices) so coarse shapes tear cleanly. Angle/Offset/Width place the band (dashed overlay). Closed paths that cross the tear become open; paths swallowed whole by the band are flung or dropped. Works on anything - stack several Torn nodes for multiple rips. Classic pairing: Loom -> Torn.",
+  desc: "Rips the input open along a tear band. Every path crossing the band deterministically either BRIDGES the gap as one long straight span, gets FLUNG aside as a coherent burst (Fling = reach in mm, Chaos = angular spread), or SNAPS into two spiky loose ends; Fling % / Snap % set the mix, the rest bridge. Gape pushes intact geometry apart so the wound visibly opens, Ragged makes the edge irregular, Detail resamples the input first (0 = keep original vertices) so coarse shapes tear cleanly. Angle/Offset/Width place the band (dashed overlay). Closed paths that cross the tear become open; paths swallowed whole by the band are flung or dropped. Works on anything - stack several Torn nodes for multiple rips. Classic pairing: Loom -> Torn. Advance the tear along its axis with Progress. The two Side outputs split the result at the centre line without adding closing strokes. Select Check width to sample the active band.",
   ins: [Pin("paths")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Torn"), Pin("paths","Side −"), Pin("paths","Side +")],
   params: [
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "detail", label: "Detail (mm)", type: "slider", min: 0, max: 5, step: 0.1, def: 0 },
@@ -60053,6 +62397,8 @@ export default {
     { key: "chaos", label: "Chaos (deg)", type: "slider", min: 0, max: 90, step: 1, def: 55 },
     { key: "flingPct", label: "Fling %", type: "slider", min: 0, max: 100, step: 1, def: 45 },
     { key: "snapPct", label: "Snap %", type: "slider", min: 0, max: 100, step: 1, def: 25 },
+    { key: "progress", label: "Progress %", type: "slider", min: 0, max: 100, step: 0.5, def: 100 },
+    { key: "measure", label: "Check width", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const W = ctx.W, H = ctx.H;
@@ -60073,8 +62419,9 @@ export default {
   },
   compute(ins, p, ctx) {
     const src = ins[0] || EMPTY;
-    if (!src.paths.length) return EMPTY;
+    if (!src.paths.length) return [EMPTY,EMPTY,EMPTY];
     const W = ctx.W, H = ctx.H;
+    const progress=Math.max(0,Math.min(1,(p.progress??100)/100));
     const S = Math.round(+p.seed || 0);
     const A = ((+p.angle || 0) * Math.PI) / 180;
     const dirX = Math.cos(A), dirY = Math.sin(A);
@@ -60082,6 +62429,10 @@ export default {
     const off = +p.offset || 0;
     const cx = W / 2 + perX * off, cy = H / 2 + perY * off;
     const w2 = Math.max(1, (+p.width || 0) / 2);
+    const finish = paths => [{paths},...sideRuns(paths,([x,y])=>(x-cx)*perX+(y-cy)*perY)];
+    if (!progress) return finish(src.paths);
+    const extent=(Math.abs(dirX)*W+Math.abs(dirY)*H)/2;
+    const front=(2*progress-1)*extent;
     const rag = Math.max(0, Math.min(1, +p.ragged || 0));
     const gape = Math.max(0, +p.gape || 0);
     const fl = Math.max(0, +p.fling || 0);
@@ -60113,6 +62464,11 @@ export default {
     };
 
     const out = [];
+    let minWidth=Infinity;
+    if (p.measure && progress<1) {
+      const px=cx+dirX*front, py=cy+dirY*front;
+      ctx.guide?.([[px-w2*perX,py-w2*perY],[px+w2*perX,py+w2*perY]]);
+    }
     src.paths.forEach((path, pi) => {
       let pts = step > 0 ? resample(path.pts, path.closed, step) : path.pts.map((q) => q.slice());
       const n = pts.length;
@@ -60129,7 +62485,9 @@ export default {
         const d = rdx * perX + rdy * perY;
         const s = rdx * dirX + rdy * dirY;
         const e = w2 * (1 - rag * 0.75 + rag * 1.5 * noise2(s * 0.02, 3.7, S * 29 + 11));
+        if (progress<1 && s>front) { Q[i]=[x,y]; continue; }
         const ad = Math.abs(d);
+        if (ad < e) minWidth=Math.min(minWidth,2*e);
         if (ad < e) { DEP[i] = 1 - ad / e; anyIn = true; }
         if (gape > 0) {
           const push = Math.sign(d || 1) * gape * Math.pow(Math.max(0, 1 - ad / (e * 2.6)), 1.4);
@@ -60204,7 +62562,8 @@ export default {
       }
       emit(cur);
     });
-    return { paths: out };
+    if (p.measure) ctx.report?.(Number.isFinite(minWidth) ? "Minimum sampled band width · "+minWidth.toFixed(2)+" mm" : "No samples inside the tear");
+    return finish(out);
   },
 };
 ```
@@ -60212,7 +62571,8 @@ export default {
 ## traceimg.js
 
 ```js
-import { Pin, pathLength, applyStyle } from "../helpers.js";
+import { traceContours } from "../image-contours.js";
+import { Pin, applyStyle } from "../helpers.js";
 
 export default {
   key: "traceimg",
@@ -60237,101 +62597,7 @@ export default {
     compute(ins, p, ctx, node) {
       const img = node && node.data && node.data.img;
       if (!img) return applyStyle({ paths: [] }, ins[0]);
-      const { W, H } = ctx;
-      const m = Math.max(0, p.margin);
-      const boxW = W - 2 * m, boxH = H - 2 * m;
-      if (boxW < 10 || boxH < 10) return applyStyle({ paths: [] }, ins[0]);
-      const sc = Math.min(boxW / img.w, boxH / img.h);
-      const iw = img.w * sc, ih = img.h * sc;
-      const ox = (W - iw) / 2, oy = (H - ih) / 2;
-      const darkAt = (x, y) => {
-        const u = (x - ox) / sc - 0.5, v = (y - oy) / sc - 0.5;
-        const iu = Math.floor(u), iv = Math.floor(v);
-        const s = (a, b) => (a < 0 || b < 0 || a >= img.w || b >= img.h) ? 0 : img.g[b * img.w + a];
-        const fu = u - iu, fv = v - iv;
-        let d = s(iu, iv) * (1 - fu) * (1 - fv) + s(iu + 1, iv) * fu * (1 - fv) +
-                s(iu, iv + 1) * (1 - fu) * fv + s(iu + 1, iv + 1) * fu * fv;
-        return p.invert ? 1 - d : d;
-      };
-      const cell = Math.max(0.5, p.cell);
-      const cols = Math.max(2, Math.round(iw / cell) + 1);
-      const rows = Math.max(2, Math.round(ih / cell) + 1);
-      const gx = (c) => ox + (c / (cols - 1)) * iw;
-      const gy = (r) => oy + (r / (rows - 1)) * ih;
-      const F = new Float64Array(cols * rows);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) F[r * cols + c] = darkAt(gx(c), gy(r));
-      const NL = Math.max(1, Math.min(8, Math.round(p.levels)));
-      const lo = Math.min(p.low, p.high), hi = Math.max(p.low, p.high);
-      const segs = [];
-      const interp = (a, b, lvl) => Math.abs(b - a) < 1e-12 ? 0.5 : (lvl - a) / (b - a);
-      for (let li = 0; li < NL; li++) {
-        const lvl = NL === 1 ? (lo + hi) / 2 : lo + (li / (NL - 1)) * (hi - lo);
-        for (let r = 0; r < rows - 1; r++) {
-          for (let c = 0; c < cols - 1; c++) {
-            const tl = F[r * cols + c], tr = F[r * cols + c + 1];
-            const bl = F[(r + 1) * cols + c], br = F[(r + 1) * cols + c + 1];
-            let idx = 0;
-            if (tl > lvl) idx |= 8; if (tr > lvl) idx |= 4;
-            if (br > lvl) idx |= 2; if (bl > lvl) idx |= 1;
-            if (idx === 0 || idx === 15) continue;
-            const xL = gx(c), xR = gx(c + 1), yT = gy(r), yB = gy(r + 1);
-            const eT = () => [xL + interp(tl, tr, lvl) * (xR - xL), yT];
-            const eB = () => [xL + interp(bl, br, lvl) * (xR - xL), yB];
-            const eL = () => [xL, yT + interp(tl, bl, lvl) * (yB - yT)];
-            const eR = () => [xR, yT + interp(tr, br, lvl) * (yB - yT)];
-            const S = (A, B) => segs.push([A, B]);
-            switch (idx) {
-              case 1: S(eL(), eB()); break; case 2: S(eB(), eR()); break;
-              case 3: S(eL(), eR()); break; case 4: S(eT(), eR()); break;
-              case 5: S(eL(), eT()); S(eB(), eR()); break;
-              case 6: S(eT(), eB()); break; case 7: S(eL(), eT()); break;
-              case 8: S(eL(), eT()); break; case 9: S(eT(), eB()); break;
-              case 10: S(eL(), eB()); S(eT(), eR()); break;
-              case 11: S(eT(), eR()); break; case 12: S(eL(), eR()); break;
-              case 13: S(eB(), eR()); break; case 14: S(eL(), eB()); break;
-            }
-          }
-        }
-      }
-      const q = (v) => Math.round(v * 100) / 100;
-      const kk = (pt) => q(pt[0]) + "," + q(pt[1]);
-      const map = new Map();
-      const items = segs.map((s) => ({ a: s[0], b: s[1], used: false }));
-      const push = (k, ref) => { let a = map.get(k); if (!a) { a = []; map.set(k, a); } a.push(ref); };
-      items.forEach((s, i) => { push(kk(s.a), { i, end: "a" }); push(kk(s.b), { i, end: "b" }); });
-      const paths = [];
-      const L = Math.round(p.layer);
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].used) continue;
-        items[i].used = true;
-        const chain = [items[i].a, items[i].b];
-        let grow = true;
-        while (grow) {
-          grow = false;
-          for (const ref of (map.get(kk(chain[chain.length - 1])) || [])) {
-            const s = items[ref.i];
-            if (s.used) continue;
-            chain.push(ref.end === "a" ? s.b : s.a);
-            s.used = true; grow = true; break;
-          }
-        }
-        grow = true;
-        while (grow) {
-          grow = false;
-          for (const ref of (map.get(kk(chain[0])) || [])) {
-            const s = items[ref.i];
-            if (s.used) continue;
-            chain.unshift(ref.end === "a" ? s.b : s.a);
-            s.used = true; grow = true; break;
-          }
-        }
-        if (chain.length < 3) continue;
-        if (p.minlen > 0 && pathLength(chain, false) < p.minlen) continue;
-        const closed = Math.hypot(chain[0][0] - chain[chain.length - 1][0], chain[0][1] - chain[chain.length - 1][1]) < cell * 1.5;
-        if (closed) chain.pop();
-        if (chain.length > 2) paths.push({ pts: chain, closed, layer: L });
-      }
-      return applyStyle({ paths }, ins[0]);
+      return traceContours(img, ins, p, ctx, .5);
     }
   
 };
@@ -60340,6 +62606,7 @@ export default {
 ## travelsort.js
 
 ```js
+import { travelDistance, orderPaths } from "../../travel-plan.js";
 import { Pin, EMPTY } from "../helpers.js";
 
 export default {
@@ -60350,68 +62617,17 @@ export default {
     ins: [Pin("paths", "Source")],
     outs: [Pin("paths")],
     params: [
+    { key: "lock", label: "Lock source order", type: "check", def: false },
       { key: "reverse", label: "Allow reversing", type: "check", def: true },
       { key: "rotate", label: "Rotate closed starts", type: "check", def: true },
       { key: "bypen", label: "Group by pen", type: "check", def: true }
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      if (src.paths.length < 3) {
-        return { paths: src.paths.map((pa) => ({ ...pa, pts: pa.pts.map((q) => q.slice()) })) };
-      }
-      /* group by pen (preserving order of first appearance), sort within groups */
-      const groups = [];
-      const byLayer = new Map();
-      src.paths.forEach((pa) => {
-        const key = p.bypen ? pa.layer : 0;
-        if (!byLayer.has(key)) { byLayer.set(key, []); groups.push(byLayer.get(key)); }
-        byLayer.get(key).push(pa);
-      });
-      const out = [];
-      let cur = [0, 0];
-      for (const group of groups) {
-        const items = group.map((pa) => ({
-          pa,
-          start: pa.pts[0],
-          end: pa.pts[pa.pts.length - 1],
-          used: false
-        }));
-        const HARD = 3000; /* O(n^2) guard: beyond this, pass through unsorted */
-        if (items.length > HARD) {
-          for (const it of items) out.push({ ...it.pa, pts: it.pa.pts.map((q) => q.slice()) });
-          continue;
-        }
-        for (let n = 0; n < items.length; n++) {
-          let best = -1, bestD = Infinity, bestRev = false;
-          for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            if (it.used) continue;
-            const d1 = Math.hypot(cur[0] - it.start[0], cur[1] - it.start[1]);
-            if (d1 < bestD) { bestD = d1; best = i; bestRev = false; }
-            if (p.reverse && !it.pa.closed) {
-              const d2 = Math.hypot(cur[0] - it.end[0], cur[1] - it.end[1]);
-              if (d2 < bestD) { bestD = d2; best = i; bestRev = true; }
-            }
-          }
-          const it = items[best];
-          it.used = true;
-          let pts = it.pa.pts.map((q) => q.slice());
-          if (it.pa.closed && p.rotate) {
-            /* enter a closed loop at its vertex nearest the pen */
-            let bi = 0, bd = Infinity;
-            for (let k = 0; k < pts.length; k++) {
-              const d = Math.hypot(cur[0] - pts[k][0], cur[1] - pts[k][1]);
-              if (d < bd) { bd = d; bi = k; }
-            }
-            if (bi > 0) pts = pts.slice(bi).concat(pts.slice(0, bi));
-          } else if (bestRev) {
-            pts.reverse();
-          }
-          out.push({ ...it.pa, pts });
-          cur = it.pa.closed ? pts[0] : pts[pts.length - 1];
-        }
-      }
-      return { paths: out };
+      if (src.routed) ctx?.report?.("Re-sorting an already routed input.");
+      const out = orderPaths(src.paths,p,ctx);
+      ctx?.report?.("Pen-up in pen order · " + travelDistance(src.paths).toFixed(1) + " → " + travelDistance(out).toFixed(1) + " mm");
+      return { paths: out, routed:true };
     }
   
 };
@@ -60420,43 +62636,27 @@ export default {
 ## travelstop.js
 
 ```js
-import { Pin, EMPTY } from "../helpers.js";
+import { Pin, EMPTY, pathLength } from "../helpers.js";
 
 export default {
   key: "travelstop",
     name: "Travel Stop", cat: "mod", group: "penout",
     ins: [Pin("paths")], outs: [Pin("paths")],
     params: [
+    { key: "split", label: "Split long strokes", type: "check", def: false },
       { key: "every", label: "Distance mm", type: "slider", min: 100, max: 8000, step: 50, def: 2000 },
       { key: "mode", label: "Action", type: "select", options: ["Pause (M0)", "Pen change"], def: "Pause (M0)" },
       { key: "msg", label: "Message", type: "text", def: "Advance chalk / refill" },
     ],
-    compute(ins, p) {
+    compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      /* jaetaan polut peräkkäin ja lisataan stop-merkki kun kertyma ylittaa rajan.
-         merkki kulkee polun kentassa __stop; G-code-generaattori lukee sen ja
-         lisaa noston + M0/pen-change ennen ko. polkua. matka lasketaan piirretysta. */
-      let acc = 0;
-      const out = [];
-      const plen = (pts, closed) => {
-        let d = 0;
-        for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        if (closed && pts.length > 1) d += Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
-        return d;
-      };
-      for (const path of src.paths) {
-        const L = plen(path.pts, path.closed);
-        if (acc + L > p.every && acc > 0) {
-          out.push({ ...path, __stop: { mode: p.mode, msg: p.msg } });
-          acc = L;
-        } else {
-          out.push({ ...path });
-          acc += L;
-        }
-      }
-      return { paths: out };
+      if (src.paths.some(pa=>pa.__service)) ctx?.report?.("Replacing the previous distance interval.");
+      const rule = { every: Math.max(100, Number(p.every) || 2000), split: !!p.split, mode: p.mode, msg: p.msg };
+      const longest = src.paths.reduce((max, pa) => Math.max(max, pathLength(pa.pts, pa.closed)), 0);
+      ctx?.report?.("Longest stroke " + longest.toFixed(1) + " mm" +
+        (!rule.split && longest > rule.every ? " · exceeds interval, enable Split long strokes" : ""));
+      return { ...src, paths: src.paths.map(pa => ({ ...pa, __service: rule })) };
     },
-  
 };
 ```
 
@@ -60540,7 +62740,7 @@ export default {
     { key: "lines", label: "Lines per tile", type: "slider", min: 1, max: 6, step: 1, def: 1, showIf: p => p.mode !== "Custom tile" },
     { key: "spread", label: "Line spread %", type: "slider", min: 10, max: 100, step: 1, def: 100, showIf: p => p.mode !== "Custom tile" },
     { key: "gapmm", label: "Arc gap mm", type: "slider", min: 0, max: 8, step: 0.1, def: 0, showIf: p => p.mode !== "Custom tile" },
-    { key: "round", label: "Corner radius % (loop)", type: "slider", min: 10, max: 100, step: 1, def: 100 },
+    { key: "round", label: "Corner radius % (loop)", type: "slider", min: 1, max: 100, step: 1, def: 100 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 9, showIf: p => p.mode !== "Custom tile" || p.tileRotation === "Seeded" },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
@@ -60908,11 +63108,13 @@ export default {
 ## trunks.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "trunks",
       name: "Trunks",
+    desc: "Birch trunks with seasonal changes to bark marks. Inspect crowded marks near the crown.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -60929,6 +63131,9 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
       { key: "seed", label: "Seed", type: "seed", def: 79 },
       { key: "layer", label: "Trunk pen", type: "pen", def: 0 },
+      { key: "season", label: "Season strength (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+      { key: "phase", label: "Year (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.season > 0 },
+      { key: "check", label: "Check crown", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -60968,6 +63173,7 @@ export default {
         paths.push({ pts: right, closed: false, layer: L });
         /* koivun kaarnamerkit: vaakasuuntaisia kaaria rungon sisalla,
            satunnainen osuus leveydesta, kevyt kaarevuus alaspain */
+        const marks = [];
         const nMarks = Math.round(p.artifacts * 26 * (H / 200));
         for (let m = 0; m < nMarks; m++) {
           const t = 0.03 + rng() * 0.94;
@@ -60977,13 +63183,20 @@ export default {
           if (wSpan < 1.5) continue;
           const a = rng() * 0.55;
           const b = a + 0.15 + rng() * Math.min(0.8, 1 - a - 0.15);
-          const x0 = xl + wSpan * a, x1 = xl + wSpan * Math.min(0.97, b);
+          const x0 = xl + wSpan * a;
+          const winter = (p.season || 0)/200 * (1+Math.cos(radians(p.phase)-t));
+          const end = xl + wSpan * Math.min(0.97, b);
+          const x1 = end - (end-x0)*winter*0.8;
           const sagY = (0.3 + rng() * 0.9);
-          const mid = [(x0 + x1) / 2, y + sagY];
+          const mid = [(x0 + x1) / 2, y + sagY*(1-winter*.75)];
+          if (p.check && t < .4) {
+            if (marks.some(([x,u,v]) => x<=x1 && u>=x0 && Math.abs(y-v)<1.5)) mark(ctx, mid);
+            marks.push([x0,x1,y]);
+          }
           paths.push({ pts: [[x0, y], mid, [x1, y]], closed: false, layer: MP });
           /* osa merkeista kaksinkertaisia (paksu kaarnaviiru) */
           if (rng() < 0.3) {
-            paths.push({ pts: [[x0, y + 1], [(x0 + x1) / 2, y + 1 + sagY], [x1, y + 1]], closed: false, layer: MP });
+            paths.push({ pts: [[x0, y + 1], [(x0 + x1) / 2, y + 1 + sagY*(1-winter*.75)], [x1, y + 1]], closed: false, layer: MP });
           }
         }
       }
@@ -60996,6 +63209,7 @@ export default {
 ## tubes.js
 
 ```js
+import { radians } from "../science.js";
 import { Pin, hash2, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -61003,9 +63217,9 @@ export default {
     name: "Tubes",
     cat: "gen",
     group: "structural",
-    desc: "Tubes wandering and crossing in 3D, projected with perspective and drawn with real hidden lines: tubes break cleanly where they pass behind each other, and their own back side is hidden. Surface is one continuous spiral per tube (single pen-down) or a ring+line wireframe mesh. Radius is noise-modulated; wire Drift to make the tubes move over an animation.",
+    desc: "Tubes wandering and crossing in 3D, projected with perspective and drawn with real hidden lines: tubes break cleanly where they pass behind each other, and their own back side is hidden. Surface is one continuous spiral per tube (single pen-down) or a ring+line wireframe mesh. Radius is noise-modulated; wire Drift to make the tubes move over an animation. Fork a thinner tube from each centreline. Rotate the departure direction around its local tangent. Pen per tube reveals which surface hides the other. Centres isolates the projected spines.",
     ins: [Pin("style", "Style")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Out"), Pin("paths","Centres")],
     params: [
       { key: "tubes", label: "Tubes", type: "slider", min: 1, max: 6, step: 1, def: 3 },
       { key: "radius", label: "Radius mm", type: "slider", min: 2, max: 20, step: 0.5, def: 8 },
@@ -61020,13 +63234,17 @@ export default {
       { key: "yaw", label: "View yaw deg", type: "slider", min: 0, max: 360, step: 1, def: 25 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 9 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "branch", label: "Fork tubes", type: "check", def: false },
+      { key: "fork", label: "Fork at (%)", type: "slider", def: 40, min: 10, max: 75, step: 1, showIf: p => p.branch },
+      { key: "phase", label: "Branch angle (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.branch },
+      { key: "colour", label: "Pen per tube", type: "check", def: false },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const m = Math.max(2, p.margin);
       const bw = W - 2 * m, bh = H - 2 * m;
-      if (bw < 20 || bh < 20) return applyStyle({ paths: [] }, ins[0]);
+      if (bw < 20 || bh < 20) return [{paths:[]},{paths:[]}];
       const NT = Math.max(1, Math.min(8, Math.round(p.tubes)));
       const R0 = Math.max(1, p.radius);
       const DEPTH = Math.min(bw, bh) * 1.2;
@@ -61059,11 +63277,29 @@ export default {
         }
         tubesC.push(pts);
       }
+      if (p.branch) {
+        for (let i=0;i<NT;i++) {
+          const parent=tubesC[i], at=Math.round((parent.length-1)*p.fork/100);
+          const origin=parent[at];
+          const tangent=origin.map((v,k)=>v-parent[at-1][k]);
+          const unit=v=>{ const len=Math.hypot(...v)||1; return v.map(t=>t/len); };
+          const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+          const t=unit(tangent), a=unit(cross(t,Math.abs(t[2])<.9?[0,0,1]:[0,1,0])), b=cross(t,a);
+          const angle=radians(p.phase)+i*2.4;
+          const normal=a.map((v,k)=>v*Math.cos(angle)+b[k]*Math.sin(angle));
+          const branch=[origin];
+          for (let j=1;j<parent.length-at;j++) {
+            const bend=.8+.24*Math.sin(j*.08+i);
+            branch.push(branch[j-1].map((v,k)=>v+STEP*(Math.cos(bend)*t[k]+Math.sin(bend)*normal[k])));
+          }
+          tubesC.push(branch);
+        }
+      }
       /* radius along each tube: noise-modulated */
       const rAt = (tI, i, n) => {
         const u = (i / n) * 6;
         const taper = Math.min(1, Math.min(i, n - i) / (n * 0.12));
-        return R0 * (1 + (noise2(u + tI * 3.1, p.drift + 29.5, p.seed + 7 + tI) - 0.5) * 2 * p.rmod * 0.6) * (0.35 + 0.65 * taper);
+        return (tI>=NT ? .55 : 1)*R0 * (1 + (noise2(u + tI * 3.1, p.drift + 29.5, p.seed + 7 + tI) - 0.5) * 2 * p.rmod * 0.6) * (0.35 + 0.65 * taper);
       };
       /* --- 2) rotation-minimizing frames --- */
       const frames = tubesC.map((pts) => {
@@ -61117,7 +63353,7 @@ export default {
       /* --- 4) surface geometry (projected, with depth + occlusion info) --- */
       const rawPaths = []; /* { pts: [[X,Y,Z,tI]], layer } split later */
       const TWO = Math.PI * 2;
-      for (let tI = 0; tI < NT; tI++) {
+      for (let tI = 0; tI < tubesC.length; tI++) {
         const C = tubesC[tI], Fp = frames[tI];
         const n = C.length - 1;
         const surfPt = (i, ang) => {
@@ -61206,9 +63442,10 @@ export default {
       const centerZ = (tI, i) => centers[tI][Math.min(centers[tI].length - 1, i)].Z;
       const paths = [];
       const L = Math.round(p.layer);
+      const pen=i=>p.colour?(L+i)%12:L;
       for (const rp of rawPaths) {
         let run = [];
-        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: L }); run = []; };
+        const flush = () => { if (run.length > 1) paths.push({ pts: run, closed: false, layer: pen(rp.tI) }); run = []; };
         for (const q of rp.pts) {
           const x = q[0] * sc + ox, y = q[1] * sc + oy, z = q[2];
           const tI = q[3], ci = q[4];
@@ -61222,7 +63459,10 @@ export default {
         }
         flush();
       }
-      return applyStyle({ paths }, ins[0]);
+      const spines=centers.map((cs,i)=>({
+        pts:cs.map(c=>[c.X*sc+ox,c.Y*sc+oy]),closed:false,layer:pen(i)
+      }));
+      return [applyStyle({paths},ins[0]),applyStyle({paths:spines},ins[0])];
     }
   
 };
@@ -61301,6 +63541,7 @@ export default {
     const st = { x: 0, y: 0, ang: (p.startAng - 90) * Math.PI / 180, pen: true };
     const stack = [];
     let steps = 0;
+    const budget = p._steps ?? 40001;
     const endPath = () => { if (cur && cur.length > 1) paths.push({ pts: cur, closed: false, layer: L }); cur = null; };
     const moveTo = (nx, ny, draw) => {
       if (draw && st.pen) {
@@ -61311,8 +63552,9 @@ export default {
     };
     const run = (ops) => {
       for (const o of ops) {
-        if (steps++ > 40000) return;
-        if (o.rep !== undefined) { for (let i = 0; i < o.rep; i++) { run(o.body); if (steps > 40000) return; } }
+        if (steps>=budget) return;
+        steps++;
+        if (o.rep !== undefined) { for (let i = 0; i < o.rep; i++) { run(o.body); if (steps>=budget) return; } }
         else if (o.branch) {
           stack.push({ ...st });
           endPath();
@@ -61331,6 +63573,7 @@ export default {
       }
     };
     run(tree);
+    if(p._steps)ctx.report?.(steps+" commands executed");
     endPath();
     if (!paths.length) return applyStyle({ paths: [] }, ins[0]);
     /* place: fit to margin box or center as-is */
@@ -61555,7 +63798,7 @@ export default {
   key: "tvnoise",
   name: "Noise",
   cat: "gen", group: "scientific",
-  desc: "Animated analog-TV snow. Patent TV draws an antenna-free CRT illustration. Wire paths to Program to place a drawing on its rounded screen; Screen signal can show the program, snow or both. Invert reverses black and white inside the screen, including black frames. Timeline follows ANIMATE; Manual selects a frame; Still holds the seed.",
+  desc: "Animated analog-TV snow. Patent TV draws an antenna-free CRT illustration. Wire paths to Program to place a drawing on its rounded screen; Screen signal can show the program, snow or both. Invert reverses black and white inside the screen, including black frames. Timeline follows ANIMATE; Manual selects a frame; Still holds the seed. Persistence slows cell refresh with staggered updates. Stuck cells keep fixed positions on a separate pen in the snow layer. Inspect changes compares snow occupancy with the previous frame.",
   ins: [Pin("style", "Style"), Pin("paths", "Program")],
   outs: [Pin("paths")],
   params: [
@@ -61574,6 +63817,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 107 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "hold", label: "Persistence (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.motion!=="Still" },
+    { key: "fault", label: "Stuck cells (%)", type: "slider", def: 0, min: 0, max: 20, step: 0.1 },
+    { key: "faultPen", label: "Stuck pen", type: "pen", def: 7, showIf: p => p.fault>0 && !(p.mode==="Patent TV" && p.invert) },
+    { key: "check", label: "Inspect changes", type: "check", def: false },
   ],
   compute(ins, p, ctx) {
     const W = num(ctx?.W, 0, 0, 10000), H = num(ctx?.H, 0, 0, 10000);
@@ -61594,7 +63841,6 @@ export default {
       ? Math.round(num(p.manualFrame, 0, 0, 999))
       : Math.floor(num(ctx?.frameIdx, 0, 0, frames - 1));
     const baseSeed = Math.round(num(p.seed, 107, -1e9, 1e9));
-    const seed = baseSeed + frame * 104729;
     const blackoutChance = num(p.blackoutChance, 18, 0, 100) / 100;
     const blackout = tv && (blackoutChance >= 1 || (frame > 0 && blackoutChance > 0
       && mulberry32((baseSeed ^ Math.imul(frame, 0x9e3779b9) ^ 0x5f3759df) | 0)() < blackoutChance));
@@ -61618,14 +63864,33 @@ export default {
     const bands = num(p.bands, 0.3, 0, 1);
     const sizeVar = num(p.sizeVar, 0.5, 0, 1);
     const posJit = num(p.posJit, 0.4, 0, 1);
+    // Each cell has an independent refresh clock, so random-access frames
+    // and backwards scrubbing give the same result as forward playback.
+    const clock=(c,r,f)=>!p.hold ? f : Math.floor(f*(1-p.hold/100)+hash2(c,r,baseSeed+901));
+    const bandsByRow=new Map();
+    const active=(c,r,f)=>{
+      const s=baseSeed+f*104729;
+      const key=f*rows+r;
+      let band=bandsByRow.get(key);
+      if (band===undefined) {
+        band=bands>0 ? 1-bands*(.5+.5*Math.sin((r+f*1.7)*.7+noise2(.3,r*.13,s+7)*6)) : 1;
+        bandsByRow.set(key,band);
+      }
+      return hash2(c,r,s)<=density*band;
+    };
+    let changed=0, samples=0;
     let budget = 9000;
     for (let r = 0; r < rows && budget > 0; r++) {
-      const band = bands > 0
-        ? 1 - bands * (0.5 + 0.5 * Math.sin((r + frame * 1.7) * 0.7 + noise2(0.3, r * 0.13, seed + 7) * 6))
-        : 1;
       for (let c = 0; c < cols && budget > 0; c++) {
-        if (hash2(c, r, seed) > density * band) continue;
-        const rng = mulberry32((r * 7919 + c) * 31 + seed);
+        const stuck=p.fault>0 && hash2(c,r,baseSeed+31415)<p.fault/100;
+        const f=stuck?0:clock(c,r,frame);
+        const on=stuck || active(c,r,f);
+        if (p.check) {
+          samples++;
+          if (!stuck && frame && on!==active(c,r,clock(c,r,frame-1))) changed++;
+        }
+        if (!on) continue;
+        const rng = mulberry32((r * 7919 + c) * 31 + baseSeed+f*104729);
         const sz = cell * 0.425 * (1 - sizeVar * rng());
         const x = b.x + (c + 0.5) * cell + (rng() - 0.5) * cell * posJit;
         const y = b.y + (r + 0.5) * cell + (rng() - 0.5) * cell * posJit;
@@ -61647,10 +63912,11 @@ export default {
           closed = true;
         }
         if (tv && !pts.every(([px, py]) => insideRounded(px, py, screen))) continue;
-        paths.push(path(pts, layer, closed));
+        paths.push(path(pts, stuck && !(tv && p.invert) ? Math.round(p.faultPen) : layer, closed));
         budget--;
       }
     }
+    if (p.check) ctx.report?.((100*changed/Math.max(1,samples)).toFixed(1)+"% snow cells changed before clipping");
     return finish();
   },
 };
@@ -61668,7 +63934,11 @@ export default {
   ins: [Pin("style", "Style"), Pin("paths", "Motif (07 only)")],
   outs: [Pin("paths")],
   params: typeStudioParams,
-  compute(ins,p,ctx) { return computeTypeStudio(ins,p,ctx); },
+  compute(ins,p,ctx,node) {
+    const result=computeTypeStudio(ins,p,ctx,node?.studioStage);
+    if(node?.studioStage)ctx.report?.(node.studioStage+" · "+result.paths.reduce((n,q)=>n+q.pts.length,0)+" points");
+    return result;
+  },
   overlay(p,ctx) {
     const f=studioFrame(studioParameters(p),ctx);
     return f?[{kind:"rect",x:f.x,y:f.y,w:f.w,h:f.h}]:[];
@@ -61679,6 +63949,7 @@ export default {
 ## typegrating.js
 
 ```js
+import { cycle } from "../letterforms.js";
 import { Pin, EMPTY, mulberry32, applyStyle, SFONT, fontStrokes } from "../helpers.js";
 
 export default {
@@ -61686,7 +63957,7 @@ export default {
   name: "Type Grating",
   cat: "gen",
   group: "textimg",
-  desc: "Typography concealed inside a strict vertical or horizontal line grating — readable up close, op-art from a distance. The single-stroke font is thickened into a glyph mask (Glyph stroke mm) and shaped by a Glyph style first: Plain (letters as-is), Modular (letterforms quantized onto a module grid — blocky Atype abstraction), Fragments (only a seeded window of each stroke survives), Outline (hollow letters — only the edge band disturbs the grating), Stencil (readable letters with periodic stencil cuts every Module mm). Slant shears the whole block for an italic. The grating then reacts with one of five encodings — Break (lines gap inside), Phase shift (lines jog half a pitch sideways as one continuous pen stroke with square jogs), Density (midlines double the frequency), Dashes (a seeded checker), or Weight (strokes triple up). Invert swaps figure and ground. Multi-line text with |, auto-fit to the margin box, every line strictly axis-aligned; a | grid of single letters makes an alphabet chart.",
+  desc: "Typography concealed inside a strict vertical or horizontal line grating — readable up close, op-art from a distance. The single-stroke font is thickened into a glyph mask (Glyph stroke mm) and shaped by a Glyph style first: Plain (letters as-is), Modular (letterforms quantized onto a module grid — blocky Atype abstraction), Fragments (only a seeded window of each stroke survives), Outline (hollow letters — only the edge band disturbs the grating), Stencil (readable letters with periodic stencil cuts every Module mm). Slant shears the whole block for an italic. The grating then reacts with one of five encodings — Break (lines gap inside), Phase shift (lines jog half a pitch sideways as one continuous pen stroke with square jogs), Density (midlines double the frequency), Dashes (a seeded checker), or Weight (strokes triple up). Invert swaps figure and ground. Multi-line text with |, auto-fit to the margin box, every line strictly axis-aligned; a | grid of single letters makes an alphabet chart. Slide the line grid across every word. Scatter separates seeded fragments. Check gaps measures projected spacing before rasterisation.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -61707,6 +63978,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 27 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "phase", label: "Grid phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1 },
+    { key: "scatter", label: "Scatter (mm)", type: "slider", def: 0, min: 0, max: 45, step: 0.5, showIf: p => p.gstyle === "Fragments" },
+    { key: "check", label: "Check gaps", type: "check", def: false },
   ],
   overlay(p, ctx) {
     /* tekstilohkon bbox-guide siirrettavia tx/ty varten; sama auto-fit kuin computessa */
@@ -61757,7 +64031,9 @@ export default {
     const stencilCuts = []; /* [x, y, tx, ty] slantattussa tilassa */
     let strokeIdx = 0, charIdx = 0;
     const stencilPitch = Math.max(2, p.module);
+    let narrowest=Infinity;
     lines.forEach((ln, k) => {
+      let previous=null;
       const fsw = fontStrokes(ln, size, p.track).width;
       const ox = cx - fsw / 2;
       const oy = cy - bh / 2 + k * lineH;
@@ -61790,6 +64066,13 @@ export default {
               const cut = [at2(a)];
               for (let i = 0; i < poly.length; i++) if (cum[i] > a && cum[i] < b) cut.push(poly[i]);
               cut.push(at2(b));
+              if (p.scatter>0) {
+                const angle=fr()*Math.PI*2, distance=(.25+.75*fr())*p.scatter;
+                for (const pt of cut) {
+                  pt[0]+=distance*Math.cos(angle);
+                  pt[1]+=distance*Math.sin(angle);
+                }
+              }
               polys.push(cut);
             } else if (p.gstyle === "Stencil") {
               /* koko veto maskiin; sabluunakatkot leikataan maskin POIKKI myohemmin */
@@ -61815,15 +64098,31 @@ export default {
             strokeIdx++;
           }
         }
+        let left=Infinity, right=-Infinity;
         for (const poly of polys)
           for (let i = 1; i < poly.length; i++) {
             const a2 = sl(poly[i - 1]), b2 = sl(poly[i]);
+            if (p.check) {
+              left=Math.min(left,a2[0],b2[0]);
+              right=Math.max(right,a2[0],b2[0]);
+            }
             glyphSegs.push([a2[0], a2[1], b2[0], b2[1]]);
           }
+        if (p.check && right>=left) {
+          const radius=Math.max(.5,p.sw)*.5;
+          if (previous!==null) {
+            const edge=left-radius;
+            narrowest=Math.min(narrowest,edge-previous);
+            ctx.guide?.([[previous,yMid-1.5],[previous,yMid],[edge,yMid],[edge,yMid+1.5]]);
+          }
+          previous=right+radius;
+        }
         xcur += (g.w + 2) * sc0 * tr;
         charIdx++;
       }
     });
+
+    if (Number.isFinite(narrowest)) ctx.report?.("Min projected gap · "+narrowest.toFixed(2)+" mm");
 
     /* ---- glyyfimaski: paksunnetut vedot rasteroituna hilaan ---- */
     const r = Math.max(0.5, p.sw) / 2;
@@ -61937,7 +64236,7 @@ export default {
     const mk = (c, a, b) => (isV ? [[c, a], [c, b]] : [[a, c], [b, c]]);
     const cLo = m, cHi = isV ? W - m : H - m;
     let li = 0;
-    for (let c = cLo; c <= cHi + 1e-9; c += pitch, li++) {
+    for (let c = cLo+cycle(p.phase)*pitch; c <= cHi + 1e-9; c += pitch, li++) {
       const cc = Math.min(c, cHi);
       const segs = scan(cc);
       const rev = li % 2 === 1;
@@ -61986,6 +64285,8 @@ export default {
 ## typerain.js
 
 ```js
+import { sideRuns } from "../deformation.js";
+import { cycle, marker } from "../letterforms.js";
 import { Pin, mulberry32, applyStyle, SFONT, fontStrokes } from "../helpers.js";
 
 export default {
@@ -61999,7 +64300,7 @@ export default {
   name: "Typewriter Rain",
   cat: "gen",
   group: "textimg",
-  desc: "Typewriter art as rain: the sheet becomes a fixed character grid (Size sets the cap height, Pitch X / Y the cell in cap-height units — a real machine sits near 1.2 × 1.7) and every column (Direction Down) or row (Right) is filled with seeded runs, each run one glyph from Glyphs repeated cell after cell on one pen, separated by at least Gap empty cells. Repeat a character in Glyphs to weight it; lowercase is typed as capitals, unknown characters are dropped. Bars turns a share of the runs into solid ruled lines through the cell centres, Slashes forces a share into / ladders — the diagonal stairs of the original. Density is the filled share of every lane, Run length and Run variation shape the runs (most short, a few long). Grid Strict keeps every run on the row pitch; Free lets each run slip a fraction of a cell like a platen that was never quite aligned. Double strike overtypes each glyph with a 0.15 mm shift, once or twice, for the heavy ribbon look. Pens used from First pen picks a seeded colour per run. Wire closed shapes into Mask and the rain falls only inside them. Cells are typed lane by lane, so a point-budget cut loses the far lanes first.",
+  desc: "Typewriter art as rain: the sheet becomes a fixed character grid (Size sets the cap height, Pitch X / Y the cell in cap-height units — a real machine sits near 1.2 × 1.7) and every column (Direction Down) or row (Right) is filled with seeded runs, each run one glyph from Glyphs repeated cell after cell on one pen, separated by at least Gap empty cells. Repeat a character in Glyphs to weight it; lowercase is typed as capitals, unknown characters are dropped. Bars turns a share of the runs into solid ruled lines through the cell centres, Slashes forces a share into / ladders — the diagonal stairs of the original. Density is the filled share of every lane, Run length and Run variation shape the runs (most short, a few long). Grid Strict keeps every run on the row pitch; Free lets each run slip a fraction of a cell like a platen that was never quite aligned. Double strike overtypes each glyph with a 0.15 mm shift, once or twice, for the heavy ribbon look. Pens used from First pen picks a seeded colour per run. Wire closed shapes into Mask and the rain falls only inside them. Cells are typed lane by lane, so a point-budget cut loses the far lanes first. Loop each lane at its own signed number of laps. The mask stays fixed while wrapped strokes split at the grid edge. Check seam marks the wrap edges and crowded rows.",
   ins: [Pin("paths", "Mask (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -62020,6 +64321,10 @@ export default {
     { key: "pen0", label: "First pen", type: "pen", def: 0 },
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 8 },
     { key: "seed", label: "Seed", type: "seed", def: 12 },
+    { key: "fall", label: "Loop lanes", type: "check", def: false },
+    { key: "rates", label: "Laps per lane", type: "text", def: "1 2 1 3", showIf: p => p.fall },
+    { key: "phase", label: "Fall (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.fall },
+    { key: "check", label: "Check seam", type: "check", def: false, showIf: p => p.fall },
   ],
 
   _grid(p, ctx) {
@@ -62106,8 +64411,50 @@ export default {
       }
     };
     if (density <= 0) return applyStyle({ paths }, ins && ins[1]);
+    const rates = p.fall ? String(p.rates ?? "1").trim().replaceAll("−","-").split(/[\s,]+/).map(Number) : [0];
+    if (rates.length>128 || rates.some(n=>!Number.isInteger(n) || Math.abs(n)>16) || (p.fall && !String(p.rates ?? "1").trim()))
+      throw Error("Enter 1–128 whole lap counts between −16 and 16.");
+    const axis=G.down ? 1 : 0, start=G.down ? G.oy : G.ox;
+    const period=G.along*(G.down ? G.ch : G.cw);
+    const translate=(path,d)=>({...path,pts:path.pts.map(([x,y])=>G.down ? [x,y+d] : [x+d,y])});
+    // Split only at the two wrap edges. Never draw the return across the page.
+    const wrap = (path,shift) => {
+      const moved=translate(path,shift);
+      if (moved.pts.every(pt=>pt[axis]>=start && pt[axis]<=start+period)) return [moved];
+      const result=[];
+      for (const n of [-2,-1,0,1]) {
+        const copy=n ? translate(moved,n*period) : moved;
+        if (copy.pts.every(pt=>pt[axis]<start) || copy.pts.every(pt=>pt[axis]>=start+period)) continue;
+        if (copy.pts.every(pt=>pt[axis]>=start && pt[axis]<=start+period)) {
+          result.push(copy);
+          continue;
+        }
+        const above=sideRuns([copy],pt=>pt[axis]-start)[1];
+        const clipped=sideRuns(above.paths,pt=>start+period-pt[axis])[1];
+        // The centre of a cell may pass the mask on the other side of
+        // the seam. Test each cut piece on its own side of the sheet.
+        for (const piece of clipped.paths) {
+          if (rings.length) {
+            const a=piece.pts[0], b=piece.pts.at(-1);
+            if (!inMask((a[0]+b[0])/2,(a[1]+b[1])/2)) continue;
+          }
+          result.push(piece);
+        }
+      }
+      return result;
+    };
+    let crowded=0, splits=0;
     const extraMean = Math.max(0, (runLen * (1 - density)) / Math.max(density, 1e-6) - gapMin);
     for (let lane = 0; lane < G.lanes && pts < BUDGET; lane++) {
+      const first=paths.length;
+      const speed=rates[lane%rates.length];
+      const shift=((cycle(p.phase)*speed%1+1)%1)*period;
+      const intervals=[];
+      const visible=(x,y)=>{
+        if (!p.fall) return inMask(x,y);
+        const pos=((G.down?y:x)-start+shift+period)%period+start;
+        return G.down ? inMask(x,pos) : inMask(pos,y);
+      };
       const rng = mulberry32(seed * 31 + lane * 7919 + 5);
       /* start with a partial gap so lanes don't all begin with a run */
       let k = Math.floor(rng() * (gapMin + extraMean + 1));
@@ -62125,7 +64472,7 @@ export default {
           let runStart = -1;
           for (let i = 0; i <= L; i++) {
             let inside = false;
-            if (i < L) { const c = cell(lane, k + i); inside = inMask(c[0] + G.cw / 2 + (G.down ? 0 : slip * G.cw), c[1] + G.ch / 2 + (G.down ? slip * G.ch : 0)); }
+            if (i < L) { const c = cell(lane, k + i); inside = visible(c[0] + G.cw / 2 + (G.down ? 0 : slip * G.cw), c[1] + G.ch / 2 + (G.down ? slip * G.ch : 0)); }
             if (inside && runStart < 0) runStart = i;
             if (!inside && runStart >= 0) {
               const a0 = cell(lane, k + runStart), a1 = cell(lane, k + i - 1);
@@ -62140,14 +64487,45 @@ export default {
           for (let i = 0; i < L && pts < BUDGET; i++) {
             const c = cell(lane, k + i);
             const cx = c[0] + (G.down ? 0 : slip * G.cw), cy = c[1] + (G.down ? slip * G.ch : 0);
-            if (!inMask(cx + G.cw / 2, cy + G.ch / 2)) continue;
+            if (!visible(cx + G.cw / 2, cy + G.ch / 2)) continue;
+            const index=paths.length;
             typeGlyph(ch, cx, cy, pen);
+            if (p.fall && p.check && paths.length>index) {
+              let a=Infinity,b=-Infinity;
+              for (let j=index;j<paths.length;j++) for (const pt of paths[j].pts) {
+                a=Math.min(a,pt[axis]); b=Math.max(b,pt[axis]);
+              }
+              intervals.push([a,b]);
+            }
           }
         }
         k += L;
         const extra = extraMean > 0 ? Math.floor(-Math.log(1 - Math.min(0.999999, rng())) * extraMean) : 0;
         k += gapMin + extra;
       }
+      if (!p.fall) continue;
+      const original=paths.splice(first);
+      for (const path of original) {
+        const runs=wrap(path,shift);
+        splits+=Math.max(0,runs.length-1);
+        for (const run of runs) paths.push(run);
+      }
+      if (p.check && intervals.length>1) {
+        for (let j=0;j<intervals.length;j++) {
+          const prev=intervals.at(j-1)[1]-(j===0 ? period : 0);
+          const gap=intervals[j][0]-prev;
+          if (gap>=.35) continue;
+          const pos=start+((prev+gap/2-start+shift+period)%period);
+          const [x,y]=cell(lane,0);
+          marker(ctx,G.down ? [x+G.cw/2,pos] : [pos,y+G.ch/2]);
+          crowded++;
+        }
+      }
+    }
+    if (p.fall && p.check) {
+      for (const e of [start,start+period]) ctx.guide?.(G.down
+        ? [[G.ox,e],[G.W-G.ox,e]] : [[e,G.oy],[e,G.H-G.oy]]);
+      ctx.report?.("0° = 360° · "+splits+" split strokes · "+crowded+" row gaps below 0.35 mm");
     }
     return applyStyle({ paths }, ins && ins[1]);
   },
@@ -62163,8 +64541,58 @@ export default {
   key: "tyylita",
     name: "Apply Style", cat: "mod", group: "fillstyle", ins: [Pin("paths"), Pin("style", "Style")], outs: [Pin("paths")],
     params: [],
-    compute(ins) { return applyStyle(ins[0] || EMPTY, ins[1]); },
+    compute(ins, p, ctx) {
+      const result = applyStyle(ins[0] || EMPTY, ins[1]);
+      ctx?.report?.((ins[0]?.paths.length || 0) + " → " + result.paths.length + " strokes · phase " + (ins[1]?.phase || 0) + " mm");
+      return result;
+    },
   
+};
+```
+
+## vector_field.js
+
+```js
+import { Pin, noise2 } from "../helpers.js";
+
+export default {
+  key: "vector_field", name: "Vector Field", cat: "gen", group: "organic",
+  desc: "A sheet of directed strokes. Connect Vectors to Field on Fur, Hairs, Grid Hairs, Root Web, Mycelium Fill or Smoke. Each stroke runs from tail to tip. Turn Angle to steer the field, or animate Phase for one seamless revolution. The dashes can also be plotted on their own. Avoid reversing their direction before a Field input.",
+  ins: [], outs: [Pin("paths", "Vectors")],
+  params: [
+    { key: "mode", label: "Field", type: "select", options: ["Wind","Vortex","Radial","Waves","Noise"], def: "Vortex" },
+    { key: "angle", label: "Angle °", type: "slider", min: -180, max: 180, step: 1, def: 0 },
+    { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
+    { key: "cx", label: "Centre X %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => ["Radial","Vortex"].includes(p.mode) },
+    { key: "cy", label: "Centre Y %", type: "slider", min: 0, max: 100, step: 1, def: 50, showIf: p => ["Radial","Vortex"].includes(p.mode) },
+    { key: "scale", label: "Wave size mm", type: "slider", min: 5, max: 250, step: 1, def: 65, showIf: p => ["Waves","Noise"].includes(p.mode) },
+    { key: "spacing", label: "Vector spacing mm", type: "slider", min: 2, max: 12, step: 0.5, def: 8 },
+    { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 6 },
+    { key: "seed", label: "Seed", type: "seed", def: 23, showIf: p => p.mode==="Noise" },
+    { key: "layer", label: "Pen", type: "pen", def: 0 },
+  ],
+  compute(ins,p,ctx) {
+    const {W,H} = ctx, w = W-2*p.margin, h = H-2*p.margin, paths = [];
+    if (Math.min(w,h) < 1) return { paths };
+    const step = Math.max(2,p.spacing,Math.sqrt(w*h / 12000),Math.max(w,h)/1000);
+    if (step > p.spacing) ctx.report?.("Vector spacing increased to " + step.toFixed(2) + " mm for this canvas");
+    const nx = Math.max(1,Math.floor(w/step)), ny = Math.max(1,Math.floor(h/step));
+    const r = Math.min(step,w,h)*0.34;
+    const phase = (p.phase % 360)*Math.PI/180, angle = p.angle*Math.PI/180;
+    for (let j=0; j<ny; j++) for (let i=0; i<nx; i++) {
+      const x = W/2+(i-(nx-1)/2)*step, y = H/2+(j-(ny-1)/2)*step;
+      let a = angle;
+      if (p.mode === "Waves") a += 1.15*Math.sin(2*Math.PI*(x+y*0.4)/p.scale+phase);
+      else if (p.mode === "Noise") a += 4*Math.PI*noise2(x/p.scale+Math.cos(phase), y/p.scale+Math.sin(phase), p.seed);
+      else {
+        a += phase;
+        if (p.mode !== "Wind") a += Math.atan2(y-H*p.cy/100,x-W*p.cx/100) + (p.mode==="Vortex" ? Math.PI/2 : 0);
+      }
+      const dx=r*Math.cos(a), dy=r*Math.sin(a);
+      paths.push({ pts:[[x-dx,y-dy],[x+dx,y+dy]], closed:false, layer:Math.round(p.layer) });
+    }
+    return { paths };
+  },
 };
 ```
 
@@ -62839,6 +65267,7 @@ export default {
   key: "viiva",
     name: "Stroke", cat: "gen", group: "textimg", ins: [], outs: [Pin("style")],
     params: [
+    { key: "dot", label: "Dot stroke mm", type: "slider", min: 0.01, max: 5, step: 0.01, def: 0.14, showIf: p => ["Dots", "Dash-dot"].includes(p.mode) },
       { key: "mode", label: "Type", type: "select", options: ["Solid", "Dashed", "Dots", "Dash-dot"], def: "Dashed" },
       { key: "dash", label: "Dash mm", type: "slider", min: 0.5, max: 30, step: 0.25, def: 4 },
       { key: "gap", label: "Gap mm", type: "slider", min: 0.3, max: 30, step: 0.25, def: 3 },
@@ -62846,8 +65275,9 @@ export default {
       { key: "phase", label: "Phase mm", type: "slider", min: 0, max: 30, step: 0.5, def: 0 },
       { key: "seed", label: "Seed", type: "seed", def: 4 },
     ],
-    compute(_ins, p) {
-      return { kind: "style", mode: p.mode, dash: p.dash, gap: p.gap, vary: p.vary, phase: p.phase, seed: p.seed };
+    compute(_ins, p, ctx) {
+      if (p.mode !== "Solid") ctx?.report?.(p.mode + " · phase " + p.phase + " mm");
+      return { kind: "style", mode: p.mode, dot: p.dot, dash: p.dash, gap: p.gap, vary: p.vary, phase: p.phase, seed: p.seed };
     },
   
 };
@@ -62867,13 +65297,14 @@ export default {
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    {key:"sample", label:"Pitch test pair", type:"check", def:false, showIf:p=>p.chart.startsWith("Landolt")},
     { key: "chart", label: "Chart", type: "select", options: ["Landolt C — ISO/logMAR", "Tumbling E — logMAR", "China GB/T E — 5-mark", "Golovin–Sivtsev", "Pseudoisochromatic art"], def: "Landolt C — ISO/logMAR" },
     { key: "rows", label: "Rows", type: "slider", min: 2, max: 14, step: 1, def: 11, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "distance", label: "Distance m", type: "slider", min: 0.3, max: 8, step: 0.1, def: 2.5, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "topLogmar", label: "Top logMAR", type: "slider", min: 0, max: 1.5, step: 0.1, def: 0.7, showIf: (p) => p.chart === "Landolt C — ISO/logMAR" || p.chart === "Tumbling E — logMAR" },
     { key: "scale", label: "Scale %", type: "slider", min: 10, max: 200, step: 1, def: 100 },
     { key: "spacing", label: "Spacing × size", type: "slider", min: 0.2, max: 2, step: 0.05, def: 1, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
-    { key: "inkPitch", label: "Ink pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.45, showIf: (p) => ["Tumbling E — logMAR","China GB/T E — 5-mark","Golovin–Sivtsev"].includes(p.chart) },
+    { key: "inkPitch", label: "Ink pitch mm", type: "slider", min: 0.15, max: 2, step: 0.05, def: 0.45, showIf: (p) => ["Landolt C — ISO/logMAR","Tumbling E — logMAR","China GB/T E — 5-mark","Golovin–Sivtsev"].includes(p.chart) },
     { key: "labels", label: "Scale labels", type: "check", def: true, showIf: (p) => p.chart !== "Pseudoisochromatic art" },
     { key: "size", label: "Figure size mm", type: "slider", min: 30, max: 260, step: 1, def: 140, showIf: (p) => p.chart === "Pseudoisochromatic art" },
     { key: "target", label: "Hidden number", type: "text", def: "26", showIf: (p) => p.chart === "Pseudoisochromatic art" },
@@ -62896,7 +65327,14 @@ export default {
     const arc=(cx,cy,r,a0,a1,layer)=>{const N=Math.max(8,Math.min(160,Math.ceil(r*Math.abs(a1-a0)/.8))),pts=[];for(let i=0;i<=N;i++){const a=a0+(a1-a0)*i/N;pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}push(pts,false,layer);};
     const FONT={"0":"111101101101111","1":"010110010010111","2":"111001111100111","3":"111001111001111","4":"101101111001001","5":"111100111001111","6":"111100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001111","-":"000000111000000",".":"000000000000010"};
     const text=(str,x,y,h,layer)=>{const fs=fontStrokes(String(str),Math.max(1.8,h),1);for(const st of fs.strokes){if(st.length<2)continue;push(st.map(([sx,sy])=>[x+sx,y+sy]),false,layer);}};
-    const drawLandolt=(cx,cy,d,dir,layer)=>{const outer=d/2,inner=outer*.6,mid=dir*Math.PI/4,pitch=Math.max(.18,Math.min(d/10,Number(p.inkPitch)||.45));const steps=Math.max(1,Math.round((outer-inner)/pitch));for(let i=0;i<=steps;i++){const r=inner+(outer-inner)*i/steps,hg=Math.asin(Math.min(.99,(d/10)/Math.max(r,d/10)));arc(cx,cy,r,mid+hg,mid+Math.PI*2-hg,layer);}};
+    const drawLandolt=(cx,cy,d,dir,layer,spacing=p.inkPitch)=>{const outer=d/2,inner=outer*.6,mid=dir*Math.PI/4,pitch=Math.max(.18,Math.min(d/10,Number(spacing)||.45));const steps=Math.max(1,Math.round((outer-inner)/pitch));for(let i=0;i<=steps;i++){const r=inner+(outer-inner)*i/steps,hg=Math.asin(Math.min(.99,(d/10)/Math.max(r,d/10)));arc(cx,cy,r,mid+hg,mid+Math.PI*2-hg,layer);}};
+    if (p.sample && p.chart.startsWith("Landolt")) {
+      const d=Math.min(50,W*.36,H*.8);
+      drawLandolt(W*.26,H/2,d,0,main,p.inkPitch);
+      drawLandolt(W*.74,H/2,d,0,main,p.inkPitch*2);
+      ctx.report?.("Same diameter · target pitch " + p.inkPitch + " / " + p.inkPitch*2 + " mm");
+      return applyStyle({paths},ins[0]);
+    }
     const drawE=(cx,cy,d,turns,layer)=>{
       /* Viisi täsmällistä moduuliriviä: 0/2/4 ovat koko leveät sakarat,
          1/3 pelkkä varsi. Jokainen moduuli saa aina vähintään yhden vedon,
@@ -62965,7 +65403,7 @@ export default {
   name: "Volcano",
   cat: "gen",
   group: "geometric",
-  desc: "A 3D volcano rendered with hidden-line removal: the flank climbs to a crater rim peak, then dips inward into a bowl. Render picks the drawing style \u2014 Rows (horizontal terrain scanlines, Joy Division look), Rings (contour circles around the cone), Spokes (radial profile curves) or Mesh (rings + spokes). Tilt is the viewing elevation: low angles hide the crater floor behind the near rim, steep angles look down into the bowl. Steepness curves the flank (higher = sharper peak), Dip sets crater depth, Roughness adds seeded fBm rock noise and Flutes carve radial erosion gullies into the flank (Flute depth sets how deep). Spacing controls row/ring pitch, Spokes their count. Yaw spins the volcano around its axis (flutes, rock noise, spokes and dots turn with it — rows stay screen-aligned). Dots render draws the surface as individual repeating rings on a polar grid; Dot grow scales them by altitude toward the Peak or the Base (None keeps them equal), Dot jitter adds seeded random size variation per dot, and Dot size sets the maximum. Tip: animate Tilt or Yaw with the frame clock for a fly-over.",
+  desc: "A 3D volcano rendered with hidden-line removal: the flank climbs to a crater rim peak, then dips inward into a bowl. Render picks the drawing style \u2014 Rows (horizontal terrain scanlines, Joy Division look), Rings (contour circles around the cone), Spokes (radial profile curves) or Mesh (rings + spokes). Tilt is the viewing elevation: low angles hide the crater floor behind the near rim, steep angles look down into the bowl. Steepness curves the flank (higher = sharper peak), Dip sets crater depth, Roughness adds seeded fBm rock noise and Flutes carve radial erosion gullies into the flank (Flute depth sets how deep). Spacing controls row/ring pitch, Spokes their count. Yaw spins the volcano around its axis (flutes, rock noise, spokes and dots turn with it — rows stay screen-aligned). Dots render draws the surface as individual repeating rings on a polar grid; Dot grow scales them by altitude toward the Peak or the Base (None keeps them equal), Dot jitter adds seeded random size variation per dot, and Dot size sets the maximum. Tip: animate Tilt or Yaw with the frame clock for a fly-over. Offset the crater along the local X axis and rotate it with Yaw. Check contours flags samples on separate visible strokes that lie closer than the chosen distance after fitting.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -62991,6 +65429,8 @@ export default {
     { key: "cx", label: "Center X %", type: "slider", min: 0, max: 100, step: 1, def: 50 },
     { key: "cy", label: "Center Y %", type: "slider", min: 0, max: 100, step: 1, def: 55 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "ecc", label: "Crater offset %", type: "slider", def: 0, min: -90, max: 90, step: 1 },
+    { key: "near", label: "Check contours mm", type: "slider", def: 0, min: 0, max: 2, step: 0.05 },
   ],
   overlay(p, ctx) {
     const X = (ctx.W * p.cx) / 100, Y = (ctx.H * p.cy) / 100;
@@ -62998,11 +65438,13 @@ export default {
     const R = Math.max(5, p.size);
     const Rc = Math.min(Math.max(1, p.crater), R * 0.85);
     const h = Math.max(1, p.height);
+    const yaw=p.yaw*Math.PI/180;
     const ell = (r, z) => {
+      const shift=z?(p.ecc||0)*(R-Rc)/100:0;
       const pts = [];
       for (let k = 0; k < 48; k++) {
         const a = (k / 48) * Math.PI * 2;
-        pts.push([X + Math.cos(a) * r, Y - (Math.sin(a) * r * se + z * ce)]);
+        pts.push([X + shift*Math.cos(yaw) + Math.cos(a) * r, Y - ((Math.sin(a) * r+shift*Math.sin(yaw)) * se + z * ce)]);
       }
       return { kind: "poly", pts };
     };
@@ -63033,20 +65475,25 @@ export default {
       noise2(x * ns * 4, y * ns * 4, seed + 13) * 0.15;
 
     // heightfield: local coords, volcano centered at (0,0)
+    const offset=(p.ecc||0)*(R-Rc)/100;
     const zAt = (x, y) => {
-      const r = Math.hypot(x, y);
-      if (r >= R) return 0;
+      const base = Math.hypot(x,y);
+      // Samples generated on the base can differ by a few ulps between
+      // JS engines. Keep rim samples on the ground during the offset sweep.
+      if (base>=R-(offset?1e-8:0)) return 0;
+      const r = offset ? Math.hypot(x-offset,y) : base;
       let z;
       let flank = 0; // 0..1 position on flank for flute mask
       if (r >= Rc) {
-        const t = (R - r) / (R - Rc);
+        // Interpolate between distance to the offset rim and the fixed base.
+        const t = offset ? (R-base)/(R-base+r-Rc) : (R-r)/(R-Rc);
         flank = t;
         z = h * Math.pow(t, steep);
       } else {
         z = h - dip * (1 - (r / Rc) * (r / Rc));
       }
       if (flutes > 0 && flDepth > 0 && r >= Rc) {
-        const a = Math.atan2(y, x);
+        const a = Math.atan2(y, x-offset);
         z *= 1 + flDepth * 0.4 * Math.cos(a * flutes) * Math.sin(Math.PI * flank);
       }
       if (rough > 0) {
@@ -63190,7 +65637,34 @@ export default {
       budget -= n;
       paths.push({ pts, closed: true, layer });
     }
-    return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx) }, ins[0]);
+    const fitted=p.fitCanvas===false?paths:fitCanvasPaths(paths,ctx);
+    if(p.near>0){
+      const buckets=new Map(), d=p.near;
+      let count=0;
+      for(const path of fitted){
+        for(const [x,y] of path.pts){
+          const i=Math.floor(x/d), j=Math.floor(y/d);
+          let found=false;
+          for(let a=i-1;a<=i+1 && !found;a++) for(let b=j-1;b<=j+1 && !found;b++){
+            const others=buckets.get(a+","+b);
+            found=others?.some(q=>Math.hypot(x-q[0],y-q[1])<d);
+          }
+          if(found){
+            count++;
+            ctx.guide?.([[x-.6,y],[x+.6,y]]);
+            break;
+          }
+        }
+        // Insert only after checking, so neighbours on the same line do not count.
+        for(const q of path.pts){
+          const key=Math.floor(q[0]/d)+","+Math.floor(q[1]/d);
+          if(!buckets.has(key)) buckets.set(key,[]);
+          buckets.get(key).push(q);
+        }
+      }
+      ctx.report?.(count+" strokes near another contour");
+    }
+    return applyStyle({paths:fitted},ins[0]);
   },
 };
 ```
@@ -63640,6 +66114,9 @@ export default {
 ## whale.js
 
 ```js
+import { sideRuns } from "../deformation.js";
+import { grow, radians } from "../nature.js";
+import { school } from "../school.js";
 import { Pin, mulberry32, hash2, noise2, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -63647,9 +66124,9 @@ export default {
   name: "Whale",
   cat: "gen",
   group: "creatures",
-  desc: "Line-drawn whales in two hands, with an octopus hiding in the species list. Simple is a child's whale: a fat blob body, heart-shaped flukes, a fountain spout, one eye and a smile, every stroke shaken by Wobble so it reads as crayon. Detailed is a naturalist's ink drawing: a species body profile (blue whale, humpback, sperm whale, orca, narwhal or Generic), the flukes turned to show both lobes, a species dorsal fin, a swept flipper, eye, mouth line, spout and species markings such as throat pleats, humpback tubercles, sperm-whale wrinkles and knuckles, orca patches or a narwhal tusk with its spiral. Octopus swaps the whole plan for a mantle, slit-pupil eyes, siphon and eight tapered arms with suckers. Mixed rolls the style and the species per creature. Layout Rows fills a Count x Rows grid, School scatters a pod swimming toward Heading with Turn jitter, Spine strings creatures along a wired path facing its travel direction. Bodies output carries the closed silhouettes for fill and hatch nodes (mantle plus each arm for the octopus).",
+  desc: "Line-drawn whales in two hands, with an octopus hiding in the species list. Simple is a child's whale: a fat blob body, heart-shaped flukes, a fountain spout, one eye and a smile, every stroke shaken by Wobble so it reads as crayon. Detailed is a naturalist's ink drawing: a species body profile (blue whale, humpback, sperm whale, orca, narwhal or Generic), the flukes turned to show both lobes, a species dorsal fin, a swept flipper, eye, mouth line, spout and species markings such as throat pleats, humpback tubercles, sperm-whale wrinkles and knuckles, orca patches or a narwhal tusk with its spiral. Octopus swaps the whole plan for a mantle, slit-pupil eyes, siphon and eight tapered arms with suckers. Mixed rolls the style and the species per creature. Layout Rows fills a Count x Rows grid, School scatters a pod swimming toward Heading with Turn jitter, Spine strings creatures along a wired path facing its travel direction. Bodies output carries the closed silhouettes for fill and hatch nodes (mantle plus each arm for the octopus). Pulse the fountain with each breath. Surface isolates lines above the waterline. The guide includes spray.",
   ins: [Pin("style", "Style"), Pin("paths", "Spine")],
-  outs: [Pin("paths", "Lines"), Pin("paths", "Bodies")],
+  outs: [Pin("paths", "Lines"), Pin("paths", "Bodies"), Pin("paths","Surface")],
   params: [
     { key: "style", label: "Style", type: "select", options: ["Simple", "Detailed", "Mixed"], def: "Detailed" },
     { key: "species", label: "Species", type: "select", options: ["Mixed", "Generic", "Blue", "Humpback", "Sperm", "Orca", "Narwhal", "Octopus"], def: "Mixed" },
@@ -63672,6 +66149,10 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 10 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "breath", label: "Breathing", type: "check", def: false, showIf: p => p.spout },
+    { key: "phase", label: "Breath (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.breath && p.spout },
+    { key: "water", label: "Waterline (%)", type: "slider", def: 50, min: 0, max: 100, step: 1 },
+    { key: "check", label: "Check envelope", type: "check", def: false },
   ],
 
   compute(ins, p, ctx, node) {
@@ -63753,6 +66234,7 @@ export default {
       const wstep = Math.max(0.6, L * 0.03);
       const push = (arr, pts, closed, wk) => { if (pts.length >= 2) { arr.push({ pts: wob(pts, closed, wobAmp, fi * 17 + wk, wstep), closed, layer: pen }); return arr[arr.length - 1].pts; } return null; };
       const spout = (sx, sy, hgt, wk) => {
+        const first = ext.length;
         const n = 3 + Math.floor(rng() * 3);
         for (let k = 0; k < n; k++) {
           const a = -Math.PI / 2 + ((k / (n - 1)) - 0.5) * Math.PI * 0.7;
@@ -63761,6 +66243,9 @@ export default {
           for (let i = 0; i <= 6; i++) { const s = i / 6; pts.push([sx + Math.cos(a) * len * s + Math.sin(a) * len * s * s * 0.35, sy + Math.sin(a) * len * s - len * s * s * 0.15]); }
           push(ext, pts, false, wk + k);
           if (detail > 0.5) push(ext, circle(pts[6][0] + (rng() - 0.5) * hgt * 0.1, pts[6][1] - hgt * 0.08, hgt * 0.03, 6), true, wk + 10 + k);
+        }
+        if (p.breath) {
+          for (let j=first; j<ext.length; j++) ext[j].vent = [sx,sy];
         }
       };
 
@@ -64064,72 +66549,8 @@ export default {
     };
 
     /* ---------------------------------------------------------- placement */
-    const styleMode = p.style, spMode = p.species, layout = p.layout;
-    const baseSize = Math.max(2, Number(p.size) || 40);
-    const rngG = mulberry32(seed * 7919 + 11);
-    const placements = [];   /* { cx, cy, ang, L, mirror } */
-    const extraFront = 0.04;   /* the fit step handles tusks and arms; this only nudges the grid cell */
-    const totalW = (L) => L * (1 + extraFront);
-
-    if (layout === "Rows") {
-      const cols = Math.max(1, Math.round(Number(p.count) || 1)), rows = Math.max(1, Math.round(Number(p.rows) || 1));
-      const cw = (W - 2 * margin) / cols, ch = (H - 2 * margin) / rows;
-      const Lfit = Math.min(baseSize, cw * 0.92 / (1 + extraFront), ch * 0.9 / 0.62);   /* shrink only */
-      const jit = clamp(Number(p.jitter) || 0, 0, 100) / 100;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const L = Math.max(0.5, Lfit * (1 - vary * 0.55 * rngG()));
-        const cx0 = margin + cw * (c + 0.5) - L * extraFront * 0.5, cy0 = margin + ch * (r + 0.5);
-        const fx = (cw - totalW(L)) / 2 * jit * (rngG() * 2 - 1), fy = (ch - L * 0.62) / 2 * jit * (rngG() * 2 - 1);
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: cx0 + fx, cy: cy0 + fy, ang: 0, L, mirror, box: [margin + cw * c + cw * 0.03, margin + ch * r + ch * 0.03, margin + cw * (c + 1) - cw * 0.03, margin + ch * (r + 1) - ch * 0.03] });
-      }
-    } else if (layout === "School") {
-      const N = Math.max(1, Math.round(Number(p.count) || 1));
-      const head = ((Number(p.heading) || 0) * Math.PI) / 180, turn = ((Number(p.turn) || 0) * Math.PI) / 180;
-      const avail = Math.min(W, H) - 2 * margin;
-      const Lmax = Math.min(baseSize, Math.max(2, avail * 0.7));
-      for (let i = 0; i < N; i++) {
-        const L = Lmax * (1 - vary * 0.6 * rngG());
-        const R = L * 0.62;
-        let best = null, bestD = -Infinity;
-        for (let a = 0; a < 30; a++) {
-          const cx = margin + R + rngG() * Math.max(0, W - 2 * margin - 2 * R);
-          const cy = margin + R + rngG() * Math.max(0, H - 2 * margin - 2 * R);
-          let d = 1e9;
-          for (const q of placements) d = Math.min(d, Math.hypot(q.cx - cx, q.cy - cy) - (q.L + L) * 0.42);
-          if (d > bestD) { bestD = d; best = [cx, cy]; }
-          if (d > 0) break;
-        }
-        const mirror = p.facing === "Left" ? true : p.facing === "Mixed" ? rngG() < 0.5 : false;
-        placements.push({ cx: best[0], cy: best[1], ang: head + (rngG() * 2 - 1) * turn, L, mirror, box: [margin, margin, W - margin, H - margin] });
-      }
-    } else {
-      /* Spine */
-      const src = ins[1] && ins[1].paths && ins[1].paths.length ? ins[1] : null;
-      const spines = src ? src.paths.filter((q) => q.pts && q.pts.length >= 2) : [{ pts: [[margin + baseSize * 0.6, H / 2], [W - margin - baseSize * 0.6, H / 2]], closed: false }];
-      const space = Math.max(3, Number(p.space) || 45);
-      let alt = false;
-      spines.forEach((sp, si) => {
-        const pts = resample(sp.pts, sp.closed, space);
-        const rngS = mulberry32(seed * 883 + si * 127 + 5);
-        pts.forEach((pt, i) => {
-          if (placements.length > 4000) return;
-          const nI = Math.min(i + 1, pts.length - 1), pI = Math.max(i - 1, 0);
-          let tx0 = pts[nI][0] - pts[pI][0], ty0 = pts[nI][1] - pts[pI][1];
-          if (Math.hypot(tx0, ty0) < 1e-9) { const a0 = sp.pts[0], a1 = sp.pts[sp.pts.length - 1]; tx0 = a1[0] - a0[0]; ty0 = a1[1] - a0[1]; }
-          const tl = Math.hypot(tx0, ty0) || 1, tx = tx0 / tl, ty = ty0 / tl;
-          const L = baseSize * (1 - vary * 0.55 * rngS());
-          let s = 0;
-          if (p.mount === "Left") s = 1;
-          else if (p.mount === "Right") s = -1;
-          else if (p.mount === "Both (alternate)") { s = alt ? 1 : -1; alt = !alt; }
-          else if (p.mount === "Both (random)") s = rngS() > 0.5 ? 1 : -1;
-          /* Fur convention: Left normal is (-ty, tx) relative to travel */
-          const off = s === 0 ? 0 : L * 0.36;
-          placements.push({ cx: pt[0] + (-ty) * s * off, cy: pt[1] + tx * s * off, ang: Math.atan2(ty, tx), L, mirror: false, box: null });
-        });
-      });
-    }
+    const styleMode = p.style, spMode = p.species;
+    const placements = school(ins,p,ctx,seed,margin,vary,.04);
 
     /* ------------------------------------------------------------ assemble */
     /* Each fish is transformed, then fitted into its box: shrink only (never grow),
@@ -64150,6 +66571,9 @@ export default {
       const tE = F.ess.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tX = F.ext.map((q) => ({ pts: q.pts.map(T0), closed: q.closed, layer: q.layer }));
       const tB = F.bodies.filter((b) => b && b.length > 2).map((b) => b.map(T0));
+      // Fit with the whole plume extended, then contract it about the blowhole.
+      const plume = F.ext.findIndex(q=>q.vent);
+      let vent = plume<0 ? null : T0(F.ext[plume].vent);
       if (pl.box) {
         let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
         const grow = (pts) => { for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; } };
@@ -64166,7 +66590,15 @@ export default {
         if (k < 0.9999 || Math.abs(ncx - cxm) > 1e-9 || Math.abs(ncy - cym) > 1e-9) {
           tE.forEach((q) => { q.pts = q.pts.map(fix); });
           tX.forEach((q) => { q.pts = q.pts.map(fix); });
+          if (vent) vent = fix(vent);
           tB.forEach((b) => { for (let j = 0; j < b.length; j++) b[j] = fix(b[j]); });
+        }
+      }
+      if (vent) {
+        const spray = tX.filter((_,j)=>F.ext[j].vent);
+        grow(spray,0,vent,.5-.5*Math.cos(radians(p.phase)));
+        if (!spray.length) {
+          for (let j=tX.length-1; j>=plume; j--) if (F.ext[j].vent) tX.splice(j,1);
         }
       }
       for (const q of tE) { if (pl.mirror && q.closed) q.pts.reverse(); lines.push(q); total += q.pts.length; }
@@ -64177,7 +66609,17 @@ export default {
     outer: for (const ext of extras) {
       for (const q of ext) { if (total > BUDGET) break outer; lines.push(q); total += q.pts.length; }
     }
-    return [applyStyle({ paths: lines }, ins[0]), { paths: bodies }];
+    const level = H*(p.water ?? 50)/100;
+    const [above] = sideRuns(lines,([,y])=>y-level);
+    if (p.check) {
+      ctx.guide?.([[0,level],[W,level]]);
+      let l=Infinity, r=-Infinity, t=Infinity, b=-Infinity;
+      for (const q of lines) for (const [x,y] of q.pts) {
+        l=Math.min(l,x); r=Math.max(r,x); t=Math.min(t,y); b=Math.max(b,y);
+      }
+      if (l<=r) ctx.guide?.([[l,t],[r,t],[r,b],[l,b],[l,t]]);
+    }
+    return [applyStyle({ paths: lines }, ins[0]), { paths: bodies },applyStyle(above,ins[0])];
   },
 
 
@@ -64207,6 +66649,7 @@ export default {
 ## wind.js
 
 ```js
+import { lerpPoint } from "../../preview-crop.js";
 import { Pin, EMPTY, pathLength, noise2 } from "../helpers.js";
 
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(Number(value)) ? Number(value) : lo));
@@ -64285,7 +66728,7 @@ export default {
         for (let j = 1; j <= count; j++) {
           if (closed && i === segments - 1 && j === count) continue;
           const t = j / count;
-          pts.push(j === count ? b.slice() : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          pts.push(lerpPoint(a, b, t));
           distances.push(travelled + segment * t);
         }
         travelled += segment;
@@ -64337,7 +66780,7 @@ export default {
         const gust = turbulence ? Math.max(0.2, 1 + 2.4 * turbulence * (noise2(pt[0] / gustScale + 19, pt[1] / gustScale - 11, seed + 1) - 0.5)) : 1;
         const along = localX * ux + localY * uy;
         const dx = localX - along * ux, dy = localY - along * uy;
-        return [pt[0] + dx * amount * envelope * field * gust, pt[1] + dy * amount * envelope * field * gust];
+        return [pt[0] + dx * amount * envelope * field * gust, pt[1] + dy * amount * envelope * field * gust, ...pt.slice(2)];
       });
       return { ...path, pts: bent };
     });
@@ -64581,6 +67024,7 @@ import { fitCanvasPaths } from "../canvas-fit.js";
 export default {
   key: "wood",
       name: "Wood Rings",
+    desc: "Compress a run of growth years in either cut. Inspect the narrowest nominal year in cross-section.",
     cat: "gen", group: "nature",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -64600,8 +67044,13 @@ export default {
       { key: "cy", label: "Center Y mm", type: "slider", min: 0, max: 400, step: 1, def: 100, showIf: p => p.fitCanvas === false },
       { key: "seed", label: "Seed", type: "seed", def: 131 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "drought", label: "Drought (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+      { key: "year", label: "First dry year", type: "slider", def: 10, min: 1, max: 90, step: 1, showIf: p => p.drought > 0 },
+      { key: "span", label: "Dry years", type: "slider", def: 5, min: 1, max: 30, step: 1, showIf: p => p.drought > 0 },
+      { key: "check", label: "Show narrow year", type: "check", def: false, showIf: p => p.mode === "Rings (cross-cut)" },
     ],
     compute(ins, p, ctx) {
+      if (p.fitCanvas !== false) p = { ...p, cx: ctx.W / 2, cy: ctx.H / 2 };
       const { W, H } = ctx;
       const L = Math.round(p.layer);
       const rng = mulberry32(p.seed * 4271 + 83);
@@ -64613,7 +67062,8 @@ export default {
       let radius = 0;
       for (let i = 0; i < nR; i++) {
         const w = p.spacing * (1 - p.yearVar * 0.85 * noise2(i * 0.35, 3.7, p.seed + 11));
-        widths.push(Math.max(p.spacing * 0.12, w));
+        const dry = i+1 >= p.year && i+1 < p.year+p.span;
+        widths.push(Math.max(p.spacing * 0.12, dry ? w*(1-.01*p.drought) : w));
         radius += widths[i];
       }
       if (p.mode === "Rings (cross-cut)") {
@@ -64726,7 +67176,13 @@ export default {
           paths.push({ pts, closed: false, layer: L });
         }
       }
-      return applyStyle({ paths: p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 }) }, ins[0]);
+      const fitted = p.fitCanvas === false ? paths : fitCanvasPaths(paths, ctx, { center: true, minFill: 0.5 });
+      if (p.check && p.mode === "Rings (cross-cut)") {
+        const i = widths.indexOf(Math.min(...widths));
+        ctx.guide?.(fitted[i+1].pts);
+        ctx.report?.("Year "+(i+1)+" · "+widths[i].toFixed(2)+" mm before fitting");
+      }
+      return applyStyle({ paths: fitted }, ins[0]);
     }
   
 };
@@ -64979,11 +67435,13 @@ export default {
 ## worm.js
 
 ```js
+import { mark, radians } from "../nature.js";
 import { Pin, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
   key: "worm",
       name: "Worm",
+    desc: "Segmented worms with a travelling leg wave. Mark crowded footfalls on tight bends.",
     cat: "gen", group: "creatures",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
@@ -65000,12 +67458,16 @@ export default {
       { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 137 },
       { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "stride", label: "Leg swing (%)", type: "slider", def: 0, min: 0, max: 100, step: 1, showIf: p => p.legs === "Centipede" },
+      { key: "phase", label: "Gait (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.stride > 0 && p.legs === "Centipede" },
+      { key: "delay", label: "Pair lag (°)", type: "slider", def: 40, min: 0, max: 180, step: 1, showIf: p => p.stride > 0 && p.legs === "Centipede" },
+      { key: "gap", label: "Foot gap (mm)", type: "slider", def: 0, min: 0, max: 5, step: 0.1, showIf: p => p.legs === "Centipede" },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
       const L = Math.round(p.layer);
       const m = p.margin + p.width;
-      const paths = [];
+      const paths = [], feet = [];
       for (let c = 0; c < Math.round(p.count); c++) {
         const rng = mulberry32(p.seed * 4967 + c * 373 + 91);
         /* selkaranka: inertiavaellus pehmealla reunaohjauksella */
@@ -65069,7 +67531,8 @@ export default {
             for (const side of [1, -1]) {
               const bx = px + (-ty) * r * side, by = py + tx * r * side;
               const baseA = Math.atan2(tx * side, -ty * side); /* ulospain */
-              const a1 = baseA + gait * 0.55 * side;
+              const wave = Math.sin(radians(p.phase)-s*radians(p.delay)/p.legEvery);
+              const a1 = baseA + gait * 0.55 * side + wave*(p.stride || 0)*.009;
               const midx = bx + Math.cos(a1) * p.legLen * 0.55;
               const midy = by + Math.sin(a1) * p.legLen * 0.55;
               const a2 = a1 + 0.5 * side;
@@ -65081,6 +67544,11 @@ export default {
                 ],
                 closed: false, layer: L,
               });
+              if (p.gap > 0) {
+                const tip = paths.at(-1).pts[2];
+                if (feet.some(([x,y])=>Math.hypot(x-tip[0],y-tip[1])<p.gap)) mark(ctx,tip);
+                feet.push(tip);
+              }
             }
           }
         }
@@ -65416,7 +67884,9 @@ export default {
 ## zen_garden.js
 
 ```js
-import { Pin, noise2, applyStyle } from "../helpers.js";
+import { drawingBudget, incomplete } from "../work-limits.js";
+import { section } from "../study-geometry.js";
+import { pathLength, Pin, noise2, applyStyle } from "../helpers.js";
 
 export default {
   /* Zen Garden — karesansui raked gravel. An exact euclidean distance field
@@ -65432,9 +67902,9 @@ export default {
   key: "zen_garden",
   name: "Zen Garden",
   cat: "duo",
-  desc: "Karesansui raked gravel around the closed shapes wired into Stones (one Photo Trace outline, several via Merge, or any closed shapes). Each stone sits in a pool of offset rings (Rings sets how many, starting at Clearance), and the background rake grooves end cleanly where they meet the outermost ring - the classic raked-gravel look. Rake: Straight (Direction), Waves (sine meander, Wave amp/len), Circular (rings from the canvas centre), Rings only (nothing but rings, expanding until they fill the sheet). Spacing is the groove pitch; Tines splits every groove into a comb of parallel lines with Tine gap between them, like the teeth of a real rake. Wobble adds seeded hand-raked imperfection. Detail is the field grid cell in mm - lower is crisper and slower. Keep stones passes the stone outlines through on Stone pen. Lines never enter a stone. Tip: Photo Trace stones with As photographed keep true position, so the raked field is plotted around the real objects.",
+  desc: "Karesansui raked gravel around the closed shapes wired into Stones (one Photo Trace outline, several via Merge, or any closed shapes). Each stone sits in a pool of offset rings (Rings sets how many, starting at Clearance), and the background rake grooves end cleanly where they meet the outermost ring - the classic raked-gravel look. Rake: Straight (Direction), Waves (sine meander, Wave amp/len), Circular (rings from the canvas centre), Rings only (nothing but rings, expanding until they fill the sheet). Spacing is the groove pitch; Tines splits every groove into a comb of parallel lines with Tine gap between them, like the teeth of a real rake. Wobble adds seeded hand-raked imperfection. Detail is the field grid cell in mm - lower is crisper and slower. Keep stones passes the stone outlines through on Stone pen. Lines never enter a stone. Tip: Photo Trace stones with As photographed keep true position, so the raked field is plotted around the real objects. Arc draws a fraction of each ring by length. Phase slides the opening along closed rings or across the available length of open ones. The Rings output isolates these contours. Inspect comb reports the effective tine width after spacing limits.",
   ins: [Pin("paths", "Stones"), Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Garden"), Pin("paths","Rings")],
   params: [
     { key: "rake", label: "Rake", type: "select", options: ["Straight", "Waves", "Circular", "Rings only"], def: "Straight" },
     { key: "dir", label: "Direction \u00b0", type: "slider", min: 0, max: 180, step: 1, def: 0, showIf: (p) => p.rake === "Straight" || p.rake === "Waves" },
@@ -65452,6 +67922,9 @@ export default {
     { key: "keep", label: "Keep stones", type: "check", def: true },
     { key: "stonepen", label: "Stone pen", type: "pen", def: 1 },
     { key: "layer", label: "Rake pen", type: "pen", def: 0 },
+    { key: "arc", label: "Arc (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "phase", label: "Arc phase (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.arc<100 },
+    { key: "check", label: "Inspect comb", type: "check", def: false },
   ],
   overlay(p, ctx) {
     const m = Math.max(0, p.margin);
@@ -65462,18 +67935,20 @@ export default {
     const m = Math.max(0, p.margin);
     const W = ctx.W, Hh = ctx.H;
     const bw = W - 2 * m, bh = Hh - 2 * m;
-    if (bw < 4 || bh < 4) return applyStyle({ paths: [] }, st);
+    if (bw < 4 || bh < 4) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const stones = (stonesIn && stonesIn.paths ? stonesIn.paths : []).filter(
       (q) => q.closed && q.pts.length >= 3);
-    const out = [];
+    const drawing = drawingBudget(ctx,110000);
     const L = Math.round(p.layer);
-    const BUDGET = 110000;
-    let budget = BUDGET;
 
     /* ---- grid ---- */
     const cell = Math.max(0.6, p.detail);
     const nx = Math.max(4, Math.floor(bw / cell) + 2);
     const ny = Math.max(4, Math.floor(bh / cell) + 2);
+    if (nx*ny > 2000000) {
+      const error=incomplete(ctx,"field cells",nx*ny,2000000,"Increase Detail mm.");
+      return [error,error];
+    }
     const gx = (i) => m + (i * bw) / (nx - 1);
     const gy = (j) => m + (j * bh) / (ny - 1);
     const sxm = bw / (nx - 1), sym = bh / (ny - 1);
@@ -65582,11 +68057,19 @@ export default {
     const tines = Math.max(1, Math.round(p.tines));
     const tg = Math.min(p.tinegap, tines > 1 ? (s * 0.8) / (tines - 1) : p.tinegap);
     const tineW = (tines - 1) * tg;
-    if (!hasStones && ringsOnly) return applyStyle({ paths: [] }, st);
+    if (p.check) ctx.report?.("Comb width "+tineW.toFixed(2)+" mm · "+tines+" tines"+
+      (tines>1 ? " · gap "+tg.toFixed(2)+" mm"+(tg<p.tinegap?" (limited)":"") : ""));
+    if (!hasStones && ringsOnly) return [applyStyle({ paths: [] }, st),applyStyle({ paths: [] }, st)];
     const ringsN = !hasStones ? 0 : ringsOnly ? Math.max(1, Math.ceil((dMax - cl) / s) + 1) : Math.max(1, Math.round(p.rings));
     const rOuter = cl + (ringsN - 1) * s + tineW + s * 0.5;
+    const levels = Math.max(0,Math.floor((bgHi+tineW)/s)-Math.floor(bgLo/s)+1);
+    const work = (Math.min(ringsN,Math.max(0,Math.floor((dMax-cl)/s)+1))+(ringsOnly?0:levels))*tines;
+    if (work>4000 || work*nx*ny>300000000) {
+      const error=incomplete(ctx,"contour levels",work,Math.min(4000,Math.floor(300000000/(nx*ny))),"Increase spacing or reduce tines.");
+      return [error,error];
+    }
     const ringLevels = [];
-    for (let k2 = 0; k2 < ringsN && ringLevels.length < 4000; k2++) for (let t2 = 0; t2 < tines; t2++) {
+    for (let k2 = 0; k2 < ringsN && cl+k2*s<=dMax; k2++) for (let t2 = 0; t2 < tines; t2++) {
       const lv = cl + k2 * s + t2 * tg;
       if (lv <= dMax) ringLevels.push(lv);
     }
@@ -65683,34 +68166,43 @@ export default {
         DS[idx + nx] * (1 - fu) * fv + DS[idx + nx + 1] * fu * fv;
     };
 
+    const arc=(p.arc??100)/100;
+    const phase=(p.phase||0)/360;
+    function ringSection(q) {
+      if (arc>=1) return q;
+      if (arc<=0) return null;
+      const len=pathLength(q.pts,q.closed);
+      const start=len*(q.closed ? phase%1 : (1-Math.cos(phase*2*Math.PI))*0.5*(1-arc));
+      const end=start+arc*len;
+      const [part]=section(q,start,Math.min(end,len));
+      if (part && q.closed && end>len) {
+        const [tail]=section(q,0,end-len);
+        if (tail) part.pts.push(...tail.pts.slice(1));
+      }
+      return part;
+    }
     /* rings */
     for (const lv of ringLevels) {
-      if (budget <= 0) break;
-      for (const q of march(DS, lv)) {
-        if (budget <= 0) break;
-        budget -= q.pts.length;
-        if (budget < 0) break;
-        out.push({ pts: q.pts, closed: q.closed, layer: L });
+      for (const ring of march(DS, lv)) {
+        const q=ringSection(ring);
+        if (!q) continue;
+        drawing.add({ pts: q.pts, closed: q.closed, layer: L });
       }
     }
+    const ringCount=drawing.paths.length;
     /* rake, clipped to end at the ring pool boundary */
     for (const lv of rakeLevels) {
-      if (budget <= 0) break;
       for (const q of march(BG, lv)) {
-        if (budget <= 0) break;
         const pts = q.closed ? [...q.pts, q.pts[0]] : q.pts;
         const vals = hasStones ? pts.map((pt) => dsAt(pt[0], pt[1]) - rOuter) : null;
         if (!hasStones) {
-          budget -= q.pts.length;
-          if (budget < 0) break;
-          out.push({ pts: q.pts, closed: q.closed, layer: L });
+          drawing.add({ pts: q.pts, closed: q.closed, layer: L });
           continue;
         }
         let run = [];
         const flush = () => {
           if (run.length >= 2) {
-            budget -= run.length;
-            if (budget >= 0) out.push({ pts: run, closed: false, layer: L });
+            drawing.add({ pts: run, closed: false, layer: L });
           }
           run = [];
         };
@@ -65727,22 +68219,20 @@ export default {
             }
           }
           if (keepPt) run.push(pts[i]);
-          if (budget < 0) break;
         }
         if (run.length >= 2 && q.closed && vals[0] >= 0 && vals.every((v2) => v2 >= 0)) {
           run.pop();
-          budget -= run.length;
-          if (budget >= 0) out.push({ pts: run, closed: true, layer: L });
+          drawing.add({ pts: run, closed: true, layer: L });
         } else flush();
-        if (budget < 0) break;
       }
     }
 
     /* ---- keep stones ---- */
     if (p.keep) {
-      for (const s2 of stones) out.push({ pts: s2.pts.map((q) => [q[0], q[1]]), closed: true, layer: Math.round(p.stonepen) });
+      for (const s2 of stones) drawing.add({ pts: s2.pts.map((q) => [q[0], q[1]]), closed: true, layer: Math.round(p.stonepen) });
     }
-    return applyStyle({ paths: out }, st);
+    const paths=drawing.finish();
+    return [applyStyle({paths},st),applyStyle({paths:paths.slice(0,ringCount)},st)];
   },
 };
 ```
@@ -65761,10 +68251,11 @@ export default {
   ins: [Pin("paths", "Spine (optional)"), Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
+    { key: "fit", label: "Fit wave to paper", type: "check", def: false },
     { key: "wave", label: "Wave", type: "select", options: ["Zigzag", "Sine", "Square"], def: "Zigzag" },
     { key: "rows", label: "Rows", type: "slider", min: 1, max: 40, step: 1, def: 8 },
     { key: "amp", label: "Amplitude mm", type: "slider", min: 0.5, max: 40, step: 0.5, def: 6 },
-    { key: "period", label: "Period mm", type: "slider", min: 2, max: 60, step: 0.5, def: 12 },
+    { key: "period", label: "Period mm", type: "slider", min: 2, max: 80, step: 0.5, def: 12 },
     { key: "skew", label: "Skew (zigzag/square)", type: "slider", min: 0.05, max: 0.95, step: 0.05, def: 0.5 },
     { key: "phase", label: "Row phase", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
     { key: "envelope", label: "Envelope", type: "slider", min: 0, max: 1, step: 0.05, def: 0 },
@@ -65777,7 +68268,8 @@ export default {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
     const L = Math.round(p.layer);
-    const amp = Math.max(0.1, p.amp);
+    const requested = Math.max(0.1, p.amp);
+    const amp = p.fit && !ins[0]?.paths?.length ? Math.min(requested, Math.max(0,(H-2*m-2)/2)) : requested;
     const T = Math.max(1, p.period);
     const rows = Math.max(1, Math.round(p.rows));
     const sk = Math.min(0.95, Math.max(0.05, p.skew));
@@ -65817,6 +68309,15 @@ export default {
       return marks.map((d) => [d, wave(uAt(d))]);
     };
 
+    let excess = 0;
+    const result = () => {
+      for (const pa of paths) for (const pt of pa.pts) {
+        excess = Math.max(excess,-pt[0],pt[0]-W,-pt[1],pt[1]-H);
+
+      }
+      ctx.report?.("Envelope overflow " + excess.toFixed(2) + " mm · amplitude " + amp.toFixed(2) + " mm");
+      return applyStyle({ paths }, ins[1]);
+    };
     const spine = ins[0];
     if (spine && spine.paths && spine.paths.length) {
       for (const pa of spine.paths) {
@@ -65838,18 +68339,25 @@ export default {
           const pts = base.map((pt, i) => {
             const u0 = dArr[i] / T + ph;
             const w = wave(u0 - Math.floor(u0));
-            const off = off0 + w * amp * envAt(dArr[i], r);
+            let amplitude=amp*envAt(dArr[i],r);
+            for (let axis=0;axis<2;axis++) {
+              const n=normals[i][axis], c=pt[axis]+n*off0, extent=axis===0?W:H;
+              const room=Math.min(c,extent-c);
+              excess=Math.max(excess,Math.abs(n)*amplitude-room);
+              if (p.fit && Math.abs(n)>1e-10) amplitude=Math.min(amplitude, Math.max(0,room)/Math.abs(n));
+            }
+            const off = off0 + w * amplitude;
             return [pt[0] + normals[i][0] * off, pt[1] + normals[i][1] * off];
           });
           paths.push({ pts, closed: pa.closed, layer: L });
         }
       }
-      return applyStyle({ paths }, ins[1]);
+      return result();
     }
     /* straight rows across the margin box */
     const x0 = m, x1 = W - m;
     const len = x1 - x0;
-    if (len < 4 || H - 2 * m < 2 * amp + 2) return applyStyle({ paths }, ins[1]);
+    if (len < 4 || H - 2 * m < 2 * amp + 2) return result();
     const yLo = m + amp, yHi = H - m - amp;
     for (let r = 0; r < rows; r++) {
       const y = rows === 1 ? (yLo + yHi) / 2 : yLo + ((yHi - yLo) * r) / (rows - 1);
@@ -65857,7 +68365,7 @@ export default {
       const pts = s.map(([d, w]) => [x0 + d, y + w * amp * envAt(d, r)]);
       paths.push({ pts, closed: false, layer: L });
     }
-    return applyStyle({ paths }, ins[1]);
+    return result();
   },
 };
 ```
