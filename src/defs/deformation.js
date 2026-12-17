@@ -57,13 +57,13 @@ export function sideRuns(paths, distance) {
 
 // Count proper intersections only. Bound the work on dense drawings and
 // distinguish an unavailable count from a real zero.
-export function crossingCount(paths) {
+export function crossingCount(paths, visit, limit=18000, testLimit=1500000) {
   const segments=[];
-  for(const {pts,closed} of paths) {
+  for(const [id,{pts,closed}] of paths.entries()) {
     for(let i=1;i<pts.length+(closed?1:0);i++){
-      if (segments.length>=18000) return null;
+      if (segments.length>=limit) return null;
       const a=pts[i-1], b=pts[i%pts.length];
-      segments.push({a,b,x:Math.min(a[0],b[0]),end:Math.max(a[0],b[0]),lo:Math.min(a[1],b[1]),hi:Math.max(a[1],b[1])});
+      segments.push({id,a,b,x:Math.min(a[0],b[0]),end:Math.max(a[0],b[0]),lo:Math.min(a[1],b[1]),hi:Math.max(a[1],b[1])});
     }
   }
   const side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -72,10 +72,17 @@ export function crossingCount(paths) {
   for(let i=0;i<segments.length;i++){
     const s=segments[i];
     for(let j=i+1;j<segments.length && segments[j].x<=s.end;j++){
-      if(++tests>1500000) return null;
+      if(++tests>testLimit) return null;
       const t=segments[j];
       if(s.hi<t.lo || s.lo>t.hi) continue;
-      if(side(s.a,s.b,t.a)*side(s.a,s.b,t.b)<0 && side(t.a,t.b,s.a)*side(t.a,t.b,s.b)<0) count++;
+      const u=side(t.a,t.b,s.a), v=side(t.a,t.b,s.b);
+      if(u*v<0 && side(s.a,s.b,t.a)*side(s.a,s.b,t.b)<0) {
+        count++;
+        if (visit) {
+          const f=u/(u-v);
+          visit(s.id,t.id,[s.a[0]+f*(s.b[0]-s.a[0]),s.a[1]+f*(s.b[1]-s.a[1])]);
+        }
+      }
     }
   }
   return count;
