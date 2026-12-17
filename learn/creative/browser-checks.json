@@ -1,0 +1,20 @@
+{
+  "studies": {
+    "fourier": {
+      "patch": "66a98d6c737041388192ad1bb47f6301b814c4816deb83e78b1c0bc6e1982b95",
+      "frames": 24,
+      "svgSha256": "54b8df2f0a25fb913a96086498f9754d4a92415b916173729213e19c20ed6dcd"
+    },
+    "blobrings": {
+      "patch": "d35125e0514622c5b2f354086ddbbb24424e3022711b2c50eb5f81f2ed511841",
+      "frames": 24,
+      "svgSha256": "8063303c16051598a445b2a7c3a6b90208b49b6f2164effd5eb50e4a658d670c"
+    },
+    "portrait": {
+      "patch": "88205a83028f6165f621e770c1d37b74ad43620a2144a42eb118249add46c5d8",
+      "frames": 24,
+      "svgSha256": "ba2ce3022abb96eb33bccaa7f1ec69832db74116f74ff4e3171d8c8012daf006"
+    }
+  },
+  "resumed": "fb52e6939311d597b051ba74bdc8f3f95b027466a235019138bca7dff178aee3"
+}
