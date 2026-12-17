@@ -264,6 +264,32 @@ according to the session's actual capabilities:
 
 ## Version history (condensed)
 
+### 2.233 — 2026-12-17 · Creative studies and audit review
+
+Fourier adds an independent epicycle output, a phase control and sampled
+contour error. Blob Rings separates rings and connectors after styling and
+can check openings between neighbouring weighted bands. The original drawing
+remains on port zero for both nodes. Portrait Fine thread previews retain one
+completed block checkpoint across cancellation, outside project files. A
+different image or changed fit restarts the calculation. The export path
+remains independent of preview state.
+
+See [P4.6](MUUSIA-P4.6.md) and the [P1–P4.6 review and test list](MUUSIA-AUDIT-SUMMARY.md).
+All 11 focused tests passed. Chrome checked 72 new SVG frames, cancellation
+and a resumed SVG against a fresh fit. Both Learn reference downloads were
+recaptured after the preview hook changed and matched the tracked bytes.
+The catalog, production build and 49,913 Learn checks passed. The source
+bundle now reflects all 375 file nodes. Hardware validation is still open.
+
+### 2.232 — 2026-12-17 · Paper and timing
+
+[Plot check](MUUSIA-P4.5.md) separates sheet, ink and device bounds,
+offers connected corrections, and estimates feed time and manual waits.
+Machine Setup stores operator observations. Review Travel Stop and maintenance
+markers before a future device test. Split tails and straight strokes now
+count toward their intervals. All 16 focused tests and seven offline
+browser exercises passed. No device tests were conducted.
+
 ### 2.219 — 2026-12-03 · Brush path marks and contact stops
 
 In `codex/brush-path-strokes`, based on `984af7e`: Source Paths adds Follow
