@@ -8,6 +8,7 @@
     "dev:latu": "vite --config latu/vite.config.js",
     "dev:liike": "vite --config liike/vite.config.js --host 127.0.0.1",
     "prebuild": "node tools/validate-registry.mjs",
+    "test:p4.4": "node tools/validate-p44.mjs",
     "test:p4.3": "node tools/validate-p43.mjs",
     "test:p4.2": "node tools/validate-p42.mjs",
     "benchmark:p4.2": "node tools/build-benchmark-p42.mjs",
