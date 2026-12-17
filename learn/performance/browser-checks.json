@@ -1,0 +1,41 @@
+{
+  "version": "2.229",
+  "method": "Local Chrome, route optimization off. Compared every ordered SVG in the downloaded frame ZIP to the graph output. No hardware connected.",
+  "studies": {
+    "mosaic": {
+      "patch": "93ae9a07cf7fa9854ce8bc2056e3f012ca9cc13a1766f9ad642ddb87f0268bf1",
+      "frames": 24,
+      "svgSha256": "01e11e24f4af061521c2a59e53667ceaa31e5f1c4b3d3bba98be22d6c1ed59e4"
+    },
+    "text_roll": {
+      "patch": "ea496a9ac9316251f560873c7d812e513dbcb16c473004feeb5431c7d3014cee",
+      "frames": 24,
+      "svgSha256": "6c4f702249c0ba4d92344cc93811ad700cb9b6a99fbeec4c7bcc5ae4b75a3032"
+    },
+    "fingerprint": {
+      "patch": "0de78ea1bb542391cbfe641644f2923d58bee0d8d775b23a295be509a4b8587f",
+      "frames": 24,
+      "svgSha256": "18255e470e07ca1a5949d96d11eb1c95edb72450f033f2fcbd26b3e4438631fe"
+    },
+    "river": {
+      "patch": "5c5de7524ef7e127eb0370bcd48d80760e66a398db5a191c595a338f978d6a45",
+      "frames": 24,
+      "svgSha256": "eed7ff687fbe03690c607107c345c833541d52e41805b4dfe4981b2c7d417db6"
+    },
+    "growth": {
+      "patch": "fe65bdadfb5532c0e63ae3779a67a00cf646e4a42199c684b2b70b569d9b8f2c",
+      "frames": 24,
+      "svgSha256": "1ca6e74275e4b35a5757ba35b02b8a0e6db175574f46367373f7da109726c6ed"
+    },
+    "gif_gcode": {
+      "patch": "0b90231a8508bd7e013b2730d259a645f8d92b43ba349bb4e7099ac8ed64dcdc",
+      "frames": 24,
+      "svgSha256": "8b183f2b5b3d37f40a0926580f82e486ef33d83bbdda0d26ac900e1c13f080dc"
+    },
+    "gif_receipt": {
+      "patch": "f30ec7126660c413bba4d07593ca527405d63afc7b1d4b563a131cd70037a47b",
+      "frames": 24,
+      "svgSha256": "151b1e1a5f1d0cbea1aa25bbab12152bbabdaa9da95d8e8e44c1518bc518108a"
+    }
+  }
+}
