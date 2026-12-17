@@ -1,0 +1,55 @@
+{
+  "appVersion": "2.234",
+  "baseCommit": "d3d606bfa2ea518971ae9d5d82c0c17b7f56d4ed",
+  "date": "2026-12-17",
+  "sourceWorkingTree": "dirty",
+  "method": "Local Chrome, route optimization off. Rechecked affected exports without hardware. Original previews retained.",
+  "downloads": {
+    "reassembly.zip": {
+      "patch": "docs/animation-examples/patches/reassembly.muusia.json",
+      "patchSha256": "d648724a89a4b1bc88ccff97d014bb1bf401f6326f5d72a7d211e0a69af34917",
+      "downloadSha256": "fda2e9182478cfc8cdbef4e995268a36e833d394d910cc2a607e6cb82e89d198",
+      "frames": 36,
+      "verified": "All SVG frames match the graph with the base commit's Explosion."
+    },
+    "craft_seamless-tile.svg": {
+      "patch": "learn/craft/patches/seamless-tile.muusia.json",
+      "patchSha256": "022c5e3e2070032ca10eff6bd11b159fb07e2f58d0557f710f11b91e46ba64e9",
+      "downloadSha256": "712c6d7ae081063e0efdfa366ba67c372cacabbb767fb29b3ceb89db0bcd1087",
+      "verified": "Identical to the original SVG."
+    },
+    "craft_shape-packing.svg": {
+      "patch": "learn/craft/patches/shape-packing.muusia.json",
+      "patchSha256": "1b04622b1d44c60be03663f071c478cdf99fa929e966e22c85d8c36f12c97ad5",
+      "downloadSha256": "6d32925f2f4e2a97cfff859f724c749feccc1d6e0e59c4d942db36e190b43100",
+      "verified": "Identical to the original SVG."
+    },
+    "plotterfiles-more_svg-batch.svg": {
+      "patch": "learn/plotterfiles-more/patches/svg-batch.muusia.json",
+      "patchSha256": "363124fdf46b42901a5caff703b403faefad860ce371769e65f48eef2f54afcc",
+      "downloadSha256": "5a06249222ac77830cb36306ee68065b68bd9cdbb3c22e665ef19db019deafe7",
+      "verified": "Identical to the original SVG."
+    },
+    "svg-batch-sheets.zip": {
+      "patch": "learn/plotterfiles-more/patches/svg-batch-animation.muusia.json",
+      "patchSha256": "1ddbf6028e807702aa5018bd5c723ccaf70bca9882e9cd829fbef93268407ad4",
+      "downloadSha256": "dead8d03e8a200bcf813d609803678801f31cc87fafa3e56cf629e5be8ffad9d",
+      "frames": 2,
+      "verified": "Both pages match the original SVGs."
+    },
+    "reassembly48.zip": {
+      "patch": "docs/animation-examples/patches/reassembly.muusia.json",
+      "patchSha256": "d648724a89a4b1bc88ccff97d014bb1bf401f6326f5d72a7d211e0a69af34917",
+      "downloadSha256": "46485fa77025a48aae98042892e54cf8dd6d3ee09e2db69622ac9be54d3aff3b",
+      "frames": 48,
+      "verified": "All SVG frames match the graph with the base commit's Explosion."
+    },
+    "plotterfiles-more_svg-batch.gcode": {
+      "patch": "learn/plotterfiles-more/patches/svg-batch.muusia.json",
+      "patchSha256": "363124fdf46b42901a5caff703b403faefad860ce371769e65f48eef2f54afcc",
+      "downloadSha256": "41b08f2369df7daf83ba912105fff410e388f3ba71d7470bdc9c16793b13793d",
+      "moves": 322,
+      "verified": "Identical to the 2.232 browser download after removing the version header."
+    }
+  }
+}

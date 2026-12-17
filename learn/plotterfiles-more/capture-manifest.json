@@ -19,7 +19,7 @@
     "src/defs/nodes/fmrose.js": "796bd69fe9df21752be4e5c8a82c3cd59b02f979cf7e290215ac0a8edaba7484",
     "src/defs/nodes/tiles.js": "b55ab2fa9e66371ef8a9624ae6d980f5b602fd002d2dc50cc3e6fbfd6e0b15cc",
     "src/defs/nodes/continuous_fill.js": "ececae437fc3ee7ca2a88ceb2b15535b77dbe20988c1d6bb13e698b22ec4b8f8",
-    "src/defs/nodes/svg_batch.js": "1967b9c2a1b7a454d495c3fc20151785cc7ae5afb34619599380356033fe3c75",
+    "src/defs/nodes/svg_batch.js": "0e1620cc501eada195eaf8661338ab05b00b19f839cddf513417c30c920e839c",
     "src/defs/nodes/plot_prepare.js": "4acfc8d606681c6f2d7defe000bbd620c2ace44092cc777c159eed131e037d32",
     "src/defs/nodes/merge.js": "2fb83200226b01dda2db956a3a6254fe4c23a21a77901c6adc52a7790c773a3f",
     "src/defs/nodes/container.js": "931a889fe5cba30e024216ee590a775e4b8bcc550741954d56749ec4e033b509",
@@ -400,6 +400,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/controls/browser-checks.json for six new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.234",
+      "baseCommit": "d3d606bfa2ea518971ae9d5d82c0c17b7f56d4ed",
+      "date": "2026-12-17",
+      "sourceWorkingTree": "dirty",
+      "method": "Local Chrome, route optimization off. Rechecked affected exports without hardware. Original previews retained.",
+      "proofFile": "docs/p51-browser-checks.json",
+      "proofSha256": "49f037a6d1e9b0a46772076889f00553c2e8f1a532e829c6cf814809ae9d3b4b",
+      "actualCaptures": 7,
+      "animationFrames": 86,
+      "gcodeExports": 1
     }
   ],
   "geometryRecapture": {
