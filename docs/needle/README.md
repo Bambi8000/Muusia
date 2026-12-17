@@ -98,7 +98,13 @@ kalibroinnit. Muutos käyttää nykyisen mainsail.cfg:n PAUSE- ja park-makroja.
 Älä lisää samoja makroja kahteen eri tiedostoon. Tarkista konfiguraation latautuminen
 ennen neulan kiinnittämistä.
 
-Jokaisen käynnistyksen, kotiajon sekä neulan tai materiaalin vaihdon jälkeen:
+**Magneettitelineen profiili käynnistyy servokynätilassa.** Irrota jäykkä neula
+ja varmista vapaa liikealue ennen Klipperin käynnistystä tai uudelleenkäynnistystä.
+Automaattinen `PREPARE` voi aloittaa kotiajon viiden sekunnin kuluttua siitä,
+kun Klipper on valmis.
+
+Kun siirryt neulatyöhön, valitse neulatila ja kalibroi pinta uudelleen jokaisen
+käynnistyksen, kotiajon sekä neulan tai materiaalin vaihdon jälkeen.
 
 1. `NEEDLE_MODE_ON` valitsee neulatilan ja mitätöi aiemman pintakalibroinnin.
 2. Kotiaja XYZ. Tällä koneella Z kotiajetaan ensin ylöspäin.
@@ -118,7 +124,6 @@ nostaa ennen paluuasennon tallentamista; tauon ja peruutuksen automaattinen
 XY-parkki ohitetaan. Jatkaminen käyttää nostoa ilman palikkakäyntiä.
 Jos neulaa tai alustaa muutetaan tauolla, keskeytä työ ja kalibroi uudelleen.
 
-Neulatila valitaan uudelleen jokaisen Klipper-käynnistyksen jälkeen.
 `NEEDLE_MODE_OFF` palauttaa servotyönkulun; käytä sitä vasta kun servotyökalu
 on asennettu takaisin ja tee normaali kynän kalibrointi.
 

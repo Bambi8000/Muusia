@@ -14,10 +14,13 @@ for section in cfg.sections():
     if cfg.has_option(section, 'gcode'):
         env.from_string(cfg.get(section, 'gcode'))
 
-state = NS(active=True, calibrated=True, surface_z=20.0)
+state = NS(active=cfg.getboolean('gcode_macro _NEEDLE_MODE', 'variable_active'),
+           calibrated=cfg.getboolean('gcode_macro _NEEDLE_MODE', 'variable_calibrated'),
+           surface_z=cfg.getfloat('gcode_macro _NEEDLE_MODE', 'variable_surface_z'))
 printer = {
     'gcode_macro _NEEDLE_MODE': state,
     'gcode_macro _PEN_VARS': NS(up_angle=135, down_angle=80),
+    'gcode_macro _PEN1_STATE': NS(loaded=False),
     'toolhead': NS(homed_axes='xyz', extruder='', axis_minimum=NS(z=0), axis_maximum=NS(z=75)),
     'gcode_move': NS(position=NS(z=21), gcode_position=NS(z=1)),
 }
@@ -32,6 +35,14 @@ def fails(name):
         return
     raise AssertionError(f'{name} should reject this state')
 
+assert not state.active and not state.calibrated
+assert 'SET_SERVO SERVO=pen ANGLE=135' in render('PEN_UP')
+assert 'PLOT_START' in render('PLOT_GO') and 'NEEDLE_LIFT' not in render('PLOT_GO')
+assert 'VARIABLE=active VALUE=True' in render('NEEDLE_MODE_ON')
+assert 'VARIABLE=active VALUE=False' in render('NEEDLE_MODE_OFF')
+state.active = True
+state.calibrated = True
+state.surface_z = 20.0
 for name in ['PEN_UP', 'PLOT_GO', 'NEEDLE_BEGIN']:
     text = render(name)
     assert 'NEEDLE_LIFT' in text

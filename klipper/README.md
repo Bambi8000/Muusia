@@ -225,10 +225,17 @@ before first flash. After flashing, fill in the real serial ID in
   the GitHub Pages build shows a red/failed DRO because browsers block
   insecure `ws://` from an `https://` page — correct behavior, not a bug.
 
-### Installed manual / needle baseline — 12 November 2026
+### Servo pen startup — 17 December 2026
 
-The rigid needle is the current tool. Startup enables needle mode with calibration
-invalid; the existing automatic PREPARE skips movement in this mode. Home and set
+The magnetic rack profile starts with the servo pen and needle mode off.
+With no job active, `prepare.cfg` runs `PREPARE` five seconds after Klipper
+becomes ready, including after a restart. It homes and parks automatically.
+Remove the rigid needle and clear the travel area before starting Klipper.
+
+### Historical manual / needle baseline — 12 November 2026
+
+The rigid needle was the tool at that time. Startup enabled needle mode with
+calibration invalid. Automatic PREPARE skips movement in this mode. Home and set
 paper XY and needle surface zero before a job. NEEDLE_ZERO_HERE checks 3 mm below /
 5 mm above the surface; NEEDLE_LIFT uses work Z5 F300 (5 mm/s).
 Pen changes use manual mode; PEN_MODE rejects AUTOMATIC, while pen selection and
