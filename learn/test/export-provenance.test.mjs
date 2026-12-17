@@ -74,6 +74,8 @@ test('release version, Help copy, and unrelated app or Stack presentation change
 
 test('machine, serializers, route selection, workflow gate and download wiring changes require recapture', async () => {
   const mutations = [
+    ['src/preview-cache.js', 'old?.key === key', 'true'],
+    ['src/use-evaluation.js', 'done?.request !== request', 'false'],
     ['src/export-check.js', 'if (problem) throw Error(problem);', 'if (false) throw Error(problem);'],
     ['src/machine.js', 'workW: 330', 'workW: 331'],
     ['src/frame-export.js', 'a.pen - b.pen || a.frame - b.frame', 'a.frame - b.frame || a.pen - b.pen'],

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engineScopeSha256": "35845a0d2fe8a9717ccc24f61cc645edde28f9af5eaaa392ccd7439e6b7d8fa9",
+  "engineScopeSha256": "83ec5244af014c1b75e5441c2ceb98cf94b072699fd8c536d494ea1dc707e4c7",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "patchSha256": "6a159d16dc9e838709db292278b205c25fc2e3f4842c33646bed1210645b6364",
   "sourceHashes": {
@@ -172,6 +172,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.229",
+      "date": "2026-12-17",
+      "baseCommit": "c03c581d5cb213ea2f0a4d3f0c2ac69c1c3c2a96",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.2-checks.json",
+      "proofSha256": "116d7796c9bf37e56f4cd5e46ebc32ac6c0eef1aac6f4b94a683eecd375f78d6",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/performance/browser-checks.json for seven new projects. No hardware connected."
     }
   ],
   "organicRecapture": {

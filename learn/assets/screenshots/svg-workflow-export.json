@@ -84,7 +84,7 @@
     {
       "path": "src/travel-plan.js",
       "selector": "file",
-      "sha256": "2d6b04969e314f8b605ed97ca35b29d1e1f57cb112fd3e926e38e87ccad38758"
+      "sha256": "2465921ff1d70d248386dc601199105c5d93cda79ffb4d565990222bf1c6cbf1"
     },
     {
       "path": "src/frame-export.js",
@@ -97,14 +97,29 @@
       "sha256": "d2c23751ff99794d3e02fd70cc7af92eae0a3a3fd5089b5a6f0ae6e23c099fa7"
     },
     {
+      "path": "src/use-evaluation.js",
+      "selector": "file",
+      "sha256": "2ce8d7173c1ed0910a0976a6be70d3a10e49dc83e46095c56e3db020704f8b9d"
+    },
+    {
+      "path": "src/evaluation.worker.js",
+      "selector": "file",
+      "sha256": "d97276bd6710cd9f2ac38909c49fa8a744860e9aecbf90eeb75d0575ac72d647"
+    },
+    {
+      "path": "src/preview-cache.js",
+      "selector": "file",
+      "sha256": "454aa72109dd380db642d6ac6e2f2de00c1dd44c532abd08573a45d20bc75fcd"
+    },
+    {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "76f7ba8dca8fb084f39dc79038cde1fe625cf56f1979d8d29e5b2990f75777e5"
+      "sha256": "1439ae1441c5a410ca4d561e5ef159697afc42c89fb301343af1a99d87b27c2b"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "1416e8691db9a62a86025ea33aac0077e223ae2133165e19f4dca5ef26ddd91c"
+      "sha256": "5306abe077069808f255b334a16ac5dbe39389ab8061ff3471bac04e331ceea6"
     },
     {
       "path": "src/App.jsx",
@@ -226,6 +241,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
+    },
+    {
+      "appVersion": "2.229",
+      "date": "2026-12-17",
+      "baseCommit": "c03c581d5cb213ea2f0a4d3f0c2ac69c1c3c2a96",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.2-checks.json",
+      "proofSha256": "116d7796c9bf37e56f4cd5e46ebc32ac6c0eef1aac6f4b94a683eecd375f78d6",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/performance/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }
