@@ -23,7 +23,7 @@ export function graphRuntime(extra={}) {
     needleExportError, APP_VERSION:"test", SOLID_STYLE:{kind:"style",mode:"Solid"}};
   return Function(...Object.keys(env),
     "const DEFS={...defs,group:"+source.slice(group.start,group.end)+"};"+engine+serializers+
-    "\nreturn {evalLevel,evaluateAt,toGcode,routeOptimize}")( ...Object.values(env));
+    "\nreturn {evalLevel,evaluateAt,toGcode,routeOptimize,defIns,defOuts,numericParams}")( ...Object.values(env));
 }
 export const ctx={W:297,H:210,frameIdx:0,frameCount:12,machine:machineCtx(DEFAULT_MACHINE)};
 export const machine={...DEFAULT_MACHINE,zMode:"bed",workW:300,workH:220,originX:0,originY:0};

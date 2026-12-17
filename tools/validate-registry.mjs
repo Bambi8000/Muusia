@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { parseAst } from "rolldown/parseAst";
-import { withParameterVisibility } from "../src/defs/parameter-visibility.js";
+import { VISIBILITY_RULES, withParameterVisibility } from "../src/defs/parameter-visibility.js";
 import { withBrushPlanGuard } from "../src/brush-ink-guard.js";
 import { CATALOG } from "../src/defs/catalog.js";
 
@@ -15,6 +15,39 @@ const groups = { gen: record("GEN_GROUPS"), mod: record("MOD_GROUPS") };
 const categories = record("CATS");
 const help = record("NODE_HELP");
 export const definitions = {};
+// UI fallback deliberately tolerates old data. Validate the original rules
+// directly here, so typos and thrown predicates cannot disappear in that fallback.
+export function checkVisibility(d) {
+  const values = Object.fromEntries(d.params.map(p=>[p.key,p.def]));
+  const rules = VISIBILITY_RULES.filter(r=>r.node===d.key);
+  const tests = [];
+  for (const pd of d.params) {
+    if (pd.panel) assert.ok(Object.hasOwn(values,pd.panel.key), d.key+" missing panel "+pd.panel.key);
+    if (pd.showIf == null) continue;
+    assert.equal(typeof pd.showIf,"function",d.key+"."+pd.key+" showIf");
+    tests.push([pd.key,pd.showIf]);
+  }
+  for (const rule of rules) for (const key of rule.keys) {
+    assert.ok(Object.hasOwn(values,key),d.key+" unknown visibility target "+key);
+    tests.push([key,rule.test]);
+  }
+  const states = [values];
+  for (const pd of d.params) {
+    const choices = pd.type==="select" ? pd.options : pd.type==="check" ? [!pd.def] : [];
+    for (const choice of choices) states.push({...values,[pd.key]:choice});
+  }
+  for (const state of states) {
+    const proxy=new Proxy(state,{get(target,key) {
+      if (!Object.hasOwn(target,key)) throw Error(d.key+" visibility reads missing "+String(key));
+      return target[key];
+    }});
+    for (const [key,test] of tests) {
+      try { test(proxy); }
+      catch (error) { throw Error(d.key+"."+key+" visibility · "+error.message); }
+    }
+  }
+}
+
 export function checkDefinition(d, seen, file) {
   assert.ok(d?.key && typeof d.compute === "function" && Array.isArray(d.params), file);
   assert.ok(
@@ -24,6 +57,8 @@ export function checkDefinition(d, seen, file) {
   assert.ok(Object.hasOwn(categories, d.cat), "Unknown category " + d.key);
   assert.ok(groups[d.cat] ? Object.hasOwn(groups[d.cat], d.group) : d.group == null, "Unknown group " + d.key);
   assert.ok((d.desc || help[d.key] || "").trim(), "Missing card help " + d.key);
+  assert.ok(d.name?.trim(), "Missing name "+d.key);
+  checkVisibility(d);
   assert.ok(CATALOG[d.key], "Missing catalog entry " + d.key);
   const keys = new Set();
   for (const p of d.params) {
@@ -51,6 +86,7 @@ for (const file of fs
   checkDefinition(d, definitions, file);
   definitions[d.key] = withBrushPlanGuard(withParameterVisibility(d));
 }
+for (const rule of VISIBILITY_RULES) assert.ok(definitions[rule.node],"Missing visibility node "+rule.node);
 assert.deepEqual(
   Object.keys(definitions).sort(),
   Object.keys(CATALOG)
