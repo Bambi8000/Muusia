@@ -13,7 +13,7 @@ const steps = {
   echo:[
     "Select Travel Stop. Split long strokes is on and the interval is 500 mm. Select Echo and pause on frame 1. Six lines become thirty.",
     "In the G-code preview, count TRAVEL STOP markers. Move Travel Stop after Echo and check again with the same routing options. Both orders should give the same count.",
-    "Enable Cycle pens. The counter restarts for each pen. A changed route can also change the count. Inspect the file without sending it to a machine."
+    "Enable Cycle pens. The counter restarts for each pen. With Split long strokes on, changing the route moves the stops but preserves the total per pen. Turn splitting off to compare whole strokes. Inspect the file without sending it to a machine."
   ],
   scanner:[
     "Select Scanner and switch between Smooth and Bands. The grid moves continuously in Smooth. Bands cuts the lines at strip boundaries.",

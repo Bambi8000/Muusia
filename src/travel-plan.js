@@ -28,8 +28,10 @@ export function planStops(paths) {
       continue;
     }
     let pts = [path.pts[0]];
-    const emit = () => {
+    const emit = (final = false) => {
       if (pts.length > 1) result.push({ ...base, closed: false, pts, ...(stop ? { __stop: stop } : {}) });
+      // The tail counts towards the next stroke’s interval.
+      if (final) return;
       pts = [pts.at(-1)];
       stop = { mode, msg };
       acc = 0;
@@ -49,7 +51,7 @@ export function planStops(paths) {
       pts.push(b);
       acc += d;
     }
-    emit();
+    emit(true);
   }
   return result;
 }

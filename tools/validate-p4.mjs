@@ -50,7 +50,8 @@ test("copied paths keep one schedule across routing, reset on pen change",()=>{
   for(const p of early.paths)assert.ok(p.__service && p.__service===early.paths[0].__service);
   for(const opt of [false,true]){
     const job=ps=>toGcode(opt?routeOptimize(ps,false):ps,ctx,machine);
-    assert.equal((job(early).match(/TRAVEL STOP/g)||[]).length,opt?9:8);
+    // Five copies of 3 horizontal and 3 vertical strokes span 6,105 mm.
+    assert.equal((job(early).match(/TRAVEL STOP/g)||[]).length,12);
     assert.equal(job(early),job(late));
   }
   const short=[0,1,1].map(layer=>({...early.paths[0],pts:[[0,0],[300,0]],layer}));

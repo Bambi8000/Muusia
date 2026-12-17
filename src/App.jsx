@@ -1229,7 +1229,9 @@ function toGcode(ps, ctx, prof) {
           }
         }
         lines.push(`G1 X${f2(fx(pts[i][0]))} Y${f2(pts[i][1])}${brushZ(pts[i])} F${prof.feedDraw}`);
-        drawn += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        const segment = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        drawn += segment;
+        maintDrawn += segment;
       }
       penUpTravel();
     }
