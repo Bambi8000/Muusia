@@ -29,6 +29,8 @@ Nämä tilat koskevat tässä vaiheessa päivitettyjä laskentoja. Rajat ovat oh
 
 ## Vertailu auditin virhetapauksiin
 
+**Päivitys 2.232.** [P4.5](MUUSIA-P4.5.md) korjasi katkaistun vedon loppuosan laskennan. Alla olevan Travel Stop → Echo -kokeen nykyinen tulos on 12 taukoa molemmilla reitityksillä. Taulukossa näkyvät alkuperäiset P4.1-tulokset.
+
 Vientikokeissa käytettiin [testeissä määriteltyjä asetuksia](../tools/validate-p4.mjs) ja 297 × 210 mm:n arkkia. Learn-esimerkkien arkki on 210 × 160 mm, joten niiden taukojen lukumäärä voi erota alla olevasta.
 
 | Koe | Ennen | Nyt |
