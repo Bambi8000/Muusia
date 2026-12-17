@@ -74,6 +74,7 @@ test('release version, Help copy, and unrelated app or Stack presentation change
 
 test('machine, serializers, route selection, workflow gate and download wiring changes require recapture', async () => {
   const mutations = [
+    ['src/export-check.js', 'if (problem) throw Error(problem);', 'if (false) throw Error(problem);'],
     ['src/machine.js', 'workW: 330', 'workW: 331'],
     ['src/frame-export.js', 'a.pen - b.pen || a.frame - b.frame', 'a.frame - b.frame || a.pen - b.pen'],
     ['src/App.jsx', 'useState("frames")', 'useState("pens")'],
@@ -90,10 +91,11 @@ test('machine, serializers, route selection, workflow gate and download wiring c
 
 test('per-pen split, export decoration, ZIP membership and App-to-Stack wiring changes require recapture', async () => {
   const mutations = [
+    ['src/App.jsx', 'checkedOutput(evalResult,primary,port,"stack");', '/* missing plan check */'],
     ['src/stack-view.jsx', 'const pen = ((p.layer ?? 0) % 12 + 12) % 12;', 'const pen = 0;'],
     ['src/stack-view.jsx', 'translatePS(s.ps, margin, margin)', 'translatePS(s.ps, margin + 1, margin)'],
     ['src/stack-view.jsx', 'const files = sheets.map((s, i)', 'const files = sheets.filter((s, i) => !hidden.has(i)).map((s, i)'],
-    ['src/App.jsx', 'exportText={(kind, ps, ctxE) => kind === "svg" ? toSVG(ps, ctxE)', 'exportText={(kind, ps, ctxE) => kind === "svg" ? toSVG(ps, { ...ctxE, W: 1 })'],
+    ['src/App.jsx', 'return kind === "svg" ? toSVG(ps, ctxE)', 'return kind === "svg" ? toSVG(ps, { ...ctxE, W: 1 })'],
   ];
   for (const mutation of mutations) await assert.rejects(assertExportSourcesMatch(evidence['svg-workflow'], 'svg-workflow', changed(...mutation)), /changed since.*capture.*Recapture/);
 });

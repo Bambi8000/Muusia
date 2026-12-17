@@ -92,19 +92,24 @@
       "sha256": "4a347edfcec1c85a9b4b1eec0996faf48c3c9e046bf7f97514365e6d56506fa5"
     },
     {
+      "path": "src/export-check.js",
+      "selector": "file",
+      "sha256": "d2c23751ff99794d3e02fd70cc7af92eae0a3a3fd5089b5a6f0ae6e23c099fa7"
+    },
+    {
       "path": "src/App.jsx",
       "selector": "app-export-core",
-      "sha256": "878699e061d1dd2a5490c37a59473fd1cf2a124a343dacc6ff88b643880be967"
+      "sha256": "76f7ba8dca8fb084f39dc79038cde1fe625cf56f1979d8d29e5b2990f75777e5"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-export-data-and-actions",
-      "sha256": "bde180d530f161e331c12822d8e81d1cbbe00c049e1f9cad7ee5e04f24a01be2"
+      "sha256": "1416e8691db9a62a86025ea33aac0077e223ae2133165e19f4dca5ef26ddd91c"
     },
     {
       "path": "src/App.jsx",
       "selector": "app-stack-export-props",
-      "sha256": "29648833fb0d120e05cb1e19384fb340a6146b897d0ab76c185074e50319f39b"
+      "sha256": "b280221b0165eb7bb587e9d56cf7778d243ba19bebea5b629e1a93217414f6cf"
     },
     {
       "path": "src/stack-view.jsx",
@@ -209,6 +214,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.228",
+      "date": "2026-12-17",
+      "baseCommit": "ee416c2d5d5d63655cca522a7cd118486703f283",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.1-checks.json",
+      "proofSha256": "1a9156fda2168f7283d172716a8dcd88d3b081f327722330a1fb8917a786581b",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }

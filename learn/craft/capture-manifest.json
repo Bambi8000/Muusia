@@ -4,15 +4,15 @@
   "capturedAt": "2026-10-19",
   "sourceCommit": "f881d9ef3adfe82596807ea3b38186880292ae4c",
   "scope": "Actual local Muusia build containing Craft nodes. Twelve original SVG exports, twelve Focus screenshots and twelve fresh graph screenshots; source cards minimized for readability. Ten actual 12-frame SVG batch exports. No pixel retouching, hardware execution or publication.",
-  "engineScopeSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
+  "engineScopeSha256": "35845a0d2fe8a9717ccc24f61cc645edde28f9af5eaaa392ccd7439e6b7d8fa9",
   "exportScopeSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sourceHashes": {
     "src/defs/nodes/grid.js": "b3489ae6113c73cb2a169353b5fe831ff4fed95cd174e667addb3f3216f3f4f3",
-    "src/defs/nodes/marbling.js": "1550aec846a03da9f72ec371cb663c41bf995828ff14382c340ed789dae04a5e",
+    "src/defs/nodes/marbling.js": "2c4ea6763564e6b0dac02a78415434492bc7765dff7129d52ec76f190bb4fe87",
     "src/defs/nodes/superformula.js": "75860d7432656c296ef05b76d2a03f4e490cf15305b825766f92ec3d7d3b67a7",
     "src/defs/nodes/lettering.js": "f39c1aeea1085bfa86176a3c2c289cf1221452e282747c141dcf07f7c571925b",
     "src/defs/nodes/shape_packing.js": "1246061092e35ef127fe41a844284555abb52a1c5179234a753d103eaacd2ea8",
-    "src/defs/nodes/path_bend.js": "b9bbeb10cb61dbd893a602b1237f97fcbb03e93e987ffc9b8407f1aa72c9565f",
+    "src/defs/nodes/path_bend.js": "c4784cb2695f8f108ce85d580c724dada0f36cba5848a78c6f75a068ce7feb4a",
     "src/defs/nodes/seamless_tile.js": "099004c45bb42cbf781038b27630eda3201c8be5bba665935bf76d3de1871368",
     "src/defs/nodes/reaction_patterns.js": "05e9186cdfae447ad8e705db4b7f36a12c197d9238269815c2413ec3a626a3a2",
     "src/defs/nodes/crystal_growth.js": "0ff9669855c7f30519335d6a4ea961fcde8e4ca4dd1a74166e58567224104502",
@@ -555,6 +555,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.228",
+      "date": "2026-12-17",
+      "baseCommit": "ee416c2d5d5d63655cca522a7cd118486703f283",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.1-checks.json",
+      "proofSha256": "1a9156fda2168f7283d172716a8dcd88d3b081f327722330a1fb8917a786581b",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }

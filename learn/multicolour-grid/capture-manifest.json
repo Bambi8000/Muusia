@@ -4,7 +4,7 @@
   "date": "2026-10-21",
   "baseCommit": "67c78d3a6beed699cd909961c7ed16956998d5b4",
   "scope": "Actual built-in local app: three SVG and G-code downloads, two Focus images and one real seven-node graph capture. G-code: illustrative Learn — A3 software check, 330×450 mm, Servo pen 90°/35°, Flip Y off, origin 0/0, route optimization off, direction preserved, no hardware run.",
-  "engineSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
+  "engineSha256": "35845a0d2fe8a9717ccc24f61cc645edde28f9af5eaaa392ccd7439e6b7d8fa9",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "gcodeSha256": "f88b14a88012de39199361b051c66058892ff38a07f9c7a7aa686e99355925d8",
   "sources": {
@@ -127,6 +127,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.228",
+      "date": "2026-12-17",
+      "baseCommit": "ee416c2d5d5d63655cca522a7cd118486703f283",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.1-checks.json",
+      "proofSha256": "1a9156fda2168f7283d172716a8dcd88d3b081f327722330a1fb8917a786581b",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }

@@ -4,7 +4,7 @@
   "capturedAt": "2026-10-19",
   "sourceCommit": "da8ef3bb6898cc9b4644216bc1616ed4d3e92535",
   "scope": "Actual local built-in Region Hatch at 127.0.0.1:5176. Route optimization off; default A Servo example 330x240 mm, uncalibrated. Six SVG downloads, two G-code downloads (software checks only), four unretouched UI captures, Choose image + Save. No hardware run or publication.",
-  "engineSha256": "f0776545640ce125b182fb947e3740ac31946ac76a9a17a15189991987420600",
+  "engineSha256": "35845a0d2fe8a9717ccc24f61cc645edde28f9af5eaaa392ccd7439e6b7d8fa9",
   "exporterSha256": "045c8293e8d16ec5f3ad06835a76110d762af462fdf53182d2fd6c70463af03d",
   "sourceHashes": {
     "src/defs/nodes/region_hatch.js": "a75b1883925093f6a989eae4e50241bc3767549503615d9119f0756bf762e03a",
@@ -176,6 +176,18 @@
       "animationFrames": 252,
       "gcodeExports": 30,
       "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. No hardware connected."
+    },
+    {
+      "appVersion": "2.228",
+      "date": "2026-12-17",
+      "baseCommit": "ee416c2d5d5d63655cca522a7cd118486703f283",
+      "sourceWorkingTree": "dirty",
+      "proofFile": "docs/p4.1-checks.json",
+      "proofSha256": "1a9156fda2168f7283d172716a8dcd88d3b081f327722330a1fb8917a786581b",
+      "actualCaptures": 91,
+      "animationFrames": 252,
+      "gcodeExports": 30,
+      "method": "Local Chrome downloads with route optimization off. Compared SVG paths, per-pen members, animation frames and 30 G-code XY move sequences. Original screenshots and G-code evidence retained. See learn/reliability/browser-checks.json for seven new projects. No hardware connected."
     }
   ]
 }
