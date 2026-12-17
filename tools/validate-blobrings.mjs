@@ -31,7 +31,7 @@ const check = (name, ok, extra) => {
 const CTX = { W: 210, H: 297 };
 const P = {};
 for (const pd of def.params) P[pd.key] = pd.def;
-const run = (over) => def.compute([null], { ...P, ...over }, CTX, {});
+const run = (over) => def.compute([null], { ...P, ...over }, CTX, {})[0];
 
 const pip = (ring, x, y) => {
   let ins = false;

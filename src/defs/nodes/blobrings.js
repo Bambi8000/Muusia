@@ -1,3 +1,4 @@
+import { ringDistance } from "../ring-gap.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,9 +6,9 @@ export default {
   name: "Blob Rings",
   cat: "gen",
   group: "organic",
-  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs.",
+  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes.",
   ins: [Pin("style", "Style")],
-  outs: [Pin("paths")],
+  outs: [Pin("paths","Combined"), Pin("paths","Rings"), Pin("paths","Connectors")],
   params: [
     { key: "count", label: "Blobs", type: "slider", min: 3, max: 60, step: 1, def: 18 },
     { key: "size", label: "Size mm", type: "slider", min: 4, max: 40, step: 0.5, def: 13 },
@@ -26,6 +27,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 60, step: 1, def: 12 },
     { key: "seed", label: "Seed", type: "seed", def: 58 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
+    { key: "checkGap", label: "Check ring gaps", type: "check", def: false },
+    { key: "lineWidth", label: "Line width mm", type: "slider", min: 0.01, max: 3, step: 0.01, def: 0.3, showIf: p => p.checkGap },
+    { key: "minGap", label: "Minimum gap mm", type: "slider", min: 0, max: 5, step: 0.01, def: 0.2, showIf: p => p.checkGap },
     { key: "breath", label: "Breath %", type: "slider", min: 0, max: 65, step: 1, def: 0 },
     { key: "phase", label: "Phase °", type: "slider", min: 0, max: 360, step: 1, def: 0, showIf: p => p.breath > 0 },
     { key: "lag", label: "Delay °", type: "slider", min: 0, max: 180, step: 1, def: 35, showIf: p => p.breath > 0 },
@@ -33,15 +37,16 @@ export default {
   compute(ins, p, ctx) {
     const { W, H } = ctx;
     const m = Math.max(0, p.margin);
-    if (W - 2 * m < 20 || H - 2 * m < 20) return EMPTY;
+    if (W - 2 * m < 20 || H - 2 * m < 20) return [EMPTY, EMPTY, EMPTY];
     const L = Math.round(p.layer);
     const rng = mulberry32((Math.round(p.seed) || 1) * 1237 + 7);
     const paths = [];
-    let budget = 120000;
+    let budget = 120000, minimum = Infinity;
+    const bands = [];
     const push = (pts, closed) => {
       if (pts.length < 2 || budget <= 0) return;
       budget -= pts.length;
-      paths.push({ pts, closed, layer: L });
+      paths.push({ pts, closed, layer: L, link: !closed });
     };
 
     /* ---- stadium-rengas: selkaranka A-B, sade rr, per-rengas wobble ---- */
@@ -122,7 +127,7 @@ export default {
     /* ---- renkaat sisaanpain: eroosio = sama selkaranka, pienempi sade ---- */
     const seed = Math.round(p.seed) || 1;
     const drawBlob = (b, bi, pitchMul) => {
-      let rr = b.r;
+      let rr = b.r, previous;
       let ri = 0;
       /* koherentti muodonvaaristys: koko blobi nayteistaa SAMAA kohinakenttaa,
          jolloin renkaat pysyvat kvasi-yhdensuuntaisina; sotkuisuus tulee
@@ -133,11 +138,17 @@ export default {
         const jr = mulberry32(sd + 3);
         const jx = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
         const jy = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
+        const first = paths.length;
         push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr, fieldSd), true);
         /* painovaihtelu: osa renkaista tuplataan paksuksi vedoksi */
         if (jr() < p.weight * 0.45 && rr > 0.9) {
           push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr - 0.32, fieldSd), true);
           if (jr() < 0.4 && rr > 1.3) push(ringPts(b.ax + jx, b.ay + jy, b.bx + jx, b.by + jy, rr - 0.64, fieldSd), true);
+        }
+        if (p.checkGap) {
+          const band = paths.slice(first);
+          if (previous) bands.push([previous, band]);
+          previous = band;
         }
         const solidNow = b.solid && rr <= b.r * 0.55;
         const step = solidNow ? 0.38 : Math.max(0.4, p.pitch * pitchMul * (1 + (jr() - 0.5) * 0.6 * p.wobble));
@@ -218,6 +229,24 @@ export default {
       placedSat++;
     }
 
-    return applyStyle({ paths }, ins[0]);
+    for (const [outer,inner] of bands) {
+      minimum = ringDistance(outer.map(q=>q.pts), inner.map(q=>q.pts), minimum);
+      if (minimum === 0) break;
+    }
+    if (p.checkGap) {
+      const clear = minimum - p.lineWidth;
+      ctx.report?.(!Number.isFinite(minimum) ? "No adjacent ring bands" :
+        "Minimum ring gap " + Math.max(0,clear).toFixed(3) + " mm · " +
+        (clear < 0 ? "ink overlaps" : clear < p.minGap ? "below target" : "target met") + " · before styling");
+    }
+    // Style once in the original order. Dashed styles use the path index
+    // as a random seed and turn closed rings into open marks.
+    const combined = applyStyle({ paths }, ins[0]), rings = [], links = [];
+    for (const path of combined.paths) {
+      const part = path.link ? links : rings;
+      delete path.link;
+      part.push({ ...path, pts: path.pts.map(pt=>pt.slice()) });
+    }
+    return [combined, { paths:rings }, { paths:links }];
   },
 };

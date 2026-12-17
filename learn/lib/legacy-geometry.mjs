@@ -1,6 +1,7 @@
-// Historical patch downloads omit the controls introduced in 2.223–2.225.
+// Historical patch downloads omit the controls introduced in 2.223–2.225 and 2.233.
 // The graph engine supplies the defaults at evaluation time.
 const added={
+  blobrings:["checkGap","lineWidth","minGap"],
   typegrating:["phase","scatter","check"],
   scribbletype:["repeat","character","clearance","write"],
   typerain:["fall","rates","phase","check"],
