@@ -1,20 +1,38 @@
 import { Pin, EMPTY, resample, pathLength } from "../helpers.js";
 
+// Exact sampled geometry is the key. Retain at most 64 contours in this
+// execution context, including across worker clones and harmonic sweeps.
+const M = 256;
+const spectra = new Map();
+function spectrum(zs) {
+  const key = JSON.stringify(zs);
+  const old = spectra.get(key);
+  if (old) spectra.delete(key);
+  else if (spectra.size >= 64) spectra.delete(spectra.keys().next().value);
+  const coefficients = old || new Map();
+  spectra.set(key, coefficients);
+  return coefficients;
+}
+
 export default {
   key: "fourier",
     name: "Fourier",
     cat: "mod",
     group: "deform",
     ins: [Pin("paths", "Source")],
-    outs: [Pin("paths")],
+    outs: [Pin("paths","Drawing"), Pin("paths","Epicycles")],
     params: [
       { key: "harm", label: "Harmonics (wire Frame/LFO)", type: "slider", min: 1, max: 64, step: 1, def: 8 },
-      { key: "epi", label: "Draw epicycles", type: "check", def: false },
+      { key: "epi", label: "Include epicycles in Drawing", type: "check", def: false },
+      { key: "epiPen", label: "Epicycles output pen", type: "pen", def: 2 },
+      { key: "phase", label: "Epicycle phase °", type: "slider", min: 0, max: 360, step: 1, def: 0 },
       { key: "keepOpen", label: "Pass open paths through", type: "check", def: true }
     ],
     compute(ins, p, ctx) {
       const src = ins[0] || EMPTY;
-      const M = 256;
+      const phase = ((p.phase || 0) % 360) * Math.PI / 180;
+      const circles = [];
+      let error = 0, samples = 0;
       const H = Math.max(1, Math.min(Math.floor(M / 2) - 1, Math.floor(p.harm)));
       const paths = [];
       src.paths.forEach((path) => {
@@ -29,8 +47,9 @@ export default {
         const zs = smp.slice(0, M);
         while (zs.length < M) zs.push(zs[zs.length - 1]);
         /* DFT coefficients for n in [-H..H] (elliptic Fourier reconstruction) */
-        const coef = [];
+        const coef = [], saved = spectrum(zs);
         for (let n = -H; n <= H; n++) {
+          if (saved.has(n)) { coef.push(saved.get(n)); continue; }
           let re = 0, im = 0;
           for (let k = 0; k < M; k++) {
             const ang = (-2 * Math.PI * n * k) / M;
@@ -38,7 +57,8 @@ export default {
             re += zs[k][0] * c - zs[k][1] * s;
             im += zs[k][0] * s + zs[k][1] * c;
           }
-          coef.push({ n, re: re / M, im: im / M });
+          saved.set(n, { n, re: re / M, im: im / M });
+          coef.push(saved.get(n));
         }
         /* rebuild with the kept harmonics: shape morphs circle -> original */
         const out = [];
@@ -50,11 +70,13 @@ export default {
             x += re * c - im * s;
             y += re * s + im * c;
           }
+          error += (x-zs[k][0])**2 + (y-zs[k][1])**2;
+          samples++;
           out.push([x, y]);
         }
         paths.push({ pts: out, closed: true, layer: path.layer });
         /* optional epicycle ghost circles: largest terms chained from the center */
-        if (p.epi) {
+        {
           const terms = coef.filter((t) => t.n !== 0)
             .sort((a, b) => (b.re * b.re + b.im * b.im) - (a.re * a.re + a.im * a.im))
             .slice(0, Math.min(10, 2 * H));
@@ -68,12 +90,16 @@ export default {
               const th = (a / 16) * Math.PI * 2;
               ring.push([cxx + Math.cos(th) * r, cyy + Math.sin(th) * r]);
             }
-            paths.push({ pts: ring, closed: true, layer: path.layer });
-            cxx += t.re; cyy += t.im;
+            circles.push({ pts: ring, closed: true, layer: p.epiPen ?? 2 });
+            if (p.epi) paths.push({ pts: ring.map(q=>q.slice()), closed: true, layer: path.layer });
+            const c = Math.cos(t.n * phase), s = Math.sin(t.n * phase);
+            cxx += t.re*c - t.im*s;
+            cyy += t.re*s + t.im*c;
           }
         }
       });
-      return { paths };
+      if (samples) ctx.report?.("Contour RMS error " + Math.sqrt(error/samples).toFixed(3) + " mm · " + circles.length + " epicycles");
+      return [{ paths }, { paths: circles }];
     }
   
 };

@@ -511,9 +511,9 @@ export const NODE_RECENCY = {
     "sha256": "c6ac3ba0019f0bcd975a8e611effdec02e78bb9925195a55e4990d61a22afad5"
   },
   "fourier": {
-    "date": "2026-07-22",
-    "order": 1,
-    "sha256": "726f14c876261587d6f4fbe0be8def42264266dd2723ac49724cb6e38b52f4b1"
+    "date": "2026-12-17",
+    "order": 256,
+    "sha256": "2aaff4aa66f7c13e0811e4a948afaf5bed3aea59f9c43d4948b6cfaf466fc136"
   },
   "fragment_layout": {
     "date": "2026-10-20",

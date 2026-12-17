@@ -3573,9 +3573,7 @@ anything.
 
 **To Polar** — Wrap a drawing into polar rings or a continuous spiral. Morph blends from the original paper coordinates into the target; local noise varies the blend spatially. In Spiral, each horizontal revolution also increases radius by Spiral rise. The default Rings / Morph 100 preserves the original mapper. At Morph 0 the source passes through exactly. Wire Frame t through Math times 100 to Morph, or animate Start angle. Spiral rise reallocates radial progression from source Y to source X. Morph variation locally reduces the blend, including at 100; use variation 0 for a complete target. This is coordinate remapping, not two-source shape matching. Help: Spiral morph.
 
-**Fourier** (deform) — elliptic Fourier reconstruction of closed shapes from the
-first K harmonics: K=1 is an ellipse, K=64 the original. Wire a value into
-Harmonics to morph detail in over an animation; optional epicycle ghost circles.
+**Fourier** (deform) reconstructs closed outlines from 256 samples. Increase Harmonics to capture more detail and compare the RMS error in mm. Epicycles has its own output pen. Animate Epicycle phase to rotate the chain. Include epicycles in Drawing adds the same circles on the original pen.
 
 **SDF Contours** — Distance-field isolines around ALL input geometry: unlike per-path Offset, nearby shapes merge into one smooth halo, like metaballs. Start/step/count set the contour distances; Inside adds negative offsets within closed shapes. Cell controls field resolution. Soft union rasterizes filled regions or thickened strokes, builds a signed-distance field, then Gaussian-blends that field before tracing. Blend radius softens and joins nearby forms independently of Contour offset, which may be zero or negative. Even-odd preserves counters and cancels overlapping fills; Union treats each closed outline as solid. Open paths use Stroke width in either interpretation. Source interiors remain present at offset zero; large blends can close small holes. Negative offset erodes the result. Resolution adapts across the whole sheet, never truncating the last contours. Keep source retains the original paths as well.
 
