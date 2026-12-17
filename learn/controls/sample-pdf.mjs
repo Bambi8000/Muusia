@@ -27,4 +27,3 @@ export function samplePdf() {
   out += `trailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\nstartxref\n${start}\n%%EOF\n`;
   return new TextEncoder().encode(out);
 }
-
