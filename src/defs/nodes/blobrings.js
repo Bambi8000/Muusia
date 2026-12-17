@@ -1,3 +1,4 @@
+import { incomplete } from "../work-limits.js";
 import { ringDistance } from "../ring-gap.js";
 import { Pin, EMPTY, mulberry32, noise2, applyStyle } from "../helpers.js";
 
@@ -6,7 +7,7 @@ export default {
   name: "Blob Rings",
   cat: "gen",
   group: "organic",
-  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes.",
+  desc: "Bold ink blobs with nested rings — deformed circles and elongated capsules that ring inward like tree rings, in the spirit of brush-and-ink abstractions. Each blob is a stadium (a spine segment swept by a radius) so nesting is a true erosion: rings keep the spine and shrink the radius, leaving slot-like centers in elongated blobs and dot centers in round ones. Every ring gets its own jitter and wobble phase for the sloppy hand-drawn look; Weight vary doubles some rings into thick strokes and Solid cores fills a share of the blobs black from halfway in. Blobs cluster toward the canvas center (Cluster), overlap by default (negative Spacing), and thin curved Connectors string nearest neighbours together like beads, with small ringed Satellites scattered in the gaps. Elongation and Angle spread control the capsule stretch; everything is seeded. Set Breath above zero, then animate Phase through one turn. Rings contract around fixed centres. Delay sets the phase offset between blobs. Route Rings and Connectors separately. Check ring gaps measures clear space between adjacent bands inside each blob, including extra weight passes. Above 120k points all outputs stop together. Increase Ring pitch or reduce Blobs.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths","Combined"), Pin("paths","Rings"), Pin("paths","Connectors")],
   params: [
@@ -41,11 +42,18 @@ export default {
     const L = Math.round(p.layer);
     const rng = mulberry32((Math.round(p.seed) || 1) * 1237 + 7);
     const paths = [];
-    let budget = 120000, minimum = Infinity;
+    const limit = 120000;
+    let points = 0, minimum = Infinity, failure;
     const bands = [];
     const push = (pts, closed) => {
-      if (pts.length < 2 || budget <= 0) return;
-      budget -= pts.length;
+      if (pts.length < 2 || failure) return;
+      points += pts.length;
+      if (points > limit) {
+        const error = incomplete(ctx, "points through next stroke", points, limit,
+          "Increase Ring pitch or reduce Blobs, Weight vary or Solid cores.");
+        failure = [error, error, error];
+        return;
+      }
       paths.push({ pts, closed, layer: L, link: !closed });
     };
 
@@ -133,7 +141,7 @@ export default {
          jolloin renkaat pysyvat kvasi-yhdensuuntaisina; sotkuisuus tulee
          per-rengas keskipistejitterista */
       const fieldSd = seed * 31 + bi * 101;
-      while (rr > 0.28 && budget > 0) {
+      while (rr > 0.28 && !failure) {
         const sd = fieldSd + ri * 7;
         const jr = mulberry32(sd + 3);
         const jx = (jr() - 0.5) * 2 * p.wobble * p.pitch * 0.55;
@@ -156,9 +164,10 @@ export default {
         ri++;
       }
     };
-    blobs.forEach((b, bi) => {
+    for (const [bi, b] of blobs.entries()) {
       const first = paths.length;
       drawBlob(b, bi, 1);
+      if (failure) return failure;
       if (p.breath > 0) {
         const a = ((p.phase % 360)-bi*p.lag)*Math.PI/180;
         const f = 1 - p.breath/200*(1-Math.cos(a));
@@ -167,7 +176,7 @@ export default {
         // Connector clipping follows the breathing silhouette.
         b.silhouette = {ax:sx(b.ax),bx:sx(b.bx),ay:sy(b.ay),by:sy(b.by),r:b.r*f};
       }
-    });
+    }
 
     /* ---- yhdyslangat: kaareva viiva lahimpaan naapuriin, leikattu blobien reunoihin ---- */
     const distToSeg = (x, y, b) => {
@@ -208,6 +217,7 @@ export default {
           else if (run.length) { if (run.length >= 3) push(run, false); run = []; }
         }
         if (run.length >= 3) push(run, false);
+        if (failure) return failure;
       }
     }
 
@@ -226,6 +236,7 @@ export default {
       const b = { cx, cy, ax: cx, ay: cy, bx: cx, by: cy, r, solid: rng() < p.solid * 0.8 + 0.15 };
       sats.push(b);
       drawBlob(b, 4000 + placedSat, 0.55);
+      if (failure) return failure;
       placedSat++;
     }
 
