@@ -1,3 +1,4 @@
+import { heatMap } from "../composition.js";
 import { Pin, mulberry32, resample, applyStyle } from "../helpers.js";
 
 export default {
@@ -28,7 +29,7 @@ export default {
   name: "Snarled Line",
   cat: "gen",
   group: "organic",
-  desc: "A tangle of fishing line: long continuous strands with coil memory - curvature relaxes toward the spool loop (Coil mm), Memory sets how firmly, Mess shakes it and flips handedness into figure-eights. Clumping pulls strands into seeded attractor centers (or wire a path into Clump at to place them), Clump size sets the dense zone, Tighten shrinks loops inside it, and Clump pen splits in-zone segments onto their own pen for the yellow-core-in-green-halo look. Strands start from the edges, the clumps or anywhere; soft walls keep the tangle on the sheet.",
+  desc: "A tangle of fishing line: long continuous strands with coil memory - curvature relaxes toward the spool loop (Coil mm), Memory sets how firmly, Mess shakes it and flips handedness into figure-eights. Clumping pulls strands into seeded attractor centers (or wire a path into Clump at to place them), Clump size sets the dense zone, Tighten shrinks loops inside it, and Clump pen splits in-zone segments onto their own pen for the yellow-core-in-green-halo look. Strands start from the edges, the clumps or anywhere; soft walls keep the tangle on the sheet. Cinch pulls each strand towards nearby clumps from the selected end. The opposite end stays anchored. Inspect buildup marks dense 5 mm squares before styling.",
   ins: [Pin("paths", "Clump at"), Pin("style", "Style")],
   outs: [Pin("paths")],
 
@@ -49,6 +50,9 @@ export default {
     { key: "margin", label: "Margin mm", type: "slider", min: 0, max: 30, step: 1, def: 8 },
     { key: "layer", label: "Pen", type: "pen", def: 0 },
     { key: "seed", label: "Seed", type: "seed", def: 7 },
+    { key: "cinch", label: "Cinch (%)", type: "slider", def: 0, min: 0, max: 100, step: 1 },
+    { key: "end", label: "Pull from", type: "select", def: "Start", options: ["Start", "Finish"], showIf: p => p.cinch>0 },
+    { key: "check", label: "Inspect buildup", type: "check", def: false },
   ],
 
   /* clump centers: wired path points (vertices when few, resampled when
@@ -95,6 +99,29 @@ export default {
     const BUDGET = 110000;
     let total = 0;
     const paths = [];
+    const finish=()=>{
+      if (p.check) {
+        const map=heatMap();
+        for (const {pts} of paths) for (let i=1;i<pts.length;i++) {
+          const [x,y]=pts[i], [a,b]=pts[i-1];
+          map.add([(x+a)/2,(y+b)/2],Math.hypot(x-a,y-b));
+        }
+        ctx.report?.("Peak "+map.show(ctx,15).toFixed(1)+" mm of line per 5 mm square");
+      }
+      return applyStyle({paths},ins[1]);
+    };
+    // Blend nearby clumps continuously. Do not feed the pull back into the seeded walk.
+    const cinch=(x,y,t)=>{
+      if (!p.cinch) return [x,y];
+      const strength=0.85*p.cinch/100*(p.end==="Finish" ? t : 1-t);
+      let dx=0, dy=0, sum=0;
+      for (const [cx,cy] of centers) {
+        const w=Math.max(0,1-((x-cx)**2+(y-cy)**2)/(4*R*R))**2;
+        dx+=w*(cx-x); dy+=w*(cy-y); sum+=w;
+      }
+      const k=strength/Math.max(1,sum);
+      return [Math.max(x0,Math.min(x1,x+k*dx)),Math.max(y0,Math.min(y1,y+k*dy))];
+    };
     const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
     const nS = Math.max(1, Math.min(40, Math.round(Number(p.strands) || 10)));
@@ -133,7 +160,7 @@ export default {
         ? (0.8 + 1.6 * rng()) * Math.PI * (2 / (kPref * kScale))
         : (18 + 70 * rng());
 
-      let seg = [[px, py]];
+      let seg = [cinch(px,py,0)];
       let segIn = null;
       const flushSeg = () => {
         if (seg.length > 1) {
@@ -212,16 +239,16 @@ export default {
         if (twoPen) {
           if (segIn === null) segIn = inClump;
           if (inClump !== segIn) {
-            if (!flushSeg()) return applyStyle({ paths }, ins[1]);
+            if (!flushSeg()) return finish();
             seg = [seg.length ? seg[seg.length - 1] : [px, py]];
             segIn = inClump;
           }
         }
-        seg.push([px, py]);
+        seg.push(cinch(px,py,(i+1)/steps));
       }
-      if (!flushSeg()) return applyStyle({ paths }, ins[1]);
+      if (!flushSeg()) return finish();
     }
-    return applyStyle({ paths }, ins[1]);
+    return finish();
   },
 
   overlay(p, ctx, ins) {

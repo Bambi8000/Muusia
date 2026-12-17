@@ -1,3 +1,5 @@
+import { crossingMap } from "../composition.js";
+import { radians, series } from "../science.js";
 import { Pin, EMPTY, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +7,7 @@ export default {
   name: "Colour Scribble",
   cat: "gen",
   group: "organic",
-  desc: "Overlapping coloured bundles of pen strokes: a compact Knot, flying Burst, winding River or scattered Islands. Gesture chooses straight Hatching, bending Arcs, angular Zigzags or a Mixed drawing. Bundles controls the number of gestures; Lines per bundle changes their density without moving their centres. Stroke length and Bundle width are physical millimetres. Spread opens the composition, Size variation mixes small and large marks, and Disorder loosens their alignment. Curvature bends Arcs and Mixed strokes; Loose threads adds wandering lines between the dense patches. One to six independently chosen pens colour whole bundles, with the same geometry in mono and colour. Rotation turns the composition around Centre X/Y. Every mark is an open, unfilled plotter path clipped to Margin. Seed reproduces the drawing. Dense settings reduce curve sampling evenly to stay within the point budget. Use a fine pen to keep overlapping colours readable; SVG colours become separate pen groups, not transparency effects.",
+  desc: "Overlapping coloured bundles of pen strokes: a compact Knot, flying Burst, winding River or scattered Islands. Gesture chooses straight Hatching, bending Arcs, angular Zigzags or a Mixed drawing. Bundles controls the number of gestures; Lines per bundle changes their density without moving their centres. Stroke length and Bundle width are physical millimetres. Spread opens the composition, Size variation mixes small and large marks, and Disorder loosens their alignment. Curvature bends Arcs and Mixed strokes; Loose threads adds wandering lines between the dense patches. One to six independently chosen pens colour whole bundles, with the same geometry in mono and colour. Rotation turns the composition around Centre X/Y. Every mark is an open, unfilled plotter path clipped to Margin. Seed reproduces the drawing. Dense settings reduce curve sampling evenly to stay within the point budget. Use a fine pen to keep overlapping colours readable; SVG colours become separate pen groups, not transparency effects. Gesture order cycles palette slots separately for arcs, hatching and zigzags. Enter whole slot numbers starting at 1. Loose threads follow their bundle. Turn rotates each gesture around its fixed root. Inspect pairs maps crossings between different pens before styling.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -32,6 +34,12 @@ export default {
     { key: "pen4", label: "Pen 4", type: "pen", def: 4, showIf: p => p.colours >= 4 },
     { key: "pen5", label: "Pen 5", type: "pen", def: 5, showIf: p => p.colours >= 5 },
     { key: "pen6", label: "Pen 6", type: "pen", def: 10, showIf: p => p.colours >= 6 },
+    { key: "order", label: "Pen order", type: "select", def: "Cycle", options: ["Cycle", "By gesture"] },
+    { key: "arcs", label: "Arc slots", type: "text", def: "1 3 5", showIf: p => p.order==="By gesture" && ["Arcs","Mixed"].includes(p.gesture) },
+    { key: "hatch", label: "Hatch slots", type: "text", def: "2 4 6", showIf: p => p.order==="By gesture" && ["Hatching","Mixed"].includes(p.gesture) },
+    { key: "zig", label: "Zigzag slots", type: "text", def: "1 2 3", showIf: p => p.order==="By gesture" && p.gesture==="Zigzags" },
+    { key: "turn", label: "Turn gesture (°)", type: "slider", def: 0, min: -180, max: 180, step: 1 },
+    { key: "check", label: "Inspect pairs", type: "check", def: false },
   ],
   _num(v, d, lo, hi) { return Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d)); },
   _region(p, ctx) {
@@ -76,6 +84,18 @@ export default {
     const length = this._num(p.length,32,0.5,600), width = this._num(p.width,10,0.1,150);
     const angle = this._num(p.rotation,0,-36000,36000)*Math.PI/180, co = Math.cos(angle), si = Math.sin(angle);
     const colours = Math.round(this._num(p.colours,6,1,6));
+    const orders=new Map();
+    function slot(kind,i) {
+      if (p.order!=="By gesture") return i%colours;
+      if (!orders.has(kind)) {
+        const text=kind==="Arcs" ? p.arcs : kind==="Hatching" ? p.hatch : p.zig;
+        const slots=series(text,kind+" slots",1,6);
+        if (!slots.every(Number.isInteger)) throw Error("Use whole palette slot numbers.");
+        orders.set(kind,{slots,index:0});
+      }
+      const order=orders.get(kind);
+      return (order.slots[order.index++%order.slots.length]-1)%colours;
+    }
     const palette = [p.layer,p.pen2,p.pen3,p.pen4,p.pen5,p.pen6].map((v,i)=>Math.round(this._num(v,[1,7,6,4,5,10][i],0,11)));
     const world = ([x,y]) => [r.cx+x*co-y*si,r.cy+x*si+y*co];
     const paths = [];
@@ -110,13 +130,13 @@ export default {
         direction = a+Math.PI/2;
       }
       x *= spread; y *= spread;
-      const turn = direction+(rng()-0.5)*Math.PI*2*disorder;
+      const turn = direction+(rng()-0.5)*Math.PI*2*disorder+radians(p.turn);
       const dx = Math.cos(turn), dy = Math.sin(turn), nx = -dy, ny = dx;
       scale *= 1+variation*(Math.pow(rng(),1.5)*2.8-0.8);
       const len = length*scale, wide = width*scale*(0.65+rng()*0.7);
       const bend = (rng()*2-1)*curve*len*0.65, slant = (rng()-0.5)*len*0.4;
       const kind = p.gesture === "Mixed" ? (rng()<0.65 ? "Arcs" : "Hatching") : p.gesture;
-      const colourIndex = i%colours, layer = palette[colourIndex];
+      const colourIndex = slot(kind,i), layer = palette[colourIndex];
       const segments = kind === "Hatching" ? 1 : kind === "Zigzags" ? Math.min(6,maxSegments) : Math.min(maxSegments,Math.max(4,Math.ceil(len/0.8)));
       for (let j = 0; j < density; j++) {
         const lrng = mulberry32(seed+Math.imul(i+1,104729)+Math.imul(j+1,8191));
@@ -148,6 +168,7 @@ export default {
         add(pts,layer);
       }
     }
+    if (p.check) crossingMap(ctx,paths,true);
     return applyStyle({paths},ins[0]);
   },
 };
