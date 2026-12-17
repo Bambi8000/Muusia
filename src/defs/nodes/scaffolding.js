@@ -1,3 +1,4 @@
+import { projectedRuns } from "../science.js";
 import { Pin, hash2, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
   name: "Scaffolding",
   cat: "gen",
   group: "structural",
-  desc: "Tube-and-coupler scaffolding as a 3-D wireframe: standards, ledgers, transoms, a kick lift at the base, facade and end braces, deck boards, guardrails, toe boards, base plates and couplers. Bays x Lifts x Rows sets the grid; Shape (Full / Ragged / Stairs / Pyramid) with Vary makes a half-built skyline. Tube = Double draws every tube as two lines with open-end caps, Line keeps a bare wireframe. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit. Decks and rails draw on the Deck pen. Fits inside Margin.",
+  desc: "Tube-and-coupler scaffolding as a 3-D wireframe: standards, ledgers, transoms, a kick lift at the base, facade and end braces, deck boards, guardrails, toe boards, base plates and couplers. Bays x Lifts x Rows sets the grid; Shape (Full / Ragged / Stairs / Pyramid) with Vary makes a half-built skyline. Tube = Double draws every tube as two lines with open-end caps, Line keeps a bare wireframe. Yaw / Pitch / Perspective set the camera - wire Frame into Yaw to orbit. Decks and rails draw on the Deck pen. Fits inside Margin. Build the scaffold lift by lift in a fixed frame. Inspect joins highlights segments whose endpoints coincide at the chosen resolution.",
   ins: [Pin("style", "Style")],
   outs: [Pin("paths")],
   params: [
@@ -30,6 +31,8 @@ export default {
     { key: "seed", label: "Seed", type: "seed", def: 7 },
     { key: "pen", label: "Tube pen", type: "pen", def: 0 },
     { key: "deckPen", label: "Deck pen", type: "pen", def: 10 },
+    { key: "build", label: "Erection (%)", type: "slider", def: 100, min: 0, max: 100, step: 1 },
+    { key: "tolerance", label: "Inspect joins mm", type: "slider", def: 0, min: 0, max: 1, step: 0.05 },
   ],
   overlay(p, ctx) {
     const W = (ctx && ctx.W) || 0, H = (ctx && ctx.H) || 0;
@@ -114,6 +117,10 @@ export default {
     };
     const Y = (r) => r * D;
     const zBase = 0.12 * L;
+    // Keep the full-height projection while the assembled levels change.
+    const built=Math.floor((p.build??100)*maxH/100);
+    if (!built) return {paths:[]};
+    for (let i=0;i<hs.length;i++) hs[i]=Math.min(hs[i],built);
     const levelsTo = (h) => { const lv = [zBase]; for (let j = 1; j <= h; j++) lv.push(j * L); return lv; };
 
     /* decks: which bay/lift carries boards */
@@ -246,6 +253,7 @@ export default {
         }
       }
     }
+    if (p.tolerance>0) projectedRuns(paths,ctx,{show:true,tolerance:p.tolerance});
     return applyStyle({ paths }, ins[0]);
   },
 };

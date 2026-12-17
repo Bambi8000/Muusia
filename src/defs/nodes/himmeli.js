@@ -1,3 +1,4 @@
+import { radians, marker } from "../science.js";
 import { Pin, mulberry32, applyStyle } from "../helpers.js";
 
 export default {
@@ -5,7 +6,7 @@ export default {
     name: "Himmeli",
     cat: "gen",
     group: "structural",
-    desc: "Traditional Finnish straw mobile in 3D: octahedral straw units built into classic forms - Single crystal, Column (units tip to tip on threads), Chandelier (center with hanging side units), or Cluster (a two-layer cloud with pendants swinging on threads at seeded lengths and angles). Rotate with View yaw and pitch; wire Frame into Yaw and the mobile spins through the animation.",
+    desc: "Traditional Finnish straw mobile in 3D: octahedral straw units built into classic forms - Single crystal, Column (units tip to tip on threads), Chandelier (center with hanging side units), or Cluster (a two-layer cloud with pendants swinging on threads at seeded lengths and angles). Rotate with View yaw and pitch; wire Frame into Yaw and the mobile spins through the animation. Swing the hanging assembly about its suspension point with a fixed camera. Show knots marks the ends of the strings.",
     ins: [Pin("style", "Style")],
     outs: [Pin("paths")],
     params: [
@@ -20,7 +21,10 @@ export default {
       { key: "persp", label: "Perspective", type: "slider", min: 0, max: 1, step: 0.05, def: 0.35 },
       { key: "margin", label: "Margin mm", type: "slider", min: 5, max: 60, step: 1, def: 15 },
       { key: "seed", label: "Seed", type: "seed", def: 8 },
-      { key: "layer", label: "Pen", type: "pen", def: 0 }
+      { key: "layer", label: "Pen", type: "pen", def: 0 },
+      { key: "swing", label: "Swing amplitude (°)", type: "slider", def: 0, min: 0, max: 45, step: 1 },
+      { key: "phase", label: "Pendulum (°)", type: "slider", def: 0, min: 0, max: 360, step: 1, showIf: p => p.swing>0 },
+      { key: "check", label: "Show knots", type: "check", def: false, showIf: p => p.threads },
     ],
     compute(ins, p, ctx) {
       const { W, H } = ctx;
@@ -139,7 +143,14 @@ export default {
       let ext = S;
       for (const s of segs) ext = Math.max(ext, Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2]), Math.abs(s[3]), Math.abs(s[4]), Math.abs(s[5]));
       const FOC = ext * 2 * (0.8 + 6 * (1 - p.persp));
-      const proj = (x, y, z) => {
+      const pivot=threads.length ? threads[0][1] : segs.reduce((v,s)=>Math.max(v,s[1],s[4]),-Infinity);
+    const swing=radians(p.swing)*Math.sin(radians(p.phase));
+    const proj = (x, y, z, angle=swing) => {
+      if (angle) {
+        const d=y-pivot;
+        y=pivot+x*Math.sin(angle)+d*Math.cos(angle);
+        x=x*Math.cos(angle)-d*Math.sin(angle);
+      }
         const X = x * cy2 + z * sy2;
         let Z = -x * sy2 + z * cy2;
         const Y = y * cp2 - Z * sp2;
@@ -169,7 +180,15 @@ export default {
           if (P[1] < fy0) fy0 = P[1]; if (P[1] > fy1) fy1 = P[1];
         }
       }
-      const sc = Math.min(bw / ((fx1 - fx0) || 1), bh / ((fy1 - fy0) || 1));
+      if (p.swing>0) {
+      // Fit both extremes and the arc between them once for every phase.
+      fx0=fy0=Infinity; fx1=fy1=-Infinity;
+      for (let i=-8;i<=8;i++) for (const s of [...segs,...threads]) for (const j of [0,3]) {
+        const [x,y]=proj(s[j],s[j+1],s[j+2],i*radians(p.swing)/8);
+        fx0=Math.min(fx0,x); fx1=Math.max(fx1,x); fy0=Math.min(fy0,y); fy1=Math.max(fy1,y);
+      }
+    }
+    const sc = Math.min(bw / ((fx1 - fx0) || 1), bh / ((fy1 - fy0) || 1));
       const ox = m + (bw - (fx1 - fx0) * sc) / 2 - fx0 * sc;
       const oy = m + (bh - (fy1 - fy0) * sc) / 2 - fy0 * sc;
       const L = Math.round(p.layer);
@@ -178,7 +197,10 @@ export default {
         pts: [[cl(o.A[0] * sc + ox, W), cl(o.A[1] * sc + oy, H)], [cl(o.B[0] * sc + ox, W), cl(o.B[1] * sc + oy, H)]],
         closed: false, layer: L
       }));
-      return applyStyle({ paths }, ins[0]);
+      if (p.check && p.threads) {
+      for (const [i,q] of out2.entries()) if (q.isThread) for (const pt of paths[i].pts) marker(ctx,pt);
+    }
+    return applyStyle({ paths }, ins[0]);
     }
   
 };
